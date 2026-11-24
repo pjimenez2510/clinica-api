@@ -321,6 +321,9 @@ export const DOMAIN_ERROR_CODES = [
   // Agenda: el intervalo no lo cubre ninguna regla de horario vigente. La vía
   // documentada para saltárselo es el sobrecupo, que deja constancia por cita.
   'OUTSIDE_SCHEDULE_RULE',
+  // Agenda (AG-218, D-367): el profesional atiende en la sede pero su cuenta
+  // no tiene allí un rol clínico, así que la cita no podría atenderse.
+  'PRACTITIONER_CANNOT_ATTEND_AT_SITE',
   // Registro de pacientes. `PATIENT_MERGED` no es un 404: la historia existió y
   // documentos ya impresos siguen citando su número, así que el cliente
   // necesita saber a dónde se movió.

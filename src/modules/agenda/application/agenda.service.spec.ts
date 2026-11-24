@@ -9,6 +9,7 @@ import {
   InvalidBookingChannelError,
   InvalidSlotDurationError,
   OutsideScheduleRuleError,
+  PractitionerCannotAttendAtSiteError,
   RoomNotInSiteError,
   SlotNotAlignedError,
   ArrivalNotOnAppointmentDayError,
@@ -398,6 +399,7 @@ function repositoryDouble(
     // their behaviour is proven against the real database in integration.
     listSites: () => Promise.resolve([]),
     listSchedulablePractitioners: () => Promise.resolve([]),
+    listNotBookingPractitioners: () => Promise.resolve([]),
     listConsultations: () => Promise.resolve([]),
     noShowCubes: (query) => {
       recorded.noShowQueries.push(query);
@@ -467,6 +469,7 @@ function repositoryDouble(
             practitionerId: query.practitionerId,
             schedulable: true,
             siteIds: [SITE],
+            attendScopes: [null],
           },
           rules: [{ ...RULE, practitionerId: query.practitionerId }],
         },
@@ -489,6 +492,7 @@ function repositoryDouble(
           practitionerId: PRACTITIONER,
           schedulable: true,
           siteIds: [SITE],
+          attendScopes: [null],
         },
         rules: [RULE],
         entries: [],
@@ -891,6 +895,7 @@ describe('booking an appointment', () => {
           practitionerId: PRACTITIONER,
           schedulable: true,
           siteIds: [SITE],
+          attendScopes: [null],
         },
         rules: [],
       },
@@ -954,6 +959,7 @@ describe('booking an appointment', () => {
           practitionerId: PRACTITIONER,
           schedulable: false,
           siteIds: [SITE],
+          attendScopes: [null],
         },
         rules: [RULE],
       },
@@ -2561,6 +2567,7 @@ describe('the availability view', () => {
           practitionerId: PRACTITIONER,
           schedulable: true,
           siteIds: [SITE],
+          attendScopes: [null],
         },
         rules: [RULE],
         entries: [anOccupancy()],
@@ -2590,6 +2597,7 @@ describe('the availability view', () => {
           practitionerId: PRACTITIONER,
           schedulable: true,
           siteIds: [SITE],
+          attendScopes: [null],
         },
         // The rule expired the day before the appointment it produced.
         rules: [{ ...RULE, validTo: parseClinicalDate('2026-09-13') }],
@@ -2617,6 +2625,7 @@ describe('the availability view', () => {
           practitionerId: PRACTITIONER,
           schedulable: false,
           siteIds: [SITE],
+          attendScopes: [null],
         },
         rules: [RULE],
         entries: [anOccupancy()],
@@ -2641,6 +2650,7 @@ describe('the availability view', () => {
           practitionerId: PRACTITIONER,
           schedulable: true,
           siteIds: ['00000000-0000-4000-8000-00000000000f'],
+          attendScopes: [null],
         },
         rules: [RULE],
         entries: [],
@@ -3281,6 +3291,7 @@ describe('the walk-in (E14)', () => {
           practitionerId: PRACTITIONER,
           schedulable: true,
           siteIds: [],
+          attendScopes: [null],
         },
         rules: [],
       },
@@ -3289,6 +3300,25 @@ describe('the walk-in (E14)', () => {
     await expect(
       service.registerWalkIn(aWalkIn(), REQUESTER),
     ).rejects.toBeInstanceOf(OutsideScheduleRuleError);
+  });
+
+  it('AG-218 refuses a walk-in with a practitioner whose account holds no clinical role at the site', async () => {
+    const { service, recorded } = serviceWith({
+      context: {
+        practitioner: {
+          practitionerId: PRACTITIONER,
+          schedulable: true,
+          siteIds: [SITE],
+          attendScopes: ['00000000-0000-4000-8000-00000000000f'],
+        },
+        rules: [],
+      },
+    });
+
+    await expect(
+      service.registerWalkIn(aWalkIn(), REQUESTER),
+    ).rejects.toBeInstanceOf(PractitionerCannotAttendAtSiteError);
+    expect(recorded.walkIns).toHaveLength(0);
   });
 
   it('AG-203 refuses a second walk-in of a patient already in the room, naming the row', async () => {
@@ -3658,6 +3688,7 @@ describe('the walk-in changes hands in the room (E14)', () => {
           practitionerId: OTHER_PRACTITIONER,
           schedulable: true,
           siteIds: [],
+          attendScopes: [null],
         },
         rules: [],
       },

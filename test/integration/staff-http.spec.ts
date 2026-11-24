@@ -16,6 +16,10 @@ import { configureApp } from '../../src/bootstrap';
 import { PASSWORD_HASHING } from '../../src/modules/auth/domain/password-hashing';
 import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/role-permission.registry';
 import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
+import {
+  clinicalDateOf,
+  clinicalDayBounds,
+} from '../../src/shared/domain/clinic-time';
 import { extractDatabaseProblem } from '../../src/shared/http/database-problem';
 import { withSerialisationRetry } from '../../src/shared/infrastructure/prisma/serialisation-retry';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
@@ -573,6 +577,146 @@ describe('el personal por HTTP', () => {
       expect((response.body as { items: { siteId: string }[] }).items).toEqual([
         expect.objectContaining({ siteId }),
       ]);
+    });
+
+    it('ST-055 cuenta las citas por venir por sede y da la primera; las pasadas y liberadas no cuentan', async () => {
+      const practitioner = await createPractitioner();
+      const sur = await createSite(prisma, 'Sede Sur');
+      const patient = await createPatient(prisma);
+      const hour = 60 * 60 * 1000;
+      // Del reloj, nunca a mano.
+      const entry = (
+        siteIdOf: string,
+        offsetHours: number,
+        extra: Record<string, unknown> = {},
+      ) => {
+        const startsAt = new Date(Date.now() + offsetHours * hour);
+        return prisma.agendaEntry.create({
+          data: {
+            kind: 'APPOINTMENT',
+            status: 'BOOKED',
+            siteId: siteIdOf,
+            practitionerId: practitioner.id,
+            patientId: patient.id,
+            bookingChannel: 'PHONE',
+            startsAt,
+            endsAt: new Date(startsAt.getTime() + hour / 3),
+            ...extra,
+          },
+        });
+      };
+      await entry(siteId, 24);
+      await entry(sur.id, 12);
+      await entry(sur.id, 36);
+      await entry(sur.id, -24); // pasada
+      await entry(sur.id, 60, { releasedAt: new Date() }); // liberada
+      // D-368 §3: la de hoy que ya pasó su hora sigue pendiente (llega tarde),
+      // y el paciente en sala cuenta aparte, sea la hora que sea.
+      const dayStart = clinicalDayBounds(clinicalDateOf(new Date())).startsAt;
+      const lateHours =
+        (Math.max(dayStart.getTime(), Date.now() - 60_000) - Date.now()) / hour;
+      // La primera por venir: es de hoy, aunque su hora ya pasó.
+      const first = await entry(siteId, lateHours);
+      await entry(sur.id, -30, { status: 'CHECKED_IN' });
+
+      type Future = {
+        total: number;
+        inClinicNow: number;
+        bySite: { siteId: string; count: number; inClinic: number }[];
+        first: { siteId: string; startsAt: string } | null;
+      };
+      const body = (
+        await get(
+          `/practitioners/${practitioner.id}/future-appointments`,
+        ).expect(200)
+      ).body as Future;
+
+      expect(body.total).toBe(4);
+      expect(body.inClinicNow).toBe(1);
+      expect(
+        Object.fromEntries(
+          body.bySite.map((s) => [s.siteId, [s.count, s.inClinic]]),
+        ),
+      ).toEqual({ [siteId]: [2, 0], [sur.id]: [2, 1] });
+      expect(body.first).toEqual({
+        siteId,
+        startsAt: first.startsAt.toISOString(),
+      });
+
+      // Control: con todas liberadas, cero y sin primera.
+      await prisma.agendaEntry.updateMany({
+        where: { practitionerId: practitioner.id },
+        data: { releasedAt: new Date() },
+      });
+      const none = (
+        await get(
+          `/practitioners/${practitioner.id}/future-appointments`,
+        ).expect(200)
+      ).body as Future;
+      expect(none).toEqual({
+        total: 0,
+        inClinicNow: 0,
+        bySite: [],
+        first: null,
+      });
+    });
+
+    it('ST-054 dice por sede si la cuenta puede atender y propone el rol que ya tiene, sin concederlo', async () => {
+      const practitioner = await createPractitioner();
+      const sur = await createSite(prisma, 'Sede Sur');
+      const medico = await prisma.role.findUniqueOrThrow({
+        where: { code: 'MEDICO' },
+      });
+      // El caso de D-367: Médico sólo en Norte, atiende en Norte y Sur.
+      await prisma.userRoleGrant.create({
+        data: { userId: doctorUserId, roleId: medico.id, siteId },
+      });
+
+      type Sites = {
+        items: { siteId: string; canAttend: boolean }[];
+        attendRoles: { roleId: string; name: string }[];
+      };
+      const before = (
+        await put(`/practitioners/${practitioner.id}/sites`, {
+          siteIds: [siteId, sur.id],
+        }).expect(200)
+      ).body as Sites;
+      expect(
+        Object.fromEntries(before.items.map((i) => [i.siteId, i.canAttend])),
+      ).toEqual({ [siteId]: true, [sur.id]: false });
+      expect(before.attendRoles).toEqual([
+        { roleId: medico.id, name: medico.name },
+      ]);
+      // Proponer no es conceder.
+      await expect(
+        prisma.userRoleGrant.count({ where: { userId: doctorUserId } }),
+      ).resolves.toBe(1);
+
+      // Control positivo: con la concesión en Sur, la misma lectura dice que sí.
+      await prisma.userRoleGrant.create({
+        data: { userId: doctorUserId, roleId: medico.id, siteId: sur.id },
+      });
+      const after = (
+        await get(`/practitioners/${practitioner.id}/sites`).expect(200)
+      ).body as Sites;
+      expect(after.items.every((item) => item.canAttend)).toBe(true);
+
+      // Un rol que no lleva `record:write` no cuenta, aunque sea de toda la clínica.
+      await prisma.userRoleGrant.updateMany({
+        where: { userId: doctorUserId },
+        data: { revokedAt: new Date() },
+      });
+      const recepcion = await prisma.role.findUniqueOrThrow({
+        where: { code: 'RECEPCION' },
+      });
+      await prisma.userRoleGrant.create({
+        data: { userId: doctorUserId, roleId: recepcion.id, siteId: null },
+      });
+      const none = (
+        await get(`/practitioners/${practitioner.id}/sites`).expect(200)
+      ).body as Sites;
+      expect(none.items.some((item) => item.canAttend)).toBe(false);
+      expect(none.attendRoles).toEqual([]);
     });
 
     /**

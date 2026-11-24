@@ -697,5 +697,7 @@ function toAvailabilityResponse(view: AvailabilityView) {
     })),
     // AG-093. The doubt travels with the answer, never instead of it.
     yearsWithoutCalendar: view.yearsWithoutCalendar,
+    // AG-218. Why a linked practitioner offers nothing here.
+    cannotAttend: view.cannotAttend,
   };
 }

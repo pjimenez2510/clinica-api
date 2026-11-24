@@ -41,6 +41,25 @@ export class OutsideScheduleRuleError extends BusinessRuleViolation {
   }
 }
 
+/**
+ * AG-218 (D-367). The practitioner works at the site, but their account holds
+ * no clinical role there: the appointment would be one nobody can attend.
+ *
+ * NOT folded into `OUTSIDE_SCHEDULE_RULE`, unlike the other «not bookable
+ * here» cases. Those hide how the clinic staffs its sites; this one is fixed
+ * by an administrator granting a role, and a recepcionista who reads «elija
+ * un cupo disponible» goes on choosing slots that will all be refused.
+ */
+export class PractitionerCannotAttendAtSiteError extends BusinessRuleViolation {
+  readonly code = 'PRACTITIONER_CANNOT_ATTEND_AT_SITE';
+  override readonly userTitle =
+    'El profesional no tiene un rol clínico en esta sede y no podrá atender la cita. Pida a un administrador que se lo conceda, o elija otra sede';
+
+  constructor() {
+    super('Practitioner account holds no clinical role at the requested site');
+  }
+}
+
 /** AG-034. */
 export class InvalidBookingChannelError extends ValidationError {
   readonly code = 'INVALID_BOOKING_CHANNEL';

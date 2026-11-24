@@ -1,12 +1,22 @@
+import {
+  type ClinicalDate,
+  clinicalDateOf,
+  clinicalDayBounds,
+} from '../../../shared/domain/clinic-time';
+import {
+  ATTEND_PERMISSION,
+  canAttendAt,
+} from '../../../shared/authorisation/attendance';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
-import type { ClinicalDate } from '../../../shared/domain/clinic-time';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import { PractitionerInUseError } from '../domain/staff.errors';
 import type {
   AcessExpiryRow,
   PractitionerDurationRow,
+  AttendRoleView,
+  FutureAppointmentsView,
   PractitionerSiteView,
   PractitionerSpecialtyView,
   PractitionerView,
@@ -371,17 +381,147 @@ export class PrismaStaffRepository implements StaffRepository {
   async listPractitionerSites(
     practitionerId: string,
   ): Promise<readonly PractitionerSiteView[]> {
-    const rows = await this.prisma.practitionerSite.findMany({
-      where: { practitionerId },
-      select: { siteId: true, site: { select: { name: true, active: true } } },
-      orderBy: { site: { name: 'asc' } },
-    });
+    const [rows, scopes] = await Promise.all([
+      this.prisma.practitionerSite.findMany({
+        where: { practitionerId },
+        select: {
+          siteId: true,
+          site: { select: { name: true, active: true } },
+        },
+        orderBy: { site: { name: 'asc' } },
+      }),
+      this.attendGrants(practitionerId),
+    ]);
+    const attendScopes = scopes.map((grant) => grant.siteId);
 
     return rows.map((row) => ({
       siteId: row.siteId,
       name: row.site.name,
       active: row.site.active,
+      canAttend: canAttendAt(attendScopes, row.siteId),
     }));
+  }
+
+  async futureAppointments(
+    practitionerId: string,
+    now: Date,
+  ): Promise<FutureAppointmentsView> {
+    // D-368 §3: the same pending appointments as AU-068 — an appointment
+    // always has a patient (a BLOCK never does), unreleased.
+    const base = {
+      practitionerId,
+      kind: 'APPOINTMENT' as const,
+      releasedAt: null,
+    };
+    const upcoming = {
+      ...base,
+      status: { in: ['BOOKED' as const, 'CONFIRMED' as const] },
+      // From the START of the clinical day: a 10:00 patient running late at
+      // 10:15 is still pending.
+      startsAt: { gte: clinicalDayBounds(clinicalDateOf(now)).startsAt },
+    };
+    const [groups, present, first] = await Promise.all([
+      this.prisma.agendaEntry.groupBy({
+        by: ['siteId'],
+        where: upcoming,
+        _count: { _all: true },
+      }),
+      this.prisma.agendaEntry.groupBy({
+        by: ['siteId'],
+        where: {
+          ...base,
+          status: { in: ['CHECKED_IN' as const, 'IN_PROGRESS' as const] },
+        },
+        _count: { _all: true },
+      }),
+      this.prisma.agendaEntry.findFirst({
+        where: upcoming,
+        orderBy: { startsAt: 'asc' },
+        select: { siteId: true, startsAt: true },
+      }),
+    ]);
+    const siteIds = [
+      ...new Set([...groups, ...present].map((group) => group.siteId)),
+    ];
+    const names = new Map(
+      (
+        await this.prisma.site.findMany({
+          where: { id: { in: siteIds } },
+          select: { id: true, name: true },
+        })
+      ).map((site) => [site.id, site.name] as const),
+    );
+    const countOf = (rows: typeof groups, siteId: string) =>
+      rows.find((row) => row.siteId === siteId)?._count._all ?? 0;
+    const bySite = siteIds
+      .map((siteId) => ({
+        siteId,
+        siteName: names.get(siteId) ?? '',
+        count: countOf(groups, siteId),
+        inClinic: countOf(present, siteId),
+      }))
+      .sort((a, b) => a.siteName.localeCompare(b.siteName, 'es'));
+    return {
+      total: bySite.reduce((sum, site) => sum + site.count, 0),
+      inClinicNow: bySite.reduce((sum, site) => sum + site.inClinic, 0),
+      bySite,
+      first,
+    };
+  }
+
+  async listAttendRoles(
+    practitionerId: string,
+  ): Promise<readonly AttendRoleView[]> {
+    const grants = await this.attendGrants(practitionerId);
+    const roles = new Map(
+      grants.map((grant) => [grant.role.id, grant.role] as const),
+    );
+    // D-360 §4, least privilege: what «Conceder» proposes is the first one,
+    // so the role carrying the FEWEST permissions goes first — never a wide
+    // role that merely sorts earlier by name.
+    return [...roles.values()]
+      .sort(
+        (a, b) =>
+          a._count.permissions - b._count.permissions ||
+          a.name.localeCompare(b.name, 'es'),
+      )
+      .map((role) => ({ roleId: role.id, name: role.name }));
+  }
+
+  async accountActive(practitionerId: string): Promise<boolean> {
+    const row = await this.prisma.practitioner.findUnique({
+      where: { id: practitionerId },
+      select: { user: { select: { active: true } } },
+    });
+    return row?.user.active ?? false;
+  }
+
+  /**
+   * AG-218, ST-054. The live grants that let the account attend: not revoked,
+   * of an active role carrying `ATTEND_PERMISSION`, on an active account. The
+   * same filter the agenda applies when it refuses a booking.
+   */
+  private attendGrants(practitionerId: string) {
+    return this.prisma.userRoleGrant.findMany({
+      where: {
+        revokedAt: null,
+        user: { active: true, practitioner: { id: practitionerId } },
+        role: {
+          active: true,
+          permissions: { some: { permissionCode: ATTEND_PERMISSION } },
+        },
+      },
+      select: {
+        siteId: true,
+        role: {
+          select: {
+            id: true,
+            name: true,
+            _count: { select: { permissions: true } },
+          },
+        },
+      },
+    });
   }
 
   /**

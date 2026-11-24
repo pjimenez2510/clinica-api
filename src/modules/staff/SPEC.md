@@ -68,7 +68,7 @@ agendable, sedes donde atiende y especialidades que ejerce.
 leyendo estos datos sin dueño.
 **Prueba independiente:** un profesional con ACESS caducado ayer no puede
 firmar; el mismo con ACESS vigente sí.
-**Cubre:** ST-001 a ST-010, ST-047, ST-049.
+**Cubre:** ST-001 a ST-010, ST-047, ST-049, ST-054, ST-055.
 
 **Solo servidor:** ST-047. Alcance por sede de una escritura: la pantalla no
 puede enseñar la negativa sin que el servidor la produzca.
@@ -141,6 +141,27 @@ especialidad principal eligiendo en el mismo diálogo cuál queda como principal
 - **ST-007** — El sistema DEBERÁ registrar en qué sedes atiende cada
   profesional, y SI se intenta reservar o crear una regla de horario en una sede
   donde no atiende, ENTONCES DEBERÁ rechazarlo.
+- **ST-054** — CUANDO se lean o se fijen las sedes donde atiende un
+  profesional, el sistema DEBERÁ decir por cada una si su cuenta puede atender
+  allí (`canAttend`: una concesión vigente, en esa sede o en toda la clínica,
+  de un rol activo que lleve `record:write`, en una cuenta activa) y DEBERÁ
+  devolver los roles con ese permiso que la cuenta ya tiene (`attendRoles`,
+  el de menos permisos primero: es el que se propone) y si la cuenta está
+  activa (`accountActive`), para proponer la concesión; NO DEBERÁ conceder
+  nada por sí mismo.
+  > Origen: D-367 (24-11-2026). Es la misma regla que aplica la agenda al
+  > rechazar la reserva (AG-218), en `shared/authorisation/attendance.ts`.
+- **ST-055** — CUANDO se consulten las citas por venir de un profesional
+  (`GET /practitioners/:id/future-appointments`), el sistema DEBERÁ devolver
+  las mismas que AU-068 —con paciente, sin liberar: en `BOOKED` o `CONFIRMED`
+  desde el inicio del día clínico (America/Guayaquil) del reloj de la
+  aplicación, y aparte las `CHECKED_IN` o `IN_PROGRESS` de cualquier hora
+  (D-368 §3)—, por sede con su nombre, y la primera por venir (sede e
+  instante); y la ficha, al apagar «Toma citas» (AG-013) con alguna, DEBERÁ
+  decirlo en el sitio con un enlace a la agenda, sin impedirlo.
+  > Origen: D-367 §5 (24-11-2026). Apagar «Toma citas» no toca las citas ya
+  > dadas (puede ser una baja urgente): alguien tiene que moverlas, y sin el
+  > aviso nadie sabía que existían.
 - **ST-047** — CUANDO se fijen las sedes donde atiende un profesional, el sistema
   NO DEBERÁ admitir ninguna sede fuera del alcance de quien llama, y DEBERÁ
   rechazarlo sin escribir nada.
@@ -451,8 +472,9 @@ quiera puede concederlo: los roles son datos.
 | `PATCH`  | `/practitioners/:id`                                                | ST-001..003, 010 |
 | `DELETE` | `/practitioners/:id`                                                | ST-010           |
 | `GET`    | `/practitioners/:id/signing-eligibility`                            | ST-002, ST-004   |
-| `GET`    | `/practitioners/:id/sites`                                          | ST-007           |
-| `PUT`    | `/practitioners/:id/sites`                                          | ST-007           |
+| `GET`    | `/practitioners/:id/sites`                                          | ST-007, ST-054   |
+| `GET`    | `/practitioners/:id/future-appointments`                            | ST-055           |
+| `PUT`    | `/practitioners/:id/sites`                                          | ST-007, ST-054   |
 | `GET`    | `/practitioners/:id/specialties`                                    | ST-008           |
 | `PUT`    | `/practitioners/:id/specialties`                                    | ST-008           |
 | `GET`    | `/practitioners/:id/duration-exceptions`                            | ST-009           |

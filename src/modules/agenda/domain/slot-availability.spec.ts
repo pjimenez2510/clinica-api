@@ -25,6 +25,7 @@ const practitioner = (
   practitionerId: PRACTITIONER,
   schedulable: true,
   siteIds: [SITE],
+  attendScopes: [null],
   ...overrides,
 });
 
@@ -538,6 +539,28 @@ describe('slot availability', () => {
     });
 
     expect(result.slots).toHaveLength(3);
+  });
+
+  it('AG-218 offers no slot, and says why, where the account holds no clinical role', () => {
+    const result = availability({
+      practitioner: practitioner({ attendScopes: [OTHER_SITE] }),
+      entries: [occupancy()],
+    });
+
+    expect(result.slots).toEqual([]);
+    expect(result.cannotAttend).toBe(true);
+    // The patients already booked are still shown (D-367: they are not touched).
+    expect(result.occupied).toHaveLength(1);
+  });
+
+  it('AG-218 offers the slots when the clinical role covers this site or the whole clinic', () => {
+    for (const attendScopes of [[SITE], [null]]) {
+      const result = availability({
+        practitioner: practitioner({ attendScopes }),
+      });
+      expect(result.slots).toHaveLength(3);
+      expect(result.cannotAttend).toBe(false);
+    }
   });
 
   it('AG-001 derives the slots of a date range with the day bounds of Ecuador', () => {

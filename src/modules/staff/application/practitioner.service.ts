@@ -17,6 +17,7 @@ import {
 } from '../domain/staff.errors';
 import {
   type AcessExpiryRow,
+  type FutureAppointmentsView,
   type PractitionerView,
   STAFF_REPOSITORY,
   type StaffRepository,
@@ -88,6 +89,19 @@ export class PractitionerService {
     const practitioner = await this.repository.findPractitioner(id);
     if (!practitioner) throw new PractitionerNotFoundError();
     return practitioner;
+  }
+
+  /**
+   * ST-055 (D-367 §5). What is still booked with this practitioner, so that
+   * switching «Toma citas» off says it: the appointments are not touched —
+   * it may be an urgent leave — but somebody has to move them.
+   */
+  async futureAppointments(
+    id: string,
+    now: Date,
+  ): Promise<FutureAppointmentsView> {
+    await this.get(id);
+    return this.repository.futureAppointments(id, now);
   }
 
   /** ST-001..ST-003, ST-006. */

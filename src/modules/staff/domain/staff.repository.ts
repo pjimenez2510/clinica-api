@@ -83,6 +83,40 @@ export interface PractitionerSiteView {
   siteId: string;
   name: string;
   active: boolean;
+  /**
+   * ST-054 (D-367). The practitioner's ACCOUNT holds, at this site or in the
+   * whole clinic, a live grant of a role carrying `ATTEND_PERMISSION`. When
+   * `false` the agenda refuses to book here (AG-218) and the screen says so.
+   */
+  canAttend: boolean;
+}
+
+/**
+ * ST-055 (D-367 §5). The appointments of a practitioner still to happen, per
+ * site, and the first one — where the screen sends whoever has to move them.
+ */
+export interface FutureAppointmentsView {
+  /** Booked or confirmed, unreleased, from the start of today's clinical day. */
+  total: number;
+  /** D-368 §3. Checked in or being attended now: the patients in the clinic. */
+  inClinicNow: number;
+  bySite: readonly {
+    siteId: string;
+    siteName: string;
+    count: number;
+    inClinic: number;
+  }[];
+  /** `null` with none. */
+  first: { siteId: string; startsAt: Date } | null;
+}
+
+/**
+ * ST-054. A role the practitioner's account already holds somewhere that
+ * carries `ATTEND_PERMISSION`: what «Conceder <rol> en <sede>» proposes.
+ */
+export interface AttendRoleView {
+  roleId: string;
+  name: string;
 }
 
 /** ST-005: whose habilitación is about to run out. */
@@ -191,10 +225,29 @@ export interface StaffRepository {
     serviceId: string,
   ): Promise<boolean>;
 
-  /** ST-007. */
+  /** ST-007, ST-054. */
   listPractitionerSites(
     practitionerId: string,
   ): Promise<readonly PractitionerSiteView[]>;
+
+  /**
+   * ST-055, D-368 §3. What AU-068 counts: booked or confirmed from the start
+   * of the clinical day of `now`, and apart the patients checked in or in
+   * progress at any hour.
+   */
+  futureAppointments(
+    practitionerId: string,
+    now: Date,
+  ): Promise<FutureAppointmentsView>;
+
+  /** ST-054. Active roles with `ATTEND_PERMISSION` the account holds live grants of. */
+  listAttendRoles(practitionerId: string): Promise<readonly AttendRoleView[]>;
+
+  /**
+   * ST-054. Whether the account behind the practitioner is active: when it is
+   * not, no site can be attended and granting a role would not change that.
+   */
+  accountActive(practitionerId: string): Promise<boolean>;
 
   /** ST-007, replace-set in one transaction. */
   replacePractitionerSites(

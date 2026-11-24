@@ -4,6 +4,7 @@ import type {
   AgendaEntryStatus,
 } from '../domain/agenda-entry';
 import type { LateArrivalRow } from '../domain/late-arrival-metric';
+import { ATTEND_PERMISSION } from '../../../shared/authorisation/attendance';
 import { DEFAULT_LATE_ARRIVAL_GRACE_MINUTES } from '../domain/late-arrival';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -37,6 +38,7 @@ import type {
   AuthoriserPermissionsQuery,
   BlockingAppointment,
   BlockingAppointmentsQuery,
+  NotBookingPractitioner,
   SchedulablePractitioner,
   SiteScopeFilter,
   AvailabilityContext,
@@ -262,6 +264,44 @@ export class PrismaAgendaRepository implements AgendaRepository {
    * touching `practitioner_specialty`, so reactivating it brings the
    * assignment back exactly as it was.
    */
+  async listNotBookingPractitioners(
+    siteId: string,
+    from: Date,
+    untilExclusive: Date,
+  ): Promise<NotBookingPractitioner[]> {
+    const rows = await this.prisma.practitioner.findMany({
+      where: {
+        agendaEntries: {
+          some: {
+            siteId,
+            releasedAt: null,
+            startsAt: { lt: untilExclusive },
+            endsAt: { gt: from },
+          },
+        },
+        // The complement of `listSchedulablePractitioners`, and nothing else:
+        // whoever is bookable here already has a column.
+        NOT: {
+          active: true,
+          schedulable: true,
+          sites: { some: { siteId } },
+        },
+      },
+      select: {
+        id: true,
+        userId: true,
+        user: { select: { firstName: true, lastName: true } },
+      },
+    });
+    return rows
+      .map((row) => ({
+        id: row.id,
+        userId: row.userId,
+        fullName: `${row.user.firstName} ${row.user.lastName}`.trim(),
+      }))
+      .sort((a, b) => a.fullName.localeCompare(b.fullName, 'es'));
+  }
+
   async listSchedulablePractitioners(
     siteId: string,
   ): Promise<SchedulablePractitioner[]> {
@@ -952,6 +992,27 @@ export class PrismaAgendaRepository implements AgendaRepository {
         schedulable: true,
         active: true,
         sites: { select: { siteId: true } },
+        // AG-218 (D-367). The live grants of the account that carry the
+        // permission to attend: not revoked, of an active role, on an active
+        // account. Read here, once, so the grid and the booking cannot
+        // disagree about where this practitioner can be booked.
+        user: {
+          select: {
+            active: true,
+            roleGrants: {
+              where: {
+                revokedAt: null,
+                role: {
+                  active: true,
+                  permissions: {
+                    some: { permissionCode: ATTEND_PERMISSION },
+                  },
+                },
+              },
+              select: { siteId: true },
+            },
+          },
+        },
       },
     });
     if (!row) return null;
@@ -962,6 +1023,9 @@ export class PrismaAgendaRepository implements AgendaRepository {
       // unschedulable one, and the domain only knows the one flag.
       schedulable: row.schedulable && row.active,
       siteIds: row.sites.map((site) => site.siteId),
+      attendScopes: row.user.active
+        ? row.user.roleGrants.map((grant) => grant.siteId)
+        : [],
     };
   }
 
@@ -2017,6 +2081,12 @@ async function raiseEmergencyAlert(
  * rule of the site, in force that Guayaquil day, of that weekday, whose span
  * holds the Guayaquil time, with no live block of theirs covering it. The
  * instant is the APPLICATION's, never PostgreSQL's `now()`.
+ *
+ * AG-218 (D-367). AND WHO CAN ATTEND THERE: linked to the site and with a live
+ * grant carrying `ATTEND_PERMISSION` at it or clinic-wide — the same filter as
+ * `loadPractitioner`. Otherwise the walk-in dialog proposed someone the walk-in
+ * then refused, and an emergency alert (AG-129) went to someone who cannot see
+ * the patient; with nobody left, AG-129 falls back to the appointment's own.
  */
 function onScheduleAt(
   tx: Prisma.TransactionClient | PrismaService,
@@ -2040,6 +2110,20 @@ function onScheduleAt(
        AND r.active
        AND p.active
        AND u.active
+       AND EXISTS (
+         SELECT 1 FROM practitioner_site ps
+          WHERE ps.practitioner_id = p.id AND ps.site_id = r.site_id
+       )
+       AND EXISTS (
+         SELECT 1 FROM user_role_grant g
+           JOIN role ro ON ro.id = g.role_id
+           JOIN role_permission rp ON rp.role_id = ro.id
+          WHERE g.user_id = p.user_id
+            AND g.revoked_at IS NULL
+            AND ro.active
+            AND rp.permission_code = ${ATTEND_PERMISSION}
+            AND (g.site_id IS NULL OR g.site_id = r.site_id)
+       )
        AND r.weekday = EXTRACT(ISODOW FROM here.wall)
        AND r.valid_from <= here.wall::date
        AND (r.valid_to IS NULL OR r.valid_to >= here.wall::date)

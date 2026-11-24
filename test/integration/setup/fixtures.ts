@@ -1,4 +1,5 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
+import { ATTEND_PERMISSION } from '../../../src/shared/authorisation/attendance';
 
 /**
  * Minimum rows needed before anything clinical can exist.
@@ -242,8 +243,60 @@ export async function linkPractitionerToSite(
   prisma: PrismaClient,
   practitionerId: string,
   siteId: string,
+  /**
+   * AG-218 (D-367). By default the practitioner's ACCOUNT also gets a
+   * clinical role at the site, because that is what a practitioner who
+   * attends there has, and without it every booking here is refused with
+   * `PRACTITIONER_CANNOT_ATTEND_AT_SITE`. `false` is the case AG-218 tests:
+   * linked to the site, no clinical role in it.
+   */
+  { canAttend = true }: { canAttend?: boolean } = {},
 ) {
-  return prisma.practitionerSite.create({ data: { practitionerId, siteId } });
+  const link = await prisma.practitionerSite.create({
+    data: { practitionerId, siteId },
+  });
+  if (canAttend) await grantAttendAt(prisma, practitionerId, siteId);
+  return link;
+}
+
+/**
+ * AG-218. A live grant, at `siteId` (or the whole clinic with `null`), of a
+ * role carrying `ATTEND_PERMISSION` to the practitioner's account.
+ *
+ * ITS OWN ROLE, NOT `MEDICO`: fixtures run before `syncAuthorisation` in most
+ * files, and the permission row is upserted here for the same reason. The
+ * role carries nothing else, so it widens no test's authorisation.
+ */
+export async function grantAttendAt(
+  prisma: PrismaClient,
+  practitionerId: string,
+  siteId: string | null,
+) {
+  await prisma.permission.upsert({
+    where: { code: ATTEND_PERMISSION },
+    update: {},
+    create: {
+      code: ATTEND_PERMISSION,
+      resource: 'record',
+      description: 'Registrar la atención en la historia clínica',
+    },
+  });
+  const role = await prisma.role.upsert({
+    where: { code: 'ATIENDE_PRUEBA' },
+    update: {},
+    create: {
+      code: 'ATIENDE_PRUEBA',
+      name: 'Atiende (pruebas)',
+      permissions: { create: { permissionCode: ATTEND_PERMISSION } },
+    },
+  });
+  const { userId } = await prisma.practitioner.findUniqueOrThrow({
+    where: { id: practitionerId },
+    select: { userId: true },
+  });
+  return prisma.userRoleGrant.create({
+    data: { userId, roleId: role.id, siteId },
+  });
 }
 
 /**

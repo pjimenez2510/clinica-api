@@ -136,7 +136,7 @@ cambiar la sede de un rol concedido desde su fila; corregir el correo de una
 cuenta que aún no entró y comprobar que la invitación viva se anuló y salió
 otra al correo nuevo, y que el de una cuenta que ya entró no se cambia; y leer
 en la bitácora el correo anterior.
-**Cubre:** AU-048 a AU-052.
+**Cubre:** AU-048 a AU-052, AU-068.
 
 **Solo interfaz:** AU-048, AU-049. **Solo servidor:** AU-052 (la bitácora no
 tiene pantalla todavía).
@@ -1041,6 +1041,22 @@ enlace que no sirve y con un correo que no sale.
   > AD-2 y la mitad de AD-8. Antes, cambiar de «Sede Norte» a «Todas las
   > sedes» era retirar y volver a conceder: dos gestos y un instante en que la
   > persona no tenía el rol.
+- **AU-068** — CUANDO se pida la vista previa de un conjunto de concesiones
+  para una cuenta (`POST /auth/users/{id}/roles/attendance-impact`, con el
+  mismo cuerpo que el `PUT`), el sistema DEBERÁ devolver las sedes donde su
+  profesional atiende en las que la cuenta puede atender hoy y dejaría de
+  poder con ese conjunto (la regla de AG-218), cada una con sus citas
+  pendientes allí —con paciente, sin liberar: en `BOOKED` o `CONFIRMED` desde
+  el inicio del día clínico (America/Guayaquil) del reloj de la aplicación, y
+  aparte las `CHECKED_IN` o `IN_PROGRESS` de cualquier hora—, y NO DEBERÁ
+  escribir nada; SI el conjunto pedido o las concesiones actuales tocan una
+  sede fuera del alcance de quien llama, ENTONCES DEBERÁ rechazarlo con
+  `SITE_SCOPE_DENIED`, como el `PUT` (AU-038); y la pantalla, al retirar un
+  rol o cambiar su sede, DEBERÁ decirlo antes de guardar y NO DEBERÁ dejar
+  confirmar mientras no sepa la respuesta.
+  > Origen: D-367 §2 (24-11-2026). Avisa y no impide: quitar una sede es una
+  > decisión del administrador; las citas no se tocan, se cuentan para que
+  > alguien llame a esos pacientes.
 - **AU-050** — MIENTRAS una cuenta tenga la primera credencial pendiente
   (nunca ha entrado), el sistema DEBERÁ permitir corregir su **correo**
   (`PATCH /auth/users/{id}` con `email`), con la misma validación y unicidad que
