@@ -13,6 +13,13 @@ import { PASSWORD_HASHING } from '../../src/modules/auth/domain/password-hashing
 import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/role-permission.registry';
 import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
+import {
+  addDays,
+  atWallClock,
+  clinicalDateOf,
+  type ClinicalDate,
+  WallClockTime,
+} from '../../src/shared/domain/clinic-time';
 
 import { useDatabase } from './setup/database';
 import {
@@ -528,9 +535,22 @@ describe('la tasa de inasistencia por HTTP', () => {
   });
 
   describe('AG-208 por semana y por especialidad', () => {
+    /**
+     * Every date derives from today in Ecuador: the Monday of eight weeks ago
+     * and the next, far enough back that AG-081's «now» does not cut them.
+     */
+    const today = clinicalDateOf(new Date());
+    const weekday = new Date(`${today}T00:00:00Z`).getUTCDay();
+    const firstMonday = addDays(today, (weekday === 0 ? -6 : 1 - weekday) - 56);
+    const secondMonday = addDays(firstMonday, 7);
+    /** An instant at `hour`:`minute` of `date` in Guayaquil, as an ISO string. */
+    const at = (date: ClinicalDate, hour: number, minute = 0) =>
+      atWallClock(date, WallClockTime.of(hour, minute)).toISOString();
+    const range = () => metricOf(addDays(firstMonday, -7), addDays(secondMonday, 13)); // prettier-ignore
+
     async function specialtyWithService(code: string, name: string) {
       const specialty = await prisma.specialty.create({ data: { code, name } });
-      const taxRate = await prisma.taxRate.create({ data: { sriCode: '0', name: 'IVA 0 %', percentage: '0', validFrom: new Date('2020-01-01') } }); // prettier-ignore
+      const taxRate = await prisma.taxRate.create({ data: { sriCode: '0', name: 'IVA 0 %', percentage: '0', validFrom: new Date(Date.now() - 400 * 86_400_000) } }); // prettier-ignore
       const service = await prisma.service.create({ data: { code: `CONS-${code}`, name: `Consulta de ${name}`, kind: 'CONSULTATION', taxRateId: taxRate.id, specialtyId: specialty.id, durationMinutes: 20 } }); // prettier-ignore
       return { specialty, service };
     }
@@ -542,24 +562,24 @@ describe('la tasa de inasistencia por HTTP', () => {
       await prisma.practitionerSpecialty.create({ data: { practitionerId: luisId, specialtyId: cardio.id, isPrimary: true } }); // prettier-ignore
       // Ana has none: hers without a service are «sin especialidad».
 
-      // Week of Monday 8 June. Sunday 14 at 19:30 in Guayaquil is 00:30Z of
-      // Monday 15 — still the week of the 8th.
-      await appointment({ startsAt: '2026-06-08T14:00:00Z', status: 'NO_SHOW', serviceId: derma.service.id }); // prettier-ignore
-      await appointment({ startsAt: '2026-06-09T14:00:00Z', status: 'FULFILLED', serviceId: derma.service.id }); // prettier-ignore
-      await appointment({ startsAt: '2026-06-15T00:30:00Z', status: 'NO_SHOW', practitionerId: luisId }); // prettier-ignore
-      // Week of Monday 15 June.
-      await appointment({ startsAt: '2026-06-15T14:00:00Z', status: 'FULFILLED', practitionerId: luisId }); // prettier-ignore
-      await appointment({ startsAt: '2026-06-16T14:00:00Z', status: 'FULFILLED' }); // prettier-ignore
-      await appointment({ startsAt: '2026-06-17T14:00:00Z', status: 'CANCELLED', serviceId: derma.service.id }); // prettier-ignore
+      // First week. Its Sunday at 19:30 in Guayaquil is already Monday in
+      // UTC — and still belongs to the first week.
+      await appointment({ startsAt: at(firstMonday, 9), status: 'NO_SHOW', serviceId: derma.service.id }); // prettier-ignore
+      await appointment({ startsAt: at(addDays(firstMonday, 1), 9), status: 'FULFILLED', serviceId: derma.service.id }); // prettier-ignore
+      await appointment({ startsAt: at(addDays(firstMonday, 6), 19, 30), status: 'NO_SHOW', practitionerId: luisId }); // prettier-ignore
+      // Second week.
+      await appointment({ startsAt: at(secondMonday, 9), status: 'FULFILLED', practitionerId: luisId }); // prettier-ignore
+      await appointment({ startsAt: at(addDays(secondMonday, 1), 9), status: 'FULFILLED' }); // prettier-ignore
+      await appointment({ startsAt: at(addDays(secondMonday, 2), 9), status: 'CANCELLED', serviceId: derma.service.id }); // prettier-ignore
 
-      const body = (await metricOf('2026-06-01', '2026-06-30').expect(200)).body as Metric; // prettier-ignore
+      const body = (await range().expect(200)).body as Metric;
 
       expect(
         body.byWeek.map((week) => [week.weekStart, week.noShow, week.total]),
       ).toEqual([
         // prettier-ignore
-        ['2026-06-08', 2, 3],
-        ['2026-06-15', 0, 2],
+        [firstMonday, 2, 3],
+        [secondMonday, 0, 2],
       ]);
       expect(
         body.bySpecialty.map((row) => [
@@ -586,13 +606,10 @@ describe('la tasa de inasistencia por HTTP', () => {
       await prisma.practitionerSpecialty.create({ data: { practitionerId: anaId, specialtyId: cardio.id, isPrimary: true } }); // prettier-ignore
       await prisma.practitionerSpecialty.create({ data: { practitionerId: anaId, specialtyId: derma.id } }); // prettier-ignore
       await prisma.practitionerSpecialty.create({ data: { practitionerId: luisId, specialtyId: derma.id, isPrimary: true } }); // prettier-ignore
-      await appointment({
-        startsAt: '2026-06-08T14:00:00Z',
-        status: 'NO_SHOW',
-      });
-      await appointment({ startsAt: '2026-06-08T15:00:00Z', status: 'FULFILLED', practitionerId: luisId }); // prettier-ignore
+      await appointment({ startsAt: at(firstMonday, 9), status: 'NO_SHOW' });
+      await appointment({ startsAt: at(firstMonday, 10), status: 'FULFILLED', practitionerId: luisId }); // prettier-ignore
 
-      const body = (await metricOf('2026-06-01', '2026-06-30').expect(200)).body as Metric; // prettier-ignore
+      const body = (await range().expect(200)).body as Metric;
       expect(
         body.bySpecialty.map((row) => [row.specialtyName, row.total]),
       ).toEqual([

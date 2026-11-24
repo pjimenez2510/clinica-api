@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseClinicalDate } from '../../../shared/domain/clinic-time';
+import {
+  addDays,
+  clinicalDateOf,
+  parseClinicalDate,
+} from '../../../shared/domain/clinic-time';
 
 import {
   type NoShowCountRow,
@@ -336,8 +340,9 @@ describe('la tasa de inasistencia', () => {
 });
 
 describe('AG-208 los cortes por semana y por especialidad', () => {
-  const W1 = parseClinicalDate('2026-11-02');
-  const W2 = parseClinicalDate('2026-11-09');
+  // Two dates in order, from today: the domain does not care which weekday.
+  const W2 = clinicalDateOf(new Date());
+  const W1 = addDays(W2, -7);
   const CARDIO = { specialtyId: 'sp-cardio', specialtyName: 'Cardiología' };
   const DERMA = { specialtyId: 'sp-derma', specialtyName: 'Dermatología' };
   const NONE = { specialtyId: null, specialtyName: null };
