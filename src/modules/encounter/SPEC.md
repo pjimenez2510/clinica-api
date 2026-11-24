@@ -5764,10 +5764,11 @@ Lo que no decide la fuente queda en D-309.
   > `fix/cita-flujo-atencion`; al interrumpir, la fila de la atención y una
   > por cada borrador firmado o dejado vacío van en una sola inserción.
   >
-  > **No cubre, y no escribe fila hoy** (D-369 §3, §4): componer, reescribir,
-  > emitir, descartar y recuperar una orden de servicio; la hoja de
-  > indicaciones al paciente, la fusión de fichas, los grupos de prioridad y el
-  > `EXPORT` a un proveedor de IA siguen con falla abierta.
+  > Lo que EN-319 no cubría (D-369 §3, §4) sigue el mismo patrón en su
+  > módulo: los actos de la orden de servicio (ORD-191), la fusión de fichas y
+  > los grupos de prioridad (PA-085), la hoja de indicaciones y el borrado de
+  > la escucha (AS-620); el `EXPORT` a un proveedor de IA falla cerrado
+  > (AS-621).
 
 ## Códigos de error nuevos
 

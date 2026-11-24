@@ -6989,6 +6989,38 @@ pida.
   > base no chocan con la del autor. Lo que no puede hacer es lo que rompería
   > a la primera.
 
+### 95. La bitácora de la hoja, de la escucha y de lo que sale al proveedor (D-369 §4, 24-11-2026)
+
+La hoja de indicaciones y el borrado de las líneas de la escucha escribían su
+fila después, con falla abierta, y lo que sale a un proveedor de IA también:
+una transferencia a un encargado (LOPDP) podía salir sin fila. El autor aprobó
+el 24-11-2026 que la hoja y el borrado vayan en su transacción y que el envío
+falle cerrado.
+**Prueba independiente:** con un disparador que rechaza la fila, guardar o
+entregar la hoja y cancelar la escucha de Signos no cambian nada; y ninguna de
+las lecturas del asistente llama al proveedor: el médico ve «no disponible»,
+como cuando el proveedor no responde.
+**Cubre:** AS-620, AS-621. **Solo servidor:** AS-620, AS-621 (el aviso es el
+que la pantalla ya enseña para `ASSISTANT_PROVIDER_FAILED`).
+
+- **AS-620** — CUANDO se guarde o entregue la hoja de indicaciones al
+  paciente, o se borren las líneas de una escucha cancelada (AS-461), el
+  sistema DEBERÁ escribir su fila de `access_audit` (`UPDATE` de la hoja,
+  `DELETE` del borrado) en la MISMA transacción, y SI la base rechaza esa
+  fila, NO DEBERÁ quedar la escritura: la hoja sigue como estaba y las líneas
+  siguen ahí.
+- **AS-621** — CUANDO una lectura del asistente vaya a enviar texto de la
+  atención a un proveedor de IA (la nota, sus preguntas, los diagnósticos, la
+  receta, las órdenes, la hoja, los signos de la preparación y de la
+  consulta, el dictado), el sistema DEBERÁ escribir antes su fila `EXPORT`, y
+  SI esa fila no queda, NO DEBERÁ llamar al seudonimizador ni al proveedor, y
+  DEBERÁ responder como cuando el proveedor no está disponible
+  (`ASSISTANT_PROVIDER_FAILED`, 503 reintentable) o, en las lecturas que ya
+  caen a las reglas sin el modelo, caer a ellas.
+  > D-369 §4: falla cerrada, como `MFA_RESET` (AU-035). El código es el del
+  > proveedor caído a propósito: «el mismo aviso de no disponible que ya
+  > existe»; el log dice `ASSISTANT_EXPORT_NOT_RECORDED`.
+
 ## Códigos de error nuevos
 
 | Código                                  | Clase base             | HTTP      | Cuándo                                                                                                                                        |
@@ -7200,6 +7232,8 @@ pida.
 | AS-599, AS-600 | Solo interfaz (`clinica-web`): la guarda del estándar —ningún «Proponer» fuera de `AssistantAction`— que falla antes; pruebas de componente de la fila de Signos y de la sección aceptada con ámbar fuera (aviso, frases, tocar añade en su orden, firmada o deshecha sin aviso); recorrido F-04 con capturas |
 | AS-601 a AS-605 | Unitarias del dominio (sugeridos con y sin frase en la nota, con un problema nombrado de código no R —ninguno sugerido— y con sólo síntomas —sugeridos—, tope de tres, fecha en el nombre; marca de resultado ajena o de otro examen ignorada; `confirms` sólo de esta atención y positivo, siempre presuntivo; `against` → ámbar sin descartar; impresión escrita o problema sin código → ninguno sugerido; el código no especificado primero; examen de la orden, de la nota no negada y ajeno); de la ficha (resultados tras su marca, sin resultados byte a byte igual; los de otras atenciones sólo con el resumen encendido, de la ficha superviviente); del servicio con proveedor de prueba (resultados de la atención, síntomas en su fila, el apoyado primero, la fila `EXPORT` de la historia con resultados de otra atención, la evidencia retirada de un resultado ya no vigente, AS-475 byte a byte con control, aceptar un sugerido sin `confirmed` rechazado y con él aceptado). Los resultados se leen con el lector de AS-200 y AS-201, cuya integración contra PostgreSQL ya cubre el alcance de la ficha absorbida, el informe sustituido o anulado y la orden no emitida; la sede y los 14 días, en unitarias con su control. Arnés `presuntivo` con casos inventados |
 | AS-615, AS-618 | Unitarias del arnés (`eval/`): el cargador rechaza un libreto con una alergia o una enfermedad en los antecedentes de la nota (falla antes con los 25 de entonces) y acepta cirugías, hábitos y medicación; el manifiesto lleva la versión de lo esperado; `--revision` recibe el veredicto por hecho y por frase y el resultado no |
+| AS-620 | Integración contra PostgreSQL: un disparador que rechaza la fila deja la hoja y las líneas como estaban; control positivo sin él |
+| AS-621 | Unitarias de cada lectura con la bitácora que rechaza: el proveedor de prueba no recibe ninguna llamada; integración del registrador estricto contra PostgreSQL con control positivo |
 | AS-616, AS-617 | Unitarias de las instrucciones del borrador (`c2-draft-11`) y medida con la batería de libretos: L07 y L22 con motivo y L22 con el colesterol anterior en la nota |
 
 ## Preguntas abiertas
