@@ -28,7 +28,7 @@ import {
   PrescriptionProposalService,
   type PrescriptionOverview,
 } from './application/prescription-proposal.service';
-import { ASSISTANT_ENABLED } from './assistant-diagnosis.controller';
+import { ASSISTANT_ENABLED } from '../../shared/config/assistant-enabled';
 import { assistantRequester } from './assistant-requester';
 import {
   ConfirmedPrescriptionLinesDto,

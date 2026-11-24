@@ -23,7 +23,8 @@ import type {
 } from '../domain/staff.repository';
 
 import { PractitionerAssignmentsService } from './practitioner-assignments.service';
-import { type Requester, StaffAuditTrail } from './staff-audit.trail';
+import { StaffAuditTrail } from './staff-audit.trail';
+import type { Requester } from '../../../shared/kernel/requester';
 
 /**
  * The rules the SERVICE owns for ST-007, ST-008 and ST-009, against a double

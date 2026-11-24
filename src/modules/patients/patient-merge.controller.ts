@@ -17,7 +17,6 @@ import { ALL_SITES } from '../../shared/authorisation/principal';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
 import { PatientMergeService } from './application/patient-merge.service';
-import type { Requester } from './application/patients.service';
 import type { PatientMergeEvent } from './domain/patient.repository';
 import {
   ClassifiedWhileMergedDto,
@@ -28,6 +27,7 @@ import {
   type PatientMergeResponse,
 } from './dto/patient.dto';
 import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
+import type { Requester } from '../../shared/kernel/requester';
 
 /**
  * Resolving duplicates: two charts of one person become one, reversibly

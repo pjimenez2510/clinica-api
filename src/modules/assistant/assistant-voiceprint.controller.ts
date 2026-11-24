@@ -32,15 +32,12 @@ import {
   type VoiceprintOwner,
   type VoiceprintView,
 } from './application/voiceprint.service';
-import { ASSISTANT_ENABLED } from './assistant-diagnosis.controller';
+import { ASSISTANT_ENABLED } from '../../shared/config/assistant-enabled';
 import {
   VoiceprintAttributionDto,
   VoiceprintConsentQueryDto,
   VoiceprintDto,
 } from './dto/voiceprint.dto';
-
-/** AS-310. The reading is about a minute; two at most, in any browser format. */
-export const MAX_VOICEPRINT_BYTES = 8 * 1024 * 1024;
 
 /**
  * E17 (AS-310 to AS-313). «Mi voz», in «Mi cuenta». Always the caller's own:

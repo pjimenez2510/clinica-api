@@ -27,7 +27,6 @@ import {
 } from './admin-ports';
 import {
   AuthAdminAuditTrail,
-  type Requester,
   accountSnapshot,
   grantsSnapshot,
 } from './auth-admin-audit.trail';
@@ -36,6 +35,7 @@ import {
   type IssuedInvitation,
 } from './credential-invitations.service';
 import { REFRESH_TOKENS, type RefreshTokenPort } from './ports';
+import type { Requester } from '../../../shared/kernel/requester';
 
 /** The permission whose loss locks the installation (AU-024). */
 const ADMINISTERS_USERS = 'user:manage';

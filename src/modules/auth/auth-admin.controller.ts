@@ -26,7 +26,6 @@ import { CurrentUserService } from '../../shared/authorisation/current-user.serv
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
 import { AccountsService } from './application/accounts.service';
-import type { Requester } from './application/auth-admin-audit.trail';
 import { CredentialInvitationsService } from './application/credential-invitations.service';
 import { MfaResetService } from './application/mfa-reset.service';
 import { RolesService } from './application/roles.service';
@@ -62,6 +61,7 @@ import {
   type RolePermissionsResponse,
   type RoleResponse,
 } from './dto/auth-admin.dto';
+import type { Requester } from '../../shared/kernel/requester';
 
 /**
  * Administering accounts, roles and what each role carries (A2).

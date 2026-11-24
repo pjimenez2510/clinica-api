@@ -24,7 +24,6 @@ import { RequirePermission } from '../../shared/http/auth.decorators';
 import type { Permission } from '../../shared/authorisation/permission.catalogue';
 
 import { PatientHistoryService } from './application/patient-history.service';
-import type { Requester } from './application/encounter.service';
 import {
   EditHistoryDto,
   HistoryDto,
@@ -38,6 +37,7 @@ import {
 } from './dto/patient-history.dto';
 import { toHistoryResponse } from './dto/patient-history.mapper';
 import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
+import type { ScopedRequester } from '../../shared/kernel/requester';
 
 /**
  * EN-085, EN-164. The patient's personal and family history.
@@ -199,7 +199,7 @@ export class PatientHistoryController {
   }
 
   /** Who is asking, for the access trail. Global routes: the scope is `all`. */
-  private requester(req: Request, permission: Permission): Requester {
+  private requester(req: Request, permission: Permission): ScopedRequester {
     const scope = this.currentUser.requirePrincipal().sitesFor(permission);
 
     return {

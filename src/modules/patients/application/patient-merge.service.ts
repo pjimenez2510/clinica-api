@@ -20,7 +20,7 @@ import {
   type PatientMergeEvent,
   type PatientRepository,
 } from '../domain/patient.repository';
-import type { Requester } from './patients.service';
+import type { Requester } from '../../../shared/kernel/requester';
 
 /**
  * Resolving duplicates: merging two charts of the same person, and undoing it

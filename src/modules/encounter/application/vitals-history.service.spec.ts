@@ -12,13 +12,13 @@ import type {
   VitalsTaking,
 } from '../domain/vitals-history.repository';
 
-import type { Requester } from './encounter.service';
 import {
   VITALS_HISTORY_LIMIT,
   VitalsHistoryService,
 } from './vitals-history.service';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
-const requester: Requester = {
+const requester: ScopedRequester = {
   userId: 'user-doctor',
   sites: ['site-north'],
   ip: '10.0.0.9',

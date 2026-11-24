@@ -27,12 +27,12 @@ import type {
   DataRequestView,
   DataSubjectRequestRepository,
   NewDataRequest,
-  Requester,
+  PrivacyRequester,
 } from '../domain/privacy.repository';
 
 import { DataSubjectRequestsService } from './data-subject-requests.service';
 
-const WHO: Requester = { userId: 'u-1' };
+const WHO: PrivacyRequester = { userId: 'u-1' };
 const NOW = new Date();
 const TODAY = clinicalDateOf(NOW);
 

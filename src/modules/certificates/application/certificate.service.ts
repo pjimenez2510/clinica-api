@@ -62,6 +62,7 @@ import {
   type RevocationSnapshot,
   type SiteScopeFilter,
 } from '../domain/certificate.repository';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
  * Its own resource type in the trail. «¿Quién abrió la atención?» and «¿quién
@@ -69,19 +70,6 @@ import {
  * an employer's inquiry asks.
  */
 const RESOURCE_TYPE = 'certificate';
-
-/**
- * CER-004, CER-010. Who is asking. Declared here and not imported: no module
- * imports another.
- */
-export interface Requester {
-  /** The account id. Never a cedula (REQ-110). */
-  userId: string;
-  /** The caller's own resolved scope, never a site they named. */
-  sites: SiteScopeFilter;
-  ip?: string;
-  userAgent?: string;
-}
 
 /**
  * CER-001 to CER-008. What issuing a certificate needs to be told.
@@ -186,7 +174,7 @@ export class CertificateService {
    */
   async issue(
     request: IssueCertificateRequest,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<IssuedCertificate> {
     const issuing = await this.prepareIssue(request, requester);
 
@@ -220,7 +208,7 @@ export class CertificateService {
   async correct(
     certificateId: string,
     request: CorrectCertificateRequest,
-    requester: Requester,
+    requester: ScopedRequester,
     directionSites: SiteScopeFilter,
   ): Promise<CorrectedCertificate & { documentArchived: DocumentArchived }> {
     const { reason, ...fields } = request;
@@ -267,7 +255,7 @@ export class CertificateService {
    */
   private async prepareIssue(
     request: Omit<IssueCertificateRequest, 'encounterId'>,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<{
     issuedAt: Date;
     decide: (snapshot: IssueSnapshot) => CertificatePlan;
@@ -398,7 +386,7 @@ export class CertificateService {
   /** CER-010, CER-016. The certificates of one attention, newest first. */
   async listOfEncounter(
     encounterId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<CertificateView[]> {
     const query = { encounterId, sites: requester.sites };
     if (!(await this.certificates.encounterExists(query))) {
@@ -418,7 +406,10 @@ export class CertificateService {
    * the days of rest and, if the doctor said so, the diagnosis of an
    * identifiable person.
    */
-  async form117(certificateId: string, requester: Requester): Promise<Form117> {
+  async form117(
+    certificateId: string,
+    requester: ScopedRequester,
+  ): Promise<Form117> {
     const source = await this.certificates.form117SourceOf({
       certificateId,
       sites: requester.sites,
@@ -441,7 +432,7 @@ export class CertificateService {
   async revoke(
     certificateId: string,
     reason: string,
-    requester: Requester,
+    requester: ScopedRequester,
     directionSites: SiteScopeFilter,
   ): Promise<CertificateView & { documentArchived: DocumentArchived }> {
     const revoked = await this.certificates.revoke(
@@ -475,7 +466,7 @@ export class CertificateService {
   private trail(
     certificateId: string,
     action: AuditAction,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<void> {
     return this.audit.record({
       userId: requester.userId,
@@ -494,7 +485,7 @@ export class CertificateService {
  */
 function authoriseRevocation(
   { issuerUserId, siteId }: RevocationSnapshot,
-  requester: Requester,
+  requester: ScopedRequester,
   directionSites: SiteScopeFilter,
 ): void {
   const issuedIt = issuerUserId === requester.userId;

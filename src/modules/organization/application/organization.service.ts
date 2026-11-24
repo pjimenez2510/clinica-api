@@ -26,6 +26,7 @@ import {
   type SiteScopeFilter,
   type SiteView,
 } from '../domain/organization.repository';
+import type { Requester } from '../../../shared/kernel/requester';
 
 /**
  * OR-044. The application's clock, injected so «today» is the one the walks
@@ -33,13 +34,6 @@ import {
  */
 export const ORGANIZATION_CLOCK = Symbol('ORGANIZATION_CLOCK');
 export type OrganizationClock = () => Date;
-
-/** Who is asking, so the trail can say so (OR-005). */
-export interface Requester {
-  userId: string;
-  ip?: string;
-  userAgent?: string;
-}
 
 /** The establishment form, before the RUC has been validated (OR-008). */
 export interface EstablishmentCommand {

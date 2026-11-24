@@ -16,7 +16,7 @@ import {
   HIV_TEST_REPOSITORY,
   type HivTestRepository,
 } from '../domain/hiv-test.repository';
-import type { Requester } from './encounter.service';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
  * What a read gives back. `visible: false` is the OMISSION of EN-095: the
@@ -56,7 +56,7 @@ export class HivTestService {
   /** EN-095. The test of one attention for a key holder; the omission otherwise. */
   async testOf(
     encounterId: string,
-    requester: Requester,
+    requester: ScopedRequester,
     holdsKeyAt: (siteId: string) => boolean,
   ): Promise<HivTestSheet> {
     const encounter = await this.requireEncounter(encounterId, requester);
@@ -75,7 +75,7 @@ export class HivTestService {
   async record(
     encounterId: string,
     answer: HivTestAnswer,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<HivTestRecord> {
     const encounter = await this.requireEncounter(encounterId, requester);
     if (!acceptsNewClinicalContent(encounter.status)) {
@@ -99,7 +99,7 @@ export class HivTestService {
 
   private async requireEncounter(
     encounterId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<EncounterView> {
     const encounter = await this.encounters.findById({
       encounterId,
@@ -110,7 +110,7 @@ export class HivTestService {
   }
 }
 
-function trailOf(requester: Requester) {
+function trailOf(requester: ScopedRequester) {
   return {
     userId: requester.userId,
     ip: requester.ip,

@@ -33,11 +33,8 @@ import type {
 import type { VitalSigns } from '../domain/vital-signs';
 import type { LiveEvent } from '../../../shared/events/live-event';
 import { InProcessLiveEventBus } from '../../../shared/events/live-event-bus';
-import {
-  EncounterService,
-  type Requester,
-  type VitalsRequester,
-} from './encounter.service';
+import { EncounterService, type VitalsRequester } from './encounter.service';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
  * The attention's use cases, against an in-memory port.
@@ -55,7 +52,7 @@ const PRACTITIONER = 'practitioner-1';
 const SITE = 'site-1';
 const USER = 'user-1';
 
-const requester: Requester = {
+const requester: ScopedRequester = {
   userId: USER,
   sites: [SITE],
   ip: '10.0.0.9',

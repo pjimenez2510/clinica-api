@@ -33,15 +33,12 @@ import {
   VitalsDictationService,
   type DictationRequester,
 } from './application/vitals-dictation.service';
-import { ASSISTANT_ENABLED } from './assistant-diagnosis.controller';
+import { ASSISTANT_ENABLED } from '../../shared/config/assistant-enabled';
 import { withDictation } from './assistant-sites';
 import {
   VitalsDictationDto,
   VitalsDictationLimitsDto,
 } from './dto/vitals-dictation.dto';
-
-/** AS-186. Two minutes of speech in any format the browser records. */
-export const MAX_DICTATION_BYTES = 8 * 1024 * 1024;
 
 /**
  * AS-180, AS-184 to AS-186, AS-196. The vital signs said aloud in the Signos

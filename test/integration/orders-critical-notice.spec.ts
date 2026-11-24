@@ -7,7 +7,6 @@ import { PrismaDiagnosticReportRepository } from '../../src/modules/orders/infra
 import { PrismaExamCatalogueRepository } from '../../src/modules/orders/infrastructure/prisma-exam-catalogue.repository';
 import { PrismaServiceOrderRepository } from '../../src/modules/orders/infrastructure/prisma-service-order.repository';
 import { DiagnosticReportService } from '../../src/modules/orders/application/diagnostic-report.service';
-import type { Requester } from '../../src/modules/orders/application/service-order.service';
 import type { AccessAuditRecorder } from '../../src/shared/audit/access-audit.port';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
@@ -27,6 +26,7 @@ import {
   createUser,
 } from './setup/fixtures';
 import { InProcessLiveEventBus } from '../../src/shared/events/live-event-bus';
+import type { ScopedRequester } from '../../src/shared/kernel/requester';
 
 /**
  * The notice of a critical value against a real PostgreSQL (ORD-062 to
@@ -92,7 +92,7 @@ async function criticalGlucoseIn(
   now: Date,
 ) {
   const { reports, orders } = serviceOf(prisma);
-  const requester: Requester = { userId: SOMEONE, sites: 'all' };
+  const requester: ScopedRequester = { userId: SOMEONE, sites: 'all' };
 
   const order = await placeIssued(orders, {
     encounterId: scene.encounter.id,
@@ -308,7 +308,7 @@ describe('la constancia del aviso de un valor crítico contra PostgreSQL', () =>
     await siteInHours(prisma, scene, isoWeekday);
     const nurse = await createUser(prisma);
     const { reports, store } = serviceOf(prisma);
-    const requester: Requester = { userId: nurse.id, sites: 'all' };
+    const requester: ScopedRequester = { userId: nurse.id, sites: 'all' };
 
     // Control positivo: antes del aviso, el valor está en la cola.
     expect(await store.critical({ sites: 'all' })).toHaveLength(1);
@@ -354,7 +354,7 @@ describe('la constancia del aviso de un valor crítico contra PostgreSQL', () =>
     await prisma.siteParameter.updateMany({ data: { criticalReadBackRequired: true } }); // prettier-ignore
     const nurse = await createUser(prisma);
     const { reports } = serviceOf(prisma);
-    const requester: Requester = { userId: nurse.id, sites: 'all' };
+    const requester: ScopedRequester = { userId: nurse.id, sites: 'all' };
 
     await expect(
       reports.notify({ resultId: scene.result.id, ...given, readBack: false }, requester, now), // prettier-ignore
@@ -380,7 +380,7 @@ describe('la constancia del aviso de un valor crítico contra PostgreSQL', () =>
     const scene = await aCriticalGlucose(prisma, now);
     const nurse = await createUser(prisma);
     const { reports } = serviceOf(prisma);
-    const requester: Requester = { userId: nurse.id, sites: 'all' };
+    const requester: ScopedRequester = { userId: nurse.id, sites: 'all' };
     const attempt = {
       resultId: scene.result.id,
       outcome: 'NO_ANSWER' as const,
@@ -408,7 +408,7 @@ describe('la constancia del aviso de un valor crítico contra PostgreSQL', () =>
     const scene = await aScene(prisma);
     const nurse = await createUser(prisma);
     const { reports, orders } = serviceOf(prisma);
-    const requester: Requester = { userId: nurse.id, sites: 'all' };
+    const requester: ScopedRequester = { userId: nurse.id, sites: 'all' };
 
     const order = await placeIssued(orders, {
       encounterId: scene.encounter.id,
@@ -439,7 +439,7 @@ describe('la constancia del aviso de un valor crítico contra PostgreSQL', () =>
     const scene = await aCriticalGlucose(prisma, now);
     const nurse = await createUser(prisma);
     const { reports } = serviceOf(prisma);
-    const requester: Requester = { userId: nurse.id, sites: 'all' };
+    const requester: ScopedRequester = { userId: nurse.id, sites: 'all' };
 
     await reports.correct(
       {
@@ -470,7 +470,7 @@ describe('la constancia del aviso de un valor crítico contra PostgreSQL', () =>
     const scene = await aCriticalGlucose(prisma, now);
     const nurse = await createUser(prisma);
     const { reports } = serviceOf(prisma);
-    const requester: Requester = { userId: nurse.id, sites: 'all' };
+    const requester: ScopedRequester = { userId: nurse.id, sites: 'all' };
     const at = (notifiedAt: Date) =>
       reports.notify({ resultId: scene.result.id, ...given, notifiedAt }, requester, now); // prettier-ignore
 
@@ -513,7 +513,7 @@ describe('la constancia del aviso de un valor crítico contra PostgreSQL', () =>
     const scene = await aCriticalGlucose(prisma, now);
     await siteInHours(prisma, scene, isoWeekday);
     const { reports } = serviceOf(prisma);
-    const requester: Requester = { userId: SOMEONE, sites: 'all' };
+    const requester: ScopedRequester = { userId: SOMEONE, sites: 'all' };
 
     // 60 min de fábrica y el resultado tiene 60: aún dentro, a quien pidió.
     const [onTime] = await reports.critical(requester, now);
@@ -559,7 +559,7 @@ describe('la constancia del aviso de un valor crítico contra PostgreSQL', () =>
     const scene = await aCriticalGlucose(prisma, now);
     const nurse = await createUser(prisma);
     const { reports } = serviceOf(prisma);
-    const requester: Requester = { userId: nurse.id, sites: 'all' };
+    const requester: ScopedRequester = { userId: nurse.id, sites: 'all' };
 
     // Ninguna regla de horario cubre el mediodía: fuera de horario, sin guardia.
     const [closed] = await reports.critical(requester, now);
@@ -596,7 +596,7 @@ describe('la constancia del aviso de un valor crítico contra PostgreSQL', () =>
     await siteInHours(prisma, scene, isoWeekday);
     const { reports } = serviceOf(prisma);
     const other = await createSite(prisma);
-    const orderer: Requester = { userId: scene.practitioner.userId, sites: 'all' }; // prettier-ignore
+    const orderer: ScopedRequester = { userId: scene.practitioner.userId, sites: 'all' }; // prettier-ignore
     const reader = async (userId: string) =>
       (await reports.critical({ userId, sites: 'all' }, now))[0]?.dueToRequester; // prettier-ignore
 
@@ -696,7 +696,7 @@ describe('la constancia del aviso de un valor crítico contra PostgreSQL', () =>
     const { now } = clinicNoon();
     const scene = await aScene(prisma);
     const { reports, orders } = serviceOf(prisma);
-    const requester: Requester = { userId: SOMEONE, sites: 'all' };
+    const requester: ScopedRequester = { userId: SOMEONE, sites: 'all' };
     const observedAt = new Date(now.getTime() - 2 * 3_600_000);
 
     const order = await placeIssued(orders, {
@@ -749,7 +749,7 @@ describe('la constancia del aviso de un valor crítico contra PostgreSQL', () =>
     const { now } = clinicNoon();
     const scene = await aScene(prisma);
     const { reports, orders } = serviceOf(prisma);
-    const requester: Requester = { userId: SOMEONE, sites: 'all' };
+    const requester: ScopedRequester = { userId: SOMEONE, sites: 'all' };
 
     const order = await placeIssued(orders, {
       encounterId: scene.encounter.id,
@@ -802,7 +802,7 @@ describe('la constancia del aviso de un valor crítico contra PostgreSQL', () =>
     const { now } = clinicNoon();
     const older = await aCriticalGlucose(prisma, new Date(now.getTime() - 3_600_000)); // prettier-ignore
     const { reports, orders } = serviceOf(prisma);
-    const requester: Requester = { userId: SOMEONE, sites: 'all' };
+    const requester: ScopedRequester = { userId: SOMEONE, sites: 'all' };
     const order = await placeIssued(orders, {
       encounterId: older.encounter.id,
       category: 'LABORATORY',
@@ -833,7 +833,7 @@ describe('la constancia del aviso de un valor crítico contra PostgreSQL', () =>
     const scene = await aCriticalGlucose(prisma, now);
     const { reports } = serviceOf(prisma);
     // Quien registra es la cuenta del médico que pidió la orden.
-    const orderer: Requester = {
+    const orderer: ScopedRequester = {
       userId: scene.practitioner.userId,
       sites: 'all',
     };
@@ -885,7 +885,7 @@ describe('la constancia del aviso de un valor crítico contra PostgreSQL', () =>
     const scene = await aCriticalGlucose(prisma, realNow);
     const nurse = await createUser(prisma);
     const { reports } = serviceOf(prisma);
-    const requester: Requester = { userId: nurse.id, sites: 'all' };
+    const requester: ScopedRequester = { userId: nurse.id, sites: 'all' };
     // La llamada fue hace media hora; el laboratorio corrige ahora.
     const calledAt = new Date(realNow.getTime() - 30 * 60_000);
     await reports.correct(
@@ -918,7 +918,7 @@ describe('la constancia del aviso de un valor crítico contra PostgreSQL', () =>
     const scene = await aCriticalGlucose(prisma, now);
     const nurse = await createUser(prisma);
     const { reports } = serviceOf(prisma);
-    const requester: Requester = { userId: nurse.id, sites: 'all' };
+    const requester: ScopedRequester = { userId: nurse.id, sites: 'all' };
 
     await reports.notify(
       { resultId: scene.result.id, outcome: 'NO_ANSWER', recipientKind: 'PATIENT', recipientName: 'La paciente', channel: 'PHONE' }, // prettier-ignore
@@ -949,7 +949,7 @@ describe('la constancia del aviso de un valor crítico contra PostgreSQL', () =>
     await siteInHours(prisma, scene, isoWeekday);
     const nurse = await createUser(prisma);
     const { reports } = serviceOf(prisma);
-    const requester: Requester = { userId: nurse.id, sites: 'all' };
+    const requester: ScopedRequester = { userId: nurse.id, sites: 'all' };
     const role = await anOnCallRole(prisma);
     await prisma.siteParameter.update({
       where: { siteId: scene.site.id },
@@ -1034,7 +1034,7 @@ describe('la constancia del aviso de un valor crítico contra PostgreSQL', () =>
     const { now } = clinicNoon();
     const scene = await aScene(prisma);
     const { reports, orders } = serviceOf(prisma);
-    const requester: Requester = { userId: SOMEONE, sites: 'all' };
+    const requester: ScopedRequester = { userId: SOMEONE, sites: 'all' };
     const order = await placeIssued(orders, {
       encounterId: scene.encounter.id,
       category: 'LABORATORY',
@@ -1205,7 +1205,7 @@ describe('la constancia del aviso de un valor crítico contra PostgreSQL', () =>
     const scene = await aScene(prisma);
     const nurse = await createUser(prisma);
     const { reports, orders } = serviceOf(prisma);
-    const requester: Requester = { userId: nurse.id, sites: 'all' };
+    const requester: ScopedRequester = { userId: nurse.id, sites: 'all' };
     const order = await placeIssued(orders, {
       encounterId: scene.encounter.id,
       category: 'LABORATORY',
@@ -1356,7 +1356,7 @@ describe('editar el aviso de un valor crítico (ORD-120)', () => {
     const nurse = await createUser(prisma);
     const { reports, store } = serviceOf(prisma);
     const calledAt = new Date(now.getTime() - 10 * 60_000);
-    const requester: Requester = { userId: nurse.id, sites: 'all' };
+    const requester: ScopedRequester = { userId: nurse.id, sites: 'all' };
 
     const notice = await reports.notify(
       { resultId: scene.result.id, ...given, notifiedAt: calledAt },
@@ -1473,7 +1473,7 @@ describe('editar el aviso de un valor crítico (ORD-120)', () => {
     const scene = await aCriticalGlucose(prisma, now);
     const nurse = await createUser(prisma);
     const { reports, store } = serviceOf(prisma);
-    const requester: Requester = { userId: nurse.id, sites: 'all' };
+    const requester: ScopedRequester = { userId: nurse.id, sites: 'all' };
     const attempt = await reports.notify(
       { resultId: scene.result.id, ...given, outcome: 'NO_ANSWER', readBack: undefined }, // prettier-ignore
       requester,
@@ -1523,7 +1523,7 @@ describe('editar el aviso de un valor crítico (ORD-120)', () => {
     await prisma.siteParameter.updateMany({ data: { criticalReadBackRequired: true } }); // prettier-ignore
     const nurse = await createUser(prisma);
     const { reports, store } = serviceOf(prisma);
-    const requester: Requester = { userId: nurse.id, sites: 'all' };
+    const requester: ScopedRequester = { userId: nurse.id, sites: 'all' };
     const notice = await reports.notify({ resultId: scene.result.id, ...given }, requester, now); // prettier-ignore
     const edit = (
       changes: { outcome?: 'NOTIFIED' | 'NO_ANSWER'; readBack?: boolean },
@@ -1557,7 +1557,7 @@ describe('editar el aviso de un valor crítico (ORD-120)', () => {
     const { now } = clinicNoon();
     const scene = await aCriticalGlucose(prisma, now);
     const { reports, store } = serviceOf(prisma);
-    const ordering: Requester = { userId: scene.practitioner.userId, sites: 'all' }; // prettier-ignore
+    const ordering: ScopedRequester = { userId: scene.practitioner.userId, sites: 'all' }; // prettier-ignore
 
     // El médico que pidió el examen anota que avisó al paciente…
     const notice = await reports.notify(
@@ -1587,12 +1587,12 @@ describe('editar el aviso de un valor crítico (ORD-120)', () => {
     const nurse = await createUser(prisma);
     const otherSite = await createSite(prisma, 'Sede Norte');
     const { reports } = serviceOf(prisma);
-    const requester: Requester = { userId: nurse.id, sites: 'all' };
+    const requester: ScopedRequester = { userId: nurse.id, sites: 'all' };
     const notice = await reports.notify({ resultId: scene.result.id, ...given }, requester, now); // prettier-ignore
     const later = new Date(now.getTime() + 60_000);
     const edit = (
       changes: { notifiedAt?: Date; resultId?: string },
-      who: Requester = requester,
+      who: ScopedRequester = requester,
     ) =>
       reports.editNotice(
         {
@@ -1628,7 +1628,7 @@ describe('editar el aviso de un valor crítico (ORD-120)', () => {
     const scene = await aCriticalGlucose(prisma, now);
     const nurse = await createUser(prisma);
     const { reports } = serviceOf(prisma);
-    const requester: Requester = { userId: nurse.id, sites: 'all' };
+    const requester: ScopedRequester = { userId: nurse.id, sites: 'all' };
     const calledAt = new Date(now.getTime() - 30 * 60_000);
     const notice = await reports.notify({ resultId: scene.result.id, ...given, notifiedAt: calledAt }, requester, now); // prettier-ignore
 
@@ -1658,7 +1658,7 @@ describe('editar el aviso de un valor crítico (ORD-120)', () => {
     const scene = await aCriticalGlucose(prisma, now);
     const nurse = await createUser(prisma);
     const { reports } = serviceOf(prisma);
-    const requester: Requester = { userId: nurse.id, sites: 'all' };
+    const requester: ScopedRequester = { userId: nurse.id, sites: 'all' };
     const notice = await reports.notify({ resultId: scene.result.id, ...given }, requester, now); // prettier-ignore
     const edit = (recipientName: string, expectedEditedAt: Date | null, at: Date) =>
       reports.editNotice({ resultId: scene.result.id, noticeId: notice.id, expectedEditedAt, ...given, recipientName }, requester, at); // prettier-ignore
@@ -1687,7 +1687,7 @@ describe('editar el aviso de un valor crítico (ORD-120)', () => {
     const scene = await aCriticalGlucose(prisma, now);
     const nurse = await createUser(prisma);
     const { reports } = serviceOf(prisma);
-    const requester: Requester = { userId: nurse.id, sites: 'all' };
+    const requester: ScopedRequester = { userId: nurse.id, sites: 'all' };
     const notice = await reports.notify({ resultId: scene.result.id, ...given }, requester, now); // prettier-ignore
     const sameInstant = new Date(now.getTime() + 60_000);
     const edit = (recipientName: string) =>
@@ -1714,7 +1714,7 @@ describe('editar el aviso de un valor crítico (ORD-120)', () => {
     const scene = await aCriticalGlucose(prisma, now);
     const nurse = await createUser(prisma);
     const { reports } = serviceOf(prisma);
-    const requester: Requester = { userId: nurse.id, sites: 'all' };
+    const requester: ScopedRequester = { userId: nurse.id, sites: 'all' };
     const notice = await reports.notify({ resultId: scene.result.id, ...given }, requester, now); // prettier-ignore
     const sameInstant = new Date(now.getTime() + 60_000);
     const edit = (recipientName: string, expectedEditedAt: Date | null) =>

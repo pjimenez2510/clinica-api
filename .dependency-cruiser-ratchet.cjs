@@ -12,82 +12,10 @@
 /**
  * Who imports a `*.controller.ts` without being a `*.module.ts` (ADR-008
  * amendment of 23-11, rules 1 and 5; audit B1/B10): HTTP utilities and mappers
- * exported from a controller. [importer, controller].
+ * exported from a controller. [importer, controller]. Emptied by
+ * refactor/kernel-y-http (23-11-2026): kept so a new pair fails.
  */
-const CONTROLLER_IMPORTS = [
-  [
-    'src/modules/assistant/assistant-certificate.controller.ts',
-    'src/modules/assistant/assistant-diagnosis.controller.ts',
-  ],
-  [
-    'src/modules/assistant/assistant-chart.controller.ts',
-    'src/modules/assistant/assistant-diagnosis.controller.ts',
-  ],
-  [
-    'src/modules/assistant/assistant-note-draft.controller.ts',
-    'src/modules/assistant/assistant-diagnosis.controller.ts',
-  ],
-  [
-    'src/modules/assistant/assistant-note-questions.controller.ts',
-    'src/modules/assistant/assistant-diagnosis.controller.ts',
-  ],
-  [
-    'src/modules/assistant/assistant-orders.controller.ts',
-    'src/modules/assistant/assistant-diagnosis.controller.ts',
-  ],
-  [
-    'src/modules/assistant/assistant-prescription.controller.ts',
-    'src/modules/assistant/assistant-diagnosis.controller.ts',
-  ],
-  [
-    'src/modules/assistant/assistant-status.controller.ts',
-    'src/modules/assistant/assistant-diagnosis.controller.ts',
-  ],
-  [
-    'src/modules/assistant/assistant-switch.middleware.ts',
-    'src/modules/assistant/assistant-diagnosis.controller.ts',
-  ],
-  [
-    'src/modules/assistant/assistant-vitals-dictation.controller.ts',
-    'src/modules/assistant/assistant-diagnosis.controller.ts',
-  ],
-  [
-    'src/modules/assistant/assistant-voiceprint.controller.ts',
-    'src/modules/assistant/assistant-diagnosis.controller.ts',
-  ],
-  [
-    'src/modules/assistant/infrastructure/listening.gateway.ts',
-    'src/modules/assistant/assistant-diagnosis.controller.ts',
-  ],
-  [
-    'src/modules/assistant/patient-instructions-proposal.controller.ts',
-    'src/modules/assistant/assistant-diagnosis.controller.ts',
-  ],
-  [
-    'src/modules/documents/clinical-record-copy.controller.ts',
-    'src/modules/documents/documents.controller.ts',
-  ],
-  [
-    'src/modules/documents/document-templates.controller.ts',
-    'src/modules/documents/documents.controller.ts',
-  ],
-  [
-    'src/modules/documents/invoice-documents.controller.ts',
-    'src/modules/documents/documents.controller.ts',
-  ],
-  [
-    'src/modules/encounter/clinical-coding.controller.ts',
-    'src/modules/encounter/procedure-consent.controller.ts',
-  ],
-  [
-    'src/modules/encounter/encounter-exit.controller.ts',
-    'src/modules/encounter/encounter.controller.ts',
-  ],
-  [
-    'src/modules/orders/encounter-order.controller.ts',
-    'src/modules/orders/service-order.controller.ts',
-  ],
-];
+const CONTROLLER_IMPORTS = [];
 
 /**
  * `shared/infrastructure/clinical` holds adapters of cross-module contracts

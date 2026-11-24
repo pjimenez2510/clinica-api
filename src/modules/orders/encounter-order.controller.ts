@@ -23,8 +23,7 @@ import { RequirePermission } from '../../shared/http/auth.decorators';
 import type { Permission } from '../../shared/authorisation/permission.catalogue';
 
 import { ServiceOrderService } from './application/service-order.service';
-import { toOrderResponse } from './service-order.controller';
-import type { Requester } from './application/service-order.service';
+import { toOrderResponse } from './http/mappers/service-order.mapper';
 import {
   PlaceOrderDto,
   ServiceOrderDto,
@@ -33,6 +32,7 @@ import {
   type ServiceOrderResponse,
 } from './dto/service-order.dto';
 import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
+import type { ScopedRequester } from '../../shared/kernel/requester';
 
 /**
  * The orders of one attention: emitting them, and reading what was asked for.
@@ -115,7 +115,7 @@ export class EncounterOrderController {
   }
 
   /** Who is asking, for the site scope and for the access trail. */
-  private requester(req: Request, permission: Permission): Requester {
+  private requester(req: Request, permission: Permission): ScopedRequester {
     const scope = this.currentUser.requirePrincipal().sitesFor(permission);
 
     return {

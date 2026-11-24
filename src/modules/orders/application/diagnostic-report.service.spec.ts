@@ -8,7 +8,6 @@ import type {
 import { GLUCOSE, HAEMOGLOBIN, NITRITES } from '../domain/analyte.fixtures';
 import { DiagnosticReportService } from './diagnostic-report.service';
 import type { SubmittedResult } from './diagnostic-report.service';
-import type { Requester } from './service-order.service';
 import type { AnalyteDefinition } from '../domain/analyte';
 import type {
   DiagnosticReportRepository,
@@ -35,6 +34,7 @@ import type {
 } from '../domain/service-order.repository';
 import { InProcessLiveEventBus } from '../../../shared/events/live-event-bus';
 import type { LiveEvent } from '../../../shared/events/live-event';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
  * The result's use cases, against in-memory ports.
@@ -55,7 +55,7 @@ const ORDER = 'order-1';
 const ITEM_BH = 'item-bh';
 const ORPHAN = '918273645';
 
-const requester: Requester = {
+const requester: ScopedRequester = {
   userId: 'user-1',
   sites: [SITE],
   ip: '10.0.0.9',

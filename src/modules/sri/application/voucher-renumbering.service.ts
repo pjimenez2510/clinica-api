@@ -20,8 +20,8 @@ import { SRI_CLOCK, type SriClock } from '../domain/sri-web-service';
 import { isRenumberable } from '../domain/voucher-lifecycle';
 
 import { VoucherDispatchService } from './voucher-dispatch.service';
-import type { Requester } from './voucher-monitor.service';
 import { VoucherPreparationService } from './voucher-preparation.service';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
  * SRI-108 to SRI-114 (D-262). «Renumerar con el siguiente libre»: the voucher
@@ -45,7 +45,10 @@ export class VoucherRenumberingService {
   ) {}
 
   /** SRI-109, SRI-110. */
-  async renumber(voucherId: string, requester: Requester): Promise<Renumbered> {
+  async renumber(
+    voucherId: string,
+    requester: ScopedRequester,
+  ): Promise<Renumbered> {
     // Out of the requester's sites it does not exist; a voucher somebody
     // renumbered a moment ago does, and is answered as not renumberable.
     const siteId = await this.vouchers.siteOf(voucherId);

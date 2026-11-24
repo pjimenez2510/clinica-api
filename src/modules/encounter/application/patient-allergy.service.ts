@@ -27,7 +27,7 @@ import {
   type AllergyView,
   type PatientAllergyRepository,
 } from '../domain/patient-allergy.repository';
-import type { Requester } from './encounter.service';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
  * Its own resource type in the trail, and not `'patient'`.
@@ -163,7 +163,7 @@ export class PatientAllergyService {
    */
   async record(
     request: RecordAllergyRequest,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<AllergyView> {
     await this.requireOpenChart(request.patientId);
 
@@ -218,7 +218,7 @@ export class PatientAllergyService {
    */
   async refute(
     request: RefuteAllergyRequest,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<AllergyView> {
     const refuted = await this.allergies.refute({
       patientId: request.patientId,
@@ -281,7 +281,7 @@ export class PatientAllergyService {
    */
   async listFor(
     patientId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<AllergyChart> {
     const chart = await this.requireOpenChart(patientId);
     const [allergies, noKnownAllergies] = await Promise.all([
@@ -313,7 +313,7 @@ export class PatientAllergyService {
    */
   async edit(
     request: EditAllergyRequest,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<AllergyView> {
     const edited = await this.allergies.edit({
       patientId: request.patientId,
@@ -337,7 +337,7 @@ export class PatientAllergyService {
   async reactivate(
     patientId: string,
     allergyId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<AllergyView> {
     const reactivated = await this.allergies.reactivate({
       patientId,
@@ -359,7 +359,7 @@ export class PatientAllergyService {
   async versionsOf(
     patientId: string,
     allergyId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<AllergyVersionView[]> {
     const versions = await this.allergies.versionsOf(patientId, allergyId);
     if (versions === null) throw new PatientAllergyNotFoundError();
@@ -411,7 +411,7 @@ export class PatientAllergyService {
    */
   private async auditUpdate(
     allergyId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<void> {
     await this.audit.record({
       userId: requester.userId,

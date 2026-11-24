@@ -28,8 +28,8 @@ import type {
   RefutedAndAsserted,
   RetractNoKnownAllergies,
 } from '../domain/patient-allergy.repository';
-import type { Requester } from './encounter.service';
 import { NoKnownAllergiesService } from './no-known-allergies.service';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
  * EN-087 and EN-226 against in-memory ports: the rules a double CAN show —
@@ -42,7 +42,7 @@ import { NoKnownAllergiesService } from './no-known-allergies.service';
 const PATIENT = 'patient-1';
 const USER = 'user-1';
 
-const requester: Requester = {
+const requester: ScopedRequester = {
   userId: USER,
   sites: ['site-1'],
   ip: '10.0.0.9',

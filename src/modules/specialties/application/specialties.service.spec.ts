@@ -6,7 +6,8 @@ import type {
   SpecialtiesRepository,
   SpecialtyView,
 } from '../domain/specialties.repository';
-import { SpecialtiesService, type Requester } from './specialties.service';
+import { SpecialtiesService } from './specialties.service';
+import type { Requester } from '../../../shared/kernel/requester';
 
 /**
  * The rules that are the SERVICE's to enforce, against doubles of its port:

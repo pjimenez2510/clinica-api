@@ -42,7 +42,7 @@ import type {
   PrescriptionView,
 } from '../domain/prescription.repository';
 import type { PrescriptionStatus } from '../domain/prescription';
-import type { Requester } from './prescription.service';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
  * The prescription's use cases, against an in-memory port.
@@ -67,7 +67,7 @@ const USER = 'user-1';
 const PRACTITIONER = 'practitioner-1';
 const AMOXICILLIN = 'concept-amoxicillin';
 
-const requester: Requester = {
+const requester: ScopedRequester = {
   userId: USER,
   sites: [SITE],
   ip: '10.0.0.9',

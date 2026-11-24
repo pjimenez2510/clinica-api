@@ -25,7 +25,7 @@ import {
   PROCEDURE_CONSENT_REPOSITORY,
   type ProcedureConsentRepository,
 } from '../domain/procedure-consent.repository';
-import type { Requester } from './encounter.service';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
  * Its own type in the trail: a refusal or a revocation is a disclosure of
@@ -71,7 +71,7 @@ export class ProcedureConsentService {
   async requirement(
     encounterId: string,
     conceptId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<{ required: boolean }> {
     await this.requireEncounter(encounterId, requester);
     return { required: await this.consents.requiresWrittenConsent(conceptId) };
@@ -81,7 +81,7 @@ export class ProcedureConsentService {
   async recordRefusal(
     encounterId: string,
     refusal: RefusalInput,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<RefusalView> {
     const encounter = await this.requireLiveEncounter(encounterId, requester);
     const recorded = await this.consents.addRefusal({
@@ -110,7 +110,7 @@ export class ProcedureConsentService {
     encounterId: string,
     consentId: string,
     revocation: RevocationInput,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<ProcedureConsentView> {
     const encounter = await this.requireLiveEncounter(encounterId, requester);
     const revoked = await this.consents.revoke({
@@ -139,7 +139,7 @@ export class ProcedureConsentService {
   /** EN-121. «No existe» and «es de otra sede» are one refusal. */
   private async requireEncounter(
     encounterId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<EncounterView> {
     const encounter = await this.encounters.findById({
       encounterId,
@@ -155,7 +155,7 @@ export class ProcedureConsentService {
    */
   private async requireLiveEncounter(
     encounterId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<EncounterView> {
     const encounter = await this.requireEncounter(encounterId, requester);
     if (!acceptsNewClinicalContent(encounter.status)) {

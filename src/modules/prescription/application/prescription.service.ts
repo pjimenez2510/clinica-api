@@ -49,11 +49,11 @@ import {
   type CorrectedPrescription,
   type PrescriptionRepository,
   type PrescriptionView,
-  type SiteScopeFilter,
 } from '../domain/prescription.repository';
 import type { AllergyAlert } from '../domain/allergy-check';
 import type { PrescriptionDocument } from '../domain/prescription-document';
 import type { PrescriptionStatus } from '../domain/prescription';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
  * Its own resource type in the trail, and not `'encounter'`.
@@ -65,22 +65,6 @@ import type { PrescriptionStatus } from '../domain/prescription';
  * type would bury exactly the disclosure that has to be reconstructible.
  */
 const RESOURCE_TYPE = 'prescription';
-
-/**
- * PR-004, PR-091. Who is asking.
- *
- * Declared here and not imported from `encounter`: no module imports another.
- * The shape is identical because the question is — and that is not duplication
- * worth removing, it is the price of the boundary.
- */
-export interface Requester {
-  /** The account id. Never a cedula (REQ-110). */
-  userId: string;
-  /** PR-091. The caller's own resolved scope, never a site they named. */
-  sites: SiteScopeFilter;
-  ip?: string;
-  userAgent?: string;
-}
 
 /** PR-001 to PR-009. What composing a prescription needs to be told. */
 export interface ComposePrescriptionRequest {
@@ -201,7 +185,7 @@ export class PrescriptionService {
    */
   async compose(
     request: ComposePrescriptionRequest,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<ComposedPrescription> {
     const prescriber = await this.requirePrescriber(requester.userId);
     const encounter = await this.requireOpenEncounter(
@@ -294,7 +278,7 @@ export class PrescriptionService {
    */
   async rewrite(
     request: RewritePrescriptionRequest,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<ComposedPrescription> {
     const prescriber = await this.requirePrescriber(requester.userId);
 
@@ -353,7 +337,7 @@ export class PrescriptionService {
     prescriptionId: string,
     /** PR-121. The revision the issuer saw (`If-Match`). */
     revision: number,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<PrescriptionView> {
     const now = new Date();
     // PR-034. The Ecuadorian calendar date and never `Date.now()` against a
@@ -477,7 +461,7 @@ export class PrescriptionService {
   async cancel(
     prescriptionId: string,
     reason: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<PrescriptionView & { documentArchived: DocumentArchived }> {
     const cancelled = await this.prescriptions.cancel(
       { prescriptionId, sites: requester.sites },
@@ -525,7 +509,7 @@ export class PrescriptionService {
   async correct(
     prescriptionId: string,
     reason: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<CorrectedPrescription & { documentArchived: DocumentArchived }> {
     const prescriber = await this.requirePrescriber(requester.userId);
 
@@ -598,7 +582,7 @@ export class PrescriptionService {
   async discard(
     prescriptionId: string,
     reason: string | null,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<PrescriptionView> {
     // PR-107. Only its prescriber discards it, as only they get it back.
     const prescriber = await this.requirePrescriber(requester.userId);
@@ -655,7 +639,7 @@ export class PrescriptionService {
    */
   async restore(
     prescriptionId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<PrescriptionView> {
     const prescriber = await this.requirePrescriber(requester.userId);
 
@@ -694,7 +678,7 @@ export class PrescriptionService {
    */
   async listOfEncounter(
     encounterId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<{ items: PrescriptionView[]; callerPrescriberId: string | null }> {
     // PR-001. Refuses an attention outside the caller's scope before serving
     // anything that hangs off it.
@@ -721,7 +705,7 @@ export class PrescriptionService {
    */
   async document(
     prescriptionId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<PrescriptionDocument> {
     const source = await this.prescriptions.documentOf({
       prescriptionId,
@@ -776,7 +760,10 @@ export class PrescriptionService {
   }
 
   /** PR-001. The attention, or the one refusal that covers both cases. */
-  private async requireEncounter(encounterId: string, requester: Requester) {
+  private async requireEncounter(
+    encounterId: string,
+    requester: ScopedRequester,
+  ) {
     const encounter = await this.prescriptions.findEncounterForPrescribing({
       encounterId,
       sites: requester.sites,
@@ -795,7 +782,7 @@ export class PrescriptionService {
    */
   private async requireOpenEncounter(
     encounterId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ) {
     const encounter = await this.requireEncounter(encounterId, requester);
     if (!admitsPrescribing(encounter.status)) {
@@ -821,7 +808,7 @@ function assertDraft(status: PrescriptionStatus): void {
  * PR-108. The register of art. 70: the account of the session, the
  * application's clock and the reason as it was chosen or written.
  */
-function cancelPlan(reason: string, requester: Requester) {
+function cancelPlan(reason: string, requester: ScopedRequester) {
   return {
     cancelledAt: new Date(),
     cancelledById: requester.userId,

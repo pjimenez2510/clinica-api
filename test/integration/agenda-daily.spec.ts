@@ -29,6 +29,8 @@ import {
   createSite,
   linkPractitionerToSite,
 } from './setup/fixtures';
+import type { EmergencyAlertService } from '../../src/modules/agenda/application/emergency-alert.service';
+import type { LiveEventBus } from '../../src/shared/events/live-event-bus';
 
 /**
  * The day's agenda, against a real PostgreSQL.
@@ -50,6 +52,14 @@ const logger = {
   error: () => undefined,
 } as unknown as PinoLogger;
 
+/** These suites read the agenda: nothing they do announces anything. */
+const NO_EFFECTS = {
+  alerts: {
+    announcePendingOf: () => Promise.resolve(),
+  } as unknown as EmergencyAlertService,
+  bus: { publish: () => undefined } as unknown as LiveEventBus,
+};
+
 function agendaOf(prisma: PrismaClient): {
   service: AgendaService;
   repository: PrismaAgendaRepository;
@@ -58,7 +68,15 @@ function agendaOf(prisma: PrismaClient): {
     prisma as unknown as PrismaService,
     logger,
   );
-  return { repository, service: new AgendaService(repository, logger) };
+  return {
+    repository,
+    service: new AgendaService(
+      repository,
+      logger,
+      NO_EFFECTS.alerts,
+      NO_EFFECTS.bus,
+    ),
+  };
 }
 
 async function context() {

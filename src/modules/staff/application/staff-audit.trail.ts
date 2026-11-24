@@ -5,13 +5,7 @@ import {
   type AccessAuditRecorder,
   type AuditAction,
 } from '../../../shared/audit/access-audit.port';
-
-/** Who is asking, so the trail can say so (ST-010, ST-044). */
-export interface Requester {
-  userId: string;
-  ip?: string;
-  userAgent?: string;
-}
+import type { Requester } from '../../../shared/kernel/requester';
 
 /**
  * What the mutation replaced and what it left (ST-052, D-150).

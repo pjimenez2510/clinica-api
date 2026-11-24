@@ -30,7 +30,7 @@ import {
   type RecognizerEvents,
   type SpeechRecognizer,
 } from '../../src/modules/assistant/application/speech-recognizer.port';
-import { ASSISTANT_ENABLED } from '../../src/modules/assistant/assistant-diagnosis.controller';
+import { ASSISTANT_ENABLED } from '../../src/shared/config/assistant-enabled';
 import { buildLlmClient } from '../../src/modules/assistant/assistant.module';
 import { PseudonymizerFailedError } from '../../src/modules/assistant/domain/assistant.errors';
 import { BYTES_PER_MS } from '../../src/modules/assistant/domain/listening';

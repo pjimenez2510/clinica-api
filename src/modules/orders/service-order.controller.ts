@@ -23,9 +23,7 @@ import { ApiIfMatch, revisionFrom } from '../../shared/http/if-match';
 import type { Permission } from '../../shared/authorisation/permission.catalogue';
 
 import { ServiceOrderService } from './application/service-order.service';
-import type { Requester } from './application/service-order.service';
 import type { PendingOrderEntry } from './domain/service-order.repository';
-import type { ServiceOrderView } from './domain/service-order.repository';
 import {
   CorrectedOrderDto,
   OrderWithCancelledItemDto,
@@ -41,6 +39,8 @@ import {
   type ServiceOrderResponse,
 } from './dto/service-order.dto';
 import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
+import type { ScopedRequester } from '../../shared/kernel/requester';
+import { toOrderResponse } from './http/mappers/service-order.mapper';
 
 /**
  * The order, addressed by its own identifier — and the worklist that is the
@@ -304,7 +304,7 @@ export class ServiceOrderController {
   }
 
   /** Who is asking, for the site scope and for the access trail. */
-  private requester(req: Request, permission: Permission): Requester {
+  private requester(req: Request, permission: Permission): ScopedRequester {
     const scope = this.currentUser.requirePrincipal().sitesFor(permission);
 
     return {
@@ -315,38 +315,6 @@ export class ServiceOrderController {
     };
   }
 }
-
-/** Instants leave as ISO 8601; the client renders them in Ecuadorian time. */
-export function toOrderResponse(order: ServiceOrderView): ServiceOrderResponse {
-  return {
-    id: order.id,
-    encounterId: order.encounterId,
-    siteId: order.siteId,
-    patientId: order.patientId,
-    orderedById: order.orderedById,
-    revision: order.revision,
-    number: order.number,
-    status: order.status,
-    discardedAt: order.discardedAt?.toISOString() ?? null,
-    category: order.category,
-    priority: order.priority,
-    clinicalNoteText: order.clinicalNoteText,
-    patientSex: order.patientSex,
-    pendingItems: order.pendingItems,
-    requestedAt: order.requestedAt.toISOString(),
-    items: order.items.map((item) => ({
-      id: item.id,
-      testCode: item.testCode,
-      testDisplay: item.testDisplay,
-      conceptId: item.conceptId,
-      status: item.status,
-      completedAt: item.completedAt?.toISOString() ?? null,
-      createdAt: item.createdAt.toISOString(),
-      hasResults: item.hasResults,
-    })),
-  };
-}
-
 /** ORD-024. The worklist entry, flattened. No clinical content travels. */
 function toPendingResponse(
   entry: PendingOrderEntry,

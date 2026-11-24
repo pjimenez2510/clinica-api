@@ -28,7 +28,6 @@ import { RequirePermission } from '../../shared/http/auth.decorators';
 
 import { PricingService } from './application/pricing.service';
 import { ServiceCatalogueService } from './application/service-catalogue.service';
-import type { Requester } from './application/service-catalogue.service';
 import type {
   PayerView,
   ServiceKind,
@@ -36,7 +35,7 @@ import type {
   ServicePriceView,
   ServiceView,
 } from './domain/billing.repository';
-import { isOrderableKind } from './domain/billing.repository';
+import { carriesOrderExtension } from './domain/service-catalogue';
 import { Money } from './domain/money';
 import type { PriceRow } from './domain/price-list';
 import {
@@ -69,6 +68,7 @@ import {
   type ServiceResponse,
   type TaxRateResponse,
 } from './dto/billing.dto';
+import type { Requester } from '../../shared/kernel/requester';
 
 /**
  * What the clinic charges for, and how much.
@@ -456,18 +456,6 @@ export class BillingCatalogueController {
     }
     assertClinicWideScope(principal, 'catalog:manage');
   }
-}
-
-/**
- * BI-284. A new service carries an order extension when it is an exam or an
- * imaging study, or a procedure sent with one.
- */
-function carriesOrderExtension(
-  kind: CreateServiceDto['kind'],
-  exam: CreateServiceDto['exam'],
-): boolean {
-  if (!isOrderableKind(kind)) return false;
-  return kind !== 'PROCEDURE' || (exam !== undefined && exam !== null);
 }
 
 /**

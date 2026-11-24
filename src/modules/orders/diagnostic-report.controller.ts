@@ -25,7 +25,6 @@ import { RequirePermission } from '../../shared/http/auth.decorators';
 import type { Permission } from '../../shared/authorisation/permission.catalogue';
 
 import { DiagnosticReportService } from './application/diagnostic-report.service';
-import type { Requester } from './application/service-order.service';
 import type { NotifiedCorrection } from './domain/notified-correction';
 import type {
   CorrectionWorklistEntry,
@@ -62,6 +61,7 @@ import {
   type UnmatchedResultListResponse,
 } from './dto/diagnostic-report.dto';
 import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
+import type { ScopedRequester } from '../../shared/kernel/requester';
 
 /**
  * The result: registering it, correcting it, and the two worklists that exist
@@ -487,7 +487,7 @@ export class DiagnosticReportController {
   }
 
   /** Who is asking, for the site scope and for the access trail. */
-  private requester(req: Request, permission: Permission): Requester {
+  private requester(req: Request, permission: Permission): ScopedRequester {
     const scope = this.currentUser.requirePrincipal().sitesFor(permission);
 
     return {

@@ -12,13 +12,7 @@ import {
   type SpecialtiesRepository,
   type SpecialtyView,
 } from '../domain/specialties.repository';
-
-/** Who is asking, so the trail can say so (SP-002). */
-export interface Requester {
-  userId: string;
-  ip?: string;
-  userAgent?: string;
-}
+import type { Requester } from '../../../shared/kernel/requester';
 
 /**
  * Administering the clinic's specialties (C1).

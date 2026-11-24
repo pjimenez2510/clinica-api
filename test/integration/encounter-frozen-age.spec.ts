@@ -5,7 +5,6 @@ import { PrismaDiagnosticReportRepository } from '../../src/modules/orders/infra
 import { PrismaExamCatalogueRepository } from '../../src/modules/orders/infrastructure/prisma-exam-catalogue.repository';
 import { PrismaServiceOrderRepository } from '../../src/modules/orders/infrastructure/prisma-service-order.repository';
 import { DiagnosticReportService } from '../../src/modules/orders/application/diagnostic-report.service';
-import type { Requester } from '../../src/modules/orders/application/service-order.service';
 import { addDays, clinicalDateOf } from '../../src/shared/domain/clinic-time';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
@@ -13,6 +12,7 @@ import { aScene, placeIssued } from './orders-fixtures';
 import { useDatabase } from './setup/database';
 import { createAccount, createEncounter, createUser } from './setup/fixtures';
 import { InProcessLiveEventBus } from '../../src/shared/events/live-event-bus';
+import type { ScopedRequester } from '../../src/shared/kernel/requester';
 
 /**
  * EN-221, ORD-127 (D-138.1). The attention freezes the whole age in days and
@@ -22,7 +22,7 @@ import { InProcessLiveEventBus } from '../../src/shared/events/live-event-bus';
 const db = useDatabase();
 /** ORD-190. A real account: a report records who transcribed it. */
 const TRANSCRIBER_ID = '00000000-0000-4000-8000-0000000000a1';
-const requester: Requester = { userId: TRANSCRIBER_ID, sites: 'all' };
+const requester: ScopedRequester = { userId: TRANSCRIBER_ID, sites: 'all' };
 
 beforeEach(async () => {
   await createAccount(db(), TRANSCRIBER_ID);

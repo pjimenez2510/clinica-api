@@ -12,8 +12,8 @@ import type {
   SiteResourcesRepository,
   SiteRoomView,
 } from '../domain/site-resources.repository';
-import type { Requester } from './organization.service';
 import { SiteResourcesService } from './site-resources.service';
+import type { Requester } from '../../../shared/kernel/requester';
 
 /**
  * What this service owns, against doubles of its port: the site named by the

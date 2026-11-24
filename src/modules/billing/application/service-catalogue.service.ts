@@ -52,13 +52,7 @@ import {
 } from '../domain/billing.errors';
 
 import { type BillingChange, serviceSnapshot } from './billing-audit.snapshots';
-
-/** Who is asking, for the trail BI-046 and BI-132 demand. */
-export interface Requester {
-  userId: string;
-  ip?: string;
-  userAgent?: string;
-}
+import type { Requester } from '../../../shared/kernel/requester';
 
 /**
  * `access_audit.resource_type` of what this service changes (BI-290). It

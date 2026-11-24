@@ -16,7 +16,7 @@ import {
   SPEECH_RECOGNIZER,
   type SpeechRecognizer,
 } from '../../src/modules/assistant/application/speech-recognizer.port';
-import { ASSISTANT_ENABLED } from '../../src/modules/assistant/assistant-diagnosis.controller';
+import { ASSISTANT_ENABLED } from '../../src/shared/config/assistant-enabled';
 import {
   LISTENING_GATEWAY_OPTIONS,
   LISTENING_PATH,

@@ -7,13 +7,7 @@ import {
 } from '../../../shared/audit/access-audit.port';
 
 import type { AccountView, GrantView, RoleView } from './admin-ports';
-
-/** Who is asking, so the trail can say so (AU-025). */
-export interface Requester {
-  userId: string;
-  ip?: string;
-  userAgent?: string;
-}
+import type { Requester } from '../../../shared/kernel/requester';
 
 /**
  * The `resource_type` every entry about an account, a role or a grant carries.

@@ -9,7 +9,7 @@ import {
   ASSISTANT_INSTANCE_LOCK,
   type AssistantInstanceLock,
 } from './application/assistant-instance-lock.port';
-import { ASSISTANT_ENABLED } from './assistant-diagnosis.controller';
+import { ASSISTANT_ENABLED } from '../../shared/config/assistant-enabled';
 import { AssistantOtherInstanceError } from './domain/assistant.errors';
 
 /**

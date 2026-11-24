@@ -18,7 +18,7 @@ import type {
   CollectionsRequest,
   ReceivablesRequest,
 } from './cash-reports.types';
-import type { Requester } from './service-catalogue.service';
+import type { Requester } from '../../../shared/kernel/requester';
 
 /**
  * B28 (D-360 §5.4). «Recaudación por día y medio de pago» and «Saldos

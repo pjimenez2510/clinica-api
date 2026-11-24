@@ -13,7 +13,7 @@ import { ALL_SITES } from '../../shared/authorisation/principal';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
 import { AssistantStatusService } from './application/assistant-status.service';
-import { ASSISTANT_ENABLED } from './assistant-diagnosis.controller';
+import { ASSISTANT_ENABLED } from '../../shared/config/assistant-enabled';
 import { AssistantStatusDto } from './dto/assistant-status.dto';
 
 /**

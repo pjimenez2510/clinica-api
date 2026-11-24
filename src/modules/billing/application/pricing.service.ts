@@ -39,7 +39,7 @@ import {
   payerSnapshot,
   priceSnapshot,
 } from './billing-audit.snapshots';
-import type { Requester } from './service-catalogue.service';
+import type { Requester } from '../../../shared/kernel/requester';
 
 const PAYER_RESOURCE_TYPE = 'payer';
 const PRICE_RESOURCE_TYPE = 'price';

@@ -34,7 +34,7 @@ import {
   type DraftRequester,
   NoteDraftService,
 } from './application/note-draft.service';
-import { ASSISTANT_ENABLED } from './assistant-diagnosis.controller';
+import { ASSISTANT_ENABLED } from '../../shared/config/assistant-enabled';
 import { withAssistant } from './assistant-sites';
 import {
   AcceptDraftSectionDto,

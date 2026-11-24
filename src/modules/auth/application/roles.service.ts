@@ -27,10 +27,10 @@ import {
 } from './admin-ports';
 import {
   AuthAdminAuditTrail,
-  type Requester,
   permissionsSnapshot,
   roleSnapshot,
 } from './auth-admin-audit.trail';
+import type { Requester } from '../../../shared/kernel/requester';
 
 /** The permission whose loss locks the installation (AU-024). */
 const ADMINISTERS_USERS = 'user:manage';

@@ -38,7 +38,7 @@ import {
 } from '../domain/patient-history.repository';
 
 import { chartOfRecord } from './chart-of-record';
-import type { Requester } from './encounter.service';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
  * Its own resource type in the trail.
@@ -221,7 +221,7 @@ export class ChartSummaryService {
    */
   async forEncounter(
     encounterId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<ChartSummary> {
     const encounter = await this.encounters.findById({
       encounterId,
@@ -296,7 +296,7 @@ export class ChartSummaryService {
   async occurrenceProposal(
     encounterId: string,
     conceptId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<OccurrenceProposal> {
     const encounter = await this.encounters.findById({
       encounterId,
@@ -338,7 +338,7 @@ export class ChartSummaryService {
    */
   async visitSequenceProposal(
     agendaEntryId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<VisitSequenceProposal> {
     const appointment = await this.summaries.appointmentForProposal(
       agendaEntryId,

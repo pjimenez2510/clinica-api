@@ -23,12 +23,7 @@ import {
   type IdentityLookupStore,
   type RegistryStatus,
 } from '../domain/identity-lookup.store';
-
-export interface Requester {
-  userId: string;
-  ip?: string;
-  userAgent?: string;
-}
+import type { Requester } from '../../../shared/kernel/requester';
 
 /** IL-010. What the settings screen reads. */
 export interface IdentityLookupSettings {

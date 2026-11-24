@@ -16,7 +16,7 @@ import {
   type VitalsTaking,
 } from '../domain/vitals-history.repository';
 
-import type { Requester } from './encounter.service';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
  * Its own resource type in the trail: what this read discloses is the
@@ -80,7 +80,7 @@ export class VitalsHistoryService {
    */
   async forChart(
     patientId: string,
-    requester: Requester,
+    requester: ScopedRequester,
   ): Promise<VitalsHistory> {
     const chart = await this.encounters.findPatientChart(patientId);
     if (!chart || chart.mergedIntoId !== null) {

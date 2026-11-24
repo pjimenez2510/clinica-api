@@ -32,7 +32,6 @@ import {
   type CheckedCertificate,
 } from './application/signing-certificate.service';
 import { VoucherMonitorService } from './application/voucher-monitor.service';
-import type { Requester } from './application/voucher-monitor.service';
 import { VoucherRenumberingService } from './application/voucher-renumbering.service';
 import { ElectronicVoucherNotFoundError } from './domain/sri.errors';
 import {
@@ -47,6 +46,7 @@ import {
   type SriMonitorResponse,
   type SriTransportFailureResponse,
 } from './dto/sri.dto';
+import type { ScopedRequester } from '../../shared/kernel/requester';
 
 function toCertificate(summary: CheckedCertificate): CertificateResponse {
   return {
@@ -253,7 +253,7 @@ export class SriVouchersController {
       .end(file.content);
   }
 
-  private requester(req: Request, permission: Permission): Requester {
+  private requester(req: Request, permission: Permission): ScopedRequester {
     const scope = this.currentUser.requirePrincipal().sitesFor(permission);
     return {
       userId: this.currentUser.requireUserId(),

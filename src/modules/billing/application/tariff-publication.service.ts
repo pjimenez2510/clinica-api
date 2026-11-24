@@ -22,7 +22,7 @@ import {
   type TariffPublicationSummary,
   type TariffPublicationView,
 } from '../domain/tariff-publication.repository';
-import type { Requester } from './service-catalogue.service';
+import type { Requester } from '../../../shared/kernel/requester';
 
 const RESOURCE_TYPE = 'tariff_publication';
 

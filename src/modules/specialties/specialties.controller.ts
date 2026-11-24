@@ -24,10 +24,7 @@ import type { Request } from 'express';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
-import {
-  SpecialtiesService,
-  type Requester,
-} from './application/specialties.service';
+import { SpecialtiesService } from './application/specialties.service';
 import {
   CreateSpecialtyDto,
   // NO `import type` for parameter DTOs: with `type` the class is erased at
@@ -41,6 +38,7 @@ import {
   type SpecialtyListResponse,
   type SpecialtyResponse,
 } from './dto/specialties.dto';
+import type { Requester } from '../../shared/kernel/requester';
 
 /**
  * The clinic's specialties (C1).

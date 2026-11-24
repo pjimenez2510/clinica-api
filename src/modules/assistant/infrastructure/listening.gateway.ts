@@ -12,7 +12,7 @@ import { HttpAdapterHost } from '@nestjs/core';
 import { WebSocket, WebSocketServer } from 'ws';
 import { z } from 'zod';
 
-import { ASSISTANT_ENABLED } from '../assistant-diagnosis.controller';
+import { ASSISTANT_ENABLED } from '../../../shared/config/assistant-enabled';
 import { DomainError } from '../../../shared/domain/errors/domain-error';
 import {
   ListeningAccess,

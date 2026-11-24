@@ -25,7 +25,7 @@ import {
 } from '../domain/discount';
 import { Money, type Percentage } from '../domain/money';
 import { toLine } from './patient-account.service';
-import type { Requester } from './service-catalogue.service';
+import type { Requester } from '../../../shared/kernel/requester';
 
 /** BI-132. A charge row is of a patient: the trail names it, never copies it. */
 const CHARGE_RESOURCE_TYPE = 'charge_item';
