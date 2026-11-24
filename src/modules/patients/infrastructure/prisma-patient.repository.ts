@@ -10,6 +10,11 @@ import {
   chartScopeSelect,
 } from '../../../shared/infrastructure/prisma/patient-chart-scope';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
+import type { WriteAudit } from '../../../shared/audit/access-audit.port';
+import {
+  recordInTransaction,
+  recordManyInTransaction,
+} from '../../../shared/infrastructure/audit/access-audit-in-transaction';
 import {
   lockRestsOfCharts,
   maternityRestOverlapsOnMerge,
@@ -1366,16 +1371,22 @@ export class PrismaPatientRepository implements PatientRepository {
   async addPriorityGroup(
     record: NewPriorityGroup,
   ): Promise<PriorityGroupRecord> {
-    const row = await this.prisma.patientPriorityGroup.create({
-      data: {
-        patientId: record.patientId,
-        groupCode: record.group,
-        startsOn: fromClinicalDate(record.startsOn),
-        endsOn: record.endsOn === null ? null : fromClinicalDate(record.endsOn),
-        origin: record.origin,
-        evidenceDocument: record.evidenceDocument,
-        recordedById: record.recordedById,
-      },
+    const row = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.patientPriorityGroup.create({
+        data: {
+          patientId: record.patientId,
+          groupCode: record.group,
+          startsOn: fromClinicalDate(record.startsOn),
+          endsOn:
+            record.endsOn === null ? null : fromClinicalDate(record.endsOn),
+          origin: record.origin,
+          evidenceDocument: record.evidenceDocument,
+          recordedById: record.recordedById,
+        },
+      });
+      // PA-085 (EN-319). On the chart, as the service always wrote it.
+      await recordInTransaction(tx, record.audit, record.patientId);
+      return created;
     });
 
     return toPriorityGroupRecord(row);
@@ -1403,6 +1414,7 @@ export class PrismaPatientRepository implements PatientRepository {
     endsOn: ClinicalDate;
     closedById: string;
     now?: Date;
+    audit: WriteAudit;
   }): Promise<PriorityGroupRecord | null> {
     const now = input.now ?? new Date();
     const outcome = await this.prisma.$transaction(async (tx) => {
@@ -1428,6 +1440,7 @@ export class PrismaPatientRepository implements PatientRepository {
           changedAt: stampAfter(current.changed_at, now),
         },
       });
+      await recordChartsInTransaction(tx, input.audit, input.patientId, current.id); // prettier-ignore
       return 'closed-now' as const;
     });
 
@@ -1509,6 +1522,7 @@ export class PrismaPatientRepository implements PatientRepository {
     changes: PriorityGroupChanges;
     editedById: string;
     now: Date;
+    audit: WriteAudit;
   }): Promise<PriorityGroupRecord | null> {
     const changed = await this.prisma.$transaction(async (tx) => {
       const current = await lockPriorityGroup(
@@ -1546,6 +1560,10 @@ export class PrismaPatientRepository implements PatientRepository {
       ) {
         data.evidenceDocument = changes.evidenceDocument;
       }
+
+      // PA-085. The request is trailed whether or not a field changed, as
+      // the service always did — on each chart touched.
+      await recordChartsInTransaction(tx, input.audit, input.patientId, current.id); // prettier-ignore
 
       // Nothing to change is not an edit: no version of an identical row.
       if (Object.keys(data).length === 0) return true;
@@ -1672,6 +1690,7 @@ export class PrismaPatientRepository implements PatientRepository {
     /** PA-064. `null` when none was given. */
     reason: string | null;
     performedById: string;
+    audit: WriteAudit;
   }): Promise<MergeOutcome> {
     let mergeId: bigint | 'SOURCE_MERGED';
     let survivingMrn = '';
@@ -1863,6 +1882,9 @@ export class PrismaPatientRepository implements PatientRepository {
           },
           select: { id: true },
         });
+        // PA-085 (EN-319). On the absorbed chart, which is the row that
+        // changed, in the transaction that changed it.
+        await recordInTransaction(tx, input.audit, input.sourcePatientId);
         return row.id;
       });
     } catch (error) {
@@ -1951,6 +1973,7 @@ export class PrismaPatientRepository implements PatientRepository {
     /** PA-064. `null` when none was given. */
     reason: string | null;
     performedById: string;
+    audit: WriteAudit;
   }): Promise<UndoMergeOutcome> {
     let undoId: bigint | 'ALREADY_UNDONE';
     try {
@@ -2076,6 +2099,9 @@ export class PrismaPatientRepository implements PatientRepository {
           },
           select: { id: true },
         });
+        // PA-085 (EN-319). On the absorbed chart, which is the row that
+        // changed, in the transaction that changed it.
+        await recordInTransaction(tx, input.audit, input.sourcePatientId);
         return row.id;
       });
     } catch (error) {
@@ -2848,6 +2874,33 @@ function isMergeAlreadyUndone(error: unknown): boolean {
  */
 function hitsActiveIdentifierIndex(error: unknown): boolean {
   return /patient_identifier_active_unique/.test(databaseMessageOf(error));
+}
+
+/**
+ * PA-085 (EN-319). One trail row per chart a priority write touched —the one
+ * it was reached by and the one the record lives in, which after a merge are
+ * two—, never two for the same, in the write's transaction.
+ */
+async function recordChartsInTransaction(
+  tx: Prisma.TransactionClient,
+  audit: WriteAudit,
+  reachedBy: string,
+  recordId: string,
+): Promise<void> {
+  // The record's own chart, by the locked row's id. A query of its own and
+  // not a column of the raw lock: PA-055 forbids reading `patient_id` in raw
+  // SQL outside the shared scope.
+  const { patientId } = await tx.patientPriorityGroup.findUniqueOrThrow({
+    where: { id: recordId },
+    select: { patientId: true },
+  });
+  await recordManyInTransaction(
+    tx,
+    [...new Set([reachedBy, patientId])].map((chartId) => ({
+      ...audit,
+      resourceId: chartId,
+    })),
+  );
 }
 
 /**

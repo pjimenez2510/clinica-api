@@ -48,6 +48,7 @@ import type { NoteDraftStore, StoredNoteDraft } from './note-draft.store';
 import type { Pseudonymizer } from './pseudonymizer.port';
 import type { NewSuggestion } from './suggestion.store';
 import type { SuggestionService } from './suggestion.service';
+import { withStrictTrail } from './export-trail.fixtures';
 
 /**
  * AS-086, AS-087, AS-090, AS-093 to AS-097. The draft of the note with every
@@ -283,12 +284,12 @@ class World {
     return Promise.resolve(this.suggestions[index]);
   }
 
-  audit: AccessAuditRecorder = {
+  audit = withStrictTrail<AccessAuditRecorder>({
     record: (entry) => {
       this.audits.push(entry);
       return Promise.resolve();
     },
-  };
+  });
 
   bus = { publish: (event: LiveEvent) => this.events.push(event) } as unknown as LiveEventBus; // prettier-ignore
 
@@ -834,6 +835,21 @@ describe('NoteDraftService — writing it (AS-088 to AS-093, AS-097)', () => {
     expect(overview.coveredUpToMs).toBe(11_000);
     expect(overview.sections).toHaveLength(2);
     expect(world.suggestions).toHaveLength(2);
+  });
+
+  it('AS-621 a trail that refuses the EXPORT row leaves the draft failed with ASSISTANT_EXPORT_NOT_RECORDED, and nothing reaches the pseudonymizer nor the model', async () => {
+    const world = new World();
+    const pseudonymize = vi.spyOn(world.pseudonymizer, 'pseudonymize');
+    world.audit = { record: () => Promise.resolve(), recordOrRefuse: () => Promise.reject(new Error('refused')) }; // prettier-ignore
+    const service = world.service();
+
+    await service.request(ENCOUNTER, doctor);
+    await service.settled();
+
+    expect((await service.overview(ENCOUNTER, doctor)).draft).toMatchObject({ status: 'FAILED', failureCode: 'ASSISTANT_EXPORT_NOT_RECORDED' }); // prettier-ignore
+    expect(pseudonymize).not.toHaveBeenCalled();
+    expect(world.prompts).toHaveLength(0);
+    expect(world.suggestions).toHaveLength(0);
   });
 
   it('AS-093 an attention closed while the model answered keeps nothing, and the draft says why', async () => {

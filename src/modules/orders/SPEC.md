@@ -561,6 +561,17 @@ toma de su fila de la bitácora.
 **Cubre:** ORD-190. **Solo servidor:** ORD-190 (la pantalla lo lee en el PDF,
 DOC-124).
 
+### E28 — Los actos de la orden, con su fila de bitácora _(P1, 24-11-2026)_
+
+D-369 §3 (autor, 24-11-2026). Componer, reescribir, emitir, descartar y
+recuperar una orden no dejaban fila en `access_audit`; abrirla tampoco.
+**Prueba independiente:** con un disparador que rechaza la fila
+`service_order`, componer, reescribir, emitir, descartar y recuperar no dejan
+nada; sin él, cada acto deja su orden y su fila. Abrir una orden deja `READ`
+también con la bitácora caída.
+**Cubre:** ORD-191. **Solo servidor:** ORD-191 (una garantía de la
+transacción: se demuestra con un disparador que rechaza la fila).
+
 ### Fuera de las ocho
 
 **Transcripción masiva y gráficas de evolución.** Se transcribe **solo lo que se
@@ -1077,6 +1088,20 @@ cuando la gráfica exista.
   > un disparador que lo congela (`diagnostic_report_recorded_by_frozen`) y
   > otro que lo exige al insertar (`diagnostic_report_recorded_by_required`;
   > no un `CHECK`: hasta `NOT VALID` rechazaría anular un informe viejo).
+
+- **ORD-191** — CUANDO se componga, reescriba, emita, descarte o recupere una
+  orden de servicio, el sistema DEBERÁ escribir su fila de `access_audit`
+  (`service_order`; `CREATE` al componer, `UPDATE` en los demás, a nombre de
+  la cuenta de la sesión) en la MISMA transacción, y SI la base rechaza esa
+  fila, NO DEBERÁ quedar el acto. CUANDO se abra una orden (`byId`) o las
+  órdenes de una atención (`ofEncounter`), el sistema DEBERÁ escribir una
+  fila `READ` por orden devuelta, en una sola inserción, y SI esa fila falla,
+  la lectura DEBERÁ seguir (falla abierta, aviso en el log). La lectura con
+  que un acto comprueba quién firma la orden NO DEBERÁ escribir `READ`: el
+  acto ya deja la suya.
+  > D-369 §3 (autor, 24-11-2026): el patrón de EN-319 para los actos que
+  > EN-319 no cubría. La corrección (ORD-118) y la anulación de una línea
+  > (ORD-007) ya lo seguían.
 
 ---
 

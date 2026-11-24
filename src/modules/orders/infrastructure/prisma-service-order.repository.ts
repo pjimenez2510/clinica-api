@@ -41,6 +41,7 @@ import type {
   NewServiceOrder,
   DraftIssue,
   OrderCorrection,
+  AuditedOrderQuery,
   OrderQuery,
   PendingOrderEntry,
   PendingOrdersQuery,
@@ -167,7 +168,7 @@ export class PrismaServiceOrderRepository implements ServiceOrderRepository {
 
       // ORD-095. `status` is left to its default: the order is born a DRAFT,
       // and the database gives it no number until it is issued.
-      return tx.serviceOrder.create({
+      const created = await tx.serviceOrder.create({
         data: {
           encounterId: encounter.id,
           siteId: encounter.siteId,
@@ -179,6 +180,9 @@ export class PrismaServiceOrderRepository implements ServiceOrderRepository {
         },
         select: ORDER_SELECT,
       });
+      // ORD-191 (EN-319). The composition's row, in its transaction.
+      await recordInTransaction(tx, order.audit, created.id);
+      return created;
     });
 
     return toOrderView(row);
@@ -199,7 +203,7 @@ export class PrismaServiceOrderRepository implements ServiceOrderRepository {
       await tx.serviceOrderItem.deleteMany({
         where: { serviceOrderId: draft.id },
       });
-      return tx.serviceOrder.update({
+      const rewritten = await tx.serviceOrder.update({
         where: { id: draft.id },
         data: {
           category: request.category,
@@ -209,6 +213,8 @@ export class PrismaServiceOrderRepository implements ServiceOrderRepository {
         },
         select: ORDER_SELECT,
       });
+      await recordInTransaction(tx, request.audit, draft.id);
+      return rewritten;
     });
 
     return toOrderView(row);
@@ -252,6 +258,7 @@ export class PrismaServiceOrderRepository implements ServiceOrderRepository {
         where: { id: draft.id },
         data: { status: 'ISSUED', requestedAt: new Date() },
       });
+      await recordInTransaction(tx, query.audit, draft.id);
 
       return tx.serviceOrder.findUniqueOrThrow({
         where: { id: draft.id },
@@ -269,7 +276,7 @@ export class PrismaServiceOrderRepository implements ServiceOrderRepository {
       // once the attention closed: otherwise a draft left at the close stays
       // a draft forever, with nobody able to tidy it.
       const draft = await lockDraft(tx, request, { evenIfClosed: true });
-      return tx.serviceOrder.update({
+      const discarded = await tx.serviceOrder.update({
         where: { id: draft.id },
         data: {
           status: 'DISCARDED',
@@ -278,6 +285,8 @@ export class PrismaServiceOrderRepository implements ServiceOrderRepository {
         },
         select: ORDER_SELECT,
       });
+      await recordInTransaction(tx, request.audit, draft.id);
+      return discarded;
     });
 
     return toOrderView(row);
@@ -299,7 +308,7 @@ export class PrismaServiceOrderRepository implements ServiceOrderRepository {
    * never existed (revisión del 06-10-2026, M2). Discarding is still allowed
    * in a closed attention (ORD-099): it adds nothing.
    */
-  async restore(query: OrderQuery): Promise<ServiceOrderView> {
+  async restore(query: AuditedOrderQuery): Promise<ServiceOrderView> {
     const row = await this.prisma.$transaction(async (tx) => {
       const found = await tx.serviceOrder.findFirst({
         where: { id: query.orderId, ...siteFilter(query.sites) },
@@ -319,11 +328,13 @@ export class PrismaServiceOrderRepository implements ServiceOrderRepository {
         throw new OrderEncounterNotOpenError(current.encounter.status);
       }
 
-      return tx.serviceOrder.update({
+      const restored = await tx.serviceOrder.update({
         where: { id: query.orderId },
         data: { status: 'DRAFT', discardedAt: null, discardedById: null },
         select: ORDER_SELECT,
       });
+      await recordInTransaction(tx, query.audit, query.orderId);
+      return restored;
     });
 
     return toOrderView(row);

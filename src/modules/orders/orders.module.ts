@@ -1,7 +1,10 @@
 import './infrastructure/orders.constraints';
 import { Module } from '@nestjs/common';
 
-import { ACCESS_AUDIT_RECORDER } from '../../shared/audit/access-audit.port';
+import {
+  ACCESS_AUDIT_BATCH_RECORDER,
+  ACCESS_AUDIT_RECORDER,
+} from '../../shared/audit/access-audit.port';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/prisma-access-audit.recorder';
 
@@ -84,6 +87,11 @@ import { PrismaServiceOrderRepository } from './infrastructure/prisma-service-or
       useClass: PrismaExamAdministrationRepository,
     },
     { provide: ACCESS_AUDIT_RECORDER, useClass: PrismaAccessAuditRecorder },
+    // ORD-191. The same adapter, for the reads that write several rows.
+    {
+      provide: ACCESS_AUDIT_BATCH_RECORDER,
+      useExisting: ACCESS_AUDIT_RECORDER,
+    },
   ],
 })
 export class OrdersModule {}

@@ -1,7 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { AccessAuditRecorder } from '../../../shared/audit/access-audit.port';
 import type {
   CodingContextReader,
   CodingEncounter,
@@ -22,6 +21,7 @@ import type { LlmClient, PseudonymizedText } from './llm-client.port';
 import type { ListeningStore } from './listening.store';
 import { PreparationReadingService } from './preparation-reading.service';
 import type { Pseudonymizer } from './pseudonymizer.port';
+import { withStrictTrail } from './export-trail.fixtures';
 
 const ENCOUNTER_ID = '01900000-0000-7000-8000-000000000001';
 const LINES: TranscriptLine[] = [
@@ -70,6 +70,8 @@ function scene(
     assistant?: boolean;
     llm?: () => Promise<unknown>;
     pseudonymizer?: () => Promise<unknown>;
+    /** AS-621. What the trail answers to the EXPORT row. */
+    refuseExport?: boolean;
   } = {},
 ) {
   const context = {
@@ -93,7 +95,8 @@ function scene(
       over.llm ?? (() => Promise.resolve({ value: ANSWER, provider: 'fake', model: 'm', requestId: 'r', runId: 'run-1' })), // prettier-ignore
     ),
   } as unknown as LlmClient;
-  const audit = { record: vi.fn(() => Promise.resolve()) } as unknown as AccessAuditRecorder; // prettier-ignore
+  const strict = withStrictTrail({ record: vi.fn(() => Promise.resolve()) }); // prettier-ignore
+  const audit = over.refuseExport ? { ...strict, recordOrRefuse: () => Promise.reject(new Error('refused')) } : strict; // prettier-ignore
   const recording = {
     isAuthorized: vi.fn(() => {
       // AS-573. A list answers each check in turn, the last one after.
@@ -117,7 +120,7 @@ function scene(
     service,
     pseudonymize: pseudonymizer.pseudonymize as ReturnType<typeof vi.fn>, // eslint-disable-line @typescript-eslint/unbound-method
     generate: llm.generate as ReturnType<typeof vi.fn>, // eslint-disable-line @typescript-eslint/unbound-method
-    record: audit.record as ReturnType<typeof vi.fn>, // eslint-disable-line @typescript-eslint/unbound-method
+    record: audit.record as ReturnType<typeof vi.fn>,
     transcript: store.transcript as ReturnType<typeof vi.fn>, // eslint-disable-line @typescript-eslint/unbound-method
   };
 }
@@ -198,6 +201,16 @@ describe('AS-245 AS-251 AS-252 PreparationReadingService', () => {
 
     const failed = scene({ llm: () => Promise.reject(new LlmCallFailed('gemini', 'provider-error', { model: 'm', raw: null })) }); // prettier-ignore
     await expect(failed.service.read(ENCOUNTER_ID, REQUESTER)).resolves.toMatchObject({ reader: 'rules', values: { heartRate: { value: 72 } } }); // prettier-ignore
+  });
+
+  it('AS-621 AS-251 a trail that refuses the EXPORT row reads with the rules, and nothing reaches the pseudonymizer nor the model', async () => {
+    const { service, pseudonymize, generate } = scene({ refuseExport: true });
+
+    const reading = await service.read(ENCOUNTER_ID, REQUESTER);
+
+    expect(reading).toMatchObject({ reader: 'rules', values: { systolicBp: { value: 120 }, heartRate: { value: 72 } } }); // prettier-ignore
+    expect(pseudonymize).not.toHaveBeenCalled();
+    expect(generate).not.toHaveBeenCalled();
   });
 
   it('AS-251 gives up on the assistant after 20 s and reads with the rules', async () => {

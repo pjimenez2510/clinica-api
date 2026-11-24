@@ -2,9 +2,8 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import {
   ACCESS_AUDIT_BATCH_RECORDER,
-  ACCESS_AUDIT_RECORDER,
   type AccessAuditBatchRecorder,
-  type AccessAuditRecorder,
+  writeAudit,
 } from '../../../shared/audit/access-audit.port';
 import type { Principal } from '../../../shared/authorisation/principal';
 import type { ClinicalDate } from '../../../shared/domain/clinic-time';
@@ -63,8 +62,6 @@ export class PatientPriorityService {
   constructor(
     @Inject(PATIENT_REPOSITORY)
     private readonly patients: PatientRepository,
-    @Inject(ACCESS_AUDIT_RECORDER)
-    private readonly audit: AccessAuditRecorder,
     @Inject(ACCESS_AUDIT_BATCH_RECORDER)
     private readonly auditBatch: AccessAuditBatchRecorder,
   ) {}
@@ -169,19 +166,10 @@ export class PatientPriorityService {
       // PA-039. Not a parameter of the request: who recorded it is who is
       // signed in, or the trail could be written to say somebody else did.
       recordedById: requester.userId,
-    });
-
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: PRIORITY_RESOURCE_TYPE,
-      resourceId: input.patientId,
-      action: 'CREATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
-      // `before`/`after` are deliberately absent: the whitelist of
-      // `access_audit_payload_only_for_declared_resources` is exactly
-      // `'configuration'`, and a health datum in an append-only table that is
+      // PA-085 (EN-319). In the creation's transaction, on the chart. No
+      // `before`/`after`: a health datum in an append-only table that is
       // never purged could not be rectified afterwards (REQ-113, D-032).
+      audit: writeAudit(requester, PRIORITY_RESOURCE_TYPE, 'CREATE', input.patientId), // prettier-ignore
     });
 
     // NOT `inForce: true`. A back-dated assessment whose end has already
@@ -238,18 +226,12 @@ export class PatientPriorityService {
       endsOn: input.endsOn,
       closedById: requester.userId,
       now,
+      // PA-085. The same reason as in `list`, on a write: the row just dated
+      // lives in the record's chart, which after a merge is not the one in
+      // the URL. The repository names both, once each, in its transaction.
+      audit: writeAudit(requester, PRIORITY_RESOURCE_TYPE, 'UPDATE'),
     });
     if (!closed) throw new PriorityGroupNotFoundError();
-
-    // La misma razón que en `list`, sobre una escritura: la fila que se acaba
-    // de fechar vive en `closed.chartId`, que tras una fusión no es la ficha de
-    // la URL. Las dos se nombran — se modificó una valoración DE `chartId`, y
-    // se hizo entrando POR `patientId`.
-    await this.recordChartAccess(
-      [input.patientId, closed.chartId],
-      'UPDATE',
-      requester,
-    );
 
     // Closing «hoy» leaves it in force TODAY: the period is inclusive at both
     // ends, so a disability closed on the 15th still counted on the 15th.
@@ -344,14 +326,10 @@ export class PatientPriorityService {
       // PA-039, PA-066: who edited it is who is signed in.
       editedById: requester.userId,
       now,
+      // PA-085. As closing: both charts, in the edit's transaction.
+      audit: writeAudit(requester, PRIORITY_RESOURCE_TYPE, 'UPDATE'),
     });
     if (!edited) throw new PriorityGroupNotFoundError();
-
-    await this.recordChartAccess(
-      [input.patientId, edited.chartId],
-      'UPDATE',
-      requester,
-    );
 
     return assess(edited, clinicalDateToday(now));
   }
@@ -370,7 +348,7 @@ export class PatientPriorityService {
    */
   private async recordChartAccess(
     chartIds: readonly string[],
-    action: 'READ' | 'UPDATE',
+    action: 'READ',
     requester: Requester,
   ): Promise<void> {
     // BA-9 (D-361 §5). One row per chart, in a single insert.

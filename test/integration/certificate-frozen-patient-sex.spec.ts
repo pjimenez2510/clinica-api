@@ -90,7 +90,6 @@ async function printedSexOf(prisma: PrismaClient, id: string) {
 const mergesOf = (prisma: PrismaClient) =>
   new PatientMergeService(
     new PrismaPatientRepository(client(prisma)),
-    { record: () => Promise.resolve() },
     { setContext: vi.fn(), info: vi.fn() } as unknown as PinoLogger,
     { recordMany: () => Promise.resolve() },
   );

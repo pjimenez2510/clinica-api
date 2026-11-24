@@ -11,6 +11,7 @@ import type {
   RecordedPriorityGroup,
 } from './priority-groups';
 import type { RdacaaRequiredField } from './rdacaa-completeness';
+import type { WriteAudit } from '../../../shared/audit/access-audit.port';
 
 /**
  * What the application needs from storage, stated without naming a database.
@@ -768,6 +769,8 @@ export interface NewPriorityGroup {
   origin: PriorityGroupOrigin;
   evidenceDocument: string | null;
   recordedById: string;
+  /** PA-085 (EN-319). The trail row, written in the same transaction. */
+  audit: WriteAudit;
 }
 
 /** The two columns the ORDER depends on, and nothing that says why. */
@@ -824,6 +827,11 @@ export interface PatientRepository {
     closedById: string;
     /** The application's clock: the closure and the version stamp. */
     now?: Date;
+    /**
+     * PA-085. The trail rows' stamp: one row per chart touched —the one in
+     * the URL and the one the record lives in—, in the same transaction.
+     */
+    audit: WriteAudit;
   }): Promise<PriorityGroupRecord | null>;
   /**
    * PA-066. Edits the record in its row, under its lock, with the stamp that
@@ -847,6 +855,8 @@ export interface PatientRepository {
     changes: PriorityGroupChanges;
     editedById: string;
     now: Date;
+    /** PA-085. As `closePriorityGroup`. */
+    audit: WriteAudit;
   }): Promise<PriorityGroupRecord | null>;
   /**
    * A stored catalogue concept, with the system it belongs to.
@@ -991,6 +1001,8 @@ export interface PatientRepository {
     /** PA-064. `null` when none was given. */
     reason: string | null;
     performedById: string;
+    /** PA-085. The row of the absorbed chart, in the merge's transaction. */
+    audit: WriteAudit;
   }): Promise<MergeOutcome>;
   /**
    * PA-047. The merge of this chart that is still standing, if there is one.
@@ -1022,6 +1034,8 @@ export interface PatientRepository {
     /** PA-064. `null` when none was given. */
     reason: string | null;
     performedById: string;
+    /** PA-085. The row of the absorbed chart, in the undo's transaction. */
+    audit: WriteAudit;
   }): Promise<UndoMergeOutcome>;
 }
 

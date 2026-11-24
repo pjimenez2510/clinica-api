@@ -9,6 +9,7 @@ import { aScene } from './orders-fixtures';
 import { useDatabase } from './setup/database';
 import { revisionNow } from './setup/read-revision';
 import { createDiagnosis, createUser } from './setup/fixtures';
+import { orderAudit } from './setup/write-audit';
 
 /**
  * ORD-121 (D-117.5): the exam order FREEZES its diagnoses when it is issued,
@@ -41,6 +42,7 @@ async function aDraftOrder(prisma: PrismaClient) {
   await createDiagnosis(prisma, scene.encounter.id, 'R50', 'Fiebre');
   const { orders } = adapters(prisma);
   const draft = await orders.compose({
+    audit: orderAudit('CREATE'),
     encounterId: scene.encounter.id,
     category: 'LABORATORY',
     priority: 'ROUTINE',
@@ -70,6 +72,7 @@ describe('ORD-121 la orden congela sus diagnósticos al emitirse', () => {
 
     expect(await frozenOf(prisma, draft.id)).toBeNull();
     await adapters(prisma).orders.issue({
+      audit: orderAudit('UPDATE'),
       orderId: draft.id,
       revision: await revisionNow(prisma, 'service_order', draft.id),
       sites: 'all',
@@ -88,6 +91,7 @@ describe('ORD-121 la orden congela sus diagnósticos al emitirse', () => {
     const prisma = db();
     const { scene, draft } = await aDraftOrder(prisma);
     await adapters(prisma).orders.issue({
+      audit: orderAudit('UPDATE'),
       orderId: draft.id,
       revision: await revisionNow(prisma, 'service_order', draft.id),
       sites: 'all',
@@ -147,6 +151,7 @@ describe('ORD-121 la orden congela sus diagnósticos al emitirse', () => {
     const { scene, draft } = await aDraftOrder(prisma);
     const { orders } = adapters(prisma);
     await orders.issue({
+      audit: orderAudit('UPDATE'),
       orderId: draft.id,
       revision: await revisionNow(prisma, 'service_order', draft.id),
       sites: 'all',
@@ -157,6 +162,7 @@ describe('ORD-121 la orden congela sus diagnósticos al emitirse', () => {
 
     // Positive control: an order issued now copies the attention as it is.
     const next = await orders.compose({
+      audit: orderAudit('CREATE'),
       encounterId: scene.encounter.id,
       category: 'LABORATORY',
       priority: 'ROUTINE',
@@ -164,6 +170,7 @@ describe('ORD-121 la orden congela sus diagnósticos al emitirse', () => {
       sites: 'all',
     });
     await orders.issue({
+      audit: orderAudit('UPDATE'),
       orderId: next.id,
       revision: await revisionNow(prisma, 'service_order', next.id),
       sites: 'all',
@@ -189,6 +196,7 @@ describe('ORD-121 la orden congela sus diagnósticos al emitirse', () => {
 
     // Positive control: issued, the copy is there and is a list.
     await adapters(prisma).orders.issue({
+      audit: orderAudit('UPDATE'),
       orderId: draft.id,
       revision: await revisionNow(prisma, 'service_order', draft.id),
       sites: 'all',

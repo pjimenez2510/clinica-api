@@ -150,8 +150,14 @@ if (!patient) {
       priority: 'ROUTINE',
       lines,
       sites: 'all',
+      // ORD-191. The demo's acts leave their rows, under the doctor's name.
+      audit: {
+        userId: doctor.userId,
+        resourceType: 'service_order',
+        action: 'CREATE',
+      },
     });
-    const order = await orders.issue({ orderId: draft.id, revision: draft.revision, sites: 'all' }); // prettier-ignore
+    const order = await orders.issue({ orderId: draft.id, revision: draft.revision, sites: 'all', audit: { userId: doctor.userId, resourceType: 'service_order', action: 'UPDATE' } }); // prettier-ignore
     const results = [
       // A glucose that climbs over five years, out of range at the end.
       { analyteDefinitionId: glu.id, valueNumeric: Math.round(96 + (59 - i) * 1.4 + wobble(i, 6)) }, // prettier-ignore

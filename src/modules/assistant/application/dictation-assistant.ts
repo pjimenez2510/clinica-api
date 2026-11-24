@@ -3,6 +3,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   ACCESS_AUDIT_RECORDER,
   type AccessAuditRecorder,
+  type AccessAuditStrictRecorder,
 } from '../../../shared/audit/access-audit.port';
 import {
   CODING_CONTEXT_READER,
@@ -21,6 +22,7 @@ import { LLM_CLIENT, type LlmClient } from './llm-client.port';
 import { PREPARATION_READING_LIMIT_MS } from './preparation-reading.service';
 import { PSEUDONYMIZER, type Pseudonymizer } from './pseudonymizer.port';
 import { readPreparation } from './read-preparation';
+import { recordExport } from './export-trail';
 
 /**
  * AS-458. Whether the provider may read a dictation: the fake provider, or
@@ -57,7 +59,12 @@ export class DictationAssistant {
     @Inject(CODING_CONTEXT_READER) private readonly context: CodingContextReader, // prettier-ignore
     @Inject(RECORDING_AUTHORIZATION)
     private readonly recording: RecordingAuthorization,
-    @Inject(ACCESS_AUDIT_RECORDER) private readonly audit: AccessAuditRecorder,
+    /**
+     * EN-122 reads fail open (`record`); AS-621: the EXPORT to a provider
+     * fails closed (`recordOrRefuse`, through `recordExport`).
+     */
+    @Inject(ACCESS_AUDIT_RECORDER)
+    private readonly audit: AccessAuditRecorder & AccessAuditStrictRecorder,
     @Inject(PSEUDONYMIZER) private readonly pseudonymizer: Pseudonymizer,
     @Inject(LLM_CLIENT) private readonly llm: LlmClient,
   ) {}
@@ -84,11 +91,10 @@ export class DictationAssistant {
         return null;
       const people = await this.context.people(encounter.id);
       // EN-122. The dictation leaves for a provider: who asked, first.
-      await this.audit.record({
+      await recordExport(this.audit, {
         userId: author.userId,
         resourceType: EXPORT_RESOURCE,
         resourceId: encounter.id,
-        action: 'EXPORT',
         ip: author.ip,
         userAgent: author.userAgent,
       });

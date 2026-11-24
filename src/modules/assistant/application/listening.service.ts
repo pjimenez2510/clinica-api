@@ -53,6 +53,7 @@ import {
   LISTENING_VOICEPRINTS,
   type ListeningVoiceprints,
 } from './voiceprint.port';
+import type { WriteAudit } from '../../../shared/audit/access-audit.port';
 
 /**
  * The channel that captures, as the service sees it: the browser on the other
@@ -374,6 +375,8 @@ export class ListeningService {
     encounterId: string,
     channel: ListeningChannel,
     actorId: string | null = null,
+    /** AS-620. The deletion's trail row, written with the deletion. */
+    audit: WriteAudit | null = null,
   ): Promise<{ offsetMs: number; discarded: boolean }> {
     return this.inTurn(encounterId, async () => {
       // AS-577. The audio goes with the lines, whether they are known or not.
@@ -397,7 +400,16 @@ export class ListeningService {
         ...(fromMs === undefined ? {} : { forgetFromMs: fromMs }),
       });
       if (fromMs === undefined) return { ...stopped, discarded: false };
-      await this.store.forget(encounterId, fromMs);
+      try {
+        await this.store.forget(encounterId, fromMs, audit);
+      } catch (error) {
+        // AS-620. The lines stayed, because their trail row was refused:
+        // where the run began is kept, so «Cancelar» can be asked again and
+        // still knows what to delete — otherwise the cancelled values would
+        // stay in the preparation for every later reading.
+        if (!this.runs.has(encounterId)) this.runs.set(encounterId, fromMs);
+        throw error;
+      }
       return { ...stopped, discarded: true };
     });
   }

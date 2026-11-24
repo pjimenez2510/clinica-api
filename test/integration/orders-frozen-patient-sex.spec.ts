@@ -18,6 +18,7 @@ import { revisionNow } from './setup/read-revision';
 import { createAccount, createPatient, createUser } from './setup/fixtures';
 import { InProcessLiveEventBus } from '../../src/shared/events/live-event-bus';
 import type { ScopedRequester } from '../../src/shared/kernel/requester';
+import { orderAudit } from './setup/write-audit';
 
 /**
  * ORD-158, ORD-159 (D-163.1): the exam order FREEZES the patient's sex when
@@ -74,6 +75,7 @@ function adapters(prisma: PrismaClient) {
 async function aDraftOrder(prisma: PrismaClient) {
   const scene = await aScene(prisma, { sex: 'FEMALE' });
   const draft = await adapters(prisma).orders.compose({
+    audit: orderAudit('CREATE'),
     encounterId: scene.encounter.id,
     category: 'LABORATORY',
     priority: 'ROUTINE',
@@ -100,6 +102,7 @@ describe('ORD-158 la orden congela el sexo de la ficha al emitirse', () => {
 
     expect(await frozenSexOf(prisma, draft.id)).toBeNull();
     await adapters(prisma).orders.issue({
+      audit: orderAudit('UPDATE'),
       orderId: draft.id,
       revision: await revisionNow(prisma, 'service_order', draft.id),
       sites: 'all',
@@ -148,6 +151,7 @@ describe('ORD-158 la orden congela el sexo de la ficha al emitirse', () => {
 
     const user = await createUser(prisma);
     await adapters(prisma).orders.discard({
+      audit: orderAudit('UPDATE'),
       orderId: draft.id,
       sites: 'all',
       userId: user.id,
@@ -170,6 +174,7 @@ describe('ORD-158 la orden congela el sexo de la ficha al emitirse', () => {
     const { scene, draft } = await aDraftOrder(prisma);
     const { orders } = adapters(prisma);
     await orders.issue({
+      audit: orderAudit('UPDATE'),
       orderId: draft.id,
       revision: await revisionNow(prisma, 'service_order', draft.id),
       sites: 'all',
@@ -195,6 +200,7 @@ describe('ORD-159 la cabecera de la orden dice el sexo congelado', () => {
     const { scene, draft } = await aDraftOrder(prisma);
     const { orders, documents } = adapters(prisma);
     await orders.issue({
+      audit: orderAudit('UPDATE'),
       orderId: draft.id,
       revision: await revisionNow(prisma, 'service_order', draft.id),
       sites: 'all',
@@ -219,6 +225,7 @@ describe('ORD-159 la cabecera de la orden dice el sexo congelado', () => {
     expect(draft.patientSex).toBeNull();
 
     await orders.issue({
+      audit: orderAudit('UPDATE'),
       orderId: draft.id,
       revision: await revisionNow(prisma, 'service_order', draft.id),
       sites: 'all',
@@ -236,6 +243,7 @@ describe('ORD-036 el rango sigue el sexo de la ficha, no el que la orden congelÃ
     const { scene, draft } = await aDraftOrder(prisma);
     const { orders, reports } = adapters(prisma);
     await orders.issue({
+      audit: orderAudit('UPDATE'),
       orderId: draft.id,
       revision: await revisionNow(prisma, 'service_order', draft.id),
       sites: 'all',
@@ -288,7 +296,6 @@ describe('ORD-161 la orden nombra la ficha vigente al emitirse, con su sexo, y n
   const mergesOf = (prisma: PrismaClient) =>
     new PatientMergeService(
       new PrismaPatientRepository(prisma as unknown as PrismaService),
-      silentAudit,
       noopLogger as never,
       { recordMany: () => Promise.resolve() },
     );
@@ -306,6 +313,7 @@ describe('ORD-161 la orden nombra la ficha vigente al emitirse, con su sexo, y n
     });
     const { orders, documents } = adapters(prisma);
     const beforeMerge = await orders.issue({
+      audit: orderAudit('UPDATE'),
       orderId: draft.id,
       revision: await revisionNow(prisma, 'service_order', draft.id),
       sites: 'all',
@@ -474,7 +482,6 @@ describe('ORD-161 la orden nombra la ficha vigente al emitirse, con su sexo, y n
     const trail: { action: string; resourceType: string; resourceId: string }[] = []; // prettier-ignore
     const reading = new PatientMergeService(
       new PrismaPatientRepository(prisma as unknown as PrismaService),
-      { record: (entry) => { trail.push(entry); return Promise.resolve(); } }, // prettier-ignore
       noopLogger as never,
       { recordMany: (entries) => { trail.push(...entries); return Promise.resolve(); } }, // prettier-ignore
     );
@@ -527,6 +534,7 @@ describe('ORD-161 la orden nombra la ficha vigente al emitirse, con su sexo, y n
     const scene = await aMergedScene(prisma);
     const { orders } = adapters(prisma);
     const draft = await orders.compose({
+      audit: orderAudit('CREATE'),
       encounterId: scene.scene.encounter.id,
       category: 'LABORATORY',
       priority: 'ROUTINE',

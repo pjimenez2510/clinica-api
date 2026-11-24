@@ -20,6 +20,8 @@ import {
   RETENTION_PURGE_STATEMENT_MS,
   withStatementBudget,
 } from '../../../shared/infrastructure/prisma/statement-budget';
+import type { WriteAudit } from '../../../shared/audit/access-audit.port';
+import { recordInTransaction } from '../../../shared/infrastructure/audit/access-audit-in-transaction';
 
 /**
  * AS-049, AS-052, AS-056, AS-057. The listening and its transcript in
@@ -173,13 +175,19 @@ export class PrismaListeningStore implements ListeningStore {
    * and its words, here too — so they go even when ending the final pass
    * failed. Counts the lines.
    */
-  async forget(encounterId: string, fromMs: number): Promise<number> {
+  async forget(
+    encounterId: string,
+    fromMs: number,
+    audit: WriteAudit | null = null,
+  ): Promise<number> {
     const run = { encounterId, scope: this.scope, startMs: { gte: fromMs } };
-    const [lines] = await this.prisma.$transaction([
-      this.prisma.transcriptSegment.deleteMany({ where: run }),
-      this.prisma.transcriptWord.deleteMany({ where: run }),
-    ]);
-    return lines.count;
+    return this.prisma.$transaction(async (tx) => {
+      const lines = await tx.transcriptSegment.deleteMany({ where: run });
+      await tx.transcriptWord.deleteMany({ where: run });
+      // AS-620 (EN-319). Who deleted them, in the deletion's transaction.
+      if (audit) await recordInTransaction(tx, audit, encounterId);
+      return lines.count;
+    });
   }
 
   async transcript(encounterId: string): Promise<TranscriptLine[]> {

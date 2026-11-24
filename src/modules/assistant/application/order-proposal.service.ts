@@ -3,6 +3,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   ACCESS_AUDIT_RECORDER,
   type AccessAuditRecorder,
+  type AccessAuditStrictRecorder,
 } from '../../../shared/audit/access-audit.port';
 import {
   acceptsNewContent,
@@ -89,6 +90,7 @@ import {
   type SuggestionRequester,
   SuggestionService,
 } from './suggestion.service';
+import { recordExport } from './export-trail';
 
 /** AS-112. The same deadline as the other readings: a physician is waiting. */
 export const ORDER_READING_LIMIT_MS = 90_000;
@@ -155,7 +157,12 @@ export class OrderProposalService {
     @Inject(PSEUDONYMIZER) private readonly pseudonymizer: Pseudonymizer,
     @Inject(LLM_CLIENT) private readonly llm: LlmClient,
     private readonly suggestions: SuggestionService,
-    @Inject(ACCESS_AUDIT_RECORDER) private readonly audit: AccessAuditRecorder,
+    /**
+     * EN-122 reads fail open (`record`); AS-621: the EXPORT to a provider
+     * fails closed (`recordOrRefuse`, through `recordExport`).
+     */
+    @Inject(ACCESS_AUDIT_RECORDER)
+    private readonly audit: AccessAuditRecorder & AccessAuditStrictRecorder,
     @Inject(ASSISTANT_DEMO) private readonly demo: boolean,
   ) {}
 
@@ -221,11 +228,10 @@ export class OrderProposalService {
     ]);
 
     // EN-122. The consultation leaves for a provider: who asked, first.
-    await this.audit.record({
+    await recordExport(this.audit, {
       userId: requester.userId,
       resourceType: READING_RESOURCE_TYPE,
       resourceId: encounter.id,
-      action: 'EXPORT',
       ip: requester.ip,
       userAgent: requester.userAgent,
     });

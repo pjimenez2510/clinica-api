@@ -5,6 +5,7 @@ import type {
   AccessAuditBatchRecorder,
   AccessAuditEntry,
   AccessAuditRecorder,
+  AccessAuditStrictRecorder,
 } from '../../audit/access-audit.port';
 import { PrismaService } from '../prisma/prisma.service';
 import { toRow } from './access-audit-in-transaction';
@@ -21,7 +22,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  */
 @Injectable()
 export class PrismaAccessAuditRecorder
-  implements AccessAuditRecorder, AccessAuditBatchRecorder
+  implements
+    AccessAuditRecorder,
+    AccessAuditBatchRecorder,
+    AccessAuditStrictRecorder
 {
   constructor(
     private readonly prisma: PrismaService,
@@ -36,6 +40,31 @@ export class PrismaAccessAuditRecorder
    */
   async record(entry: AccessAuditEntry): Promise<void> {
     await this.recordMany([entry]);
+  }
+
+  /**
+   * AS-621. The same insert, and the OPPOSITE policy: the refusal is logged
+   * and thrown, so the act it precedes does not happen.
+   */
+  async recordOrRefuse(entry: AccessAuditEntry): Promise<void> {
+    try {
+      await this.prisma.accessAudit.createMany({ data: [toRow(entry)] });
+    } catch (error) {
+      this.logger.error(
+        {
+          err: error,
+          resource_type: entry.resourceType,
+          // EN-320. The id only when it is an internal UUID, under its key.
+          ...(UUID.test(entry.resourceId)
+            ? { audit_resource_id: entry.resourceId }
+            : {}),
+          action: entry.action,
+          user_id: entry.userId,
+        },
+        'access audit entry refused: the act it precedes is not done',
+      );
+      throw error;
+    }
   }
 
   /** BA-9. One insert for several entries; the same failure policy. */
@@ -55,8 +84,8 @@ export class PrismaAccessAuditRecorder
        * WHERE THIS WOULD BE THE WRONG CHOICE: an EXPORT or a PRINT of clinical
        * data. There the trail is the whole control — an export nobody can
        * account for is exactly what the LOPDP asks us to prevent — and those
-       * must fail closed when they cannot be recorded. They do not exist yet;
-       * when they do, they must not reuse this path.
+       * must fail closed when they cannot be recorded: the assistant's EXPORT
+       * to a provider does, through `recordOrRefuse` below (AS-621).
        *
        * ONE ACT ALREADY HAS THAT PROPERTY AND ALREADY DOES NOT REUSE IT:
        * `MFA_RESET` (AU-035). Its entry is written inside the reset's own

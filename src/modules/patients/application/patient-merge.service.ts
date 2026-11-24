@@ -4,9 +4,9 @@ import { PinoLogger } from 'nestjs-pino';
 
 import {
   ACCESS_AUDIT_BATCH_RECORDER,
-  ACCESS_AUDIT_RECORDER,
   type AccessAuditBatchRecorder,
-  type AccessAuditRecorder,
+  type WriteAudit,
+  writeAudit,
 } from '../../../shared/audit/access-audit.port';
 import {
   MergeIntoSelfError,
@@ -78,8 +78,6 @@ export class PatientMergeService {
   constructor(
     @Inject(PATIENT_REPOSITORY)
     private readonly patients: PatientRepository,
-    @Inject(ACCESS_AUDIT_RECORDER)
-    private readonly audit: AccessAuditRecorder,
     private readonly logger: PinoLogger,
     @Inject(ACCESS_AUDIT_BATCH_RECORDER)
     private readonly auditBatch: AccessAuditBatchRecorder,
@@ -148,6 +146,7 @@ export class PatientMergeService {
       // PA-044: the author is whoever is signed in, never a field of the
       // request, or the trail could be written to name somebody else.
       performedById: requester.userId,
+      audit: mutationAudit(requester),
     });
 
     /**
@@ -172,7 +171,6 @@ export class PatientMergeService {
       );
     }
 
-    await this.recordMutation(input.sourcePatientId, requester);
     this.logMerge(outcome.event);
 
     // PA-062. Done, and said: rests the merge joined that overlap.
@@ -256,6 +254,7 @@ export class PatientMergeService {
       mergeId: open.mergeId,
       reason,
       performedById: requester.userId,
+      audit: mutationAudit(requester),
     });
 
     /**
@@ -287,38 +286,9 @@ export class PatientMergeService {
       );
     }
 
-    await this.recordMutation(input.sourcePatientId, requester);
     this.logMerge(outcome.event);
 
     return outcome.event;
-  }
-
-  /**
-   * The audit entry of the mutation: who and when, and NOTHING ELSE (D-032).
-   *
-   * ⚠️ NO `before`/`after`, and it is not a style rule.
-   * `access_audit_payload_only_for_declared_resources` refuses a row whose
-   * `resource_type` is not on the whitelist — today exactly `'configuration'`
-   * — and carries a payload. Since recording does not throw, the entry would
-   * simply be LOST, in silence. The trail WITH values is `patient_merge`,
-   * which is what the snapshot is for, and which is rectifiable in a way an
-   * append-only never-purged table is not (REQ-113).
-   *
-   * ON THE ABSORBED CHART, which is the row that changed. The survivor gains
-   * nothing it did not have: with D-031 not a single child row is re-pointed.
-   */
-  private async recordMutation(
-    patientId: string,
-    requester: Requester,
-  ): Promise<void> {
-    await this.audit.record({
-      userId: requester.userId,
-      resourceType: 'patient',
-      resourceId: patientId,
-      action: 'UPDATE',
-      ip: requester.ip,
-      userAgent: requester.userAgent,
-    });
   }
 
   /**
@@ -349,4 +319,24 @@ export class PatientMergeService {
 function optionalReason(reason: string | null | undefined): string | null {
   const trimmed = reason?.trim() ?? '';
   return trimmed.length === 0 ? null : trimmed;
+}
+
+/**
+ * The audit entry of the mutation: who and when, and NOTHING ELSE (D-032).
+ *
+ * ⚠️ NO `before`/`after`, and it is not a style rule.
+ * `access_audit_payload_only_for_declared_resources` refuses a row whose
+ * `resource_type` is not on the whitelist and carries a payload. The trail
+ * WITH values is `patient_merge`, which is what the snapshot is for, and
+ * which is rectifiable in a way an append-only never-purged table is not
+ * (REQ-113).
+ *
+ * ON THE ABSORBED CHART, which is the row that changed — the repository
+ * names it. The survivor gains nothing it did not have: with D-031 not a
+ * single child row is re-pointed. PA-085 (D-369 §4): written in the
+ * merge's or the undo's own transaction, so a merge nobody is accountable
+ * for does not happen.
+ */
+function mutationAudit(requester: Requester): WriteAudit {
+  return writeAudit(requester, 'patient', 'UPDATE');
 }

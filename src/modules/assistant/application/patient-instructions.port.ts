@@ -4,6 +4,7 @@ import type {
   SheetText,
 } from '../domain/patient-instructions';
 import type { Readability } from '../domain/patient-instructions-readability';
+import type { WriteAudit } from '../../../shared/audit/access-audit.port';
 
 /**
  * E22 (AS-405 to AS-410). What the patient's sheet reads and keeps. The sheet
@@ -72,6 +73,8 @@ export interface SheetWrite {
   delivered: DeliveredSheet | null;
   by: string;
   at: Date;
+  /** AS-620 (EN-319). The trail row, written in the same transaction. */
+  audit: WriteAudit;
 }
 
 /** AS-411. What the model may read: the signed Plan, diagnoses and the receta's advice. */

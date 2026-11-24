@@ -236,6 +236,19 @@ describe('AS-408 saving the sheet', () => {
     expect(store.writes[0]).toMatchObject({ by: DOCTOR, at: now, delivered: null }); // prettier-ignore
   });
 
+  it('AS-620 guardar y entregar dan a la hoja la fila de quien escribe, para su transacción; ninguna pasa por el registrador que traga los fallos', async () => {
+    const { service, store, trail } = setUp();
+
+    await service.save('enc-1', TEXT, 0, requester());
+    await service.deliver('enc-1', 1, requester());
+
+    expect(store.writes.map((write) => write.audit)).toEqual([
+      expect.objectContaining({ userId: DOCTOR, resourceType: 'patient_instructions', resourceId: 'enc-1', action: 'UPDATE' }), // prettier-ignore
+      expect.objectContaining({ userId: DOCTOR, resourceType: 'patient_instructions', resourceId: 'enc-1', action: 'UPDATE' }), // prettier-ignore
+    ]);
+    expect(trail).toEqual([]);
+  });
+
   it('AS-408 a stale revision writes nothing and says so', async () => {
     const { service, store } = setUp();
     await service.save('enc-1', TEXT, 0, requester());

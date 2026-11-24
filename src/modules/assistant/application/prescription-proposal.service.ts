@@ -3,6 +3,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   ACCESS_AUDIT_RECORDER,
   type AccessAuditRecorder,
+  type AccessAuditStrictRecorder,
 } from '../../../shared/audit/access-audit.port';
 import type {
   KnownAllergy,
@@ -121,6 +122,7 @@ import {
   type SuggestionRequester,
   SuggestionService,
 } from './suggestion.service';
+import { recordExport } from './export-trail';
 
 /** AS-486. Candidates of the cuadro offered for a line heard wrong. */
 export const NEAR_CANDIDATES = 3;
@@ -274,7 +276,12 @@ export class PrescriptionProposalService {
     @Inject(PSEUDONYMIZER) private readonly pseudonymizer: Pseudonymizer,
     @Inject(LLM_CLIENT) private readonly llm: LlmClient,
     private readonly suggestions: SuggestionService,
-    @Inject(ACCESS_AUDIT_RECORDER) private readonly audit: AccessAuditRecorder,
+    /**
+     * EN-122 reads fail open (`record`); AS-621: the EXPORT to a provider
+     * fails closed (`recordOrRefuse`, through `recordExport`).
+     */
+    @Inject(ACCESS_AUDIT_RECORDER)
+    private readonly audit: AccessAuditRecorder & AccessAuditStrictRecorder,
     @Inject(ASSISTANT_DEMO) private readonly demo: boolean,
   ) {}
 
@@ -323,11 +330,10 @@ export class PrescriptionProposalService {
     if (!allergyCheck.ok) throw new AssistantAllergyCheckFailedError();
 
     // EN-122. The note leaves for a provider: who asked is in the trail first.
-    await this.audit.record({
+    await recordExport(this.audit, {
       userId: requester.userId,
       resourceType: READING_RESOURCE_TYPE,
       resourceId: encounter.id,
-      action: 'EXPORT',
       ip: requester.ip,
       userAgent: requester.userAgent,
     });

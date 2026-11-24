@@ -3,6 +3,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   ACCESS_AUDIT_RECORDER,
   type AccessAuditRecorder,
+  type AccessAuditStrictRecorder,
 } from '../../../shared/audit/access-audit.port';
 import {
   CODING_CONTEXT_READER,
@@ -39,6 +40,7 @@ import {
 import { PREPARATION_READING_LIMIT_MS } from './preparation-reading.service';
 import { PSEUDONYMIZER, type Pseudonymizer } from './pseudonymizer.port';
 import { readConsultationVitals } from './read-consultation-vitals';
+import { recordExport } from './export-trail';
 
 /**
  * AS-428. Whether the consultation is read for Signos at all
@@ -107,7 +109,12 @@ export class ConsultationVitalsReadingService {
     private readonly transcripts: ListeningConversation,
     @Inject(PSEUDONYMIZER) private readonly pseudonymizer: Pseudonymizer,
     @Inject(CONSULTATION_VITALS_LLM) private readonly llm: LlmClient,
-    @Inject(ACCESS_AUDIT_RECORDER) private readonly audit: AccessAuditRecorder,
+    /**
+     * EN-122 reads fail open (`record`); AS-621: the EXPORT to a provider
+     * fails closed (`recordOrRefuse`, through `recordExport`).
+     */
+    @Inject(ACCESS_AUDIT_RECORDER)
+    private readonly audit: AccessAuditRecorder & AccessAuditStrictRecorder,
     @Inject(RECORDING_AUTHORIZATION)
     private readonly recording: RecordingAuthorization,
     @Inject(ASSISTANT_DEMO) private readonly demo: boolean,
@@ -188,11 +195,10 @@ export class ConsultationVitalsReadingService {
     try {
       const people = await this.context.people(encounter.id);
       // AS-433 (EN-122). The conversation leaves for a provider: who asked, first.
-      await this.audit.record({
+      await recordExport(this.audit, {
         userId: requester.userId,
         resourceType: EXPORT_RESOURCE,
         resourceId: encounter.id,
-        action: 'EXPORT',
         ip: requester.ip,
         userAgent: requester.userAgent,
       });

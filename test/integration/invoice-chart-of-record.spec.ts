@@ -83,7 +83,6 @@ beforeEach(async () => {
   const desk = { userId: user.id };
   const merges = new PatientMergeService(
     new PrismaPatientRepository(client(prisma)),
-    { record: () => Promise.resolve() },
     { setContext: vi.fn(), info: vi.fn() } as unknown as PinoLogger,
     { recordMany: () => Promise.resolve() },
   );

@@ -222,6 +222,7 @@ const aRequest = {
   priority: 'ROUTINE' as const,
   lines: [{ serviceId: EXAM }],
   sites: 'all' as const,
+  audit: { userId: 'user-1', resourceType: 'service_order', action: 'CREATE' as const }, // prettier-ignore
 };
 
 describe('el adaptador de la orden', () => {

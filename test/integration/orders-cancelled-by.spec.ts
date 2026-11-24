@@ -15,6 +15,7 @@ import { aScene, placeIssued } from './orders-fixtures';
 import { useDatabase } from './setup/database';
 import { createUser } from './setup/fixtures';
 import type { ScopedRequester } from '../../src/shared/kernel/requester';
+import { TEST_AUDITOR_ID } from './setup/write-audit';
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -55,6 +56,8 @@ function serviceOf(prisma: PrismaClient) {
     noopLogger as never,
     audit,
     noDocuments,
+    // ORD-191. The reads' rows go to the same trail.
+    { recordMany: (entries) => (trail.push(...entries), Promise.resolve()) },
   );
   return { service, trail };
 }
@@ -198,6 +201,8 @@ describe('ORD-007 y ORD-118 quién anuló un examen', () => {
     expect(trail).toEqual([]);
     expect(
       await prisma.accessAudit.findMany({
+        // ORD-191. Not the rows the fixture's compose and issue left.
+        where: { userId: { not: TEST_AUDITOR_ID } },
         orderBy: { id: 'asc' },
         select: {
           userId: true,
@@ -246,6 +251,8 @@ describe('ORD-007 y ORD-118 quién anuló un examen', () => {
     expect(trail).toEqual([]);
     expect(
       await prisma.accessAudit.findMany({
+        // ORD-191. Not the rows the fixture's compose and issue left.
+        where: { userId: { not: TEST_AUDITOR_ID } },
         orderBy: { id: 'asc' },
         select: {
           userId: true,

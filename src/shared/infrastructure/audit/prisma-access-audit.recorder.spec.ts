@@ -88,4 +88,21 @@ describe('el grabador de la bitácora con falla abierta', () => {
 
     expect(errors).toEqual([]);
   });
+
+  it('AS-621 recordOrRefuse lanza el rechazo y lo dice en el log, con el id sólo si es un UUID; aceptada, no dice nada', async () => {
+    const refused = new Error('insert refused');
+    const { recorder, errors } = recorderWith(() => Promise.reject(refused));
+    const encounter = '0193a7c2-0000-7000-8000-0000000000e1';
+
+    await expect(recorder.recordOrRefuse({ ...read(encounter), action: 'EXPORT' })).rejects.toBe(refused); // prettier-ignore
+    await expect(recorder.recordOrRefuse({ ...read('hmac-of-a-cedula'), action: 'EXPORT' })).rejects.toBe(refused); // prettier-ignore
+
+    expect(errors.map((each) => each.fields.audit_resource_id)).toEqual([encounter, undefined]); // prettier-ignore
+    expect(errors.every((each) => !('resource_id' in each.fields))).toBe(true);
+
+    // Control positivo: la base la acepta y no hay nada que decir.
+    const accepted = recorderWith(() => Promise.resolve({ count: 1 }));
+    await expect(accepted.recorder.recordOrRefuse({ ...read(encounter), action: 'EXPORT' })).resolves.toBeUndefined(); // prettier-ignore
+    expect(accepted.errors).toEqual([]);
+  });
 });

@@ -5,6 +5,7 @@ import { clinicalDateOf } from '../../../shared/domain/clinic-time';
 import {
   ACCESS_AUDIT_RECORDER,
   type AccessAuditRecorder,
+  type AccessAuditStrictRecorder,
 } from '../../../shared/audit/access-audit.port';
 import {
   CODING_CONTEXT_READER,
@@ -39,6 +40,7 @@ import {
 } from './patient-instructions.service';
 import { PSEUDONYMIZER, type Pseudonymizer } from './pseudonymizer.port';
 import { readPatientSheet } from './read-patient-sheet';
+import { recordExport } from './export-trail';
 
 const READING_RESOURCE_TYPE = 'assistant_patient_instructions_reading';
 /** As the other readings: long enough for the quality tier, not for ever. */
@@ -60,7 +62,12 @@ export class PatientInstructionsProposalService {
     @Inject(PATIENT_INSTRUCTIONS_STORE) private readonly store: PatientInstructionsStore, // prettier-ignore
     @Inject(PSEUDONYMIZER) private readonly pseudonymizer: Pseudonymizer,
     @Inject(LLM_CLIENT) private readonly llm: LlmClient,
-    @Inject(ACCESS_AUDIT_RECORDER) private readonly audit: AccessAuditRecorder,
+    /**
+     * EN-122 reads fail open (`record`); AS-621: the EXPORT to a provider
+     * fails closed (`recordOrRefuse`, through `recordExport`).
+     */
+    @Inject(ACCESS_AUDIT_RECORDER)
+    private readonly audit: AccessAuditRecorder & AccessAuditStrictRecorder,
     @Inject(PATIENT_INSTRUCTIONS_CLOCK) private readonly clock: PatientInstructionsClock, // prettier-ignore
   ) {}
 
@@ -81,11 +88,10 @@ export class PatientInstructionsProposalService {
     }
 
     // EN-122. The source leaves for a provider: who asked is in the trail first.
-    await this.audit.record({
+    await recordExport(this.audit, {
       userId: requester.userId,
       resourceType: READING_RESOURCE_TYPE,
       resourceId: encounter.id,
-      action: 'EXPORT',
       ip: requester.ip,
       userAgent: requester.userAgent,
     });

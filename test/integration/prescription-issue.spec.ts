@@ -98,7 +98,6 @@ const serviceOf = (prisma: PrismaClient) => {
 const mergeServiceOf = (prisma: PrismaClient) =>
   new PatientMergeService(
     new PrismaPatientRepository(prisma as unknown as PrismaService),
-    { record: () => Promise.resolve() },
     { setContext: vi.fn(), info: vi.fn() } as unknown as PinoLogger,
     { recordMany: () => Promise.resolve() },
   );

@@ -12,6 +12,7 @@ import { aScene, placeIssued } from './orders-fixtures';
 import { closeThroughCashier } from './setup/fixtures';
 import { useDatabase } from './setup/database';
 import type { ScopedRequester } from '../../src/shared/kernel/requester';
+import { orderAudit } from './setup/write-audit';
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -46,6 +47,7 @@ function serviceOf(prisma: PrismaClient) {
     noopLogger as never,
     silentAudit,
     noDocuments,
+    { recordMany: () => Promise.resolve() },
   );
 }
 
@@ -202,6 +204,7 @@ describe('ORD-118 corregir una orden emitida', () => {
       prisma as unknown as PrismaService,
     );
     const draft = await repository.compose({
+      audit: orderAudit('CREATE'),
       encounterId: scene.encounter.id,
       category: 'LABORATORY',
       priority: 'ROUTINE',

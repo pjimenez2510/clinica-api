@@ -58,6 +58,7 @@ import {
 import { MissingPseudonymizer, type Pseudonymizer } from './pseudonymizer.port';
 import type { NewSuggestion } from './suggestion.store';
 import type { SuggestionService } from './suggestion.service';
+import { withStrictTrail } from './export-trail.fixtures';
 
 /** AS-558. Names out and every date moved `days` on, as `clinica-ai` does. */
 class ShiftingPseudonymizer implements Pseudonymizer {
@@ -239,7 +240,7 @@ function suggestions(stored: SuggestionView[] = []) {
   };
 }
 
-const audit: AccessAuditRecorder = { record: () => Promise.resolve() };
+const audit = withStrictTrail<AccessAuditRecorder>({ record: () => Promise.resolve() }); // prettier-ignore
 
 /** AS-602. The results the reading sends; none by default (AS-475). */
 const noHistory = (results: HistoryResult[] = []) => results;
@@ -466,6 +467,20 @@ describe('DiagnosisProposalService', () => {
       AssistantNoteEmptyError,
     );
     expect(sent).toHaveLength(0);
+  });
+
+  it('AS-621 a trail that refuses the EXPORT row answers ASSISTANT_EXPORT_NOT_RECORDED and nothing reaches the pseudonymizer nor the model', async () => {
+    const { client, sent } = model(FARINGITIS);
+    const pseudonymizer = new NamesPseudonymizer();
+    const pseudonymize = vi.spyOn(pseudonymizer, 'pseudonymize');
+    const refusing = { record: () => Promise.resolve(), recordOrRefuse: () => Promise.reject(new Error('refused')) }; // prettier-ignore
+    const store = suggestions();
+    const service = new DiagnosisProposalService(context(), catalogue, pseudonymizer, client, store.service, refusing, () => new Date(), false, charts(), noOrders()); // prettier-ignore
+
+    await expect(service.read('enc-1', requester())).rejects.toMatchObject({ code: 'ASSISTANT_EXPORT_NOT_RECORDED' }); // prettier-ignore
+    expect(pseudonymize).not.toHaveBeenCalled();
+    expect(sent).toHaveLength(0);
+    expect(store.raw.propose).not.toHaveBeenCalled();
   });
 
   it("AS-039 only the attention's professional, where they write, while it is live", async () => {
@@ -968,7 +983,7 @@ describe('DiagnosisProposalService — the history summary (AS-537, AS-545)', ()
   it("AS-542 the trail's EXPORT says when the summary went with the note, and is the one before when off (D-313, decisión del autor 2)", async () => {
     const exported = async (summary: HistorySummary | null) => {
       const rows: string[] = [];
-      const trail: AccessAuditRecorder = { record: (entry) => { if (entry.action === 'EXPORT') rows.push(entry.resourceType); return Promise.resolve(); } }; // prettier-ignore
+      const trail = withStrictTrail<AccessAuditRecorder>({ record: (entry) => { if (entry.action === 'EXPORT') rows.push(entry.resourceType); return Promise.resolve(); } }); // prettier-ignore
       await new DiagnosisProposalService(note, catalogue, new NamesPseudonymizer(), model({ problems: [] }).client, suggestions().service, trail, () => new Date(), false, charts(summary), noOrders()).read('enc-1', requester()); // prettier-ignore
       return rows;
     };
@@ -1215,7 +1230,7 @@ describe('DiagnosisProposalService — the probable diagnosis and the results (A
 
   it('AS-602 (revisión clínica I5) a result of another attention leaves the export marked as the history', async () => {
     const trail: { resourceType: string; action: string }[] = [];
-    const recorder: AccessAuditRecorder = { record: (entry) => { trail.push(entry); return Promise.resolve(); } }; // prettier-ignore
+    const recorder = withStrictTrail<AccessAuditRecorder>({ record: (entry) => { trail.push(entry); return Promise.resolve(); } }); // prettier-ignore
     const earlierOne = charts(null, [result({ encounterId: 'enc-0', observedAt: new Date(Date.now() - 3 * 86_400_000) })]); // prettier-ignore
     await new DiagnosisProposalService(flu(), catalogue, new NamesPseudonymizer(), model(answers()).client, suggestions().service, recorder, () => new Date(), false, earlierOne, noOrders()).read('enc-1', requester()); // prettier-ignore
     await new DiagnosisProposalService(flu(), catalogue, new NamesPseudonymizer(), model(answers()).client, suggestions().service, recorder, () => new Date(), false, charts(null, [result()]), noOrders()).read('enc-1', requester()); // prettier-ignore

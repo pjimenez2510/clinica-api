@@ -19,6 +19,7 @@ import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.ser
 import { useDatabase } from './setup/database';
 import { createPatient } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
+import { auditBy } from './setup/write-audit';
 
 /**
  * Los grupos prioritarios del artículo 35, contra PostgreSQL 18 de verdad
@@ -737,6 +738,7 @@ describe('los grupos prioritarios por HTTP', () => {
         recordId,
         endsOn: parseClinicalDate(daysFromToday(-2)),
         closedById: medicoUserId,
+        audit: auditBy(medicoUserId, 'patient_priority_group', 'UPDATE'),
       }),
     ).resolves.toMatchObject({ id: recordId });
     const first = await prisma.patientPriorityGroup.findUniqueOrThrow({
@@ -750,6 +752,7 @@ describe('los grupos prioritarios por HTTP', () => {
         recordId,
         endsOn: parseClinicalDate(daysFromToday(-1)),
         closedById: medicoUserId,
+        audit: auditBy(medicoUserId, 'patient_priority_group', 'UPDATE'),
       }),
     ).rejects.toMatchObject({ code: 'PRIORITY_GROUP_ALREADY_CLOSED' });
     await expect(

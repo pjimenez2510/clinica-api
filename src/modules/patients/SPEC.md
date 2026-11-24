@@ -345,6 +345,16 @@ vino con nombres, cédula, sexo y fecha de nacimiento, y le registra la llegada
 sin cita; si además manda el teléfono, recibe 403 y no se crea nada.
 **Cubre:** PA-084.
 
+### P14 — La fusión y los grupos de prioridad, con su fila en la transacción _(P1, 24-11-2026)_
+
+D-369 §4 (autor, 24-11-2026). La fila de bitácora de la fusión, de deshacerla
+y de los grupos de prioridad se escribía después, con falla abierta.
+**Prueba independiente:** con un disparador que rechaza la fila, fusionar,
+deshacer, registrar, cerrar o editar un grupo de prioridad no cambia nada;
+sin él, cada acto queda con su fila.
+**Cubre:** PA-085. **Solo servidor:** PA-085 (una garantía de la
+transacción: se demuestra con un disparador que rechaza la fila).
+
 ## Criterios de éxito
 
 Medibles y sin nombrar tecnología. **No empiezan en `SC-001` a propósito**: los
@@ -2325,6 +2335,18 @@ Ningún requisito de esta sección lo altera._
   > congela la edad de la atención (EN-008); estimada vale (PA-006). Lo del
   > RDACAA lo completa después quien tenga `patient:write`, y la ficha dice
   > mientras tanto qué falta (PA-032).
+
+- **PA-085** — CUANDO se fusionen dos fichas o se deshaga una fusión, o se
+  registre, cierre o edite un grupo de prioridad, el sistema DEBERÁ escribir
+  su fila de `access_audit` (`patient` sobre la ficha absorbida al fusionar y
+  deshacer; `patient_priority_group` sobre cada ficha tocada, una vez cada
+  una, al registrar, cerrar y editar) en la MISMA transacción, y SI la base
+  rechaza esa fila, NO DEBERÁ quedar el acto.
+  > D-369 §4 (autor, 24-11-2026): cambian de quién es la historia o son
+  > datos de salud; el patrón de EN-319. Una fusión que la base rechaza por
+  > cadena (PA-045, PA-046) no escribe fila, como antes. Una edición que no
+  > cambia ningún campo deja su fila igual, como siempre: la fila dice que se
+  > pidió el acto sobre esa valoración.
 
 ## Códigos de error
 

@@ -17,7 +17,7 @@ import {
 } from './orders-fixtures';
 import { attemptWhileAnnulled } from './setup/encounter-race';
 import { useDatabase } from './setup/database';
-import { auditBy } from './setup/write-audit';
+import { auditBy, orderAudit } from './setup/write-audit';
 import {
   closeThroughCashier,
   createService,
@@ -387,6 +387,7 @@ describe('la orden de exámenes contra PostgreSQL', () => {
     // the draft, the only moment it can be.
     const issuedAt = async (serviceId: string, at: Date) => {
       const draft = await repository.compose({
+        audit: orderAudit('CREATE'),
         encounterId: scene.encounter.id,
         category: 'LABORATORY',
         priority: 'ROUTINE',
@@ -527,13 +528,15 @@ describe('la orden de exámenes contra PostgreSQL', () => {
       warn: () => undefined,
       error: () => undefined,
     };
+    const recorder = new PrismaAccessAuditRecorder(prisma as unknown as PrismaService, logger as never); // prettier-ignore
     const service = new ServiceOrderService(
       ordersOf(prisma),
       catalogueOf(prisma),
       logger as never,
-      new PrismaAccessAuditRecorder(prisma as unknown as PrismaService, logger as never), // prettier-ignore
+      recorder,
       // DOC-109 is proven in `documents-http.spec.ts`.
       { archiveAnnulled: () => Promise.resolve(null) },
+      recorder,
     );
     // Un usuario de verdad: la bitácora guarda su id, que es un uuid.
     const reader = await createUser(prisma);
@@ -602,12 +605,14 @@ describe('la orden de exámenes contra PostgreSQL', () => {
       warn: () => undefined,
       error: () => undefined,
     };
+    const recorder = new PrismaAccessAuditRecorder(prisma as unknown as PrismaService, logger as never); // prettier-ignore
     const service = new ServiceOrderService(
       ordersOf(prisma),
       catalogueOf(prisma),
       logger as never,
-      new PrismaAccessAuditRecorder(prisma as unknown as PrismaService, logger as never), // prettier-ignore
+      recorder,
       { archiveAnnulled: () => Promise.resolve(null) },
+      recorder,
     );
     const reader = await createUser(prisma);
     const scoped = { userId: reader.id, sites: [site] };
@@ -741,6 +746,7 @@ describe('la orden de exámenes contra PostgreSQL', () => {
       targetPatientId: survivor.id,
       reason: 'Ficha duplicada',
       performedById: author.id,
+      audit: auditBy(author.id, 'patient', 'UPDATE'),
     });
     expect(merged.status).toBe('MERGED');
 
@@ -767,6 +773,7 @@ describe('la orden de exámenes contra PostgreSQL', () => {
       mergeId: merged.event.mergeId,
       reason: 'Eran dos personas',
       performedById: author.id,
+      audit: auditBy(author.id, 'patient', 'UPDATE'),
     });
     expect(undone.status).toBe('UNDONE');
     expect(await repository.chartByCedula(CEDULA)).toBe(scene.patient.id);
