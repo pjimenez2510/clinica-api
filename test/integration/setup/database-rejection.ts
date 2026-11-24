@@ -31,11 +31,18 @@ export async function databaseRejectionOf(
   };
 }
 
+/**
+ * Wrapped by Prisma under `meta.driverAdapterError.cause`, or — a deferred
+ * constraint failing at the commit — the adapter's own `DriverAdapterError`
+ * with the same object as its `cause` (see `asPrismaError`).
+ */
 function constraintOf(error: unknown): string | undefined {
-  const index = (
-    error as {
-      meta?: { driverAdapterError?: { cause?: { constraint?: { index?: unknown } } } }; // prettier-ignore
-    }
-  )?.meta?.driverAdapterError?.cause?.constraint?.index;
+  type Cause = { constraint?: { index?: unknown } };
+  const candidate = error as {
+    meta?: { driverAdapterError?: { cause?: Cause } };
+    cause?: Cause;
+  };
+  const index = (candidate?.meta?.driverAdapterError?.cause ?? candidate?.cause)
+    ?.constraint?.index;
   return typeof index === 'string' ? index : undefined;
 }
