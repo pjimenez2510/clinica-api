@@ -1305,7 +1305,7 @@ export const noShowMetricSchema = z.object({
         specialtyId: z.uuid().nullable(),
         specialtyName: z.string().nullable(),
         ...noShowRateFields,
-        /** AG-213. Menos de 20 citas contadas: la tasa no es comparable. */
+        /** AG-213. Menos de 20 citas con desenlace (total − pending): la tasa no es comparable. */
         lowVolume: z.boolean(),
       }),
     )

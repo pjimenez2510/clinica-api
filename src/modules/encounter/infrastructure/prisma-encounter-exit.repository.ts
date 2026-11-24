@@ -1,6 +1,12 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
+import {
+  APPOINTMENT_FLOW,
+  type AppointmentFlow,
+  type AttentionFact,
+} from '../../../shared/contracts/appointment-flow.port';
+import type { TransactionScope } from '../../../shared/contracts/transaction-scope';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import {
   AppointmentArrivalNotRecordedError,
@@ -53,10 +59,34 @@ import {
  * running: PostgreSQL detects that cycle and aborts one of them with 40P01,
  * which the client sees as a retryable conflict. It is not silent and it does
  * not leave half a write.
+ *
+ * THE APPOINTMENT IS THE AGENDA'S (AG-215, D-361 §1). Each exit tells it what
+ * happened through `AppointmentFlow`, inside this transaction, and the agenda
+ * moves it by its own table: nothing here writes `agenda_entry`.
  */
 @Injectable()
 export class PrismaEncounterExitRepository implements EncounterExitRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(APPOINTMENT_FLOW) private readonly appointments: AppointmentFlow,
+  ) {}
+
+  /** AG-215. The fact, said to the appointment in this transaction. */
+  private async tellAppointment(
+    tx: Prisma.TransactionClient,
+    agendaEntryId: string | null,
+    fact: AttentionFact,
+    at: Date,
+    changedById: string,
+  ): Promise<void> {
+    if (agendaEntryId === null) return;
+    await this.appointments.record(tx as unknown as TransactionScope, {
+      agendaEntryId,
+      fact,
+      at,
+      changedById,
+    });
+  }
 
   /** EN-166, AG-147. See the port. */
   async annul(
@@ -111,30 +141,11 @@ export class PrismaEncounterExitRepository implements EncounterExitRepository {
       });
 
       /**
-       * AG-147. The appointment goes back to the waiting room: the error was
-       * opening the attention, not giving the appointment, and the patient
-       * may still be there. `ARRIVED` because everything documented about
-       * them since the arrival lived in the attention now annulled — which is
-       * also why an appointment still `CHECKED_IN` (a note opened before
-       * AG-146, or none at all) gets its patient axis back to `ARRIVED`.
+       * AG-147, AG-215. The appointment goes back to the waiting room: the
+       * error was opening the attention, not giving the appointment, and the
+       * patient may still be there.
        */
-      if (current.agendaEntryId !== null) {
-        const moved = await moveAppointment(tx, {
-          agendaEntryId: current.agendaEntryId,
-          from: 'IN_PROGRESS',
-          to: 'CHECKED_IN',
-          subjectStatus: 'ARRIVED',
-          at: plan.at,
-          changedById,
-          note: 'Atención anulada',
-        });
-        if (!moved) {
-          await tx.agendaEntry.updateMany({
-            where: { id: current.agendaEntryId, status: 'CHECKED_IN' },
-            data: { subjectStatus: 'ARRIVED', subjectStatusAt: plan.at },
-          });
-        }
-      }
+      await this.tellAppointment(tx, current.agendaEntryId, 'ANNULLED', plan.at, changedById); // prettier-ignore
 
       return readView(tx, query.encounterId);
     });
@@ -240,15 +251,14 @@ export class PrismaEncounterExitRepository implements EncounterExitRepository {
         exitSubstituteReason: plan.substituteReason,
       });
 
-      if (current.agendaEntryId !== null) {
-        await settleAppointment(tx, {
-          agendaEntryId: current.agendaEntryId,
-          attended,
-          at: plan.at,
-          changedById,
-          note: 'Atención interrumpida',
-        });
-      }
+      // AG-149, AG-215. Attended or not is decided by the clinical acts.
+      await this.tellAppointment(
+        tx,
+        current.agendaEntryId,
+        attended ? 'ENDED_ATTENDED' : 'ENDED_UNATTENDED',
+        plan.at,
+        changedById,
+      );
 
       return {
         encounter: await readView(tx, query.encounterId),
@@ -291,15 +301,7 @@ export class PrismaEncounterExitRepository implements EncounterExitRepository {
       });
       // AG-124. The other axis of the same fact: the board shows the patient
       // out of the building, not «en atención» in an empty consulting room.
-      await movePatientAxis(tx, current.agendaEntryId, {
-        // Only from the attention itself: resuming puts them back in
-        // `RECEIVING_CARE`, which is true only of who was in it. Someone still
-        // in the waiting room or in preparation keeps their state — sending
-        // them back «en atención» would be a state no fact supports (AG-122).
-        from: ['RECEIVING_CARE'],
-        to: 'ON_LEAVE',
-        at: plan.at,
-      });
+      await this.tellAppointment(tx, current.agendaEntryId, 'HELD', plan.at, changedById); // prettier-ignore
       return readView(tx, query.encounterId);
     });
   }
@@ -319,11 +321,7 @@ export class PrismaEncounterExitRepository implements EncounterExitRepository {
         resumedAt: plan.at,
       });
       // AG-124. Back in the building, and back in the attention they left.
-      await movePatientAxis(tx, current.agendaEntryId, {
-        from: ['ON_LEAVE'],
-        to: 'RECEIVING_CARE',
-        at: plan.at,
-      });
+      await this.tellAppointment(tx, current.agendaEntryId, 'RESUMED', plan.at, changedById); // prettier-ignore
       return readView(tx, query.encounterId);
     });
   }
@@ -508,147 +506,6 @@ async function moveConditionally(
     });
     throw new InvalidEncounterTransitionError(now.status, to);
   }
-}
-
-/**
- * AG-149, AG-148 (D-076, D-081, D-085 §3). Where the appointment of an
- * interrupted attention ends, decided by the CLINICAL ACTS — the note D-076
- * names, or a diagnosis, a procedure, a prescription, an order:
- *
- *  - with a note there was a consultation: the appointment is ATTENDED
- *    (`FULFILLED`), and the patient has left. From `IN_PROGRESS` directly;
- *    from `CHECKED_IN` —a note opened before AG-146 moved appointments— it
- *    goes through `IN_PROGRESS`, two history rows, because that is the step
- *    the machine has and the one the note should have taken.
- *  - without a note nobody attended them (D-081 §2): `CHECKED_IN` ends as
- *    «se fue sin ser atendido», with its own instant and the slot given back,
- *    exactly what the counter would have written (AG-116).
- *
- * Any other status is left alone: a walk-in has no appointment, and one
- * already closed is not the agenda's to reopen.
- */
-async function settleAppointment(
-  tx: Prisma.TransactionClient,
-  settle: {
-    agendaEntryId: string;
-    attended: boolean;
-    at: Date;
-    changedById: string;
-    note: string;
-  },
-): Promise<void> {
-  const common = {
-    agendaEntryId: settle.agendaEntryId,
-    at: settle.at,
-    changedById: settle.changedById,
-    note: settle.note,
-  };
-
-  if (!settle.attended) {
-    // D-099 §2: one already in attendance with nothing documented —moved there
-    // through the API that AG-120 keeps— goes back to the room first, so the
-    // departure is told from where it really happened.
-    await moveAppointment(tx, {
-      ...common,
-      from: 'IN_PROGRESS',
-      to: 'CHECKED_IN',
-      subjectStatus: 'ARRIVED',
-    });
-    await moveAppointment(tx, {
-      ...common,
-      from: 'CHECKED_IN',
-      to: 'LEFT_WITHOUT_BEING_SEEN',
-      subjectStatus: 'DEPARTED',
-      effects: { releasedAt: settle.at, leftWithoutBeingSeenAt: settle.at },
-    });
-    return;
-  }
-
-  // Each step is conditioned on its own `from`, so whichever applies runs.
-  await moveAppointment(tx, {
-    ...common,
-    from: 'CHECKED_IN',
-    to: 'IN_PROGRESS',
-    subjectStatus: 'RECEIVING_CARE',
-  });
-  await moveAppointment(tx, {
-    ...common,
-    from: 'IN_PROGRESS',
-    to: 'FULFILLED',
-    subjectStatus: 'DEPARTED',
-  });
-}
-
-/**
- * AG-124, EN-128. Moves ONLY the patient axis of the attention's appointment,
- * from the states named: the appointment's own status does not change —the
- * consultation is still in progress— and so it leaves no row in its history;
- * the fact that moved it is the suspension, in the attention's trail with its
- * reason. Never from `DEPARTED` (AG-125): a passage that ended stays ended.
- */
-async function movePatientAxis(
-  tx: Prisma.TransactionClient,
-  agendaEntryId: string | null,
-  move: {
-    from: readonly ('RECEIVING_CARE' | 'ON_LEAVE')[];
-    to: 'ON_LEAVE' | 'RECEIVING_CARE';
-    at: Date;
-  },
-): Promise<void> {
-  if (agendaEntryId === null) return;
-  await tx.agendaEntry.updateMany({
-    where: { id: agendaEntryId, subjectStatus: { in: [...move.from] } },
-    data: { subjectStatus: move.to, subjectStatusAt: move.at },
-  });
-}
-
-/**
- * AG-147, AG-148, AG-149. Moves the appointment of an attention, ONLY from the
- * status named and in the same statement, with its history row (AG-004) and
- * the patient axis. Answers whether it moved.
- *
- * WRITTEN HERE AND NOT THROUGH `agenda`: no module imports another. These are
- * the statements its own adapter writes, so the trail reads the same.
- */
-async function moveAppointment(
-  tx: Prisma.TransactionClient,
-  move: {
-    agendaEntryId: string;
-    from: 'CHECKED_IN' | 'IN_PROGRESS';
-    to: 'CHECKED_IN' | 'IN_PROGRESS' | 'FULFILLED' | 'LEFT_WITHOUT_BEING_SEEN';
-    subjectStatus: 'ARRIVED' | 'RECEIVING_CARE' | 'DEPARTED';
-    at: Date;
-    changedById: string;
-    note: string;
-    effects?: { releasedAt: Date; leftWithoutBeingSeenAt: Date };
-  },
-): Promise<boolean> {
-  const moved = await tx.agendaEntry.updateMany({
-    where: {
-      id: move.agendaEntryId,
-      status: move.from,
-      ...(move.effects ? { releasedAt: null } : {}),
-    },
-    data: {
-      status: move.to,
-      subjectStatus: move.subjectStatus,
-      subjectStatusAt: move.at,
-      ...(move.effects ?? {}),
-    },
-  });
-  if (moved.count === 0) return false;
-
-  await tx.agendaStatusHistory.create({
-    data: {
-      agendaEntryId: move.agendaEntryId,
-      fromStatus: move.from,
-      toStatus: move.to,
-      changedById: move.changedById,
-      changedAt: move.at,
-      note: move.note,
-    },
-  });
-  return true;
 }
 
 /** The attention as it now stands, after the writes of the transaction. */

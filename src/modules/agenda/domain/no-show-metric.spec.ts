@@ -439,4 +439,18 @@ describe('AG-213 pocos datos', () => {
     ]);
     expect(bySpecialty[0]!.lowVolume).toBe(true);
   });
+
+  it('AG-213 D-366 §2: 18 citas sin desenlace y 2 cerradas son pocos datos; 20 cerradas, no', () => {
+    const { bySpecialty } = summariseNoShowSeries([
+      row('a', 'BOOKED', 18),
+      row('a', 'FULFILLED', 1),
+      row('a', 'NO_SHOW', 1),
+      // Control: the same 20, all with an outcome, are enough.
+      row('b', 'FULFILLED', 19),
+      row('b', 'NO_SHOW', 1),
+      row('b', 'BOOKED', 18),
+    ]);
+    const low = Object.fromEntries(bySpecialty.map((s) => [s.specialtyId, [s.total, s.pending, s.lowVolume]])); // prettier-ignore
+    expect(low).toEqual({ a: [20, 18, true], b: [38, 18, false] });
+  });
 });

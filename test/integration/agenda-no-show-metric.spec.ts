@@ -658,6 +658,29 @@ describe('la tasa de inasistencia por HTTP', () => {
         ['Dermatología', 19, true],
       ]);
     });
+
+    it('AG-213 D-366 §2: 18 citas sin desenlace y 2 cerradas salen con pocos datos; 20 cerradas, no', async () => {
+      const cardio = await prisma.specialty.create({ data: { code: 'CARD', name: 'Cardiología' } }); // prettier-ignore
+      const derma = await prisma.specialty.create({ data: { code: 'DERM', name: 'Dermatología' } }); // prettier-ignore
+      await prisma.practitionerSpecialty.create({ data: { practitionerId: anaId, specialtyId: cardio.id, isPrimary: true } }); // prettier-ignore
+      await prisma.practitionerSpecialty.create({ data: { practitionerId: luisId, specialtyId: derma.id, isPrimary: true } }); // prettier-ignore
+      for (let i = 0; i < 20; i += 1) {
+        const day = addDays(firstMonday, Math.floor(i / 8));
+        // Control: Ana's 20 all closed.
+        await appointment({ startsAt: at(day, 8 + (i % 8)), status: i === 0 ? 'NO_SHOW' : 'FULFILLED' }); // prettier-ignore
+        // Luis: 2 closed and 18 whose hour passed with nobody closing them.
+        await appointment({ startsAt: at(day, 8 + (i % 8), 30), status: i === 0 ? 'NO_SHOW' : i === 1 ? 'FULFILLED' : 'BOOKED', practitionerId: luisId }); // prettier-ignore
+      }
+
+      const body = (await range().expect(200)).body as Metric;
+      expect(
+        body.bySpecialty.map((row) => [row.specialtyName, row.total, row.pending, row.lowVolume]), // prettier-ignore
+      ).toEqual([
+        // prettier-ignore
+        ['Cardiología', 20, 0, false],
+        ['Dermatología', 20, 18, true],
+      ]);
+    });
   });
 
   describe('el huso', () => {

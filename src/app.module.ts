@@ -117,7 +117,8 @@ import { buildLoggerConfig } from './shared/observability/logger.config';
     CatalogsModule,
     BillingModule,
     SriModule,
-    EncounterModule,
+    // AG-215: the attention asks the agenda through `APPOINTMENT_FLOW`.
+    EncounterModule.withAppointments(AgendaModule),
     OrdersModule,
     PrescriptionModule,
     CertificatesModule,

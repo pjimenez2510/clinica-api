@@ -37,7 +37,7 @@ export interface CollectionFacts {
     unclosed: boolean;
     amount: Money;
   }[];
-  /** BI-357. Days of the range, not after today, the site(s) attended. */
+  /** BI-357. Days of the range, before today, the site(s) attended. */
   attendedDays: number;
   /** BI-340. Whether payments of the requester's own open turn were left out. */
   ownUnclosedExcluded: boolean;
@@ -92,8 +92,15 @@ export interface CollectionByCashier {
   total: Money;
 }
 
-/** BI-339. One row per day with something, newest first, and the totals. */
-export function buildCollections(facts: CollectionFacts): Collections {
+/**
+ * BI-339. One row per day with something, newest first, and the totals.
+ * `today` is the application's: still collecting, so it stays out of the
+ * average (BI-357, D-366 §3) though it is in the totals and has its row.
+ */
+export function buildCollections(
+  facts: CollectionFacts,
+  today: ClinicalDate,
+): Collections {
   const methodIndex = new Map(facts.methods.map((method, i) => [method.id, i]));
   const empty = (): CollectionFigures => ({
     byMethod: facts.methods.map(() => Money.ZERO),
@@ -157,7 +164,10 @@ export function buildCollections(facts: CollectionFacts): Collections {
     ownUnclosedExcluded: facts.ownUnclosedExcluded,
     averagePerAttendedDay:
       facts.attendedDays > 0
-        ? totals.total.dividedBy(facts.attendedDays)
+        ? rows
+            .filter((row) => row.day < today)
+            .reduce((sum, row) => sum.plus(row.total), Money.ZERO)
+            .dividedBy(facts.attendedDays)
         : null,
   };
 }

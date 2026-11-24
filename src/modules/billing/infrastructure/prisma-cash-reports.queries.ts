@@ -52,7 +52,8 @@ export class PrismaCashReportsQueries implements CashReportsRepository {
     const closeSites = siteFilter(Prisma.sql`s.site_id`, query.sites);
     const closes = Prisma.sql`${closeSites} AND s.closed_at >= ${startsAt} AND s.closed_at < ${endsAt}`;
 
-    // BI-357. The days of attention: an appointment that is not annulled nor
+    // BI-357. The days of attention, finished ones only (D-366 §3: today is
+    // still collecting): an appointment that is not annulled nor
     // an error (only without the cashier filter: the site opened), a payment
     // or a close; with the filter, that cashier's payments or closes.
     const appointmentSites = siteFilter(Prisma.sql`e.site_id`, query.sites);
@@ -133,7 +134,7 @@ export class PrismaCashReportsQueries implements CashReportsRepository {
                    WHERE ${closes}
                          ${query.cashierId ? Prisma.sql`AND s.user_id = ${query.cashierId}::uuid` : Prisma.empty}
                  ) d
-           WHERE d.day <= ${query.today}::date`,
+           WHERE d.day < ${query.today}::date`,
           // BI-340. Whether the requester's own open turn was left out.
           this.prisma.$queryRaw<{ excluded: boolean }[]>`
           SELECT EXISTS (

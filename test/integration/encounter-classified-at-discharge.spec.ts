@@ -1,4 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
+import { appointmentFlowOf } from '../support/appointment-flow';
 import { describe, expect, it } from 'vitest';
 
 import { PrismaClinicalCodingRepository } from '../../src/modules/encounter/infrastructure/prisma-clinical-coding.repository';
@@ -50,7 +51,10 @@ const encountersOf = (prisma: PrismaClient) =>
 const codingOf = (prisma: PrismaClient) =>
   new PrismaClinicalCodingRepository(prisma as unknown as PrismaService);
 const notesOf = (prisma: PrismaClient) =>
-  new PrismaClinicalNoteRepository(prisma as unknown as PrismaService);
+  new PrismaClinicalNoteRepository(
+    prisma as unknown as PrismaService,
+    appointmentFlowOf(prisma),
+  );
 
 /** An hour ago: the attention started before it is discharged, never typed. */
 const anHourAgo = () => new Date(Date.now() - 60 * 60_000);

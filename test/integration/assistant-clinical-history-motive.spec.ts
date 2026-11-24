@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { appointmentFlowOf } from '../support/appointment-flow';
 import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
@@ -92,7 +93,7 @@ describe('el motivo de la nota que vale: firmada, enmendada o anulada (AS-467, s
     const encounter = await new PrismaEncounterRepository(prisma as unknown as PrismaService).open({ siteId: site.id, practitionerId: practitioner.id, patientId: patient.id, startedAt: new Date(Date.now() - DAY), careModality: 'MORBIDITY', visitSequence: 'FIRST_TIME' }); // prettier-ignore
     await createDiagnosis(prisma, encounter.id, 'J00');
     await answerScreening(prisma, encounter.id, practitioner.id);
-    const notes = new PrismaClinicalNoteRepository(prisma as unknown as PrismaService); // prettier-ignore
+    const notes = new PrismaClinicalNoteRepository(prisma as unknown as PrismaService, appointmentFlowOf(prisma)); // prettier-ignore
     const where = (noteId: string) => ({ encounterId: encounter.id, noteId, sites: [site.id] }); // prettier-ignore
     const signature = (content: typeof NOTE, discharges: boolean) => {
       const signedAt = new Date();
