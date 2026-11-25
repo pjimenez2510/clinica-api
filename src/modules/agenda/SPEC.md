@@ -938,10 +938,13 @@ blocks_calendar`, intervalo `[)`); y la lista de lo ocupado que acompaña a los
   profesional inactivo (`PRACTITIONER_INACTIVE`), sede ya no marcada
   (`NOT_AT_SITE`), sin concesión vigente de un rol activo con `record:write`
   en la sede o en toda la clínica (`CANNOT_ATTEND`, la regla de AG-218) o
-  «Toma citas» apagado (`NOT_BOOKING`); con fecha, paciente, profesional y
+  «Toma citas» apagado (`NOT_BOOKING`, éste sólo para las `BOOKED` o
+  `CONFIRMED`: el paciente que ya está en la clínica es de quien lo atiende);
+  sin que una fila incoherente impida listar las demás; con fecha, paciente, profesional y
   estado, y el total; y NO DEBERÁ incluir las de un profesional que sí puede
   atenderlas, ni escribir nada. La agenda DEBERÁ ofrecerlas de una vez sólo
-  cuando haya alguna, y abrirlas con `?sin-quien-atienda=1`.
+  cuando haya alguna —o cuando no se pudo saber—, y abrirlas con
+  `?sin-quien-atienda=1`.
   > Origen: D-368 §4 (24-11-2026). Las vías que dejan citas sin quien las
   > atienda avisan antes (AU-068, AU-074, AU-075, ST-055, ST-056), pero las que
   > ya quedaron así —antes de los avisos, o con el aviso aceptado— no tenían
