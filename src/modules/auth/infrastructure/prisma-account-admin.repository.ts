@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
+import { siteWhere } from '../../../shared/authorisation/site-scope';
 import { actingUser } from '../../../shared/infrastructure/prisma/acting-user';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import type {
@@ -121,10 +122,35 @@ export class PrismaAccountAdminRepository implements AccountAdminRepositoryPort 
    */
   async list(filter: AccountListFilter): Promise<readonly AccountListItem[]> {
     const search = filter.search?.trim();
+    const sites = filter.sites ?? 'all';
 
     const rows = await this.prisma.user.findMany({
       where: {
         ...(filter.includeInactive ? {} : { active: true }),
+        // AU-077. Another site's staff is not listed; an account without any
+        // live grant belongs to no site and is, so its first role can be given.
+        // With `'all'`, every account matches.
+        AND: [
+          {
+            OR: [
+              { roleGrants: { none: { revokedAt: null } } },
+              {
+                roleGrants: {
+                  some: {
+                    revokedAt: null,
+                    // Never an empty `{}` inside the OR: Prisma reads it as
+                    // no match. `siteWhere` overrides the second `siteId`
+                    // with the list, and adds nothing for `'all'`.
+                    OR: [
+                      { siteId: null },
+                      { siteId: { not: null }, ...siteWhere(sites) },
+                    ],
+                  },
+                },
+              },
+            ],
+          },
+        ],
         ...(search
           ? {
               OR: [

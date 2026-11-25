@@ -18,6 +18,7 @@ import {
 import type { Request, Response } from 'express';
 
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
+import { assertClinicWideScope } from '../../shared/authorisation/site-scope';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 import { rawBodyOf } from '../../shared/http/raw-body';
 
@@ -103,6 +104,9 @@ export class DocumentIdentityController {
     @Param('practitionerId', ParseUUIDPipe) practitionerId: string,
     @Req() req: Request,
   ): Promise<DocumentImageResponse> {
+    // DOC-128 (D-375 §1): printed on the recetas of every site they attend
+    // at, so it is changed with `staff:manage` granted clinic-wide.
+    assertClinicWideScope(this.currentUser.requirePrincipal(), 'staff:manage');
     const stored = await this.identity.setPractitionerImage(
       practitionerId,
       'seal',
@@ -130,6 +134,9 @@ export class DocumentIdentityController {
     @Param('practitionerId', ParseUUIDPipe) practitionerId: string,
     @Req() req: Request,
   ): Promise<DocumentImageResponse> {
+    // DOC-128 (D-375 §1): printed on the recetas of every site they attend
+    // at, so it is changed with `staff:manage` granted clinic-wide.
+    assertClinicWideScope(this.currentUser.requirePrincipal(), 'staff:manage');
     const stored = await this.identity.setPractitionerImage(
       practitionerId,
       'signature',

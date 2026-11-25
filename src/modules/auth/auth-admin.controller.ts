@@ -23,8 +23,10 @@ import {
 import type { Request } from 'express';
 
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
+import { scopeFor } from '../../shared/authorisation/site-scope';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
+import { AccountAdministrationScope } from './application/account-administration.scope';
 import { AccountsService } from './application/accounts.service';
 import { CredentialInvitationsService } from './application/credential-invitations.service';
 import { MfaResetService } from './application/mfa-reset.service';
@@ -103,10 +105,17 @@ import type { Requester } from '../../shared/kernel/requester';
  * Reading the grants stays `global`: hiding half of somebody's roles would
  * make the screen save an incomplete set, which is the silent revocation
  * AU-038 exists to prevent.
+ *
+ * `global` IS THE GUARD'S HALF ONLY (AU-076, AU-077, D-375). The guard lets in
+ * whoever holds the permission somewhere; the handler then asks
+ * `AccountAdministrationScope`: changing an account demands `user:manage` at
+ * every site of its live grants, changing a role demands it clinic-wide, and
+ * an account outside the caller's `user:read` is neither listed nor found.
  */
 @ApiTags('auth')
 @Controller({ path: 'auth', version: '1' })
 export class AuthAdminController {
+  // coordina: AccountAdministrationScope (AU-076, AU-077, D-375) decides WHO may act on the account or role before the use case runs: authorisation by site, not a second use case.
   constructor(
     private readonly accounts: AccountsService,
     private readonly roles: RolesService,
@@ -127,6 +136,8 @@ export class AuthAdminController {
      * recovered (D-014).
      */
     private readonly mfaReset: MfaResetService,
+    /** AU-076, AU-077 (D-375): who may see and administer which account. */
+    private readonly scope: AccountAdministrationScope,
     private readonly currentUser: CurrentUserService,
   ) {}
 
@@ -143,6 +154,8 @@ export class AuthAdminController {
     const items = await this.accounts.list({
       includeInactive: query.includeInactive,
       search: query.search,
+      // AU-077: another site's staff is not listed to whoever reads only here.
+      sites: scopeFor(this.currentUser.requirePrincipal(), 'user:read'),
     });
     return { items };
   }
@@ -154,6 +167,7 @@ export class AuthAdminController {
   async getUser(
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<AccountResponse> {
+    await this.scope.assertVisible(this.currentUser.requirePrincipal(), id);
     return this.accounts.get(id);
   }
 
@@ -231,6 +245,7 @@ export class AuthAdminController {
     @Param('id', ParseUUIDPipe) id: string,
     @Req() req: Request,
   ): Promise<InvitationOutcomeResponse> {
+    await this.assertMayManage(id);
     const invitation = await this.invitations.issue(id, this.requester(req));
 
     return {
@@ -249,6 +264,7 @@ export class AuthAdminController {
     @Body() dto: UpdateAccountDto,
     @Req() req: Request,
   ): Promise<AccountResponse> {
+    await this.assertMayManage(id);
     return this.accounts.update(
       id,
       {
@@ -282,6 +298,7 @@ export class AuthAdminController {
     @Param('id', ParseUUIDPipe) id: string,
     @Req() req: Request,
   ): Promise<AccountResponse> {
+    await this.assertMayManage(id);
     return this.accounts.deactivate(id, this.requester(req));
   }
 
@@ -331,6 +348,7 @@ export class AuthAdminController {
     @Param('id', ParseUUIDPipe) id: string,
     @Req() req: Request,
   ): Promise<AccountResponse> {
+    await this.assertMayManage(id);
     return this.accounts.activate(id, this.requester(req));
   }
 
@@ -342,6 +360,7 @@ export class AuthAdminController {
   async listUserRoles(
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<GrantListResponse> {
+    await this.scope.assertVisible(this.currentUser.requirePrincipal(), id);
     const items = await this.accounts.listGrants(id);
     return { items };
   }
@@ -414,6 +433,7 @@ export class AuthAdminController {
     @Body() dto: CreateRoleDto,
     @Req() req: Request,
   ): Promise<RoleResponse> {
+    this.assertMayManageRoles();
     return this.roles.create(
       { code: dto.code, name: dto.name, description: dto.description },
       this.requester(req),
@@ -430,6 +450,7 @@ export class AuthAdminController {
     @Body() dto: UpdateRoleDto,
     @Req() req: Request,
   ): Promise<RoleResponse> {
+    this.assertMayManageRoles();
     return this.roles.update(
       id,
       {
@@ -458,6 +479,7 @@ export class AuthAdminController {
     @Param('id', ParseUUIDPipe) id: string,
     @Req() req: Request,
   ): Promise<void> {
+    this.assertMayManageRoles();
     await this.roles.delete(id, this.requester(req));
   }
 
@@ -492,6 +514,7 @@ export class AuthAdminController {
     @Body() dto: ReplacePermissionsDto,
     @Req() req: Request,
   ): Promise<RolePermissionsResponse> {
+    this.assertMayManageRoles();
     const result = await this.roles.replacePermissions(
       id,
       dto.permissions,
@@ -503,6 +526,23 @@ export class AuthAdminController {
       permissions: [...result.permissions],
       warnings: [...result.warnings],
     };
+  }
+
+  /**
+   * AU-076 (D-375 §2). Every site of the account's live grants, before the use
+   * case and so before any write. From the session the guard resolved, never
+   * from the request.
+   */
+  private assertMayManage(userId: string): Promise<void> {
+    return this.scope.assertMayManage(
+      this.currentUser.requirePrincipal(),
+      userId,
+    );
+  }
+
+  /** AU-076 (D-375 §2). A role is the clinic's: `user:manage` clinic-wide. */
+  private assertMayManageRoles(): void {
+    this.scope.assertMayManageRoles(this.currentUser.requirePrincipal());
   }
 
   /** Who is asking, for the trail (AU-025). */

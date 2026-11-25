@@ -1,4 +1,8 @@
-import { toSiteScope } from '../../shared/authorisation/site-scope';
+import {
+  intersectScopes,
+  scopeFor,
+  toSiteScope,
+} from '../../shared/authorisation/site-scope';
 import {
   Body,
   Controller,
@@ -132,7 +136,7 @@ export class DocumentsController {
    * what it said, and the new one says why it no longer applies.
    */
   @Post('renders/supersede')
-  @RequirePermission('record:read', 'query')
+  @RequirePermission('record:write', 'query')
   @ApiOperation({ summary: 'Emitir un documento que anula a otro; el motivo, si no llega, lo pone el sistema' }) // prettier-ignore
   @ApiCreatedResponse({ type: DocumentRenderDto })
   async supersede(
@@ -146,7 +150,9 @@ export class DocumentsController {
         supersedesId: body.supersedesId,
         reason: body.reason ?? null,
       },
-      this.requester(req, 'record:read'),
+      // DOC-129 (D-375 §3): annulling is a write. The document must be one the
+      // caller both reads AND writes at; anywhere else it is not found.
+      this.writerRequester(req),
     );
     return toRenderResponse(stored);
   }
@@ -303,6 +309,18 @@ export class DocumentsController {
       this.requester(req, 'record:read'),
     );
     return renders.map(toRenderResponse);
+  }
+
+  /** DOC-129. The sites where the caller holds `record:read` and `record:write`. */
+  private writerRequester(req: Request): ScopedRequester {
+    const principal = this.currentUser.requirePrincipal();
+    return {
+      ...this.requester(req, 'record:read'),
+      sites: intersectScopes(
+        scopeFor(principal, 'record:read'),
+        scopeFor(principal, 'record:write'),
+      ),
+    };
   }
 
   /** Who is asking, for the access trail and for the site scope. */

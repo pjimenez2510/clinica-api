@@ -10,6 +10,7 @@ import {
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
+import { assertClinicWideScope } from '../../shared/authorisation/site-scope';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 import { AttendanceImpactService } from './application/attendance-impact.service';
 import { RoleNotFoundError, UserNotFoundError } from './domain/auth.errors';
@@ -84,6 +85,9 @@ export class AttendanceImpactController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: RoleAttendanceImpactQueryDto,
   ): Promise<RoleAttendanceImpactResponse> {
+    // AU-076 (D-375 §2): the preview of a change only the clinic-wide
+    // administration may make, and it counts every site.
+    assertClinicWideScope(this.currentUser.requirePrincipal(), 'user:manage');
     const result = await this.attendanceImpact.previewRole(
       id,
       { active: dto.active, permissions: dto.permissions },

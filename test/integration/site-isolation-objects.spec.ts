@@ -70,10 +70,10 @@ const NETWORK_TABLES: Record<string, string> = {
   data_subject_request:
     'las solicitudes del titular (LOPDP) son de la persona; no llevan sede en el esquema',
   app_user:
-    'administración de cuentas de toda la clínica (user:read/user:manage, global); la sede va en cada concesión',
-  role: 'catálogo de roles de toda la clínica',
+    'la cuenta es de la persona; quién la administra lo deciden las sedes de sus concesiones (AU-076, AU-077), que prueba site-administration.spec.ts',
+  role: 'catálogo de roles de toda la clínica; cambiarlo exige user:manage en toda la clínica (AU-076, site-administration.spec.ts)',
   practitioner:
-    'la ficha del profesional es de toda la clínica (ST-053); dónde atiende lo dice practitioner_site',
+    'la ficha del profesional es de toda la clínica (ST-053); cambiarla exige staff:manage en todas sus sedes, y su sello y firma en toda la clínica (ST-057, DOC-128, site-administration.spec.ts)',
   establishment: 'el establecimiento es uno para toda la clínica',
   specialty: 'catálogo de especialidades de toda la clínica',
   service: 'catálogo de prestaciones de toda la clínica (ADR-013)',
@@ -323,8 +323,6 @@ const READ_THAT_WRITES: Record<string, string> = {
     'DOC-002: emitir el PDF de una receta, orden o certificado lo archiva; lo hace quien lee la historia',
   'DocumentsController.draft':
     'DOC-001: la vista previa del PDF, que no se archiva; lo hace quien lee la historia',
-  'DocumentsController.supersede':
-    'DOC-007: el PDF que anula a otro, con el mismo permiso que emitirlo',
 };
 
 /** A path parameter that is not an id. Key: `Controller.handler:param`. */

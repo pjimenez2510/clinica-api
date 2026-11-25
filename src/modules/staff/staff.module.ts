@@ -6,6 +6,7 @@ import { CurrentUserService } from '../../shared/authorisation/current-user.serv
 import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/prisma-access-audit.recorder';
 
 import { PractitionerAssignmentsService } from './application/practitioner-assignments.service';
+import { PractitionerManageScope } from './application/practitioner-manage.scope';
 import { PractitionerService } from './application/practitioner.service';
 import { ScheduleRulesService } from './application/schedule-rules.service';
 import { StaffAuditTrail } from './application/staff-audit.trail';
@@ -45,6 +46,8 @@ import { StaffController } from './staff.controller';
   providers: [
     PractitionerService,
     PractitionerAssignmentsService,
+    // ST-057 (D-375 §1): who may change a practitioner's file.
+    PractitionerManageScope,
     ScheduleRulesService,
     StaffAuditTrail,
     CurrentUserService,

@@ -99,6 +99,14 @@ especialidad principal eligiendo en el mismo diálogo cuál queda como principal
 
 **Solo interfaz:** ST-051. **Solo servidor:** ST-052.
 
+### S4 — Quien administra una sede no edita a quien atiende en otra (D-375) _(P1, 25-11-2026)_
+
+**Prueba independiente:** contra PostgreSQL real, una cuenta con `staff:manage`
+sólo en Norte no edita, borra ni cambia especialidades o duraciones de un
+profesional que atiende también en Sur, y la base no cambia; sí las de uno que
+atiende sólo en Norte, y la de toda la clínica las de los dos.
+**Cubre:** ST-057.
+
 ---
 
 ## Requisitos
@@ -177,6 +185,14 @@ especialidad principal eligiendo en el mismo diálogo cuál queda como principal
   DEBERÁ publicarlo en las que siguen igual.
   > Origen: D-368 §4 (24-11-2026). Mismo cálculo que ST-055, sin ruta nueva.
   > Afinado el 25-11-2026 (D-374 §4): la agenda abierta se entera al momento.
+- **ST-057** — CUANDO se edite la ficha de un profesional (incluido
+  desactivarlo o borrarlo), sus especialidades o sus excepciones de duración,
+  el sistema DEBERÁ exigir `staff:manage` en **todas** las sedes donde atiende
+  (`practitioner_site`), como ST-047; SI no lo tiene, ENTONCES DEBERÁ
+  responder 403 `SITE_SCOPE_DENIED` sin cambiar nada.
+  > Origen: D-375 §1 (25-11-2026). Un profesional sin sede la administra
+  > quien tenga `staff:manage` en alguna; darle la ficha a una cuenta sigue
+  > igual.
 - **ST-047** — CUANDO se fijen las sedes donde atiende un profesional, el sistema
   NO DEBERÁ admitir ninguna sede fuera del alcance de quien llama, y DEBERÁ
   rechazarlo sin escribir nada.
