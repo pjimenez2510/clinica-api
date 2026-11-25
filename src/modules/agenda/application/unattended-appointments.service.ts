@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 
 import {
   clinicalDateOf,
@@ -23,7 +24,10 @@ export class UnattendedAppointmentsService {
   constructor(
     @Inject(UNATTENDED_APPOINTMENTS_READER)
     private readonly reader: UnattendedAppointmentsReaderPort,
-  ) {}
+    private readonly logger: PinoLogger,
+  ) {
+    this.logger.setContext(UnattendedAppointmentsService.name);
+  }
 
   async list(
     siteId: string,
@@ -40,15 +44,21 @@ export class UnattendedAppointmentsService {
     });
     return {
       total: result.total,
-      items: result.items.map(({ facts, ...item }) => {
+      items: result.items.flatMap(({ facts, ...item }) => {
         const reason = unattendedReason(facts, siteId);
         // The query and the rule are the same rule written twice (SQL and
-        // TypeScript); a row the query let through with no reason is a drift
-        // between the two, said loudly rather than listed with a made-up one.
+        // TypeScript). A row the query let through with no reason is a drift
+        // between the two: said loudly in the log, and skipped — one bad row
+        // must not take the whole list (and the agenda's button) down
+        // (clinical review I-1).
         if (reason === null) {
-          throw new Error('AG-220: an attendable appointment reached the list');
+          this.logger.error(
+            { entryId: item.entryId },
+            'AG-220: an attendable appointment reached the list',
+          );
+          return [];
         }
-        return { ...item, reason };
+        return [{ ...item, reason }];
       }),
     };
   }

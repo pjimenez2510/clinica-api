@@ -221,6 +221,72 @@ describe('AG-220 · las citas que ya no tienen quien las atienda', () => {
     });
   });
 
+  it('AG-220 sólo cuenta la concesión viva de un rol activo con record:write: revocada, de un rol inactivo o sin el permiso, no atiende', async () => {
+    /** Linked to Norte, and the grant this case is about. */
+    async function linkedWith(
+      grant: (practitionerId: string) => Promise<unknown>,
+    ): Promise<string> {
+      const id = (await createPractitioner(prisma)).id;
+      await linkPractitionerToSite(prisma, id, norte, { canAttend: false });
+      await grant(id);
+      return id;
+    }
+    const roleWith = (code: string, permissionCode: string, active = true) =>
+      prisma.role.create({
+        data: {
+          code,
+          name: code,
+          active,
+          permissions: { create: { permissionCode } },
+        },
+      });
+    const grantRole = async (practitionerId: string, roleId: string) => {
+      const { userId } = await prisma.practitioner.findUniqueOrThrow({
+        where: { id: practitionerId },
+      });
+      return prisma.userRoleGrant.create({
+        data: { userId, roleId, siteId: norte },
+      });
+    };
+
+    // Controles positivos: la concesión de la sede y la de toda la clínica atienden.
+    const atSite = await linkedWith((id) => grantAttendAt(prisma, id, norte));
+    const clinicWide = await linkedWith((id) =>
+      grantAttendAt(prisma, id, null),
+    );
+
+    const revoked = await linkedWith(async (id) => {
+      const grant = await grantAttendAt(prisma, id, norte);
+      await prisma.userRoleGrant.update({
+        where: { id: grant.id },
+        data: { revokedAt: new Date() },
+      });
+    });
+    const inactiveRole = await linkedWith(async (id) =>
+      grantRole(
+        id,
+        (await roleWith('APAGADO_PRUEBA', 'record:write', false)).id,
+      ),
+    );
+    const withoutWrite = await linkedWith(async (id) =>
+      grantRole(id, (await roleWith('SOLO_LEE_PRUEBA', 'agenda:read')).id),
+    );
+
+    const all = [atSite, clinicWide, revoked, inactiveRole, withoutWrite];
+    for (const [index, id] of all.entries()) {
+      await appointment(id, fromNow(40 + index));
+    }
+
+    const { body } = (await list().expect(200)) as { body: Page };
+    expect(
+      body.items.map((item) => [item.practitionerId, item.reason]),
+    ).toEqual([
+      [revoked, 'CANNOT_ATTEND'],
+      [inactiveRole, 'CANNOT_ATTEND'],
+      [withoutWrite, 'CANNOT_ATTEND'],
+    ]);
+  });
+
   it('AG-220 cuenta como AU-068: desde el inicio del día clínico y lo que está en la clínica a cualquier hora', async () => {
     const id = (await createPractitioner(prisma)).id;
     await linkPractitionerToSite(prisma, id, norte, { canAttend: false });
@@ -244,6 +310,29 @@ describe('AG-220 · las citas que ya no tienen quien las atienda', () => {
     expect(body.items.map((item) => item.entryId).sort()).toEqual(
       [todayFirst.id, inClinic.id].sort(),
     );
+  });
+
+  it('AG-220 con «Toma citas» apagado lista lo reservado, no al paciente que ya está en la clínica', async () => {
+    const id = await attendingAtNorte();
+    await prisma.practitioner.update({
+      where: { id },
+      data: { schedulable: false },
+    });
+    const booked = await appointment(id, fromNow(20));
+    await appointment(id, fromNow(-1), { status: 'IN_PROGRESS' });
+    // Control positivo por el mismo camino: sin rol en la sede, el que está
+    // en la clínica sí sale.
+    const noRole = (await createPractitioner(prisma)).id;
+    await linkPractitionerToSite(prisma, noRole, norte, { canAttend: false });
+    const inClinic = await appointment(noRole, fromNow(-2), {
+      status: 'CHECKED_IN',
+    });
+
+    const { body } = (await list().expect(200)) as { body: Page };
+    expect(body.items.map((item) => [item.entryId, item.reason])).toEqual([
+      [inClinic.id, 'CANNOT_ATTEND'],
+      [booked.id, 'NOT_BOOKING'],
+    ]);
   });
 
   it('AG-220 pagina en el servidor, en orden de inicio', async () => {

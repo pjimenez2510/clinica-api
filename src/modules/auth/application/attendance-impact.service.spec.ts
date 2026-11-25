@@ -64,6 +64,17 @@ function reader(
           grants: [{ roleId: MEDICO, siteId: SUR, attends: true }],
         },
       ]),
+    pendingAppointmentsOf: (userIds, siteIds) => {
+      askedFor.push([...userIds, ...siteIds]);
+      return Promise.resolve(
+        new Map(
+          userIds.map((id) => [
+            id,
+            new Map([[SUR, { upcoming: 3, inClinic: 1 }]]),
+          ]),
+        ),
+      );
+    },
     pendingAppointments: (_userId, siteIds) => {
       askedFor.push([...siteIds]);
       return Promise.resolve(new Map([[SUR, { upcoming: 3, inClinic: 1 }]]));
@@ -184,8 +195,8 @@ describe('AU-075 — what a change of a role takes from all its holders', () => 
         },
       ],
     });
-    // Only Ana is read: Luis keeps attending, Eva never attended at Sur.
-    expect(port.askedFor).toEqual([[NORTE, SUR]]);
+    // ONE read, of Ana only: Luis keeps attending, Eva never attended at Sur.
+    expect(port.askedFor).toEqual([['ana', NORTE, SUR]]);
   });
 
   it('AU-075 takes `record:write` off the set of permissions as deactivating does', async () => {

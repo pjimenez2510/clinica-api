@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { Test } from '@nestjs/testing';
 import { ThrottlerStorage } from '@nestjs/throttler';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -1617,10 +1619,18 @@ describe('la administración de cuentas y roles por HTTP', () => {
       }
       const loses = await doctor(false);
       const keeps = await doctor(true);
+      // Perfil inactivo: sus citas ya no tenían quien las atendiera (AG-220),
+      // el rol no se las quita.
+      const inactive = await doctor(false);
+      await prisma.practitioner.update({
+        where: { id: inactive },
+        data: { active: false },
+      });
       for (const [practitionerId, offset] of [
         [loses, 24],
         [loses, 48],
         [keeps, 30],
+        [inactive, 36],
       ] as const) {
         const startsAt = new Date(Date.now() + offset * hour);
         await prisma.agendaEntry.create({
@@ -1669,7 +1679,8 @@ describe('la administración de cuentas y roles por HTTP', () => {
       expect(kept.body).toMatchObject({ practitioners: 0, bySite: [] });
 
       await post(
-        `/roles/${residente.id.replace(/.$/, '0')}/attendance-impact`,
+        // A uuid no role has: v4, where every row is a uuidv7 of the base.
+        `/roles/${randomUUID()}/attendance-impact`,
         {
           active: false,
         },

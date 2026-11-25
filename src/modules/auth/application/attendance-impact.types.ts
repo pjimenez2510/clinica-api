@@ -21,6 +21,11 @@ export interface AttendanceImpactReaderPort {
    * `inClinic` — checked in or in progress, whatever the hour: the patient in
    * front of the doctor, whose note would become unwritable.
    */
+  pendingAppointments(
+    userId: string,
+    siteIds: readonly string[],
+    now: Date,
+  ): Promise<ReadonlyMap<string, { upcoming: number; inClinic: number }>>;
   /**
    * AU-075. The role's current state: `null` when it does not exist, and
    * whether, as it is, it lets its holders attend (active, with
@@ -28,8 +33,9 @@ export interface AttendanceImpactReaderPort {
    */
   roleState(roleId: string): Promise<{ attends: boolean } | null>;
   /**
-   * AU-075. The ACTIVE accounts holding a live grant of `roleId` that have a
-   * clinical profile, each with the sites where it «atiende» and ALL its live
+   * AU-075. The ACTIVE accounts holding a live grant of `roleId` whose
+   * clinical profile is active (an inactive one has nothing to lose: its
+   * appointments are already AG-220's `PRACTITIONER_INACTIVE`), each with the sites where it «atiende» and ALL its live
    * grants (of any role): whoever keeps attending through another role must
    * not be counted.
    */
@@ -44,11 +50,20 @@ export interface AttendanceImpactReaderPort {
       }[];
     }[]
   >;
-  pendingAppointments(
-    userId: string,
+  /**
+   * AU-075. `pendingAppointments` for many accounts in ONE read: by account,
+   * then by site. Only the pairs asked for matter; the caller filters.
+   */
+  pendingAppointmentsOf(
+    userIds: readonly string[],
     siteIds: readonly string[],
     now: Date,
-  ): Promise<ReadonlyMap<string, { upcoming: number; inClinic: number }>>;
+  ): Promise<
+    ReadonlyMap<
+      string,
+      ReadonlyMap<string, { upcoming: number; inClinic: number }>
+    >
+  >;
 }
 
 export const ATTENDANCE_IMPACT_READER = Symbol('ATTENDANCE_IMPACT_READER');

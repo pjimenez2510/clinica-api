@@ -94,7 +94,7 @@ export class PrismaAttendanceImpactReader implements AttendanceImpactReaderPort 
     const rows = await this.prisma.user.findMany({
       where: {
         active: true,
-        practitioner: { isNot: null },
+        practitioner: { is: { active: true } },
         roleGrants: { some: { roleId, revokedAt: null } },
       },
       select: {
@@ -136,6 +136,61 @@ export class PrismaAttendanceImpactReader implements AttendanceImpactReaderPort 
         attends: grant.role.active && grant.role.permissions.length > 0,
       })),
     }));
+  }
+
+  async pendingAppointmentsOf(
+    userIds: readonly string[],
+    siteIds: readonly string[],
+    now: Date,
+  ) {
+    const result = new Map<
+      string,
+      Map<string, { upcoming: number; inClinic: number }>
+    >();
+    if (userIds.length === 0 || siteIds.length === 0) return result;
+    const practitioners = await this.prisma.practitioner.findMany({
+      where: { userId: { in: [...userIds] } },
+      select: { id: true, userId: true },
+    });
+    const userOf = new Map(practitioners.map((row) => [row.id, row.userId]));
+    const base = {
+      practitionerId: { in: [...userOf.keys()] },
+      siteId: { in: [...siteIds] },
+      kind: 'APPOINTMENT' as const,
+      releasedAt: null,
+    };
+    const [upcoming, inClinic] = await Promise.all([
+      this.prisma.agendaEntry.groupBy({
+        by: ['practitionerId', 'siteId'],
+        where: {
+          ...base,
+          status: { in: ['BOOKED', 'CONFIRMED'] },
+          startsAt: {
+            gte: clinicalDayBounds(clinicalDateOf(now)).startsAt,
+          },
+        },
+        _count: { _all: true },
+      }),
+      this.prisma.agendaEntry.groupBy({
+        by: ['practitionerId', 'siteId'],
+        where: { ...base, status: { in: ['CHECKED_IN', 'IN_PROGRESS'] } },
+        _count: { _all: true },
+      }),
+    ]);
+    const at = (practitionerId: string, siteId: string) => {
+      const userId = userOf.get(practitionerId)!;
+      const bySite =
+        result.get(userId) ?? result.set(userId, new Map()).get(userId)!;
+      return (
+        bySite.get(siteId) ??
+        bySite.set(siteId, { upcoming: 0, inClinic: 0 }).get(siteId)!
+      );
+    };
+    for (const row of upcoming)
+      at(row.practitionerId, row.siteId).upcoming = row._count._all;
+    for (const row of inClinic)
+      at(row.practitionerId, row.siteId).inClinic = row._count._all;
+    return result;
   }
 
   async pendingAppointments(

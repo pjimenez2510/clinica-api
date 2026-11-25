@@ -3,6 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { assertScopesInScope } from '../../../shared/authorisation/site-scope';
 import type { Principal } from '../../../shared/authorisation/principal';
 import {
+  ATTEND_PERMISSION,
   type AttendScope,
   sitesLostToAttend,
 } from '../../../shared/authorisation/attendance';
@@ -13,7 +14,6 @@ import {
   type AttendanceLoss,
   type RoleAttendanceLoss,
 } from './attendance-impact.types';
-import { ATTEND_PERMISSION } from '../../../shared/authorisation/attendance';
 
 /**
  * AU-068 (D-367 §2). Before a change of grants is saved, the sites where the
@@ -128,9 +128,8 @@ export class AttendanceImpactService {
       proposed.permissions.includes(ATTEND_PERMISSION);
     if (staysActive && keepsAttend) return empty;
 
-    const bySite = new Map<string, RoleAttendanceLoss>();
-    const affected = new Set<string>();
-    for (const holder of await this.reader.roleHolders(roleId)) {
+    // First what each holder loses; then ONE read of their appointments.
+    const losers = (await this.reader.roleHolders(roleId)).flatMap((holder) => {
       const attending = holder.grants.filter((grant) => grant.attends);
       const lost = sitesLostToAttend(
         holder.sites.map((site) => site.siteId),
@@ -139,13 +138,17 @@ export class AttendanceImpactService {
           .filter((grant) => grant.roleId !== roleId)
           .map((grant) => grant.siteId),
       );
-      if (lost.length === 0) continue;
-      affected.add(holder.userId);
-      const counts = await this.reader.pendingAppointments(
-        holder.userId,
-        lost,
-        now,
-      );
+      return lost.length ? [{ holder, lost }] : [];
+    });
+    const counts = await this.reader.pendingAppointmentsOf(
+      losers.map(({ holder }) => holder.userId),
+      [...new Set(losers.flatMap(({ lost }) => lost))],
+      now,
+    );
+
+    const bySite = new Map<string, RoleAttendanceLoss>();
+    for (const { holder, lost } of losers) {
+      const mine = counts.get(holder.userId);
       for (const site of holder.sites) {
         if (!lost.includes(site.siteId)) continue;
         const row =
@@ -160,15 +163,15 @@ export class AttendanceImpactService {
             })
             .get(site.siteId)!;
         row.practitioners += 1;
-        row.futureAppointments += counts.get(site.siteId)?.upcoming ?? 0;
-        row.inClinicNow += counts.get(site.siteId)?.inClinic ?? 0;
+        row.futureAppointments += mine?.get(site.siteId)?.upcoming ?? 0;
+        row.inClinicNow += mine?.get(site.siteId)?.inClinic ?? 0;
       }
     }
     const sites = [...bySite.values()].sort((a, b) =>
       a.siteName.localeCompare(b.siteName, 'es'),
     );
     return {
-      practitioners: affected.size,
+      practitioners: losers.length,
       futureAppointments: sites.reduce(
         (sum, s) => sum + s.futureAppointments,
         0,

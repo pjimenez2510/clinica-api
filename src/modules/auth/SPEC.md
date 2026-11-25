@@ -31,14 +31,14 @@ credencial del MSP.
 
 ## Vocabulario
 
-| Término               | Significado exacto en este módulo                                                       |
-| --------------------- | ---------------------------------------------------------------------------------------- |
-| **Cuenta**            | `app_user`: quién inicia sesión. Puede tener o no perfil de profesional                   |
-| **Rol**               | Nombre de un conjunto de permisos. Es **dato**: la clínica crea los suyos                 |
-| **Rol del sistema**   | `is_system = true`: lo define el código y llega con la instalación. Editable, no borrable |
-| **Permiso**           | Código que una ruta exige. Es **código**: inventarlo en una fila no protegería nada       |
-| **Concesión**         | `user_role_grant`: este usuario tiene este rol, opcionalmente **en esta sede**            |
-| **Alcance por sede**  | `site_id` de la concesión. `NULL` = todas las sedes                                       |
+| Término              | Significado exacto en este módulo                                                         |
+| -------------------- | ----------------------------------------------------------------------------------------- |
+| **Cuenta**           | `app_user`: quién inicia sesión. Puede tener o no perfil de profesional                   |
+| **Rol**              | Nombre de un conjunto de permisos. Es **dato**: la clínica crea los suyos                 |
+| **Rol del sistema**  | `is_system = true`: lo define el código y llega con la instalación. Editable, no borrable |
+| **Permiso**          | Código que una ruta exige. Es **código**: inventarlo en una fila no protegería nada       |
+| **Concesión**        | `user_role_grant`: este usuario tiene este rol, opcionalmente **en esta sede**            |
+| **Alcance por sede** | `site_id` de la concesión. `NULL` = todas las sedes                                       |
 
 ---
 
@@ -242,6 +242,7 @@ prueba en rojo.
   > excepción es AU-039 y está escrita ahí, no escondida en el código.
   > «La familia» es **la de ese refresco**, no todas las sesiones de la cuenta:
   > las otras sesiones de la persona no tienen ninguna copia comprometida.
+
 - **AU-039** — CUANDO se presente un refresco ya usado cuya familia siga
   abierta, que sea **el último usado de su familia**, que se usara hace
   **`JWT_REFRESH_REUSE_GRACE_SECONDS` segundos o menos** y que llegue con el
@@ -266,18 +267,19 @@ prueba en rojo.
   > pestañas: es la respuesta perdida.
   >
   > **DE DÓNDE SALE, CON LA FUENTE.**
-  > - *RFC 9700 (OAuth 2.0 Security BCP), §4.14.2*: para clientes públicos la
+  >
+  > - _RFC 9700 (OAuth 2.0 Security BCP), §4.14.2_: para clientes públicos la
   >   rotación con detección de reúso es obligatoria —o el refresco atado al
   >   emisor— y, detectado el reúso, se revoca el refresco activo aunque eso
   >   obligue al cliente legítimo a autenticarse de nuevo. **No trata la
   >   respuesta perdida ni ninguna ventana de gracia**: ni la prohíbe ni la
   >   exige.
-  > - *Auth0, «Configure Refresh Token Rotation»*: «Rotation Overlap Period»
+  > - _Auth0, «Configure Refresh Token Rotation»_: «Rotation Overlap Period»
   >   (`leeway`, en segundos), **desactivado por defecto**; dentro de él no se
   >   aplica la detección y **se emite un refresco rotatorio nuevo**, y **sólo
   >   vale el inmediatamente anterior**: presentar el penúltimo dispara la
   >   detección.
-  > - *Okta, «Refresh access tokens and rotate refresh tokens»*: «Grace period
+  > - _Okta, «Refresh access tokens and rotate refresh tokens»_: «Grace period
   >   for token rotation», **30 s por defecto, configurable de 0 a 60**, con el
   >   mismo caso como motivo: los tokens nuevos pueden no llegar al cliente.
   >
@@ -359,6 +361,7 @@ prueba en rojo.
   > (D-063): tenerla activa por defecto, el tamaño, el agente de usuario como
   > condición y el alcance de «la familia» en AU-004. Lo que tiene fuente es la
   > cifra; aceptar el riesgo es del autor.
+
 - **AU-040** — El sistema DEBERÁ fijar la caducidad de una familia de sesión
   al iniciar sesión, **`JWT_REFRESH_TTL_DAYS` días** después (7 por defecto,
   como mucho 7), y NO DEBERÁ alargarla al rotar un refresco, tampoco por
@@ -423,6 +426,7 @@ prueba en rojo.
   > entrar **en un diálogo encima**, con la misma cuenta, y reintenta lo que
   > se estaba guardando. El corte cae a las 03:00 de la clínica (AU-043) y el
   > diálogo no queda abierto más de 15 minutos (AU-044).
+
 - **AU-041** — CUANDO se cierren todas las sesiones de una cuenta —cambio de
   contraseña, AU-023, AU-036 o canje de una invitación— mientras un inicio de
   sesión de esa cuenta está en curso, el sistema NO DEBERÁ dejar abierta la
@@ -467,6 +471,7 @@ prueba en rojo.
   > el hash con parámetros más fuertes sólo escribe si el hash sigue siendo el
   > que comprobó; sin condición, un cambio de contraseña confirmado en medio
   > se sobrescribía con un hash de la vieja, que volvía a valer.
+
 - **AU-043** — CUANDO se inicie sesión, el sistema DEBERÁ fijar la caducidad
   de la familia en **la última vez que el reloj de `America/Guayaquil` marque
   las 03:00** no más tarde de `JWT_REFRESH_TTL_DAYS` días desde el inicio de
@@ -506,6 +511,7 @@ prueba en rojo.
   > **LA HORA ES FIJA** (D-094, punto 4, decidido por el autor): no mira el
   > horario de cada sede, mientras ninguna atienda de madrugada. Si alguna lo
   > hace, la hora pasa a ser configurable por instalación.
+
 - **AU-044** — MIENTRAS el diálogo de volver a entrar de AU-040 esté abierto,
   CUANDO lleve **15 minutos** abierto —o hayan pasado 15 minutos desde el
   corte de AU-046, lo que llegue antes— sin que la misma persona haya vuelto a
@@ -553,6 +559,7 @@ prueba en rojo.
   > la sesión nueva —de la misma cuenta, que acreditó su contraseña— queda y
   > la recarga entra con ella. Lo escrito se perdió igualmente, como dice el
   > aviso.
+
 - **AU-046** — CUANDO se inicie sesión o se renueve, el sistema DEBERÁ
   decir en la respuesta cuántos segundos le quedan a la familia de sesión
   (`sessionExpiresIn`). CUANDO, con la pantalla abierta, el reloj de pared
@@ -600,6 +607,7 @@ prueba en rojo.
   > **«CERRAR SESIÓN» Y «SALIR» CIERRAN TODAS** las pestañas de la persona
   > (D-094, precisiones del autor): la primera sin aviso, la segunda con el de
   > caducada, y su confirmación lo dice.
+
 - **AU-005** — El sistema DEBERÁ permitir matricular un segundo factor TOTP con
   códigos de respaldo, y DEBERÁ cifrar el secreto en la aplicación (ADR-008 §3).
 
@@ -637,7 +645,7 @@ prueba en rojo.
   > ni el secreto, ni el instante de matrícula, ni el último paso consumido,
   > ni cuántos códigos de respaldo quedan — ese número diría lo cerca que está
   > esa cuenta de quedarse fuera del expediente. Vale `mfaEnabledAt IS NOT
-  > NULL`, que es la misma condición con la que se guarda la matrícula, así
+NULL`, que es la misma condición con la que se guarda la matrícula, así
   > que «falso» significa que matricular será aceptado.
   >
   > **POR QUÉ NO BASTABA CON `UserAccountDto`.** Saber si la PROPIA cuenta tiene
@@ -647,6 +655,7 @@ prueba en rojo.
   > ofrecer «matricular» (AU-005) y «cambiar de dispositivo» (AU-037) a la vez
   > sin saber cuál de las dos correspondía, y **una de las dos estaba
   > garantizado que fallaba**: `MFA_ALREADY_ENROLLED` o `MFA_NOT_ENROLLED`.
+
 - **AU-010** — El acceso DEBERÁ estar **cerrado por defecto**: una ruta sin
   declaración explícita de permiso se rechaza (REQ-118).
 - **AU-011** — MIENTRAS el usuario no tenga alcance sobre la sede del recurso,
@@ -669,6 +678,7 @@ prueba en rojo.
   > `is_valid_cedula()` de la base colgaba únicamente de `patient_identifier`.
   > Ahora la valida el value object `Cedula` en el DTO y la respalda
   > `app_user_cedula_valid` en la base.
+
 - **AU-021** — CUANDO se cree una cuenta, el sistema NO DEBERÁ fijarle una
   contraseña elegida por el administrador: DEBERÁ emitir una credencial de
   primer acceso de un solo uso y **enviarla por correo electrónico** al correo
@@ -705,6 +715,7 @@ prueba en rojo.
   > pasa a depender de que la clínica tenga servidor de correo. Por eso
   > `SMTP_HOST` sigue siendo opcional y el rechazo llega al usarlo
   > (`MAIL_NOT_CONFIGURED`), no al arrancar, y por eso existe AU-029.
+
 - **AU-022** — El sistema NO DEBERÁ permitir **borrar** una cuenta: DEBERÁ
   desactivarla. Sus accesos quedan en la bitácora y borrarla dejaría huérfana
   la evidencia que exige la LOPDP (REQ-110).
@@ -796,6 +807,7 @@ enlace que no sirve y con un correo que no sale.
   > porque `clinica-web` no pide el detalle de una cuenta: la lee de la fila, y
   > quitarla haría que la siguiente edición guardara `cedula: null` y borrara la
   > cédula de cada profesional a quien alguien cambiase el nombre.
+
 - **AU-034** — CUANDO se conceda a un rol un permiso de historia clínica
   (`record:*`) y ese rol tenga además administración de usuarios, el sistema
   DEBERÁ advertirlo sin impedirlo: es la separación que una auditoría de la
@@ -837,6 +849,7 @@ enlace que no sirve y con un correo que no sale.
   `GET /auth/users/{id}/roles`—, y la tabla de Cuentas DEBERÁ mostrarlos en una
   columna «Roles», con la sede o «Todas las sedes», para identificar a cada
   persona sin abrir su ficha.
+
   > Revisión de usabilidad del autor (04-10-2026). Los roles viajaban sólo por
   > cuenta, así que la tabla no podía enseñarlos sin una petición por fila. Se
   > leen en la MISMA consulta de la lista, con el mismo permiso (`user:read`) y
@@ -849,6 +862,7 @@ enlace que no sirve y con un correo que no sale.
   admitirla de quien tenga `user:manage` concedido a nivel de clínica. SI no se
   cumple, ENTONCES DEBERÁ rechazarlo con `SITE_SCOPE_DENIED` sin escribir nada y
   sin nombrar ninguna sede.
+
   > **D-023, opción A, decidida por el usuario el 15-08-2026.** «Un administrador
   > acotado a una sede sólo concede roles dentro de su alcance; el rol global lo
   > concede quien tiene `user:manage` global», que es lo que el resto del sistema
@@ -921,6 +935,7 @@ enlace que no sirve y con un correo que no sale.
   **una sola vez por base**, con su fila en `authorisation_one_off`; un rol al
   que después se le quite NO DEBERÁ recuperarlo, y uno sin `record:sign` NO
   DEBERÁ recibirlo. DEBERÁ informar en la salida de qué roles lo recibieron.
+
   > **D-188 §6 (aceptada por el autor el 08-10-2026,
   > `feat/f04-tamizaje-y-cierre-pendientes`).** La firma de la 002 exige el
   > tamizaje respondido (EN-240) y el tamizaje se lee y se escribe con
@@ -945,8 +960,8 @@ enlace que no sirve y con un correo que no sale.
   cuenta**; y NINGÚN otro rol de fábrica DEBERÁ llevar `record:consent-rule`
   ni `certificate:revoke-any`.
   > **D-199.1, aceptada por el autor el 09-10-2026.** El anexo del A.M. 5316
-  > (punto 4) deja la aprobación de los contenidos del 024 al *«director/a
-  > médico o la instancia responsable de temas de calidad»*, y D-105 §2 le da
+  > (punto 4) deja la aprobación de los contenidos del 024 al _«director/a
+  > médico o la instancia responsable de temas de calidad»_, y D-105 §2 le da
   > la anulación de certificados ajenos. Las dos llaves existían como permisos
   > que ningún rol traía: la clínica tenía que armar el rol a mano. Con el rol
   > de fábrica sólo lo asigna. **Sin usuarios** porque quién dirige lo decide
@@ -984,6 +999,7 @@ enlace que no sirve y con un correo que no sale.
   > **NO ES UN CAMBIO DE CONTRASEÑA.** Retira el factor y nada más: la persona
   > sigue necesitando su contraseña para entrar, y vuelve a matricular el
   > segundo factor ella misma. Quien reinicia nunca conoce ninguna credencial.
+
 - **AU-036** — CUANDO se reinicie el segundo factor de una cuenta, el sistema
   DEBERÁ invalidar sus sesiones abiertas, por la misma razón que AU-023: si el
   factor deja de valer, las sesiones que se abrieron gracias a él tampoco.
@@ -1005,6 +1021,7 @@ enlace que no sirve y con un correo que no sale.
   > mismo cambio. La única excepción es el token de reto de segundo factor, que
   > no tiene fila de refresco por construcción: sólo abre el flujo de MFA y sólo
   > se obtiene presentando la contraseña.
+
 - **AU-037** — CUANDO alguien con sesión completa pida cambiar su segundo factor
   y presente un código válido del factor **ACTUAL** —un TOTP o un código de
   respaldo, que se gasta—, el sistema DEBERÁ dejarle matricular uno nuevo; y
@@ -1187,9 +1204,9 @@ enlace que no sirve y con un correo que no sale.
   > guardar un aviso de crítico porque Redis no contestó sería al revés.
   > El canal es configurable porque el pub/sub de Redis no distingue bases
   > lógicas: dos instalaciones sobre un mismo Redis se oirían entre sí.
-  > *(Revisión clínica de la rama, G1: un canal abierto y sordo dejaba la
+  > _(Revisión clínica de la rama, G1: un canal abierto y sordo dejaba la
   > pantalla en el respaldo de 5 minutos sin saberlo; ahora lo sabe y vuelve
-  > al minuto.)*
+  > al minuto.)_
 - **AU-060** — CUANDO el asistente tenga listo un borrador
   (`assistant-draft`) o una propuesta (`assistant-proposal`), el sistema
   DEBERÁ entregar el aviso sólo a los flujos de las personas a quienes va
@@ -1320,27 +1337,27 @@ enlace que no sirve y con un correo que no sale.
 
 ## Códigos de error
 
-| Código                     | HTTP | Cuándo                                                       |
-| -------------------------- | ---- | ------------------------------------------------------------- |
-| `EMAIL_ALREADY_REGISTERED` | 409  | Correo repetido al crear una cuenta (AU-020)                  |
-| `USER_NOT_FOUND`           | 404  | La cuenta indicada no existe                                  |
-| `CANNOT_DEMOTE_SELF`       | 422  | Un administrador se desactiva o se despoja a sí mismo (AU-024) |
-| `CANNOT_GRANT_TO_SELF`     | 422  | Alguien se concede a sí mismo un rol                          |
-| `CANNOT_RESET_OWN_MFA`     | 422  | Alguien reinicia su propio segundo factor (AU-035)            |
-| `ROLE_CODE_DUPLICATE`      | 409  | Código de rol repetido (AU-030)                               |
-| `ROLE_NOT_FOUND`           | 404  | El rol indicado no existe                                     |
-| `ROLE_IN_USE`              | 409  | Borrar un rol con concesiones vivas (AU-031)                  |
-| `DATABASE_BUSY`            | 503  | La base cortó una sentencia, un bloqueo o una transacción por su tope (AU-063) |
-| `SYSTEM_ROLE_PROTECTED`    | 422  | Borrar un rol del sistema (AU-031)                            |
-| `UNKNOWN_PERMISSION`       | 422  | Conceder un permiso que el código no declara (AU-033)         |
-| `PERMISSION_NOT_INSTALLED` | 409  | Conceder un permiso que el código SÍ declara y la tabla `permission` de esta instalación aún no tiene (AU-033) |
-| `INVALID_CEDULA`           | 422  | Cédula del personal que no supera su dígito verificador (AU-020) |
-| `INVALID_CREDENTIAL_TOKEN` | 422  | Enlace de primera credencial desconocido, usado o caducado (AU-028) |
-| `MAIL_NOT_CONFIGURED`      | 502  | La instalación no tiene `SMTP_HOST` (AU-029)                  |
-| `MAIL_DELIVERY_FAILED`     | 503  | El servidor de correo no aceptó el mensaje (AU-029)           |
-| `MFA_CHANGE_NOT_STARTED`   | 409  | Confirmar un cambio de segundo factor que ya no está a medias (AU-037) |
-| `SESSION_REVOKED`          | 401  | El token de acceso es de una sesión ya cerrada (AU-036, AU-023)        |
-| `SESSION_EXPIRED`          | 401  | La sesión llegó a su tope de vida desde que se inició (AU-040)         |
+| Código                     | HTTP | Cuándo                                                                                                                  |
+| -------------------------- | ---- | ----------------------------------------------------------------------------------------------------------------------- |
+| `EMAIL_ALREADY_REGISTERED` | 409  | Correo repetido al crear una cuenta (AU-020)                                                                            |
+| `USER_NOT_FOUND`           | 404  | La cuenta indicada no existe                                                                                            |
+| `CANNOT_DEMOTE_SELF`       | 422  | Un administrador se desactiva o se despoja a sí mismo (AU-024)                                                          |
+| `CANNOT_GRANT_TO_SELF`     | 422  | Alguien se concede a sí mismo un rol                                                                                    |
+| `CANNOT_RESET_OWN_MFA`     | 422  | Alguien reinicia su propio segundo factor (AU-035)                                                                      |
+| `ROLE_CODE_DUPLICATE`      | 409  | Código de rol repetido (AU-030)                                                                                         |
+| `ROLE_NOT_FOUND`           | 404  | El rol indicado no existe                                                                                               |
+| `ROLE_IN_USE`              | 409  | Borrar un rol con concesiones vivas (AU-031)                                                                            |
+| `DATABASE_BUSY`            | 503  | La base cortó una sentencia, un bloqueo o una transacción por su tope (AU-063)                                          |
+| `SYSTEM_ROLE_PROTECTED`    | 422  | Borrar un rol del sistema (AU-031)                                                                                      |
+| `UNKNOWN_PERMISSION`       | 422  | Conceder un permiso que el código no declara (AU-033)                                                                   |
+| `PERMISSION_NOT_INSTALLED` | 409  | Conceder un permiso que el código SÍ declara y la tabla `permission` de esta instalación aún no tiene (AU-033)          |
+| `INVALID_CEDULA`           | 422  | Cédula del personal que no supera su dígito verificador (AU-020)                                                        |
+| `INVALID_CREDENTIAL_TOKEN` | 422  | Enlace de primera credencial desconocido, usado o caducado (AU-028)                                                     |
+| `MAIL_NOT_CONFIGURED`      | 502  | La instalación no tiene `SMTP_HOST` (AU-029)                                                                            |
+| `MAIL_DELIVERY_FAILED`     | 503  | El servidor de correo no aceptó el mensaje (AU-029)                                                                     |
+| `MFA_CHANGE_NOT_STARTED`   | 409  | Confirmar un cambio de segundo factor que ya no está a medias (AU-037)                                                  |
+| `SESSION_REVOKED`          | 401  | El token de acceso es de una sesión ya cerrada (AU-036, AU-023)                                                         |
+| `SESSION_EXPIRED`          | 401  | La sesión llegó a su tope de vida desde que se inició (AU-040)                                                          |
 | `SITE_SCOPE_DENIED`        | 403  | Conceder o revocar un rol fuera del alcance de quien llama, o uno global sin `user:manage` de clínica (AU-038, ADR-007) |
 
 `INVALID_CREDENTIAL_TOKEN` es **uno solo para tres situaciones**, y eso es el
@@ -1369,8 +1386,8 @@ el registro y la respuesta lleva `invitationSent: false`.
 `CANNOT_GRANT_TO_SELF` **no es una regla nueva de esta entrega**: la garantía
 `user_role_grant_no_self_grant` está en la base desde
 `20260806045045_staff_roles_and_site_scope`, con su porqué escrito al lado —«la
-pregunta de auditoría *quién dio a esta persona acceso a las historias* no puede
-responderse *ella misma*»—. Construir las pantallas de A2 es lo que por fin le ha
+pregunta de auditoría _quién dio a esta persona acceso a las historias_ no puede
+responderse _ella misma_»—. Construir las pantallas de A2 es lo que por fin le ha
 dado una forma de alcanzarse desde la aplicación, y el código convierte un
 `CHECK_FAILED` en una frase sobre la que una clínica puede actuar. Sólo prohíbe
 **añadirse** concesiones: retirarse una propia sigue siendo posible, y AU-024 es
@@ -1496,7 +1513,7 @@ las re-implemente:
 > tenerlo escrito: **cambiar qué permisos lleva un rol** alcanza al token que ya
 > está en el navegador, en la petición inmediatamente siguiente, porque el guard
 > resuelve los permisos por petición y la administración invalida la caché al
-> guardar. **Conceder un rol NUEVO** no, porque el token lleva *qué roles* tiene
+> guardar. **Conceder un rol NUEVO** no, porque el token lleva _qué roles_ tiene
 > el portador: llega en cuanto la sesión rota —sin volver a teclear la
 > contraseña, que es lo que «sin reiniciar la sesión» significa para quien lo
 > usa— y como muy tarde al caducar el token de acceso. Hacerlo inmediato

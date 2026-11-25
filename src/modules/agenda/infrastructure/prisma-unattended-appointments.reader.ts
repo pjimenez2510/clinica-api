@@ -31,39 +31,52 @@ export class PrismaUnattendedAppointmentsReader implements UnattendedAppointment
     notBefore: Date,
     page: { skip: number; take: number },
   ): Promise<{ total: number; items: readonly UnattendedCandidate[] }> {
-    const where: Prisma.AgendaEntryWhereInput = {
+    const appointment = {
       siteId,
       // An appointment always has a patient (a BLOCK never does).
       kind: 'APPOINTMENT',
       releasedAt: null,
+    } satisfies Prisma.AgendaEntryWhereInput;
+    const booked = {
+      status: { in: ['BOOKED', 'CONFIRMED'] },
+      startsAt: { gte: notBefore },
+    } satisfies Prisma.AgendaEntryWhereInput;
+    const inClinic = {
+      status: { in: ['CHECKED_IN', 'IN_PROGRESS'] },
+    } satisfies Prisma.AgendaEntryWhereInput;
+    const where: Prisma.AgendaEntryWhereInput = {
+      ...appointment,
       OR: [
+        // Nobody CAN attend it: booked, or the patient already in the clinic.
         {
-          status: { in: ['BOOKED', 'CONFIRMED'] },
-          startsAt: { gte: notBefore },
-        },
-        { status: { in: ['CHECKED_IN', 'IN_PROGRESS'] } },
-      ],
-      practitioner: {
-        OR: [
-          { active: false },
-          { schedulable: false },
-          { sites: { none: { siteId } } },
-          { user: { active: false } },
-          {
-            user: {
-              roleGrants: {
-                none: {
-                  ...ATTENDING_GRANT,
-                  OR: [{ siteId }, { siteId: null }],
+          OR: [booked, inClinic],
+          practitioner: {
+            OR: [
+              { active: false },
+              { sites: { none: { siteId } } },
+              { user: { active: false } },
+              {
+                user: {
+                  roleGrants: {
+                    none: {
+                      ...ATTENDING_GRANT,
+                      OR: [{ siteId }, { siteId: null }],
+                    },
+                  },
                 },
               },
-            },
+            ],
           },
-        ],
-      },
+        },
+        // «Toma citas» off: the practitioner could still attend, but takes
+        // leave of new ones. Only what is still booked; the patient in front
+        // of them is theirs (clinical review I-2).
+        { ...booked, practitioner: { schedulable: false } },
+      ],
     };
 
-    const [total, rows] = await Promise.all([
+    // ONE snapshot: the total and the page from the same instant.
+    const [total, rows] = await this.prisma.$transaction([
       this.prisma.agendaEntry.count({ where }),
       this.prisma.agendaEntry.findMany({
         where,

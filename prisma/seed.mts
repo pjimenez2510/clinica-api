@@ -290,6 +290,7 @@ export async function seedDevelopment(prisma: PrismaClient): Promise<void> {
   });
 
   for (const user of USERS) {
+    const columns = userColumns(user);
     const account = await prisma.user.upsert({
       where: { email: user.email },
       update: {
@@ -297,8 +298,8 @@ export async function seedDevelopment(prisma: PrismaClient): Promise<void> {
         active: true,
         // ST-002: a database seeded before the expiry arrived still has the
         // registration alone; «el mismo estado conocido» puts both back.
-        acessRegistration: userColumns(user).acessRegistration,
-        acessExpiresOn: userColumns(user).acessExpiresOn,
+        acessRegistration: columns.acessRegistration,
+        acessExpiresOn: columns.acessExpiresOn,
         // Reset anything a previous manual test may have left behind.
         failedAttempts: 0,
         lockedUntil: null,
@@ -311,7 +312,7 @@ export async function seedDevelopment(prisma: PrismaClient): Promise<void> {
         mfaPendingSecretEncrypted: null,
         mfaLastStep: null,
       },
-      create: { ...userColumns(user), passwordHash },
+      create: { ...columns, passwordHash },
     });
 
     // AU-005. The batch belongs to the secret that was just cleared. Left
