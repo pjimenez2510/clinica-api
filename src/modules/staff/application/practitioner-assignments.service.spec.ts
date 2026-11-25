@@ -22,6 +22,9 @@ import type {
   StaffRepository,
 } from '../domain/staff.repository';
 
+import type { LiveEvent } from '../../../shared/events/live-event';
+import { InProcessLiveEventBus } from '../../../shared/events/live-event-bus';
+
 import { PractitionerAssignmentsService } from './practitioner-assignments.service';
 import { StaffAuditTrail } from './staff-audit.trail';
 import type { Requester } from '../../../shared/kernel/requester';
@@ -155,6 +158,7 @@ describe('PractitionerAssignmentsService', () => {
   let recorded: AccessAuditEntry[];
   let service: PractitionerAssignmentsService;
   let repository: StaffRepository;
+  let published: LiveEvent[];
 
   beforeEach(() => {
     answers = {
@@ -171,6 +175,9 @@ describe('PractitionerAssignmentsService', () => {
     repository = double.repository;
     calls = double.calls;
     recorded = [];
+    published = [];
+    const bus = new InProcessLiveEventBus();
+    bus.subscribe((event) => published.push(event));
     service = new PractitionerAssignmentsService(
       double.repository,
       new StaffAuditTrail({
@@ -179,6 +186,7 @@ describe('PractitionerAssignmentsService', () => {
           return Promise.resolve();
         },
       }),
+      bus,
     );
   });
 
@@ -490,6 +498,45 @@ describe('PractitionerAssignmentsService', () => {
 
       expect(recorded[0]?.before).toEqual({ siteIds: ['site-1'] });
       expect(recorded[0]?.after).toEqual({ siteIds: ['site-1', 'site-2'] });
+    });
+
+    it('ST-056 announces `agenda` at the sites unmarked or marked anew, not at the one kept', async () => {
+      answers.sites = [site('site-1'), site('site-2')];
+      repository.replacePractitionerSites = () => {
+        answers.sites = [site('site-2'), site('site-3')];
+        return Promise.resolve();
+      };
+
+      await service.replaceSites(
+        'prac-1',
+        ['site-2', 'site-3'],
+        REQUESTER,
+        DIRECTOR,
+      );
+
+      expect(published).toEqual([
+        { kind: 'agenda', siteId: 'site-1' },
+        { kind: 'agenda', siteId: 'site-3' },
+      ]);
+    });
+
+    it('ST-056 announces nothing when the sites stay the same', async () => {
+      answers.sites = [site('site-1')];
+
+      await service.replaceSites('prac-1', ['site-1'], REQUESTER, DIRECTOR);
+
+      expect(published).toEqual([]);
+    });
+
+    it('ST-056 announces nothing when the write fails', async () => {
+      answers.sites = [site('site-1')];
+      repository.replacePractitionerSites = () =>
+        Promise.reject(new Error('boom'));
+
+      await expect(
+        service.replaceSites('prac-1', [], REQUESTER, DIRECTOR),
+      ).rejects.toThrow('boom');
+      expect(published).toEqual([]);
     });
 
     it('ST-052 records the specialties before and after, primary flag included', async () => {
