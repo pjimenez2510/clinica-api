@@ -1102,10 +1102,18 @@ enlace que no sirve y con un correo que no sale.
   sede fuera del alcance de quien llama, ENTONCES DEBERÁ rechazarlo con
   `SITE_SCOPE_DENIED`, como el `PUT` (AU-038); y la pantalla, al retirar un
   rol o cambiar su sede, DEBERÁ decirlo antes de guardar y NO DEBERÁ dejar
-  confirmar mientras no sepa la respuesta.
+  confirmar mientras no sepa la respuesta. CUANDO se reemplacen las
+  concesiones de una cuenta (`PUT /auth/users/{id}/roles`), el sistema DEBERÁ
+  publicar, después de confirmar la escritura, el aviso en vivo `agenda` de
+  cada sede donde atiende su profesional que alcanza una concesión que entró
+  o salió de un rol activo con `record:write` —la de una sede, esa sede; la de
+  toda la clínica, todas las suyas—, y NO DEBERÁ publicarlo en ninguna otra
+  ni cuando no cambie ninguna concesión así.
   > Origen: D-367 §2 (24-11-2026). Avisa y no impide: quitar una sede es una
   > decisión del administrador; las citas no se tocan, se cuentan para que
-  > alguien llame a esos pacientes.
+  > alguien llame a esos pacientes. Afinado el 25-11-2026 (D-376 §1): quitar
+  > «Médico» en una sede era la vía más corriente y la agenda abierta no se
+  > enteraba hasta el foco.
 - **AU-074** — CUANDO se vaya a desactivar una cuenta (AU-048), la pantalla
   DEBERÁ pedir la vista previa de AU-068 con el conjunto vacío —una cuenta
   desactivada no tiene concesiones vivas— y decir en la confirmación, por

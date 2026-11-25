@@ -39,6 +39,7 @@ describe('UnattendedAppointmentsService', () => {
         page: () =>
           Promise.resolve({
             total: 2,
+            toMove: 2,
             items: [
               candidate('orphan', { attendScopes: [] }),
               candidate('attendable', {}),
@@ -60,7 +61,7 @@ describe('UnattendedAppointmentsService', () => {
   });
 
   it('AG-220 pide la página desde el inicio del día clínico', async () => {
-    const page = vi.fn().mockResolvedValue({ total: 0, items: [] });
+    const page = vi.fn().mockResolvedValue({ total: 0, toMove: 0, items: [] });
     const service = new UnattendedAppointmentsService({ page }, {
       setContext: vi.fn(),
     } as unknown as PinoLogger);
