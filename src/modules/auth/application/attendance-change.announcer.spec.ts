@@ -15,6 +15,7 @@ function announcerWith(reader: Partial<AttendanceSitesReaderPort>) {
       sitesOfAccount: () => Promise.resolve([]),
       sitesOfRoleHolders: () => Promise.resolve([]),
       roleCarriesAttend: () => Promise.resolve(true),
+      sitesOfGrantChange: () => Promise.resolve([]),
       ...reader,
     },
     bus,
@@ -80,6 +81,48 @@ describe('AU-074, AU-075 — el aviso en vivo a la agenda de las sedes afectadas
     });
 
     await expect(announcer.account('user-1')).resolves.toBeUndefined();
+    expect(published).toEqual([]);
+  });
+
+  it('AU-068 publishes `agenda` once per site a changed grant reaches', async () => {
+    const asked: unknown[] = [];
+    const { announcer, published } = announcerWith({
+      sitesOfGrantChange: (userId, changed) => {
+        asked.push({ userId, changed });
+        return Promise.resolve(['norte', 'norte']);
+      },
+    });
+    const changed = [{ roleId: 'medico', siteId: 'norte' }];
+
+    await announcer.grants('user-1', changed);
+
+    expect(asked).toEqual([{ userId: 'user-1', changed }]);
+    expect(published).toEqual([{ kind: 'agenda', siteId: 'norte' }]);
+  });
+
+  it('AU-068 asks nothing when no grant changed', async () => {
+    let asked = false;
+    const { announcer, published } = announcerWith({
+      sitesOfGrantChange: () => {
+        asked = true;
+        return Promise.resolve(['norte']);
+      },
+    });
+
+    await announcer.grants('user-1', []);
+
+    expect(asked).toBe(false);
+    expect(published).toEqual([]);
+  });
+
+  it('AU-068 a failed read after the grants were saved loses the event and does not throw', async () => {
+    const { announcer, published } = announcerWith({
+      sitesOfGrantChange: () => Promise.reject(new Error('db down')),
+    });
+
+    await expect(
+      announcer.grants('user-1', [{ roleId: 'medico', siteId: null }]),
+    ).resolves.toBeUndefined();
     expect(published).toEqual([]);
   });
 });

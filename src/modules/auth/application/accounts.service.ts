@@ -89,6 +89,23 @@ export interface CreatedAccount {
  * own. The delivery itself belongs to `CredentialInvitationsService`; this one
  * only asks for it, and reports whether it left.
  */
+/**
+ * AU-068. The grants that came or went, by role and site: the symmetric
+ * difference of the live grants before and after a replacement.
+ */
+function changedGrants(
+  before: readonly GrantView[],
+  after: readonly GrantView[],
+): { roleId: string; siteId: string | null }[] {
+  const key = (grant: GrantView) => `${grant.roleId}|${grant.siteId ?? '*'}`;
+  const was = new Set(before.map(key));
+  const is = new Set(after.map(key));
+  return [
+    ...before.filter((grant) => !is.has(key(grant))),
+    ...after.filter((grant) => !was.has(key(grant))),
+  ].map(({ roleId, siteId }) => ({ roleId, siteId }));
+}
+
 @Injectable()
 export class AccountsService {
   constructor(
@@ -378,6 +395,10 @@ export class AccountsService {
       before: grantsSnapshot(current),
       after: grantsSnapshot(grants),
     });
+    // AU-068 (D-376 §1). Taking «Médico» away at Norte leaves its
+    // appointments there without anybody to attend them: the agenda open at
+    // each site a changed grant reaches reads «N sin quien atienda» again now.
+    await this.attendance.grants(userId, changedGrants(current, grants));
     return grants;
   }
 

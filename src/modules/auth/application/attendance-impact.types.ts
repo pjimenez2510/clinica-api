@@ -101,6 +101,16 @@ export interface AttendanceSitesReaderPort {
   sitesOfRoleHolders(roleId: string): Promise<readonly string[]>;
   /** Whether the role carries `ATTEND_PERMISSION`, active or not. */
   roleCarriesAttend(roleId: string): Promise<boolean>;
+  /**
+   * AU-068. The sites where the account's practitioner attends that one of
+   * `changed` —grants that came or went— reaches, counting only those of an
+   * active role carrying `ATTEND_PERMISSION`: a grant for one site reaches
+   * that site, a clinic-wide one every site they attend.
+   */
+  sitesOfGrantChange(
+    userId: string,
+    changed: readonly { roleId: string; siteId: string | null }[],
+  ): Promise<readonly string[]>;
 }
 
 export const ATTENDANCE_SITES_READER = Symbol('ATTENDANCE_SITES_READER');

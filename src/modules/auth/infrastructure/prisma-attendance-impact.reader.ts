@@ -39,6 +39,23 @@ export class PrismaAttendanceImpactReader
     return row !== null;
   }
 
+  async sitesOfGrantChange(
+    userId: string,
+    changed: readonly { roleId: string; siteId: string | null }[],
+  ): Promise<readonly string[]> {
+    const attending = await this.attendingRoleIds(
+      changed.map((grant) => grant.roleId),
+    );
+    const scopes = changed
+      .filter((grant) => attending.has(grant.roleId))
+      .map((grant) => grant.siteId);
+    if (scopes.length === 0) return [];
+    const sites = await this.sitesOfAccount(userId);
+    return sites.filter((siteId) =>
+      scopes.some((scope) => scope === null || scope === siteId),
+    );
+  }
+
   async sitesOfRoleHolders(roleId: string): Promise<readonly string[]> {
     const grants = await this.prisma.userRoleGrant.findMany({
       where: { roleId, revokedAt: null },
