@@ -175,7 +175,7 @@ describe('AG-220 · las citas que ya no tienen quien las atienda', () => {
     });
   }
 
-  /** 26 hours and more is never today: «No toma citas» stays out of toMove (D-377 §1). */
+  /** 24 hours and more is never today: «No toma citas» stays out of toMove (D-377 §1). */
   const fromNow = (hours: number) => new Date(Date.now() + hours * HOUR);
 
   const list = (query = '', site = norte) =>
@@ -379,19 +379,26 @@ describe('AG-220 · las citas que ya no tienen quien las atienda', () => {
       vi.useRealTimers();
     });
 
-    it('AG-220 las «No toma citas» del día clínico de hoy suman en toMove; las de mañana no (control: las dos se listan)', async () => {
+    it('AG-220 las «No toma citas» del día clínico de hoy suman en toMove, también la ya empezada; desde las 00:00 de mañana no (control: todas se listan)', async () => {
       const id = await attendingAtNorte();
       await prisma.practitioner.update({
         where: { id },
         data: { schedulable: false },
       });
-      const { endsAtExclusive } = clinicalDayBounds(clinicalDateOf(new Date()));
-      // 23:35 of today and 00:05 of tomorrow in Guayaquil.
+      const { startsAt, endsAtExclusive } = clinicalDayBounds(
+        clinicalDateOf(new Date()),
+      );
+      // 08:00 of today (already started: the patient is late, it still
+      // counts), 23:35 of today, and 00:00 and 00:05 of tomorrow in Guayaquil.
+      const startedToday = new Date(startsAt.getTime() + 8 * HOUR);
       const lateToday = new Date(endsAtExclusive.getTime() - 25 * 60_000);
-      const earlyTomorrow = new Date(endsAtExclusive.getTime() + 5 * 60_000);
+      const atMidnight = endsAtExclusive;
+      const pastMidnight = new Date(endsAtExclusive.getTime() + 25 * 60_000);
+      await appointment(id, startedToday);
       await appointment(id, lateToday);
-      await appointment(id, earlyTomorrow);
-      // The app's clock at 23:30 of today: both still to come.
+      await appointment(id, atMidnight);
+      await appointment(id, pastMidnight);
+      // The app's clock at 23:30 of today.
       vi.useFakeTimers({
         toFake: ['Date'],
         now: new Date(endsAtExclusive.getTime() - 30 * 60_000),
@@ -402,8 +409,10 @@ describe('AG-220 · las citas que ya no tienen quien las atienda', () => {
       expect(body.items.map((item) => item.reason)).toEqual([
         'NOT_BOOKING',
         'NOT_BOOKING',
+        'NOT_BOOKING',
+        'NOT_BOOKING',
       ]);
-      expect(body).toMatchObject({ total: 2, toMove: 1 });
+      expect(body).toMatchObject({ total: 4, toMove: 2 });
     });
 
     it('AG-220 pasada la medianoche de Guayaquil, la de mañana es de hoy y suma', async () => {
