@@ -303,7 +303,7 @@ describe('AU-068, AU-074, AU-075, ST-055, ST-056 · la agenda abierta se entera 
     expect(await fence()).toEqual([norte]);
   });
 
-  it('AU-068 cambiar las concesiones de una cuenta avisa a las sedes que toca una que deja atender; un rol sin `record:write` no (control: la concesión pasa a toda la clínica)', async () => {
+  it('AU-068 cambiar las concesiones de una cuenta avisa a las sedes que toca una que deja atender; un rol sin `record:write` o inactivo no (control: la concesión pasa a toda la clínica)', async () => {
     const practitioner = await practitionerAt(norte, sur);
     const medico = await attendingRole('ATIENDE_CONCESIONES');
     const reader = await prisma.role.create({
@@ -316,16 +316,28 @@ describe('AU-068, AU-074, AU-075, ST-055, ST-056 · la agenda abierta se entera 
         .send({ grants })
         .expect(200);
 
+    const inactive = await attendingRole('ATIENDE_INACTIVO_CONCESIONES');
+    await prisma.role.update({
+      where: { id: inactive },
+      data: { active: false },
+    });
     // A role that does not let them attend: nothing moves.
     await put([{ roleId: reader.id, siteId: null }]);
+    // An inactive role, even with `record:write`: nothing moves either.
+    await put([
+      { roleId: reader.id, siteId: null },
+      { roleId: inactive, siteId: norte },
+    ]);
     // «Médico» at Norte: Norte only.
     await put([
       { roleId: reader.id, siteId: null },
+      { roleId: inactive, siteId: norte },
       { roleId: medico, siteId: norte },
     ]);
     // Control: Norte goes, the whole clinic comes — both sites.
     await put([
       { roleId: reader.id, siteId: null },
+      { roleId: inactive, siteId: norte },
       { roleId: medico, siteId: null },
     ]);
 

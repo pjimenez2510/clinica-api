@@ -8,8 +8,8 @@ import {
 } from './attendance-impact.types';
 
 /**
- * AU-068, AU-074, AU-075 (D-374 §4, D-376 §1). After an administration write that changes who
- * can attend, the agenda open at each affected site reads «N sin quien
+ * AU-068, AU-074, AU-075 (D-374 §4, D-376 §1). After an administration
+ * write that changes who can attend, the agenda open at each affected site reads «N sin quien
  * atienda» again now, not on focus or within the minute.
  *
  * CALLED AFTER THE WRITE COMMITTED, and it never throws: the sites are read

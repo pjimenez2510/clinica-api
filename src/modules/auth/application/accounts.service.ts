@@ -73,23 +73,6 @@ export interface CreatedAccount {
 }
 
 /**
- * Accounts and their role grants: AU-020 to AU-025, AU-032.
- *
- * SPLIT FROM `RolesService` per ADR-008 §2. Together they are twelve public
- * use cases, over the eight the convention allows, and they change for
- * different reasons — this one for how a person is hired and let go, that one
- * for what the clinic's roles mean. What they genuinely share is AU-024, and
- * that is why the check lives in a place both can reach: the repository query
- * `permissionsOf`, not a copied `if`.
- *
- * AU-021 IS NOW COMPLETE (D-013, resolved 13-08-2026). `create` still writes
- * `UNUSABLE_PASSWORD_HASH` — the administrator does not choose anybody's
- * password, which is the prohibition AU-021 actually states — and it now also
- * issues a single-use invitation that is mailed to the person, who sets their
- * own. The delivery itself belongs to `CredentialInvitationsService`; this one
- * only asks for it, and reports whether it left.
- */
-/**
  * AU-068. The grants that came or went, by role and site: the symmetric
  * difference of the live grants before and after a replacement.
  */
@@ -106,6 +89,23 @@ function changedGrants(
   ].map(({ roleId, siteId }) => ({ roleId, siteId }));
 }
 
+/**
+ * Accounts and their role grants: AU-020 to AU-025, AU-032.
+ *
+ * SPLIT FROM `RolesService` per ADR-008 §2. Together they are twelve public
+ * use cases, over the eight the convention allows, and they change for
+ * different reasons — this one for how a person is hired and let go, that one
+ * for what the clinic's roles mean. What they genuinely share is AU-024, and
+ * that is why the check lives in a place both can reach: the repository query
+ * `permissionsOf`, not a copied `if`.
+ *
+ * AU-021 IS NOW COMPLETE (D-013, resolved 13-08-2026). `create` still writes
+ * `UNUSABLE_PASSWORD_HASH` — the administrator does not choose anybody's
+ * password, which is the prohibition AU-021 actually states — and it now also
+ * issues a single-use invitation that is mailed to the person, who sets their
+ * own. The delivery itself belongs to `CredentialInvitationsService`; this one
+ * only asks for it, and reports whether it left.
+ */
 @Injectable()
 export class AccountsService {
   constructor(
