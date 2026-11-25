@@ -270,12 +270,15 @@ class FakeEncounters {
   /** AU-072: false = the attention is outside the caller's sites. */
   inScope = true;
 
+  readonly lookups: { encounterId: string; sites: unknown }[] = [];
+
   /** EN-206. The chart the snapshot is read from. */
-  findById(): Promise<{
+  findById(query: { encounterId: string; sites: unknown }): Promise<{
     id: string;
     patientId: string;
     siteId: string;
   } | null> {
+    this.lookups.push(query);
     return Promise.resolve(
       this.inScope ? { id: ENCOUNTER, patientId: PATIENT, siteId: SITE } : null,
     );
@@ -1505,5 +1508,10 @@ describe('los casos de uso de la nota clínica', () => {
       EncounterNotFoundError,
     );
     expect(audit.entries).toEqual([]);
+    // Asked within the caller's sites, not the clinic's.
+    expect(encounters.lookups.at(-1)).toEqual({
+      encounterId: ENCOUNTER,
+      sites: requester.sites,
+    });
   });
 });

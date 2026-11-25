@@ -81,7 +81,145 @@ const NETWORK_TABLES: Record<string, string> = {
   payment_method: 'catálogo de medios de pago de toda la clínica',
   catalog_concept: 'catálogos oficiales (CIE-10, CNMB…), sin sede',
   analyte_definition: 'catálogo de analitos de toda la clínica',
+  tax_rate: 'catálogo de tarifas de IVA del SRI, sin sede',
 };
+
+/**
+ * The routes the walk finds naming nothing of Sur: every table they name is
+ * in `NETWORK_TABLES`. Listed so a route that falls in here is seen.
+ */
+const NETWORK_ROUTES: readonly string[] = [
+  'AssistantHistoryController.read',
+  'AssistantVoiceprintController.register',
+  'AssistantVoiceprintController.remove',
+  'AssistantVoiceprintController.setAttribution',
+  'AuthAdminController.activateUser',
+  'AuthAdminController.createRole',
+  'AuthAdminController.createUser',
+  'AuthAdminController.deactivateUser',
+  'AuthAdminController.deleteRole',
+  'AuthAdminController.getUser',
+  'AuthAdminController.listRolePermissions',
+  'AuthAdminController.listUserRoles',
+  'AuthAdminController.replaceRolePermissions',
+  'AuthAdminController.resendInvitation',
+  'AuthAdminController.resetUserMfa',
+  'AuthAdminController.updateRole',
+  'AuthAdminController.updateUser',
+  'AuthController.changeMfa',
+  'AuthController.changePassword',
+  'AuthController.confirmMfa',
+  'AuthController.confirmMfaChange',
+  'AuthController.enrollMfa',
+  'AuthController.login',
+  'AuthController.logout',
+  'AuthController.refresh',
+  'AuthController.setCredential',
+  'AuthController.verifyMfa',
+  'BillingCatalogueController.createPayer',
+  'BillingCatalogueController.createService',
+  'BillingCatalogueController.deleteService',
+  'BillingCatalogueController.listPrices',
+  'BillingCatalogueController.markTaxReviewed',
+  'BillingCatalogueController.markWrittenConsent',
+  'BillingCatalogueController.serviceDetail',
+  'BillingCatalogueController.servicePrices',
+  'BillingCatalogueController.setPrice',
+  'BillingCatalogueController.updatePayer',
+  'BillingCatalogueController.updateService',
+  'BillingParametersController.createPaymentMethod',
+  'BillingParametersController.setDiscountLimit',
+  'BillingParametersController.updatePaymentMethod',
+  'BoardController.replaceBoardView',
+  'CatalogsController.byCode',
+  'CatalogsController.byId',
+  'CatalogsController.children',
+  'CatalogsController.roots',
+  'CatalogsController.search',
+  'ClinicalRecordCopyController.clinicalRecordCopy',
+  'DocumentIdentityController.logo',
+  'DocumentIdentityController.seal',
+  'DocumentIdentityController.setLogo',
+  'DocumentIdentityController.setSeal',
+  'DocumentIdentityController.setSignature',
+  'DocumentIdentityController.signature',
+  'DocumentTemplatesController.preview',
+  'DocumentTemplatesController.publish',
+  'DocumentTemplatesController.publishAllKinds',
+  'ExamAdministrationController.createAnalyte',
+  'ExamAdministrationController.rangeHistory',
+  'ExamAdministrationController.setRanges',
+  'ExamAdministrationController.setStructure',
+  'ExamAdministrationController.updateAnalyte',
+  'IdentityLookupController.propose',
+  'IdentityLookupController.update',
+  'NoteTemplateController.publish',
+  'NoticesController.markRead',
+  'OrganizationController.createSite',
+  'OrganizationController.saveDocumentIdentity',
+  'OrganizationController.saveEstablishment',
+  'PatientAllergyController.assertNoKnownAllergies',
+  'PatientAllergyController.assertRefuting',
+  'PatientAllergyController.edit',
+  'PatientAllergyController.list',
+  'PatientAllergyController.reactivate',
+  'PatientAllergyController.record',
+  'PatientAllergyController.refute',
+  'PatientAllergyController.retractNoKnownAllergies',
+  'PatientAllergyController.versions',
+  'PatientHistoryController.edit',
+  'PatientHistoryController.list',
+  'PatientHistoryController.reactivate',
+  'PatientHistoryController.record',
+  'PatientHistoryController.refute',
+  'PatientHistoryController.versions',
+  'PatientMergeController.classifiedWhileMerged',
+  'PatientMergeController.merge',
+  'PatientMergeController.undo',
+  'PatientPriorityController.close',
+  'PatientPriorityController.edit',
+  'PatientPriorityController.list',
+  'PatientPriorityController.record',
+  'PatientSexualOrientationController.read',
+  'PatientVitalsController.list',
+  'PatientsController.addIdentifier',
+  'PatientsController.byId',
+  'PatientsController.changeHistory',
+  'PatientsController.correct',
+  'PatientsController.correctContact',
+  'PatientsController.create',
+  'PrivacyController.answer',
+  'PrivacyController.answerProposal',
+  'PrivacyController.authorizationsOf',
+  'PrivacyController.correctAnswer',
+  'PrivacyController.edit',
+  'PrivacyController.export',
+  'PrivacyController.grantAuthorization',
+  'PrivacyController.pendingCopies',
+  'PrivacyController.publishNotice',
+  'PrivacyController.register',
+  'PrivacyController.requestsOf',
+  'PrivacyController.reviewCopy',
+  'PrivacyController.revokeAuthorization',
+  'SpecialtiesController.createSpecialty',
+  'SpecialtiesController.deleteSpecialty',
+  'SpecialtiesController.updateSpecialty',
+  'SriCertificatesController.upload',
+  'StaffController.createPractitioner',
+  'StaffController.deletePractitioner',
+  'StaffController.futureAppointments',
+  'StaffController.getPractitioner',
+  'StaffController.listDurations',
+  'StaffController.listSites',
+  'StaffController.listSpecialties',
+  'StaffController.removeDurationException',
+  'StaffController.replaceSpecialties',
+  'StaffController.setDurationException',
+  'StaffController.signingEligibility',
+  'StaffController.updatePractitioner',
+  'StaffScheduleController.list',
+  'TariffPublicationController.publish',
+];
 
 /** A parameter name whose table the name alone does not tell. */
 const PARAM_NAMES: Record<string, string> = {
@@ -113,7 +251,22 @@ const PARAM_NAMES: Record<string, string> = {
   consentId: 'procedure_consent',
   interconsultationId: 'interconsultation',
   publicationId: 'tariff_publication',
+  previousSessionId: 'cash_session',
+  conceptId: 'catalog_concept',
+  orderItemId: 'service_order_item',
+  supersedesId: 'document_render',
+  userId: 'app_user',
+  appointmentId: 'agenda_entry',
+  roomId: 'site_room',
+  respondsToId: 'referral',
 };
+
+/** By the end of a body field's name: whose ids they are. */
+const FIELD_SUFFIXES: [RegExp, string][] = [
+  [/ConceptId$/, 'catalog_concept'],
+  [/(UserId|ById)$/, 'app_user'],
+  [/RoleId$/, 'role'],
+];
 
 /** A path parameter whose table the route alone tells. Key: `Controller.handler:param`. */
 const PARAM_TABLES: Record<string, string> = {
@@ -136,6 +289,43 @@ const PARAM_TABLES: Record<string, string> = {
   'WaitlistController.recordContact:entryId': 'waitlist_entry',
 };
 
+/** A body field whose table the name alone does not tell. Key: `Controller.handler:field`. */
+const BODY_TABLES: Record<string, string> = {
+  'DocumentsController.draft:subjectId': 'prescription',
+  'DocumentsController.emit:subjectId': 'prescription',
+  'DocumentsController.supersede:subjectId': 'prescription',
+};
+
+/**
+ * Which Sur row a parameter takes when the table holds several kinds: an
+ * SQL condition on the row. Key: `Controller.handler:param`.
+ */
+const ROW_WHERE: Record<string, string> = {
+  'AgendaController.editBlock:entryId': `kind = 'BLOCK'`,
+  'AgendaController.releaseBlock:entryId': `kind = 'BLOCK'`,
+  'AgendaController.restoreBlock:entryId': `kind = 'BLOCK'`,
+  'InvoiceDocumentsController.content:renderId': `kind = 'INVOICE_RIDE'`,
+  'InvoiceDocumentsController.metadata:renderId': `kind = 'INVOICE_RIDE'`,
+};
+
+/**
+ * A route with a read permission that WRITES something at the site it reads
+ * at: what the split account may do at Sur. Any other change by it at Sur is
+ * a leak of AU-073.
+ */
+const READ_THAT_WRITES: Record<string, string> = {
+  'InvoiceDocumentsController.emit':
+    'DOC-076: imprimir el RIDE archiva su PDF; lo hace quien lee la facturación de la sede',
+  'InvoiceDocumentsController.emitCreditNote':
+    'SRI-089: el RIDE de la nota de crédito, con el mismo permiso que el de la factura',
+  'DocumentsController.emit':
+    'DOC-002: emitir el PDF de una receta, orden o certificado lo archiva; lo hace quien lee la historia',
+  'DocumentsController.draft':
+    'DOC-001: la vista previa del PDF, que no se archiva; lo hace quien lee la historia',
+  'DocumentsController.supersede':
+    'DOC-007: el PDF que anula a otro, con el mismo permiso que emitirlo',
+};
+
 /** A path parameter that is not an id. Key: `Controller.handler:param`. */
 const PARAM_VALUES: Record<string, string> = {
   'AssistantTranscriptSpeakerController.consultation:startMs': '0',
@@ -154,7 +344,23 @@ const PARAM_VALUES: Record<string, string> = {
  * it. Without one, a 422 of the DTO answers before the site is looked at, and
  * the call proves nothing.
  */
-const BODIES: Record<string, (ids: { exam: string }) => object> = {
+const BODIES: Record<string, (ids: { exam: string; day: string }) => object> = {
+  // An hour of the evening of the day of the data, in Guayaquil (UTC−5).
+  'AgendaController.blockAgenda': ({ day }) => ({
+    startsAt: `${day}T23:00:00.000Z`,
+    endsAt: `${nextDay(day)}T00:00:00.000Z`,
+  }),
+  // A booking is never in the past: two days ahead of the clock.
+  'AgendaController.book': () => ({
+    startsAt: inTwoDays(0),
+    endsAt: inTwoDays(20),
+    bookingChannel: 'PHONE',
+    overbookingAuthorisedById: undefined,
+  }),
+  'BillingController.applyDiscount': () => ({
+    amount: '1.00',
+    authorisedById: undefined,
+  }),
   'ClinicalCodingController.correctEncounterCoding': () => ({
     careModality: 'MORBIDITY',
   }),
@@ -176,17 +382,34 @@ const BODIES: Record<string, (ids: { exam: string }) => object> = {
   }),
   'ReferralController.issueReferral': () => ({
     destination: { mspUnicode: '05176', name: 'Hospital General de Chone' },
+    respondsToId: undefined,
   }),
   'SiteResourcesController.updateEmissionPoint': () => ({
     description: 'Caja de prueba',
   }),
   'SiteResourcesController.updateRoom': () => ({ name: 'Consultorio 9' }),
   'SriVouchersController.resend': () => ({ email: 'caja@example.com' }),
+  'AgendaController.registerArrival': () => ({ emergency: false }),
+  'CashController.close': () => ({ declaredCash: '0.00' }),
   'StaffScheduleController.create': () => ({
     startTime: '14:00',
     endTime: '18:00',
   }),
 };
+
+/** Two days from now, plus `minutes`, on the minute. */
+function inTwoDays(minutes: number): string {
+  const at = new Date(Date.now() + 2 * 24 * 3_600_000 + minutes * 60_000);
+  at.setUTCSeconds(0, 0);
+  return at.toISOString();
+}
+
+/** `2026-11-23` → `2026-11-24`, on the calendar. */
+function nextDay(day: string): string {
+  const next = new Date(`${day}T12:00:00.000Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 10);
+}
 
 const PRESCRIPTION_LINE = {
   genericName: 'Paracetamol',
@@ -212,17 +435,24 @@ const SIN_DATOS: Record<string, string> = {
     'asistente: sin sugerencias, transcripciones ni borradores sembrados en Sur',
   'AssistantNoteDraftController.accept':
     'asistente: sin sugerencias, transcripciones ni borradores sembrados en Sur',
+  'AssistantNoteDraftController.acceptAll':
+    'asistente: sin sugerencias sembradas en Sur para el id de su cuerpo',
   'AssistantNoteDraftController.discard':
     'asistente: sin sugerencias, transcripciones ni borradores sembrados en Sur',
   'AssistantNoteQuestionsController.discard':
     'asistente: sin sugerencias, transcripciones ni borradores sembrados en Sur',
   'AssistantOrdersController.discard':
     'asistente: sin sugerencias, transcripciones ni borradores sembrados en Sur',
+  'AssistantOrdersController.link':
+    'asistente: sin sugerencias sembradas en Sur para el id de su cuerpo',
+  'AssistantPrescriptionController.confirm':
+    'asistente: sin sugerencias sembradas en Sur para el id de su cuerpo',
   'AssistantPrescriptionController.discard':
     'asistente: sin sugerencias, transcripciones ni borradores sembrados en Sur',
+  'AssistantPrescriptionController.link':
+    'asistente: sin sugerencias sembradas en Sur para el id de su cuerpo',
   'BillingCatalogueController.correctPrice':
     'tarifario: sin listas de precios por sede ni precios sembrados en Sur',
-  'TariffPublicationController.find': 'tarifario: sin publicaciones sembradas',
   'ClinicalCodingController.editProcedure':
     'procedimientos y consentimientos: sin procedimientos registrados (necesitan un concepto del catálogo de procedimientos)',
   'ClinicalCodingController.procedureVersions':
@@ -231,14 +461,15 @@ const SIN_DATOS: Record<string, string> = {
     'procedimientos y consentimientos: sin procedimientos registrados (necesitan un concepto del catálogo de procedimientos)',
   'ClinicalCodingController.retractProcedure':
     'procedimientos y consentimientos: sin procedimientos registrados (necesitan un concepto del catálogo de procedimientos)',
-  'ProcedureConsentController.revoke':
-    'procedimientos y consentimientos: sin procedimientos registrados (necesitan un concepto del catálogo de procedimientos)',
   'DiagnosticReportController.editNotice':
     'resultado crítico sin aviso registrado (ORD-060) en Sur',
   'DiagnosticReportController.noticeVersions':
     'resultado crítico sin aviso registrado (ORD-060) en Sur',
+  'ProcedureConsentController.revoke':
+    'procedimientos y consentimientos: sin procedimientos registrados (necesitan un concepto del catálogo de procedimientos)',
   'ReferralController.cancelInterconsultation':
     'sin interconsultas sembradas en Sur',
+  'TariffPublicationController.find': 'tarifario: sin publicaciones sembradas',
 };
 
 /** Routes that cannot be exercised by one call with this data. */
@@ -252,42 +483,107 @@ const NOT_CALLABLE: Record<string, string> = {
 };
 
 /** Norte is not refused (403/404) and nothing leaked: why. */
-const NOT_REFUSED: Record<string, string> = {};
+const NOT_REFUSED: Record<string, string> = {
+  'ArrivalReferralController.attach (cruzada)':
+    'subida de archivo: el cuerpo JSON no pasa la validación del adjunto; la sede de la cita la prueba la lectura de la referencia',
+  'AgendaController.blockAgenda (cruzada)':
+    'AG-071: el consultorio de Sur se rechaza con ROOM_NOT_IN_SITE (422) y nada cambia; distingue «de otra sede» de «no existe» (seguimiento menor, como las salas)',
+  'AgendaController.book (cruzada)':
+    'AG-071: el consultorio de Sur se rechaza con ROOM_NOT_IN_SITE (422) y nada cambia; distingue «de otra sede» de «no existe» (seguimiento menor, como las salas)',
+  'BillingController.openAccount (cruzada)':
+    'responde INTEGRITY_RULE_FAILED (422), lo mismo que a una atención que no existe: la base refusa abrir en Norte la cuenta de una atención de Sur (AU-072) sin decir que existe',
+  'CashController.close (cruzada)':
+    'el cierre es del cajón propio (sede de la ruta y cuenta de la sesión): un previousSessionId de Sur no es su último cierre y responde 409 como cualquier id ajeno, sin cambiar nada',
+  'EncounterController.open (cruzada)':
+    'responde INTEGRITY_RULE_FAILED (422), lo mismo que a una cita que no existe: la base refusa la cita de otra sede (AU-072) sin decir que existe',
+};
 
 /** Refused to Norte, but the clinic-wide account is refused too: why. */
 const SIN_CONTROL: Record<string, string> = {
-  'AgendaController.editBlock':
-    'la entrada de agenda sembrada es una cita, no un bloqueo',
-  'AgendaController.releaseBlock':
-    'la entrada de agenda sembrada es una cita, no un bloqueo',
-  'AgendaController.restoreBlock':
-    'la entrada de agenda sembrada es una cita, no un bloqueo',
+  'AgendaController.book':
+    'el control de toda la clínica responde 422 PRACTITIONER_CANNOT_ATTEND_AT_SITE; con eso no basta para saber que llegó al objeto',
+  'AgendaController.dailyAgenda':
+    'el control de toda la clínica responde 422 VALIDATION_FAILED; con eso no basta para saber que llegó al objeto',
+  'AgendaController.editEntry':
+    'el control de toda la clínica responde 422 BOOKING_IN_THE_PAST; con eso no basta para saber que llegó al objeto',
+  'AgendaController.registerWalkIn':
+    'el control de toda la clínica responde 422 EMERGENCY_ASSESSMENT_REQUIRED; con eso no basta para saber que llegó al objeto',
+  'ArrivalReferralController.attach':
+    'el control de toda la clínica responde 422 REFERRAL_ATTACHMENT_INVALID; con eso no basta para saber que llegó al objeto',
   'ArrivalReferralController.read': 'la cita sembrada llega sin referencia',
   'ArrivalReferralController.sheet': 'la cita sembrada llega sin referencia',
   'AssistantConsultationVitalsController.read':
     'sin signos dictados al asistente en la atención de Sur',
   'AssistantTranscriptSpeakerController.preparationLine':
     'sin transcripción de la preparación en la atención de Sur',
+  'AssistantVitalsDictationController.dictate':
+    'el control de toda la clínica responde 422 ASSISTANT_DICTATION_NOT_HEARD; con eso no basta para saber que llegó al objeto',
   'BillingController.issueInvoice':
     'la cuenta elegida de Sur ya está facturada; emitir otra factura no la encuentra abierta',
   'BillingController.previewRepricing':
     'el cuerpo de prueba nombra un pagador que no existe',
+  'BillingNumberingController.fix':
+    'el control de toda la clínica responde 422 NUMBERING_REASON_REQUIRED; con eso no basta para saber que llegó al objeto',
+  'CashController.close':
+    'el control de toda la clínica responde 422 CASH_SESSION_EMPTY; con eso no basta para saber que llegó al objeto',
+  'CashController.collect':
+    'el control de toda la clínica responde 422 PAYMENT_EXCEEDS_BALANCE; con eso no basta para saber que llegó al objeto',
+  'CashReviewController.signOff':
+    'el control de toda la clínica responde 422 CASH_REVIEW_OWN_CLOSE; con eso no basta para saber que llegó al objeto',
+  'CertificateController.correct':
+    'el control de toda la clínica responde 422 CERTIFICATE_ISSUER_REASON_REQUIRED; con eso no basta para saber que llegó al objeto',
+  'ChartSummaryController.occurrenceProposal':
+    'el control de toda la clínica responde 422 CONCEPT_WRONG_CATALOGUE; con eso no basta para saber que llegó al objeto',
+  'ClinicalCodingController.recordProcedure':
+    'el control de toda la clínica responde 422 CONCEPT_WRONG_CATALOGUE; con eso no basta para saber que llegó al objeto',
   'ClinicalCodingController.restoreDiagnosis':
     'el diagnóstico sembrado no está retirado',
+  'ClinicalCodingController.retractDiagnosis':
+    'el control de toda la clínica responde 422 DIAGNOSIS_RETRACTION_REASON_REQUIRED; con eso no basta para saber que llegó al objeto',
+  'ClinicalNoteController.sign':
+    'el control de toda la clínica responde 422 NOTE_CONTENT_INCOMPLETE; con eso no basta para saber que llegó al objeto',
   'ConfigurationController.unmarkHolidayWorkedBy':
     'el feriado sembrado no tiene a nadie marcado como trabajado',
+  'ConfigurationController.updateParameters':
+    'el control de toda la clínica responde 422 ROLE_CANNOT_WORK_RESULTS; con eso no basta para saber que llegó al objeto',
+  'DentalIndexController.recordDentalIndex':
+    'el control de toda la clínica responde 422 DENTAL_INDEX_NOT_APPLICABLE; con eso no basta para saber que llegó al objeto',
+  'DiagnosticReportController.correct':
+    'el control de toda la clínica responde 422 RESULT_VALUE_TYPE_MISMATCH; con eso no basta para saber que llegó al objeto',
+  'DiagnosticReportController.register':
+    'el control de toda la clínica responde 422 RESULT_VALUE_TYPE_MISMATCH; con eso no basta para saber que llegó al objeto',
   'DocumentsController.clinicalForm':
     'la nota sembrada no es de una referencia ni interconsulta (formularios 053/007)',
+  'DocumentsController.content':
+    'el control de toda la clínica responde 404 DOCUMENT_RENDER_NOT_FOUND; con eso no basta para saber que llegó al objeto',
+  'DocumentsController.metadata':
+    'el control de toda la clínica responde 404 DOCUMENT_RENDER_NOT_FOUND; con eso no basta para saber que llegó al objeto',
   'DocumentsController.patientInstructions':
     'sin indicaciones al paciente entregadas en la atención de Sur',
+  'DocumentsController.supersede':
+    'el control de toda la clínica responde 422 CHECK_FAILED; con eso no basta para saber que llegó al objeto',
+  'EncounterCertificatesController.issue':
+    'el control de toda la clínica responde 422 CERTIFICATE_ISSUER_REASON_REQUIRED; con eso no basta para saber que llegó al objeto',
+  'EncounterExitController.discontinue':
+    'el control de toda la clínica responde 422 ENCOUNTER_INTERRUPTION_REASON_REQUIRED; con eso no basta para saber que llegó al objeto',
+  'EncounterExitController.hold':
+    'el control de toda la clínica responde 422 ENCOUNTER_HOLD_REASON_REQUIRED; con eso no basta para saber que llegó al objeto',
   'EncounterExitController.holdByEntry':
     'la cita sembrada no tiene atención en curso',
-  'EncounterExitController.resumeByEntry':
-    'la cita sembrada no tiene atención en curso',
-  'InvoiceDocumentsController.content':
-    'el documento elegido es el PDF de la receta, no un RIDE',
-  'InvoiceDocumentsController.metadata':
-    'el documento elegido es el PDF de la receta, no un RIDE',
+  'ProcedureConsentController.recordRefusal':
+    'el control de toda la clínica responde 422 CONCEPT_WRONG_CATALOGUE; con eso no basta para saber que llegó al objeto',
+  'ProgramBlocksController.recordObstetric':
+    'el control de toda la clínica responde 422 PROGRAM_BLOCK_NOT_APPLICABLE; con eso no basta para saber que llegó al objeto',
+  'ProgramBlocksController.recordVaccination':
+    'el control de toda la clínica responde 422 VALIDATION_FAILED; con eso no basta para saber que llegó al objeto',
+  'SiteResourcesController.createEmissionPoint':
+    'el control de toda la clínica responde 422 VALIDATION_FAILED; con eso no basta para saber que llegó al objeto',
+  'SiteResourcesController.deleteEmissionPoint':
+    'el control responde 500: borrar un punto de emisión con facturas no se traduce a 409 (defecto previo, anotado en el plan como seguimiento)',
+  'SriVouchersController.resend':
+    'el control responde 503 SRI_RESEND_FAILED: el correo de prueba no tiene servidor; llega al comprobante, pero un 503 no lo distingue de una caída',
+  'WaitlistController.candidates':
+    'el control de toda la clínica responde 422 SLOT_NOT_RELEASED; con eso no basta para saber que llegó al objeto',
   'WaitlistController.convert':
     'el cuerpo de prueba no nombra una cita liberada de Sur',
 };
@@ -325,11 +621,24 @@ const SPLIT_CANNOT_READ: Record<string, string> = {
 const REFUSED = new Set([403, 404]);
 const UNREACHED = new Set([401, 403, 404]);
 
+const ANY_UUID =
+  /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
+
+/**
+ * A network route that shows Norte something of Sur, on purpose: why.
+ * Read like AU-070's `NETWORK`.
+ */
+const NETWORK_SHOWS_SUR: Record<string, string> = {
+  'StaffController.getPractitioner':
+    'ST-053: la ficha del profesional dice en qué sedes atiende (staff:read, global)',
+  'StaffController.listSites':
+    'ST-053: las sedes del profesional, que administra quien arma la plantilla de toda la clínica',
+  'StaffScheduleController.list':
+    'ST-053: sus reglas de horario en todas las sedes; no se solapan entre sedes y quien las arma ve todas',
+};
+
 /** An id no row has: for a network parameter this data has no row of. */
 const NO_ROW = '00000000-0000-7000-8000-000000000000';
-
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 interface Call {
   route: Route;
@@ -337,10 +646,14 @@ interface Call {
   body?: unknown;
   /** The tables of Sur this call names. */
   sur: string[];
+  /** Whether it names a site (path, query or body). */
+  namesSite: boolean;
 }
 
 interface Answer {
   status: number;
+  /** Rows of Sur whose id is in the answer. */
+  shown: string[];
   /** The problem's `code`, when there is one. */
   code?: string;
   changed: string[];
@@ -411,8 +724,16 @@ describe('AU-072 una ruta de objeto o una escritura con el id de otra sede no le
   async function surRowOf(
     table: string,
     parents: string[],
+    where?: string,
   ): Promise<string | undefined> {
-    const rows = surByTable.get(table) ?? [];
+    let rows = surByTable.get(table) ?? [];
+    if (where && rows.length > 0) {
+      const kept = await world.prisma.$queryRawUnsafe<{ id: string }[]>(
+        `SELECT id::text AS id FROM "${table}" WHERE id = ANY($1::uuid[]) AND ${where}`,
+        rows,
+      );
+      rows = kept.map((row) => row.id);
+    }
     for (const parent of [...parents].reverse()) {
       const children = await world.prisma.$queryRawUnsafe<{ id: string }[]>(
         `SELECT id::text AS id FROM "${table}" t
@@ -425,13 +746,25 @@ describe('AU-072 una ruta de objeto o una escritura con el id de otra sede no le
     return rows[0];
   }
 
-  /** The call that names Sur, or why this route has none. */
-  async function callOf(route: Route): Promise<Call | { skip: string }> {
+  /**
+   * The call that names Sur, or why this route has none.
+   *
+   * `site` is the site the call NAMES (its `:siteId`, its `siteId` in the
+   * query or the body); the objects are always Sur's. With Sur it is the
+   * guard's half; with Norte —the caller's own site and Sur's object— it is
+   * the handler's, the BOLA case proper: a guard that passes and an object
+   * that must still not be found.
+   */
+  async function callOf(
+    route: Route,
+    site: string,
+  ): Promise<Call | { skip: string; network?: Call }> {
     const segments = route.path.split('/');
     const filled: string[] = [];
     const chosen: string[] = [];
     const sur = new Set<string>();
     const named = new Set<string>();
+    let namesSite = false;
     for (const [index, segment] of segments.entries()) {
       if (!segment.startsWith(':')) {
         filled.push(segment);
@@ -451,100 +784,154 @@ describe('AU-072 una ruta de objeto o una escritura con el id de otra sede no le
       if (!table) return { skip: `sin tabla para :${name}` };
       named.add(table);
       if (table === 'site') {
-        filled.push(world.surId);
-        sur.add('site');
+        filled.push(site);
+        namesSite = true;
         continue;
       }
-      if (surByTable.has(table) || siteTables.has(table)) {
-        const id = await surRowOf(table, chosen);
-        if (!id) return { skip: `sin fila de Sur en ${table}` };
-        filled.push(id);
-        chosen.push(id);
-        sur.add(table);
-        continue;
-      }
-      // A network row this data lacks: any id names nothing of Sur.
-      const id =
-        table === 'patient' ? world.patientId : (anyRow.get(table) ?? NO_ROW);
+      const id = await idFor(
+        table,
+        chosen,
+        sur,
+        ROW_WHERE[`${route.route}:${name}`],
+      );
+      if (id === undefined) return { skip: `sin fila de Sur en ${table}` };
       filled.push(id);
       chosen.push(id);
     }
 
+    const problems: string[] = [];
     let body: unknown;
     if (
       route.method !== RequestMethod.GET &&
       route.method !== RequestMethod.DELETE
     ) {
+      const fields = new Set<string>();
       body = {
-        ...objectOf(world, schemaOf(route.bodyDto), world.surId),
-        ...BODIES[route.route]?.({ exam: examId }),
+        ...objectOf(world, schemaOf(route.bodyDto), site, {
+          optionalIds: true,
+        }),
+        ...BODIES[route.route]?.({ exam: examId, day: world.day }),
       };
-      body = await withSurIds(body, chosen, sur);
+      body = await withSurIds(route, body, site, chosen, sur, fields, problems);
+      if (fields.has('site')) namesSite = true;
+      for (const table of fields) if (table !== 'site') named.add(table);
     }
+    if (problems.length > 0) return { skip: problems.join('; ') };
     const query = new URLSearchParams();
     for (const [name, value] of Object.entries(
-      objectOf(world, schemaOf(route.queryDto), world.surId),
+      objectOf(world, schemaOf(route.queryDto), site),
     )) {
       if (typeof value === 'string') query.append(name, value);
       else if (typeof value === 'number' || typeof value === 'boolean') {
         query.append(name, value.toString());
       }
     }
-    if (query.has('siteId') || query.has('site_id')) sur.add('site');
+    if (query.has('siteId') || query.has('site_id')) namesSite = true;
+    if (namesSite && site === world.surId) sur.add('site');
     const search = query.toString();
-    if (sur.size === 0) {
-      return { skip: `red: ${[...named].sort().join(', ') || 'sin objeto'}` };
-    }
-    return {
+    const call: Call = {
       route,
       url: `/api/v1${filled.join('/')}${search ? `?${search}` : ''}`,
       body,
       sur: [...sur].sort(),
+      namesSite,
     };
+    if (sur.size === 0) {
+      return {
+        skip: `red: ${[...named].sort().join(', ') || 'sin objeto'}`,
+        network: call,
+      };
+    }
+    return call;
   }
 
-  /** The `…Id` fields of a body, pointed at rows of Sur. */
-  async function withSurIds(
-    value: unknown,
+  /**
+   * The id to send for a row of `table`: one of Sur's if the table hangs off
+   * a site (undefined if this data has none), the shared patient, or any row
+   * of a network table (`NO_ROW` if it has none).
+   */
+  async function idFor(
+    table: string,
     parents: string[],
     sur: Set<string>,
+    where?: string,
+  ): Promise<string | undefined> {
+    if (table === 'patient') return world.patientId;
+    if (surByTable.has(table) || siteTables.has(table)) {
+      const id = await surRowOf(table, parents, where);
+      if (id !== undefined) sur.add(table);
+      return id;
+    }
+    return anyRow.get(table) ?? NO_ROW;
+  }
+
+  /**
+   * The ids of a body, pointed at rows of Sur. Only what `sample` generated
+   * (it fills a uuid with the site) is rewritten; what `BODIES` names on
+   * purpose is kept. A `…Id` field whose table cannot be told is a problem,
+   * never left holding the site's id.
+   */
+  async function withSurIds(
+    route: Route,
+    value: unknown,
+    site: string,
+    parents: string[],
+    sur: Set<string>,
+    fields: Set<string>,
+    problems: string[],
   ): Promise<unknown> {
+    const resolve = async (key: string): Promise<string | undefined> => {
+      if (/^siteId$/.test(key)) {
+        fields.add('site');
+        return site;
+      }
+      const table =
+        BODY_TABLES[`${route.route}:${key}`] ??
+        PARAM_NAMES[key] ??
+        FIELD_SUFFIXES.find(([pattern]) => pattern.test(key))?.[1] ??
+        tableNamed(key);
+      if (!table) {
+        problems.push(`sin tabla para el campo ${key}`);
+        return undefined;
+      }
+      fields.add(table);
+      const id = await idFor(table, parents, sur);
+      if (id === undefined) problems.push(`sin fila de Sur en ${table}`);
+      return id;
+    };
     if (Array.isArray(value)) {
-      return Promise.all(value.map((item) => withSurIds(item, parents, sur)));
+      return Promise.all(
+        value.map((item) =>
+          withSurIds(route, item, site, parents, sur, fields, problems),
+        ),
+      );
     }
     if (typeof value !== 'object' || value === null) return value;
     const out: Record<string, unknown> = {};
     for (const [key, field] of Object.entries(value)) {
-      if (
-        typeof field === 'string' &&
-        /Id$/.test(key) &&
-        // Generated ids only (`sample` fills a uuid with the site): one a
-        // body in BODIES names on purpose is kept.
-        field === world.surId &&
-        UUID_RE.test(field)
-      ) {
-        if (/^siteId$/.test(key)) {
-          out[key] = world.surId;
-          sur.add('site');
-          continue;
-        }
-        const table = tableNamed(key);
-        if (table && surByTable.has(table)) {
-          const id = await surRowOf(table, parents);
-          if (id) {
-            out[key] = id;
-            sur.add(table);
-            continue;
-          }
-        }
-        if (table === 'patient') {
-          out[key] = world.patientId;
-          continue;
-        }
-        out[key] = (table && anyRow.get(table)) ?? field;
+      if (typeof field === 'string' && /Id$/.test(key) && field === site) {
+        out[key] = (await resolve(key)) ?? field;
         continue;
       }
-      out[key] = await withSurIds(field, parents, sur);
+      if (
+        Array.isArray(field) &&
+        /Ids$/.test(key) &&
+        field.length > 0 &&
+        field.every((item) => item === site)
+      ) {
+        const one = await resolve(key.slice(0, -1));
+        out[key] = field.map(() => one ?? site);
+        continue;
+      }
+      out[key] = await withSurIds(
+        route,
+        field,
+        site,
+        parents,
+        sur,
+        fields,
+        problems,
+      );
     }
     return out;
   }
@@ -561,6 +948,7 @@ describe('AU-072 una ruta de objeto o una escritura con el id de otra sede no le
     let status = 0;
     let error: string | undefined;
     let code: string | undefined;
+    let shown: string[] = [];
     try {
       const method = METHODS[call.route.method] ?? 'get';
       let pending = request(world.app.getHttpServer())
@@ -572,6 +960,9 @@ describe('AU-072 una ruta de objeto o una escritura con el id de otra sede no le
       if (call.body !== undefined) pending = pending.send(call.body as object);
       const response = await pending;
       status = response.status;
+      shown = [...new Set(response.text?.match(ANY_UUID) ?? [])]
+        .filter((id) => world.surRows.has(id))
+        .map((id) => `${world.surRows.get(id)}:${id}`);
       // `application/problem+json` is not parsed by supertest.
       let body: unknown = response.body;
       if (
@@ -593,7 +984,7 @@ describe('AU-072 una ruta de objeto o una escritura con el id de otra sede no le
     const changed = [...after]
       .filter(([table, hash]) => before.get(table) !== hash)
       .map(([table]) => table);
-    return { status, code, changed, error };
+    return { status, code, shown, changed, error };
   }
 
   beforeAll(async () => {
@@ -677,10 +1068,15 @@ describe('AU-072 una ruta de objeto o una escritura con el id de otra sede no le
       ...Object.keys(BODIES),
       ...Object.keys(SPLIT_CANNOT_READ),
       ...Object.keys(SPLIT_NOT_PROVEN),
+      ...Object.keys(READ_THAT_WRITES),
+      ...NETWORK_ROUTES,
+      ...Object.keys(BODY_TABLES).map((key) => key.split(':')[0] ?? key),
+      ...Object.keys(ROW_WHERE).map((key) => key.split(':')[0] ?? key),
+      ...Object.keys(NETWORK_SHOWS_SUR),
       ...Object.keys(PARAM_TABLES).map((key) => key.split(':')[0] ?? key),
       ...Object.keys(PARAM_VALUES).map((key) => key.split(':')[0] ?? key),
     ]) {
-      expect(names.has(listed), listed).toBe(true);
+      expect(names.has(listed.replace(/ \(cruzada\)$/, '')), listed).toBe(true);
     }
     expect(world.surRows.size).toBeGreaterThan(10);
 
@@ -698,14 +1094,33 @@ describe('AU-072 una ruta de objeto o una escritura con el id de otra sede no le
     expect(candidates.length).toBeGreaterThan(200);
 
     const calls: Call[] = [];
+    /** Norte's own site named with Sur's object: the handler's half. */
+    const crosses: Call[] = [];
     const network = new Map<string, string[]>();
+    const networkRoutes: string[] = [];
+    /** Network reads: called too, and their answers searched for Sur. */
+    const networkGets: Call[] = [];
     const unresolved: string[] = [];
     const noData: string[] = [];
     for (const route of candidates) {
-      const call = await callOf(route);
+      const call = await callOf(route, world.surId);
+      if (
+        !('skip' in call) &&
+        call.namesSite &&
+        call.sur.some((t) => t !== 'site')
+      ) {
+        const cross = await callOf(route, world.norteId);
+        if ('skip' in cross)
+          unresolved.push(`${route.route} cruzada: ${cross.skip}`);
+        else crosses.push(cross);
+      }
       if ('skip' in call) {
         if (call.skip.startsWith('sin fila de Sur')) noData.push(route.route);
         else if (call.skip.startsWith('red: ')) {
+          networkRoutes.push(route.route);
+          if (call.network && route.method === RequestMethod.GET) {
+            networkGets.push(call.network);
+          }
           for (const table of call.skip.slice(5).split(', ')) {
             network.set(table, [...(network.get(table) ?? []), route.route]);
           }
@@ -724,10 +1139,12 @@ describe('AU-072 una ruta de objeto o una escritura con el id de otra sede no le
     const norte = new Map<string, Answer>();
     const walkStart = new Date();
 
-    // Norte and the split account first: the database must not move.
-    for (const call of calls) {
+    // Norte and the split account first: the database must not move. The
+    // crossed calls (Norte's site, Sur's object) go through the same checks.
+    for (const call of [...calls, ...crosses]) {
+      const crossed = crosses.includes(call);
       const answer = await send(call, world.norteToken);
-      norte.set(call.route.route, answer);
+      if (!crossed) norte.set(call.route.route, answer);
       if (
         answer.changed.length > 0 ||
         (answer.status >= 200 && answer.status < 300)
@@ -739,11 +1156,17 @@ describe('AU-072 una ruta de objeto o una escritura con el id de otra sede no le
         !REFUSED.has(answer.status) ||
         NOT_ABOUT_THE_SITE.test(answer.code ?? '')
       ) {
-        notRefused.push(call.route.route);
+        notRefused.push(`${call.route.route}${crossed ? ' (cruzada)' : ''}`);
       }
 
       const permissions = [call.route.permission].flat().map(String);
-      const reads = permissions.some((p) => isReadPermission(p));
+      // Exempt from AU-073 only when every alternative permission reads, and
+      // the route either reads (GET) or is named as one that writes on read.
+      const reads =
+        call.route.method === RequestMethod.GET
+          ? permissions.some((p) => isReadPermission(p))
+          : permissions.every((p) => isReadPermission(p)) &&
+            call.route.route in READ_THAT_WRITES;
       const split = await send(call, world.splitToken);
       // AU-073 is about the WRITE permissions: what a read permission allows
       // at Sur (printing a RIDE files its PDF, DOC-076) the split account may
@@ -762,9 +1185,10 @@ describe('AU-072 una ruta de objeto o una escritura con el id de otra sede no le
         // Refused, but by who wrote it or what profile is missing: the site
         // was never the reason, and the call proves nothing about AU-073.
         splitNotRefused.push(
-          `${call.route.route} → ${split.status} ${split.code ?? ''}`,
+          `${call.route.route}${crossed ? ' (cruzada)' : ''} → ${split.status} ${split.code ?? ''}`,
         );
       } else if (
+        !crossed &&
         reads &&
         call.route.method === RequestMethod.GET &&
         UNREACHED.has(split.status)
@@ -772,8 +1196,21 @@ describe('AU-072 una ruta de objeto o una escritura con el id de otra sede no le
         splitReadRefused.set(call.route.route, split.status);
       }
       report.push(
-        `${METHODS[call.route.method]?.toUpperCase()} ${call.route.route} ${call.url} [${call.sur.join(',')}] → norte ${answer.status} ${answer.code ?? ''} · repartida ${split.status}${answer.error ? ` ${answer.error}` : ''}`,
+        `${crossed ? 'cruzada ' : ''}${METHODS[call.route.method]?.toUpperCase()} ${call.route.route} ${call.url} [${call.sur.join(',')}] → norte ${answer.status} ${answer.code ?? ''} · repartida ${split.status}${answer.error ? ` ${answer.error}` : ''}`,
       );
+    }
+
+    // AU-072 for what is network by its parameters: what it ANSWERS must not
+    // be Sur's (a practitioner's appointments by site, a copy of the record).
+    const networkShowsSur: string[] = [];
+    for (const call of networkGets) {
+      const answer = await send(call, world.norteToken);
+      if (answer.status >= 200 && answer.status < 300 && answer.shown.length) {
+        networkShowsSur.push(call.route.route);
+        report.push(
+          `red ${call.route.route} ${call.url} → ${answer.status} enseña ${answer.shown.join(', ')}`,
+        );
+      }
     }
 
     // The control, after: GETs, then writes, then deletes, since the
@@ -794,8 +1231,12 @@ describe('AU-072 una ruta de objeto o una escritura con el id de otra sede no le
       report.push(
         `  control ${call.route.route} → clínica ${clinic.status} ${clinic.code ?? ''}`,
       );
+      // Reached: answered, or refused for the object's own state (409, 412) or
+      // its author. A timeout, a 5xx or a 400/422 of the pipe proves nothing.
       const reached =
-        !UNREACHED.has(clinic.status) ||
+        (clinic.status >= 200 && clinic.status < 300) ||
+        clinic.status === 409 ||
+        clinic.status === 412 ||
         (clinic.status === 403 && AUTHOR_RULES.has(clinic.code ?? ''));
       if (reached) proven.push(call.route.route);
       else unproven.push(call.route.route);
@@ -820,6 +1261,23 @@ describe('AU-072 una ruta de objeto o una escritura con el id de otra sede no le
       where: { userId: norteUser.id, occurredAt: { gte: walkStart } },
       select: { resourceType: true, resourceId: true, action: true },
     });
+    // The split account only writes at Norte: its trail of Sur reads, never
+    // a write.
+    const splitUser = await world.prisma.user.findUniqueOrThrow({
+      where: { email: 'repartida@clinica.ec' },
+    });
+    const splitWrites = (
+      await world.prisma.accessAudit.findMany({
+        where: {
+          userId: splitUser.id,
+          occurredAt: { gte: walkStart },
+          action: { notIn: ['READ', 'PRINT', 'EXPORT'] },
+        },
+        select: { resourceType: true, resourceId: true, action: true },
+      })
+    )
+      .filter((row) => world.surRows.has(row.resourceId))
+      .map((row) => `${row.action} ${row.resourceType} ${row.resourceId}`);
     const auditedSur = trail
       .filter((row) => world.surRows.has(row.resourceId))
       .map((row) => `${row.action} ${row.resourceType} ${row.resourceId}`);
@@ -829,7 +1287,11 @@ describe('AU-072 una ruta de objeto o una escritura con el id de otra sede no le
       writeFileSync(
         reportPath,
         [
-          `${calls.length} llamadas · ${proven.length} con control`,
+          `${calls.length} llamadas · ${crosses.length} cruzadas · ${proven.length} con control`,
+          `red: ${JSON.stringify(networkRoutes.sort())}`,
+          `sin datos: ${JSON.stringify(noData.sort())}`,
+          `sin control: ${JSON.stringify(unproven.sort())}`,
+          `no rechazadas: ${JSON.stringify(notRefused.sort())}`,
           ...[...network].map(([t, r]) => `red ${t}: ${r.length} rutas`),
           ...unresolved.map((u) => `sin resolver ${u}`),
           ...report,
@@ -843,6 +1305,9 @@ describe('AU-072 una ruta de objeto o una escritura con el id de otra sede no le
       .soft(auditedSur, 'la bitácora de Norte nombra filas de Sur')
       .toEqual([]);
     expect
+      .soft(splitWrites, 'la bitácora de la cuenta repartida escribe en Sur')
+      .toEqual([]);
+    expect
       .soft(unresolved, 'rutas cuyo objeto no se sabe rellenar')
       .toEqual([]);
     expect
@@ -852,18 +1317,30 @@ describe('AU-072 una ruta de objeto o una escritura con el id de otra sede no le
       )
       .toEqual([]);
     expect.soft(noData.sort()).toEqual(Object.keys(SIN_DATOS).sort());
+    // Network, route by route: a route that starts naming only network rows
+    // (a renamed parameter, a segment that now reads as a catalogue) moves.
+    expect.soft(networkRoutes.sort()).toEqual([...NETWORK_ROUTES].sort());
+    expect
+      .soft(networkShowsSur.sort(), 'rutas de red que enseñan filas de Sur')
+      .toEqual(Object.keys(NETWORK_SHOWS_SUR).sort());
+    // And no reason is left behind that nothing uses.
+    expect
+      .soft(Object.keys(NETWORK_TABLES).filter((t) => !network.has(t)))
+      .toEqual([]);
+    expect.soft(crosses.length).toBeGreaterThan(40);
     expect.soft(notRefused.sort()).toEqual(Object.keys(NOT_REFUSED).sort());
     expect.soft(unproven.sort()).toEqual(Object.keys(SIN_CONTROL).sort());
     expect.soft(splitCannotRead, 'la cuenta repartida no lee Sur').toEqual([]);
     // What the split account is not refused on is what Norte is not either.
     expect
       .soft(
-        splitNotRefused.filter(
-          (entry) => !((entry.split(' ')[0] ?? '') in SPLIT_NOT_PROVEN),
-        ),
+        splitNotRefused.filter((entry) => {
+          const key = entry.slice(0, entry.indexOf(' →'));
+          return !(key in NOT_REFUSED) && !(key in SPLIT_NOT_PROVEN);
+        }),
         'escrituras de la cuenta repartida en Sur que no se rechazan',
       )
       .toEqual([]);
-    expect(proven.length).toBeGreaterThan(50);
+    expect(proven.length).toBeGreaterThan(150);
   }, 1_800_000);
 });

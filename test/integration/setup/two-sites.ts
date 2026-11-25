@@ -442,7 +442,7 @@ async function cashAndPapersAt(
       emissionPointId: emissionPoint.id,
       sequential: '000000001',
       buyerIdentificationType: '05',
-      buyerIdentification: '1710034065',
+      buyerIdentification: syntheticCedula(),
       buyerName: 'Guamán Andrade, María José',
       paymentMethod: '01',
       subtotalTaxed: 0,
@@ -509,6 +509,13 @@ async function cashAndPapersAt(
   if (emitted.status !== 201) {
     throw new Error(`render at ${siteId}: ${emitted.status} ${emitted.text}`);
   }
+  const ride = await api()
+    .post(`/api/v1/documents/ride/invoices/${invoice.id}`)
+    .set('Authorization', `Bearer ${clinicToken}`)
+    .send({});
+  if (ride.status !== 201) {
+    throw new Error(`RIDE at ${siteId}: ${ride.status} ${ride.text}`);
+  }
 
   await prisma.holiday.create({
     data: {
@@ -529,6 +536,24 @@ async function cashAndPapersAt(
   });
   const entry = await prisma.agendaEntry.findFirstOrThrow({
     where: { siteId, kind: 'APPOINTMENT' },
+  });
+  // A block of the practitioner's agenda, later in the day.
+  await prisma.agendaEntry.create({
+    data: {
+      kind: 'BLOCK',
+      status: 'BLOCKED',
+      siteId,
+      practitionerId,
+      // Hours apart at each site: the practitioner is the same.
+      startsAt: new Date(
+        entry.startsAt.getTime() + (4 + 3 * weekday) * 60 * MINUTE,
+      ),
+      endsAt: new Date(
+        entry.startsAt.getTime() + (5 + 3 * weekday) * 60 * MINUTE,
+      ),
+      reason: 'Capacitación',
+      createdById: cashier.id,
+    },
   });
   // Addressed to the clinic-wide account: an alert reaches its recipient at
   // any site (AG-175), so the shared practitioner would be its owner, and
@@ -833,10 +858,16 @@ export function objectOf(
   world: Pick<TwoSites, 'day' | 'patientId' | 'practitionerId'>,
   schema: JsonSchema | undefined,
   site: string,
+  /** Also the optional `…Id`/`…Ids` fields: a body may name an object in one. */
+  { optionalIds = false }: { optionalIds?: boolean } = {},
 ): Record<string, unknown> {
   const value: Record<string, unknown> = {};
   for (const [name, property] of Object.entries(schema?.properties ?? {})) {
-    if (!schema?.required?.includes(name) && !/site_?id$/i.test(name)) continue;
+    const wanted =
+      schema?.required?.includes(name) ||
+      /site_?id$/i.test(name) ||
+      (optionalIds && /Ids?$/.test(name));
+    if (!wanted) continue;
     value[name] = sample(world, name, property, site);
   }
   return value;

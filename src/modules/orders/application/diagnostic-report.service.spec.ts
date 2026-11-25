@@ -121,8 +121,23 @@ const anOrder = (): ServiceOrderView => ({
 });
 
 class FakeOrders implements Partial<ServiceOrderRepository> {
-  byId(query: { orderId: string }): Promise<ServiceOrderView | undefined> {
-    return Promise.resolve(query.orderId === ORDER ? anOrder() : undefined);
+  /** AU-072: the order is found only within these sites, as the adapter does. */
+  sitesOfOrder: string[] | 'all' = 'all';
+  readonly lookups: { orderId: string; sites: unknown }[] = [];
+
+  byId(query: {
+    orderId: string;
+    sites: unknown;
+  }): Promise<ServiceOrderView | undefined> {
+    this.lookups.push(query);
+    const allowed = this.sitesOfOrder;
+    const inScope =
+      allowed === 'all' ||
+      (Array.isArray(query.sites) &&
+        query.sites.some((site) => allowed.includes(String(site))));
+    return Promise.resolve(
+      query.orderId === ORDER && inScope ? anOrder() : undefined,
+    );
   }
 }
 
@@ -714,11 +729,17 @@ describe('el registro y la corrección de un resultado', () => {
     ]);
   });
 
-  it('AU-072 los informes de una orden fuera del alcance: no encontrada y sin fila de bitácora', async () => {
-    await expect(service.ofOrder('ajena', requester)).rejects.toMatchObject({
+  it('AU-072 los informes de una orden de otra sede: no encontrada y sin fila de bitácora', async () => {
+    orders.sitesOfOrder = ['otra-sede'];
+
+    await expect(service.ofOrder(ORDER, requester)).rejects.toMatchObject({
       code: 'ORDER_NOT_FOUND',
     });
     expect(audit.entries).toEqual([]);
+    expect(orders.lookups.at(-1)).toEqual({
+      orderId: ORDER,
+      sites: requester.sites,
+    });
   });
 
   it('ORD-043 empareja un resultado huérfano con una línea de SU orden', async () => {
