@@ -160,7 +160,9 @@ describe('las transiciones de estado de la cita por HTTP', () => {
     practitionerId = practitioner.id;
     patientId = patient.id;
 
-    await linkPractitionerToSite(prisma, practitioner.id, site.id);
+    await linkPractitionerToSite(prisma, practitioner.id, site.id, {
+      canAttend: true,
+    });
     // Lunes, 08:00–12:00, cupos de veinte minutos, vigente desde 2026-01-01:
     // cubre el lunes 5 de enero en el que viven estas citas.
     await createScheduleRule(
@@ -670,7 +672,9 @@ describe('las transiciones de estado de la cita por HTTP', () => {
     });
 
     it('AG-038 la semana con citas en dos sedes se rechaza enumerándolas con su día, sin nombrar la otra sede', async () => {
-      await linkPractitionerToSite(prisma, practitionerId, otherSiteId);
+      await linkPractitionerToSite(prisma, practitionerId, otherSiteId, {
+        canAttend: true,
+      });
       await createScheduleRule(
         prisma,
         { practitionerId, siteId: otherSiteId },
@@ -1378,7 +1382,9 @@ describe('las transiciones de estado de la cita por HTTP', () => {
       // that nobody recorded, nor another site's for a receptionist of this one.
       await arrivalAt(60, 90, { bookingChannel: 'WALK_IN' });
       await arrivalAt(80, null);
-      await linkPractitionerToSite(prisma, practitionerId, otherSiteId);
+      await linkPractitionerToSite(prisma, practitionerId, otherSiteId, {
+        canAttend: true,
+      });
       await arrivalAt(100, 120, { site: otherSiteId });
 
       const day = clinicalDateOf(new Date(PAST_SLOT.startsAt));
@@ -1640,7 +1646,9 @@ describe('las transiciones de estado de la cita por HTTP', () => {
       validTo?: Date;
     }): Promise<{ id: string; userId: string }> {
       const other = await createPractitioner(prisma);
-      await linkPractitionerToSite(prisma, other.id, rule.site);
+      await linkPractitionerToSite(prisma, other.id, rule.site, {
+        canAttend: true,
+      });
       await createScheduleRule(
         prisma,
         { practitionerId: other.id, siteId: rule.site },

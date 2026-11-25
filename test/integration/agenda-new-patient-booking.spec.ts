@@ -141,7 +141,9 @@ describe('AG-113 reservar para un paciente que no existía', () => {
 
     const practitioner = await createPractitioner(prisma);
     practitionerId = practitioner.id;
-    await linkPractitionerToSite(prisma, practitionerId, siteId);
+    await linkPractitionerToSite(prisma, practitionerId, siteId, {
+      canAttend: true,
+    });
     await createScheduleRule(
       prisma,
       { practitionerId, siteId },

@@ -73,7 +73,9 @@ async function context(
   const site = await createSite(prisma);
   const practitioner = await createPractitioner(prisma);
   const patient = await createPatient(prisma);
-  await linkPractitionerToSite(prisma, practitioner.id, site.id);
+  await linkPractitionerToSite(prisma, practitioner.id, site.id, {
+    canAttend: true,
+  });
   // D-021: the grid is the site's. Twenty minutes is what every case here read
   // off the rule before the atom moved, so the expectations are unchanged.
   await setSlotAtom(prisma, site.id, rule.slotAtom ?? 20);
@@ -370,7 +372,9 @@ describe('deriving availability against the database', () => {
       const base = await context();
       const { prisma, practitioner } = base;
       const other = await createSite(prisma, 'Sede Norte');
-      await linkPractitionerToSite(prisma, practitioner.id, other.id);
+      await linkPractitionerToSite(prisma, practitioner.id, other.id, {
+        canAttend: true,
+      });
       await setSlotAtom(prisma, other.id, 20);
       // NO SCHEDULE AT THE OTHER SITE AT THESE HOURS: since D-070 the database
       // refuses it (ST-042 without site). What AG-144 subtracts is what the
