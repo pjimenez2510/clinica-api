@@ -714,6 +714,13 @@ describe('el registro y la corrección de un resultado', () => {
     ]);
   });
 
+  it('AU-072 los informes de una orden fuera del alcance: no encontrada y sin fila de bitácora', async () => {
+    await expect(service.ofOrder('ajena', requester)).rejects.toMatchObject({
+      code: 'ORDER_NOT_FOUND',
+    });
+    expect(audit.entries).toEqual([]);
+  });
+
   it('ORD-043 empareja un resultado huérfano con una línea de SU orden', async () => {
     // La salida que la cola no tenía. Nada adivina aquí: lo decide una persona,
     // y ORD-041 sigue prohibiendo el emparejamiento automático.

@@ -601,6 +601,14 @@ export class DocumentService {
     request: RenderRequest,
     requester: ScopedRequester,
   ): Promise<readonly DocumentRenderSummary[]> {
+    // AU-072. A receta, order or certificate outside the caller's sites is
+    // «not found», like its document: an empty list would answer «it exists».
+    const subject = await this.sources.findSubject({
+      kind: request.kind,
+      subjectId: request.subjectId,
+      sites: requester.sites,
+    });
+    if (subject === null) throw new DocumentSubjectNotFoundError();
     return this.documents.listRendersOfSubject(
       request.subjectId,
       request.kind,

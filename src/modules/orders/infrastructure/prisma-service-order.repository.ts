@@ -478,6 +478,13 @@ export class PrismaServiceOrderRepository implements ServiceOrderRepository {
     encounterId: string,
     sites: SiteScopeFilter,
   ): Promise<ServiceOrderView[]> {
+    // AU-071, AU-072. The attention itself within the caller's sites: an
+    // empty list would answer «it exists and has no orders».
+    const encounter = await this.prisma.encounter.findFirst({
+      where: { id: encounterId, ...siteWhere(sites) },
+      select: { id: true },
+    });
+    if (!encounter) throw new OrderEncounterNotFoundError();
     const rows = await this.prisma.serviceOrder.findMany({
       where: { encounterId, ...siteWhere(sites) },
       orderBy: [{ requestedAt: 'desc' }, { id: 'desc' }],

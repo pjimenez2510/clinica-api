@@ -273,6 +273,14 @@ export class ClinicalNoteService {
     encounterId: string,
     requester: ScopedRequester,
   ): Promise<readonly NoteWithTemplate[]> {
+    // AU-072. An attention outside the caller's sites is «not found», like its
+    // single note: an empty 200 would answer «this attention exists, it has no
+    // notes» and leave a READ of it in the trail.
+    const encounter = await this.encounters.findById({
+      encounterId,
+      sites: requester.sites,
+    });
+    if (!encounter) throw new EncounterNotFoundError();
     const notes = await this.notes.listOfEncounter({
       encounterId,
       sites: requester.sites,

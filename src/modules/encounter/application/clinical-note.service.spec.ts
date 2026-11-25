@@ -17,6 +17,7 @@ import {
   AmendmentReasonRequiredError,
   DischargeConditionRequiredError,
   EncounterAlreadyClosedError,
+  EncounterNotFoundError,
   NoteAlreadySignedError,
   NoteSignWhileDraftingError,
   NoteSignWhileListeningError,
@@ -266,9 +267,18 @@ class FakeEncounters {
     return Promise.resolve(this.practitioner);
   }
 
+  /** AU-072: false = the attention is outside the caller's sites. */
+  inScope = true;
+
   /** EN-206. The chart the snapshot is read from. */
-  findById(): Promise<{ id: string; patientId: string; siteId: string }> {
-    return Promise.resolve({ id: ENCOUNTER, patientId: PATIENT, siteId: SITE });
+  findById(): Promise<{
+    id: string;
+    patientId: string;
+    siteId: string;
+  } | null> {
+    return Promise.resolve(
+      this.inScope ? { id: ENCOUNTER, patientId: PATIENT, siteId: SITE } : null,
+    );
   }
 }
 
@@ -1486,5 +1496,14 @@ describe('los casos de uso de la nota clínica', () => {
       resourceId: ENCOUNTER,
       action: 'READ',
     });
+  });
+
+  it('AU-072 las notas de una atención fuera de las sedes de quien pide: no encontrada y sin fila de bitácora', async () => {
+    encounters.inScope = false;
+
+    await expect(service.listOf(ENCOUNTER, requester)).rejects.toBeInstanceOf(
+      EncounterNotFoundError,
+    );
+    expect(audit.entries).toEqual([]);
   });
 });
