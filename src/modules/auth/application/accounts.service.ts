@@ -380,14 +380,24 @@ export class AccountsService {
     // AU-078 (D-378 §1). The last live grant taken away switches the account
     // off in the same transaction. Never one's own: AU-024 above already
     // refuses an empty set for the caller.
-    const deactivate =
+    const deactivating =
       account.active && desired.length === 0 && current.length > 0;
     const grants = await this.accounts.replaceGrants(
       userId,
       desired,
       requester.userId,
-      { deactivate },
+      { deactivate: deactivating, judged: current },
     );
+    // Not if a grant added since the read kept it alive (the adapter decides).
+    const deactivate = deactivating && grants.length === 0;
+    if (deactivate) {
+      // AU-023, as `deactivate`: right after the flag, the open sessions —
+      // before anything else can fail and leave them open.
+      await this.refreshTokens.revokeAllForUser(
+        userId,
+        RevocationReason.ACCOUNT_DEACTIVATED,
+      );
+    }
 
     // AU-012, AU-032: the change has to be in force NOW, not in thirty
     // seconds. The token carries the role IDS, so a grant added here reaches
@@ -400,11 +410,6 @@ export class AccountsService {
       after: grantsSnapshot(grants),
     });
     if (deactivate) {
-      // AU-023, as `deactivate`: after the flag, the open sessions.
-      await this.refreshTokens.revokeAllForUser(
-        userId,
-        RevocationReason.ACCOUNT_DEACTIVATED,
-      );
       await this.trail.record('UPDATE', userId, requester, {
         before: accountSnapshot(account),
         after: accountSnapshot({ ...account, active: false }),

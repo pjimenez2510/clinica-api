@@ -46,6 +46,26 @@ export class PractitionerManageScope {
   }
 
   /**
+   * ST-057, AU-081 (D-378 §5). Changing the CEDULA from the practitioner's
+   * file writes the account's (`app_user.cedula`), the prescriber's on every
+   * prescription: the file's sites AND the sites of the account's live
+   * grants — the same two ends `PATCH /auth/users/:id` judges, from this side.
+   */
+  async assertMayEditIdentity(
+    caller: Principal,
+    practitionerId: string,
+  ): Promise<void> {
+    await this.assertMayManage(caller, practitionerId);
+    const practitioner = await this.repository.findPractitioner(practitionerId);
+    if (!practitioner) return;
+    assertScopesInScope(
+      caller,
+      'staff:manage',
+      await this.repository.listAccountGrantSites(practitioner.userId),
+    );
+  }
+
+  /**
    * ST-059 (D-378 §4). Giving an account a practitioner file is administering
    * the person behind it: `staff:manage` at every site of its live grants
    * (clinic-wide for a clinic-wide grant), as AU-076 asks of the account. One

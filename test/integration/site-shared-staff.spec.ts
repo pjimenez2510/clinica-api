@@ -152,6 +152,17 @@ describe('D-378 personal compartido, cuentas sin roles y el establecimiento', ()
         ).revokedAt,
       ).not.toBeNull();
       expect(one.body).toMatchObject({ accountDeactivated: false });
+      // «Y dejarlo en la bitácora como una desactivación».
+      const trail = await prisma.accessAudit.findMany({
+        where: { resourceType: 'auth', resourceId: id },
+        select: { before: true, after: true },
+      });
+      expect(trail).toContainEqual(
+        expect.objectContaining({
+          before: expect.objectContaining({ active: true }),
+          after: expect.objectContaining({ active: false }),
+        }),
+      );
     });
   });
 
@@ -215,6 +226,24 @@ describe('D-378 personal compartido, cuentas sin roles y el establecimiento', ()
     });
   });
 
+  describe('AU-079 un rol de toda la clínica sólo lo quita toda la clínica', () => {
+    it('AU-079 Norte no quita el rol de toda la clínica de una cuenta que también tiene uno en Norte; toda la clínica sí', async () => {
+      const id = await accountAt([null, world.norteId], 'cuenta-todas-norte');
+      const before = await liveGrants(id);
+      const refused = await as(world.norteToken).put(grantsPath(id), {
+        grants: [{ roleId, siteId: world.norteId }],
+      });
+      expect(refused.status, refused.text).toBe(403);
+      expect(codeOf(refused)).toBe('SITE_SCOPE_DENIED');
+      expect(await liveGrants(id)).toEqual(before);
+
+      const done = await as(world.clinicToken).put(grantsPath(id), {
+        grants: [{ roleId, siteId: world.norteId }],
+      });
+      expect(done.status, done.text).toBe(200);
+    });
+  });
+
   describe('AU-080 reiniciar el segundo factor, por las sedes de la cuenta', () => {
     it('AU-080 Norte no reinicia el segundo factor de una cuenta de Sur; sí el de una de Norte, y toda la clínica el de Sur', async () => {
       const refreshOf = (userId: string) =>
@@ -273,17 +302,17 @@ describe('D-378 personal compartido, cuentas sin roles y el establecimiento', ()
         canAttend: true,
       });
 
-      const listed = await as(world.clinicToken).get('/auth/users');
+      // The list says whether the caller may edit, never where the file
+      // attends.
+      const listed = await as(world.norteToken).get('/auth/users');
       expect(listed.status, listed.text).toBe(200);
       const rows = listed.body as {
-        items: { id: string; practitionerSiteIds: string[] | null }[];
+        items: Record<string, unknown>[];
       };
-      expect(
-        rows.items.find((row) => row.id === atSur.userId)?.practitionerSiteIds,
-      ).toEqual([world.surId]);
-      expect(
-        rows.items.find((row) => row.id === account.norte)?.practitionerSiteIds,
-      ).toBeNull();
+      const row = (id: string) => rows.items.find((item) => item.id === id);
+      expect(row(atSur.userId)?.identityEditable).toBe(false);
+      expect(row(atNorte.userId)?.identityEditable).toBe(true);
+      expect(row(atSur.userId)).not.toHaveProperty('practitionerSiteIds');
 
       const refused = await as(world.norteToken).patch(
         `/auth/users/${atSur.userId}`,
@@ -306,6 +335,41 @@ describe('D-378 personal compartido, cuentas sin roles y el establecimiento', ()
         { firstName: 'Otra' },
       );
       expect(clinic.status, clinic.text).toBe(200);
+    });
+  });
+
+  describe('AU-081 la cédula, también desde la ficha profesional', () => {
+    it('AU-081 Norte no cambia la cédula de la ficha sin sedes de una cuenta con roles en Sur; sí lo demás de la ficha, y toda la clínica la cédula', async () => {
+      const file = await createPractitioner(prisma);
+      await prisma.userRoleGrant.create({
+        data: { userId: file.userId, roleId, siteId: world.surId },
+      });
+      const cedulaOf = async () =>
+        (await prisma.user.findUniqueOrThrow({ where: { id: file.userId } }))
+          .cedula;
+      const before = await cedulaOf();
+
+      const refused = await as(world.norteToken).patch(
+        `/staff/practitioners/${file.id}`,
+        { cedula: '1710034065' },
+      );
+      expect(refused.status, refused.text).toBe(403);
+      expect(codeOf(refused)).toBe('SITE_SCOPE_DENIED');
+      expect(await cedulaOf()).toBe(before);
+
+      // Control: without the cedula, the file of nobody's site is Norte's too.
+      const other = await as(world.norteToken).patch(
+        `/staff/practitioners/${file.id}`,
+        { schedulable: false },
+      );
+      expect(other.status, other.text).toBe(200);
+
+      const done = await as(world.clinicToken).patch(
+        `/staff/practitioners/${file.id}`,
+        { cedula: '1710034065' },
+      );
+      expect(done.status, done.text).toBe(200);
+      expect(await cedulaOf()).toBe('1710034065');
     });
   });
 
@@ -337,6 +401,14 @@ describe('D-378 personal compartido, cuentas sin roles y el establecimiento', ()
       );
       expect(last.status, last.text).toBe(200);
       expect(await activeOf(only.id)).toBe(false);
+      const trail = await prisma.accessAudit.findMany({
+        where: { resourceType: 'staff', resourceId: only.id },
+        select: { before: true, after: true },
+      });
+      expect(trail).toContainEqual({
+        before: { siteIds: [world.norteId], active: true },
+        after: { siteIds: [], active: false },
+      });
     });
   });
 

@@ -221,7 +221,14 @@ export interface AccountAdminRepositoryPort {
      * transaction: an account left without roles and still active is
      * nobody's, and any site could re-invite it.
      */
-    options?: { deactivate?: boolean },
+    options?: {
+      deactivate?: boolean;
+      /**
+       * AU-079. The grants the change was authorised against: only the
+       * difference between them and `desired` is applied.
+       */
+      judged?: readonly GrantInput[];
+    },
   ): Promise<readonly GrantView[]>;
 }
 

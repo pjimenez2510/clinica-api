@@ -8,6 +8,7 @@ import type { Permission } from '../../../shared/authorisation/permission.catalo
 import {
   assertClinicWideScope,
   assertScopesInScope,
+  SiteScopeDeniedError,
 } from '../../../shared/authorisation/site-scope';
 import { UserNotFoundError } from '../domain/auth.errors';
 import {
@@ -83,6 +84,27 @@ export class AccountAdministrationScope {
       ...grants.map((grant) => grant.siteId),
       ...attends,
     ]);
+  }
+
+  /**
+   * AU-081, as a yes or no for a row of the list already read: the same two
+   * ends `assertMayEditIdentity` judges, without a query per row.
+   */
+  mayEditIdentity(
+    caller: Principal,
+    grantSites: readonly (string | null)[],
+    attends: readonly string[] | null,
+  ): boolean {
+    try {
+      assertScopesInScope(caller, 'user:manage', [
+        ...grantSites,
+        ...(attends ?? []),
+      ]);
+      return true;
+    } catch (error) {
+      if (error instanceof SiteScopeDeniedError) return false;
+      throw error;
+    }
   }
 
   /** AU-076. A role is the clinic's: creating or changing one is clinic-wide. */

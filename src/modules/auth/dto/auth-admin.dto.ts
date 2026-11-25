@@ -219,11 +219,12 @@ export const accountListSchema = z.object({
       accountSchema.extend({
         grants: z.array(grantSchema).readonly(),
         /**
-         * AU-081 (D-378 §5). The sites where the account's practitioner file
-         * attends, `null` when it has none: editing its name and cedula needs
-         * `user:manage` there too, and the screen offers it accordingly.
+         * AU-081 (D-378 §5). Whether whoever asks may edit this account's
+         * name and cedula: `user:manage` at the sites of its grants AND where
+         * its practitioner file attends. A yes or no and not those sites, so
+         * the list does not tell one site where somebody works at another.
          */
-        practitionerSiteIds: z.array(z.uuid()).readonly().nullable(),
+        identityEditable: z.boolean(),
       }),
     )
     .readonly(),

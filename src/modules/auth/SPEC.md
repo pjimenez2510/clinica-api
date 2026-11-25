@@ -1460,12 +1460,13 @@ enlace que no sirve y con un correo que no sale.
 - **AU-081** — CUANDO se editen los datos de una cuenta que tiene ficha
   profesional, el sistema DEBERÁ exigir además `user:manage` en todas las
   sedes donde atiende esa ficha (`practitioner_site`, ST-057); SI no lo tiene,
-  ENTONCES DEBERÁ responder 403 `SITE_SCOPE_DENIED` sin cambiar nada. La lista
-  de cuentas DEBERÁ decir en qué sedes atiende la ficha de cada una, para que
-  la pantalla no ofrezca lo que se rechazaría.
+  ENTONCES DEBERÁ responder 403 `SITE_SCOPE_DENIED` sin cambiar nada. Lo mismo
+  DEBERÁ exigir cambiar la cédula desde la ficha profesional (ST-057), del otro
+  lado: además de sus sedes, `staff:manage` en las de las concesiones de la
+  cuenta. La lista de cuentas DEBERÁ decir si quien la pide puede editar los
+  datos de cada una, sin decir en qué sedes atiende su ficha.
   > Origen: D-378 §5 (25-11-2026). El nombre y la cédula de la cuenta son los
   > del prescriptor en la receta (art. 5): no los cambia otra sede.
-
 
 ## Códigos de error
 

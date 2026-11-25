@@ -153,12 +153,23 @@ export class AuthAdminController {
   async listUsers(
     @Query() query: ListAccountsQueryDto,
   ): Promise<AccountListResponse> {
-    const items = await this.accounts.list({
+    const caller = this.currentUser.requirePrincipal();
+    const rows = await this.accounts.list({
       includeInactive: query.includeInactive,
       search: query.search,
       // AU-077: another site's staff is not listed to whoever reads only here.
-      sites: scopeFor(this.currentUser.requirePrincipal(), 'user:read'),
+      sites: scopeFor(caller, 'user:read'),
     });
+    // AU-081: whether the caller may edit each one's name and cedula, and not
+    // where its practitioner file attends.
+    const items = rows.map(({ practitionerSiteIds, ...row }) => ({
+      ...row,
+      identityEditable: this.scope.mayEditIdentity(
+        caller,
+        row.grants.map((grant) => grant.siteId),
+        practitionerSiteIds,
+      ),
+    }));
     return { items };
   }
 

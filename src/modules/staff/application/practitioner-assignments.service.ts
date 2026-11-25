@@ -133,18 +133,25 @@ export class PractitionerAssignmentsService {
 
     // ST-058 (D-378 §1). The last site taken away switches the practitioner
     // off in the same transaction: one who attends nowhere is anybody's to
-    // administer (ST-057), and must not come back bookable by accident.
-    const deactivate = siteIds.length === 0 && current.length > 0;
+    // administer (ST-057), and must not come back bookable by accident. Only
+    // an active one: an inactive file is not «deactivated» twice in the trail.
+    const wasActive =
+      (await this.repository.findPractitioner(practitionerId))?.active ?? false;
+    const deactivate = wasActive && siteIds.length === 0 && current.length > 0;
     await this.repository.replacePractitionerSites(practitionerId, siteIds, {
       deactivate,
     });
     const after = await this.repository.listPractitionerSites(practitionerId);
-    // ST-052. The list of sites before and after the replacement.
+    // ST-052. The list of sites before and after the replacement, and ST-058
+    // whether it was active, so the deactivation reads as one.
     await this.trail.record('UPDATE', practitionerId, requester, {
-      before: { siteIds: current.map((site) => site.siteId) },
+      before: {
+        siteIds: current.map((site) => site.siteId),
+        active: wasActive,
+      },
       after: {
         siteIds: after.map((site) => site.siteId),
-        ...(deactivate ? { active: false } : {}),
+        active: wasActive && !deactivate,
       },
     });
 
