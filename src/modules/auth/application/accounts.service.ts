@@ -73,6 +73,23 @@ export interface CreatedAccount {
 }
 
 /**
+ * AU-068. The grants that came or went, by role and site: the symmetric
+ * difference of the live grants before and after a replacement.
+ */
+function changedGrants(
+  before: readonly GrantView[],
+  after: readonly GrantView[],
+): { roleId: string; siteId: string | null }[] {
+  const key = (grant: GrantView) => `${grant.roleId}|${grant.siteId ?? '*'}`;
+  const was = new Set(before.map(key));
+  const is = new Set(after.map(key));
+  return [
+    ...before.filter((grant) => !is.has(key(grant))),
+    ...after.filter((grant) => !was.has(key(grant))),
+  ].map(({ roleId, siteId }) => ({ roleId, siteId }));
+}
+
+/**
  * Accounts and their role grants: AU-020 to AU-025, AU-032.
  *
  * SPLIT FROM `RolesService` per ADR-008 §2. Together they are twelve public
@@ -378,6 +395,10 @@ export class AccountsService {
       before: grantsSnapshot(current),
       after: grantsSnapshot(grants),
     });
+    // AU-068 (D-376 §1). Taking «Médico» away at Norte leaves its
+    // appointments there without anybody to attend them: the agenda open at
+    // each site a changed grant reaches reads «N sin quien atienda» again now.
+    await this.attendance.grants(userId, changedGrants(current, grants));
     return grants;
   }
 

@@ -22,13 +22,18 @@ export interface UnattendedAppointmentsReaderPort {
    * A page of the pending appointments of `siteId` —booked or confirmed from
    * `notBefore` (the start of today's clinical day), checked in or in progress
    * whatever the hour— whose practitioner cannot attend there, in start order,
-   * and how many there are. The query narrows; the domain names the reason.
+   * and how many there are: `total`, and `toMove`, those whose reason is not
+   * `NOT_BOOKING` (D-376 §2). The query narrows; the domain names the reason.
    */
   page(
     siteId: string,
     notBefore: Date,
     page: { skip: number; take: number },
-  ): Promise<{ total: number; items: readonly UnattendedCandidate[] }>;
+  ): Promise<{
+    total: number;
+    toMove: number;
+    items: readonly UnattendedCandidate[];
+  }>;
 }
 
 export const UNATTENDED_APPOINTMENTS_READER = Symbol(

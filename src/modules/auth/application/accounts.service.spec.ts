@@ -255,9 +255,11 @@ describe('la administración de cuentas', () => {
   let invalidations: number;
   let service: AccountsService;
   let announced: string[];
+  let announcedGrants: { userId: string; changed: unknown[] }[];
 
   beforeEach(() => {
     announced = [];
+    announcedGrants = [];
     accounts = new AccountsDouble();
     roles = new RolesDouble();
     refreshTokens = new RefreshTokensDouble();
@@ -283,6 +285,10 @@ describe('la administración de cuentas', () => {
       {
         account: (userId: string) => {
           announced.push(userId);
+          return Promise.resolve();
+        },
+        grants: (userId: string, changed: unknown[]) => {
+          announcedGrants.push({ userId, changed });
           return Promise.resolve();
         },
       } as unknown as AttendanceChangeAnnouncer,
@@ -504,6 +510,46 @@ describe('la administración de cuentas', () => {
       );
 
       expect(grants.map((grant) => grant.siteId)).toEqual(['site-1', null]);
+    });
+
+    it('AU-068 avisa a la agenda con las concesiones que entraron o salieron, tras la escritura', async () => {
+      accounts.grants = [
+        { roleId: NURSE_ROLE.id, roleCode: 'ENFERMERIA', roleName: 'E', siteId: 'site-1' }, // prettier-ignore
+        { roleId: ADMIN_ROLE.id, roleCode: 'ADMIN', roleName: 'A', siteId: null }, // prettier-ignore
+      ];
+
+      await service.replaceGrants(
+        'user-1',
+        [
+          { roleId: ADMIN_ROLE.id, siteId: null },
+          { roleId: NURSE_ROLE.id, siteId: 'site-2' },
+        ],
+        REQUESTER,
+        DIRECTOR,
+      );
+
+      expect(announcedGrants).toEqual([
+        {
+          userId: 'user-1',
+          changed: [
+            { roleId: NURSE_ROLE.id, siteId: 'site-1' },
+            { roleId: NURSE_ROLE.id, siteId: 'site-2' },
+          ],
+        },
+      ]);
+    });
+
+    it('AU-068 no avisa si el reemplazo no se escribió', async () => {
+      await expect(
+        service.replaceGrants(
+          'user-1',
+          [{ roleId: 'role-inventado', siteId: null }],
+          REQUESTER,
+          DIRECTOR,
+        ),
+      ).rejects.toBeInstanceOf(RoleNotFoundError);
+
+      expect(announcedGrants).toEqual([]);
     });
 
     it('AU-032 invalida la caché para que el cambio rija en la petición siguiente', async () => {

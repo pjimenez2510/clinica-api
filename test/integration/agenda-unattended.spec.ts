@@ -42,6 +42,7 @@ const HOUR = 60 * 60 * 1000;
 
 interface Page {
   total: number;
+  toMove: number;
   page: number;
   pageSize: number;
   items: {
@@ -211,6 +212,8 @@ describe('AG-220 · las citas que ya no tienen quien las atienda', () => {
 
     const { body } = (await list().expect(200)) as { body: Page };
     expect(body.total).toBe(5);
+    // D-376 §2: «No toma citas» is listed, but not one to move.
+    expect(body.toMove).toBe(4);
     expect(
       body.items.map((item) => [item.practitionerId, item.reason]),
     ).toEqual(expected);
@@ -333,6 +336,27 @@ describe('AG-220 · las citas que ya no tienen quien las atienda', () => {
       [inClinic.id, 'CANNOT_ATTEND'],
       [booked.id, 'NOT_BOOKING'],
     ]);
+    expect(body).toMatchObject({ total: 2, toMove: 1 });
+  });
+
+  it('AG-220 sólo «No toma citas»: se listan, pero ninguna es para mover (control: la misma cita sin profesional activo sí)', async () => {
+    const id = await attendingAtNorte();
+    await prisma.practitioner.update({
+      where: { id },
+      data: { schedulable: false },
+    });
+    await appointment(id, fromNow(20));
+
+    const only = (await list().expect(200)) as { body: Page };
+    expect(only.body).toMatchObject({ total: 1, toMove: 0 });
+
+    await prisma.practitioner.update({
+      where: { id },
+      data: { active: false },
+    });
+    const moved = (await list().expect(200)) as { body: Page };
+    expect(moved.body).toMatchObject({ total: 1, toMove: 1 });
+    expect(moved.body.items[0]?.reason).toBe('PRACTITIONER_INACTIVE');
   });
 
   it('AG-220 pagina en el servidor, en orden de inicio', async () => {

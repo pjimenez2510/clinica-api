@@ -1673,6 +1673,12 @@ export const unattendedAppointmentsPageSchema = z.object({
     )
     .readonly(),
   total: z.number().int(),
+  /**
+   * D-376 §2. Of `total`, those to move: without «Toma citas» off
+   * (`NOT_BOOKING`), which the practitioner may still attend. What the
+   * agenda's button counts.
+   */
+  toMove: z.number().int(),
   page: z.number().int(),
   pageSize: z.number().int(),
 });
