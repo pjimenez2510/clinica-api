@@ -3,6 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { assertScopesInScope } from '../../../shared/authorisation/site-scope';
 import type { Principal } from '../../../shared/authorisation/principal';
 import {
+  ATTEND_PERMISSION,
   type AttendScope,
   sitesLostToAttend,
 } from '../../../shared/authorisation/attendance';
@@ -11,6 +12,7 @@ import {
   ATTENDANCE_IMPACT_READER,
   type AttendanceImpactReaderPort,
   type AttendanceLoss,
+  type RoleAttendanceLoss,
 } from './attendance-impact.types';
 
 /**
@@ -88,5 +90,94 @@ export class AttendanceImpactService {
         futureAppointments: counts.get(site.siteId)?.upcoming ?? 0,
         inClinicNow: counts.get(site.siteId)?.inClinic ?? 0,
       }));
+  }
+
+  /**
+   * AU-075 (D-368 §4). What deactivating a role, or taking `record:write` off
+   * it, takes away from everybody who holds it at once: per site, how many
+   * practitioners would stop being able to attend and their pending
+   * appointments. `null` when the role does not exist.
+   *
+   * WHOEVER KEEPS ATTENDING THROUGH ANOTHER GRANT IS NOT COUNTED: the same
+   * `sitesLostToAttend` as AU-068, with «after» being their grants minus this
+   * role's. A role whose change does not take attending away answers empty
+   * without reading anybody.
+   */
+  async previewRole(
+    roleId: string,
+    proposed: { active?: boolean; permissions?: readonly string[] },
+    now: Date,
+  ): Promise<{
+    practitioners: number;
+    futureAppointments: number;
+    inClinicNow: number;
+    bySite: RoleAttendanceLoss[];
+  } | null> {
+    const state = await this.reader.roleState(roleId);
+    if (state === null) return null;
+    const empty = {
+      practitioners: 0,
+      futureAppointments: 0,
+      inClinicNow: 0,
+      bySite: [],
+    };
+    if (!state.attends) return empty;
+    const staysActive = proposed.active ?? true;
+    const keepsAttend =
+      proposed.permissions === undefined ||
+      proposed.permissions.includes(ATTEND_PERMISSION);
+    if (staysActive && keepsAttend) return empty;
+
+    // First what each holder loses; then ONE read of their appointments.
+    const losers = (await this.reader.roleHolders(roleId)).flatMap((holder) => {
+      const attending = holder.grants.filter((grant) => grant.attends);
+      const lost = sitesLostToAttend(
+        holder.sites.map((site) => site.siteId),
+        attending.map((grant) => grant.siteId),
+        attending
+          .filter((grant) => grant.roleId !== roleId)
+          .map((grant) => grant.siteId),
+      );
+      return lost.length ? [{ holder, lost }] : [];
+    });
+    const counts = await this.reader.pendingAppointmentsOf(
+      losers.map(({ holder }) => holder.userId),
+      [...new Set(losers.flatMap(({ lost }) => lost))],
+      now,
+    );
+
+    const bySite = new Map<string, RoleAttendanceLoss>();
+    for (const { holder, lost } of losers) {
+      const mine = counts.get(holder.userId);
+      for (const site of holder.sites) {
+        if (!lost.includes(site.siteId)) continue;
+        const row =
+          bySite.get(site.siteId) ??
+          bySite
+            .set(site.siteId, {
+              siteId: site.siteId,
+              siteName: site.name,
+              practitioners: 0,
+              futureAppointments: 0,
+              inClinicNow: 0,
+            })
+            .get(site.siteId)!;
+        row.practitioners += 1;
+        row.futureAppointments += mine?.get(site.siteId)?.upcoming ?? 0;
+        row.inClinicNow += mine?.get(site.siteId)?.inClinic ?? 0;
+      }
+    }
+    const sites = [...bySite.values()].sort((a, b) =>
+      a.siteName.localeCompare(b.siteName, 'es'),
+    );
+    return {
+      practitioners: losers.length,
+      futureAppointments: sites.reduce(
+        (sum, s) => sum + s.futureAppointments,
+        0,
+      ),
+      inClinicNow: sites.reduce((sum, s) => sum + s.inClinicNow, 0),
+      bySite: sites,
+    };
   }
 }

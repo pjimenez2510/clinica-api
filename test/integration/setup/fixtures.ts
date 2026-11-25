@@ -244,13 +244,13 @@ export async function linkPractitionerToSite(
   practitionerId: string,
   siteId: string,
   /**
-   * AG-218 (D-367). By default the practitioner's ACCOUNT also gets a
-   * clinical role at the site, because that is what a practitioner who
-   * attends there has, and without it every booking here is refused with
-   * `PRACTITIONER_CANNOT_ATTEND_AT_SITE`. `false` is the case AG-218 tests:
-   * linked to the site, no clinical role in it.
+   * AG-218 (D-367). `true` ALSO gives the practitioner's ACCOUNT a clinical
+   * role at the site (`grantAttendAt`): without it every booking here is
+   * refused with `PRACTITIONER_CANNOT_ATTEND_AT_SITE`. Off by default because
+   * that role carries `record:write`, and a test that did not ask for it must
+   * not hold it — it made AV-014 pass a reader as a writer.
    */
-  { canAttend = true }: { canAttend?: boolean } = {},
+  { canAttend = false }: { canAttend?: boolean } = {},
 ) {
   const link = await prisma.practitionerSite.create({
     data: { practitionerId, siteId },
@@ -265,9 +265,9 @@ export async function linkPractitionerToSite(
  *
  * ITS OWN ROLE, NOT `MEDICO`: fixtures run before `syncAuthorisation` in most
  * files, and the permission row is upserted here for the same reason. The
- * role carries nothing else, but it DOES add `record:write` at the site: a
- * test whose subject is who holds that permission links with
- * `canAttend: false` (notices-http, AV-014).
+ * role carries nothing else, but it DOES add `record:write` at the site,
+ * which is why `linkPractitionerToSite` only calls this when asked with
+ * `canAttend: true`.
  */
 export async function grantAttendAt(
   prisma: PrismaClient,

@@ -12,11 +12,14 @@ import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 import { AttendanceImpactService } from './application/attendance-impact.service';
-import { UserNotFoundError } from './domain/auth.errors';
+import { RoleNotFoundError, UserNotFoundError } from './domain/auth.errors';
 import {
   AttendanceImpactDto,
   AttendanceImpactQueryDto,
   type AttendanceImpactResponse,
+  RoleAttendanceImpactDto,
+  RoleAttendanceImpactQueryDto,
+  type RoleAttendanceImpactResponse,
 } from './dto/auth-admin.dto';
 
 /**
@@ -62,5 +65,31 @@ export class AttendanceImpactController {
     );
     if (items === null) throw new UserNotFoundError();
     return { items };
+  }
+
+  /**
+   * AU-075 (D-368 §4). What a change of a role would take away from all its
+   * holders at once: counts per site, no patient. `user:manage` global like
+   * `PATCH roles/:id` and `PUT roles/:id/permissions`, which it precedes.
+   */
+  @Post('roles/:id/attendance-impact')
+  @RequirePermission('user:manage', 'global')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Profesionales y citas que dejarían de poder atenderse con el rol propuesto',
+  })
+  @ApiOkResponse({ type: RoleAttendanceImpactDto })
+  async previewRoleAttendanceImpact(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RoleAttendanceImpactQueryDto,
+  ): Promise<RoleAttendanceImpactResponse> {
+    const result = await this.attendanceImpact.previewRole(
+      id,
+      { active: dto.active, permissions: dto.permissions },
+      new Date(),
+    );
+    if (result === null) throw new RoleNotFoundError();
+    return result;
   }
 }

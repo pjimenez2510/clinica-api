@@ -89,7 +89,9 @@ async function twoSites(weekday = 1) {
     [north, '08:00', '12:00'],
     [south, '14:00', '18:00'],
   ] as const) {
-    await linkPractitionerToSite(prisma, practitioner.id, site.id);
+    await linkPractitionerToSite(prisma, practitioner.id, site.id, {
+      canAttend: true,
+    });
     // D-021: la rejilla es de la sede. Veinte minutos es lo que este fichero
     // leía de la regla antes de que el átomo subiera; la sede nace con diez.
     await setSlotAtom(prisma, site.id, 20);

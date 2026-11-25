@@ -180,7 +180,9 @@ describe('editar en el sitio la cita y el bloqueo (D-127)', () => {
     patientId = patient.id;
     otherPatientId = otherPatient.id;
 
-    await linkPractitionerToSite(prisma, practitioner.id, site.id);
+    await linkPractitionerToSite(prisma, practitioner.id, site.id, {
+      canAttend: true,
+    });
     // Lunes, 08:00–12:00: cubre los dos huecos de arriba.
     await createScheduleRule(
       prisma,
@@ -366,7 +368,9 @@ describe('editar en el sitio la cita y el bloqueo (D-127)', () => {
         (res) => expect(res.status).toBeGreaterThanOrEqual(409),
       );
 
-      await linkPractitionerToSite(prisma, other.id, siteId);
+      await linkPractitionerToSite(prisma, other.id, siteId, {
+        canAttend: true,
+      });
       await createScheduleRule(
         prisma,
         { practitionerId: other.id, siteId },

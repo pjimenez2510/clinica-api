@@ -11,6 +11,10 @@ import { AgendaAlertsController } from './agenda-alerts.controller';
 import { AgendaController } from './agenda.controller';
 import { AgendaMetricsController } from './agenda-metrics.controller';
 import { AgendaReferenceController } from './agenda-reference.controller';
+import { AgendaUnattendedController } from './agenda-unattended.controller';
+import { UnattendedAppointmentsService } from './application/unattended-appointments.service';
+import { UNATTENDED_APPOINTMENTS_READER } from './application/unattended-appointments.types';
+import { PrismaUnattendedAppointmentsReader } from './infrastructure/prisma-unattended-appointments.reader';
 import { ArrivalReferralController } from './arrival-referral.controller';
 import { ArrivalReferralService } from './application/arrival-referral.service';
 import { ARRIVAL_REFERRAL_REPOSITORY } from './domain/arrival-referral.repository';
@@ -69,12 +73,20 @@ import { WaitlistController } from './waitlist.controller';
     AgendaAlertsController,
     AgendaMetricsController,
     AgendaReferenceController,
+    AgendaUnattendedController,
     BoardController,
     WaitlistController,
     ArrivalReferralController,
   ],
   providers: [
     AgendaService,
+    // AG-220 (D-368 §4). A read of its own: no collaborator shared with
+    // booking, and its own reason to change.
+    UnattendedAppointmentsService,
+    {
+      provide: UNATTENDED_APPOINTMENTS_READER,
+      useClass: PrismaUnattendedAppointmentsReader,
+    },
     // E5. A service of its own because the waiting list is another aggregate
     // (ADR-008 §2): it shares no method with booking and changes for different
     // reasons. It reads the agenda's port for the two facts that live there —

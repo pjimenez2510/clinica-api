@@ -145,7 +145,9 @@ describe('el sobrecupo y los bloqueos', () => {
     practitionerId = practitioner.id;
     patientId = patient.id;
 
-    await linkPractitionerToSite(prisma, practitioner.id, site.id);
+    await linkPractitionerToSite(prisma, practitioner.id, site.id, {
+      canAttend: true,
+    });
     // Lunes, 08:00–12:00. Cupos de veinte minutos, para que un inicio a las
     // 08:10 sea justo lo que AG-104 rechaza y el sobrecupo excusa.
     await setSlotAtom(prisma, site.id, 20);
@@ -749,7 +751,9 @@ describe('el sobrecupo y los bloqueos', () => {
     beforeEach(async () => {
       const norte = await createSite(prisma, 'Sede Norte');
       norteId = norte.id;
-      await linkPractitionerToSite(prisma, practitionerId, norte.id);
+      await linkPractitionerToSite(prisma, practitionerId, norte.id, {
+        canAttend: true,
+      });
     });
 
     /** Una entrada del profesional en la otra sede, escrita directamente. */

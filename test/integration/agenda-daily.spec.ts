@@ -684,7 +684,9 @@ describe('the applicable schedule rule', () => {
     const site = await createSite(prisma);
     const practitioner = await createPractitioner(prisma);
     const patient = await createPatient(prisma);
-    await linkPractitionerToSite(prisma, practitioner.id, site.id);
+    await linkPractitionerToSite(prisma, practitioner.id, site.id, {
+      canAttend: true,
+    });
 
     // Se insertan SIEMPRE en el mismo orden físico — 20 primero — y sólo
     // cambia cuál entró en vigor después. Si el orden de la consulta no fuese
