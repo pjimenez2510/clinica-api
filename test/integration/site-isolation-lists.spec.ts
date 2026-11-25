@@ -201,6 +201,8 @@ const SIN_SEDE: Record<string, string> = {
  * compulsory, because the two lists must match what the walk finds.
  */
 const SIN_DATOS: Record<string, string> = {
+  'AgendaUnattendedController.list':
+    'AG-220: toda cita sembrada tiene quien la atienda; no hay citas huérfanas en ninguna sede',
   'BillingController.awaitingCheckout':
     'caja: ninguna atención sembrada está dada de alta sin liquidar',
   'CashReportsController.collections':

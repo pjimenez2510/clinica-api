@@ -93,6 +93,7 @@ const NETWORK_ROUTES: readonly string[] = [
   'AssistantVoiceprintController.register',
   'AssistantVoiceprintController.remove',
   'AssistantVoiceprintController.setAttribution',
+  'AttendanceImpactController.previewRoleAttendanceImpact',
   'AuthAdminController.activateUser',
   'AuthAdminController.createRole',
   'AuthAdminController.createUser',
