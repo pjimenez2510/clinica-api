@@ -117,7 +117,9 @@ describe('la sala de espera con prioridad (E14)', () => {
 
     siteId = (await createSite(prisma)).id;
     practitionerId = (await createPractitioner(prisma)).id;
-    await linkPractitionerToSite(prisma, practitionerId, siteId);
+    await linkPractitionerToSite(prisma, practitionerId, siteId, {
+      canAttend: true,
+    });
     await setSlotAtom(prisma, siteId, 20);
     // De turno todo el día de hoy, sea la hora que sea (AG-192).
     await createScheduleRule(
@@ -560,7 +562,9 @@ describe('la sala de espera con prioridad (E14)', () => {
 
     it('AG-192 se cambia en sala, sin calendario, y la versión anterior queda', async () => {
       const other = (await createPractitioner(prisma)).id;
-      await linkPractitionerToSite(prisma, other, siteId);
+      await linkPractitionerToSite(prisma, other, siteId, {
+        canAttend: true,
+      });
       const entry = await walkIn();
 
       await request(app.getHttpServer())

@@ -165,7 +165,9 @@ describe('los parámetros de reserva de la sede', () => {
     practitionerId = practitioner.id;
     patientId = patient.id;
 
-    await linkPractitionerToSite(prisma, practitioner.id, site.id);
+    await linkPractitionerToSite(prisma, practitioner.id, site.id, {
+      canAttend: true,
+    });
     // Lunes, 08:00–12:00, cupos de veinte minutos. La regla vale desde mucho
     // antes del lunes pasado y no caduca, así que cubre los dos extremos.
     await createScheduleRule(

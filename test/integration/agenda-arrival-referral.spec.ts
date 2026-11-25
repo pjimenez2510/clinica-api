@@ -425,7 +425,9 @@ describe('la llegada referida por HTTP (E15)', () => {
 
     siteId = (await createSite(prisma)).id;
     practitionerId = (await createPractitioner(prisma)).id;
-    await linkPractitionerToSite(prisma, practitionerId, siteId);
+    await linkPractitionerToSite(prisma, practitionerId, siteId, {
+      canAttend: true,
+    });
     await setSlotAtom(prisma, siteId, 20);
     await createScheduleRule(
       prisma,

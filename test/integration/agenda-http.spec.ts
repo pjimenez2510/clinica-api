@@ -137,7 +137,9 @@ describe('la agenda por HTTP', () => {
     patientId = patient.id;
 
     for (const id of [practitioner.id, second.id]) {
-      await linkPractitionerToSite(prisma, id, site.id);
+      await linkPractitionerToSite(prisma, id, site.id, {
+        canAttend: true,
+      });
       // Lunes, 08:00–12:00, cupos de veinte minutos.
       await createScheduleRule(
         prisma,
@@ -1328,7 +1330,9 @@ describe('la agenda por HTTP', () => {
     });
 
     it('AG-073 rechaza abrir desde una cita de una sede sin alcance, con el mismo código', async () => {
-      await linkPractitionerToSite(prisma, secondPractitionerId, otherSiteId);
+      await linkPractitionerToSite(prisma, secondPractitionerId, otherSiteId, {
+        canAttend: true,
+      });
       const foreign = await prisma.agendaEntry.create({
         data: {
           kind: 'APPOINTMENT',
