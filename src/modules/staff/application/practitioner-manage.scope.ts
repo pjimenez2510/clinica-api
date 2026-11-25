@@ -1,7 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import type { Principal } from '../../../shared/authorisation/principal';
-import { assertSitesInScope } from '../../../shared/authorisation/site-scope';
+import {
+  assertScopesInScope,
+  assertSitesInScope,
+} from '../../../shared/authorisation/site-scope';
 import {
   STAFF_REPOSITORY,
   type StaffRepository,
@@ -39,6 +42,20 @@ export class PractitionerManageScope {
       caller,
       'staff:manage',
       sites.map((site) => site.siteId),
+    );
+  }
+
+  /**
+   * ST-059 (D-378 §4). Giving an account a practitioner file is administering
+   * the person behind it: `staff:manage` at every site of its live grants
+   * (clinic-wide for a clinic-wide grant), as AU-076 asks of the account. One
+   * with no grant is anybody's. An unknown id passes: the use case answers.
+   */
+  async assertMayCreateFor(caller: Principal, userId: string): Promise<void> {
+    assertScopesInScope(
+      caller,
+      'staff:manage',
+      await this.repository.listAccountGrantSites(userId),
     );
   }
 }

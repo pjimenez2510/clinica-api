@@ -1,0 +1,420 @@
+import { randomUUID } from 'node:crypto';
+
+import type { PrismaClient } from '@prisma/client';
+import sharp from 'sharp';
+import request from 'supertest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { useDatabase } from './setup/database';
+import { createPractitioner, linkPractitionerToSite } from './setup/fixtures';
+import { closeApp } from './setup/http-server';
+import { type TwoSites, twoSites } from './setup/two-sites';
+
+/**
+ * AU-078..AU-081, ST-058, ST-059, OR-068 (D-378). THE STAFF TWO SITES SHARE,
+ * THE ACCOUNT LEFT WITHOUT ROLES, AND THE ESTABLISHMENT.
+ *
+ * The world of D-375 (`site-administration.spec.ts`): `norte` holds every
+ * permission only at Norte, `clinica` clinic-wide. On top of it, accounts and
+ * practitioners by where their grants and sites are.
+ *
+ * EACH REFUSAL HAS ITS CONTROL: the same call from the clinic-wide account, or
+ * from Norte on what is only Norte's, gets through.
+ */
+const codeOf = (response: { body: unknown }): unknown =>
+  (response.body as { code?: unknown }).code;
+
+describe('D-378 personal compartido, cuentas sin roles y el establecimiento', () => {
+  const db = useDatabase();
+  let world: TwoSites;
+  let prisma: PrismaClient;
+
+  let roleId = '';
+  let otherRoleId = '';
+  const account = { norte: '', both: '', sur: '', none: '' };
+
+  const api = () => request(world.app.getHttpServer());
+  const as = (token: string) => ({
+    get: (path: string) =>
+      api().get(`/api/v1${path}`).set('Authorization', `Bearer ${token}`),
+    post: (path: string, body: object = {}) =>
+      api()
+        .post(`/api/v1${path}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send(body),
+    patch: (path: string, body: object) =>
+      api()
+        .patch(`/api/v1${path}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send(body),
+    put: (path: string, body: object) =>
+      api()
+        .put(`/api/v1${path}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send(body),
+    upload: (path: string, bytes: Buffer) =>
+      api()
+        .put(`/api/v1${path}`)
+        .set('Authorization', `Bearer ${token}`)
+        .set('Content-Type', 'image/png')
+        .send(bytes),
+  });
+
+  async function accountAt(sites: (string | null)[], tag: string) {
+    const user = await prisma.user.create({
+      data: {
+        email: `${tag}@clinica.ec`,
+        passwordHash: 'not-a-real-hash',
+        firstName: 'Rosa',
+        lastName: `Andrade ${tag}`,
+      },
+    });
+    for (const siteId of sites) {
+      await prisma.userRoleGrant.create({
+        data: { userId: user.id, roleId, siteId },
+      });
+    }
+    return user.id;
+  }
+
+  /** The live grants, as `{roleId, siteId}` pairs the PUT takes. */
+  async function liveGrants(userId: string) {
+    return prisma.userRoleGrant.findMany({
+      where: { userId, revokedAt: null },
+      select: { roleId: true, siteId: true },
+      orderBy: { siteId: 'asc' },
+    });
+  }
+
+  const grantsPath = (userId: string) => `/auth/users/${userId}/roles`;
+
+  beforeEach(async () => {
+    world = await twoSites(db());
+    prisma = world.prisma;
+    const roleNamed = async (code: string, name: string) =>
+      (
+        await prisma.role.create({
+          data: {
+            code,
+            name,
+            permissions: { create: { permissionCode: 'agenda:read' } },
+          },
+        })
+      ).id;
+    roleId = await roleNamed('ROL_PRUEBA_D378', 'Rol de prueba D-378');
+    otherRoleId = await roleNamed('ROL_OTRO_D378', 'Otro rol de prueba D-378');
+    account.norte = await accountAt([world.norteId], 'cuenta-norte');
+    account.both = await accountAt([world.norteId, world.surId], 'cuenta-dos');
+    account.sur = await accountAt([world.surId], 'cuenta-sur');
+    account.none = await accountAt([], 'cuenta-sin-rol');
+  }, 180_000);
+
+  afterEach(async () => {
+    await closeApp(world?.app);
+  });
+
+  describe('AU-078 la cuenta que se queda sin roles queda desactivada', () => {
+    it('AU-078 quitar el último rol desactiva la cuenta y cierra sus sesiones; quitar uno de dos no', async () => {
+      const id = account.norte;
+      const familyId = randomUUID();
+      await prisma.refreshToken.create({
+        data: {
+          userId: id,
+          familyId,
+          tokenHash: 'a'.repeat(64),
+          expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+        },
+      });
+
+      // Control: one of two goes, the account stays active.
+      const one = await as(world.clinicToken).put(grantsPath(account.both), {
+        grants: [{ roleId, siteId: world.surId }],
+      });
+      expect(one.status, one.text).toBe(200);
+      expect(
+        (await prisma.user.findUniqueOrThrow({ where: { id: account.both } }))
+          .active,
+      ).toBe(true);
+
+      const last = await as(world.norteToken).put(grantsPath(id), {
+        grants: [],
+      });
+      expect(last.status, last.text).toBe(200);
+      expect(last.body).toMatchObject({ items: [], accountDeactivated: true });
+      expect(
+        (await prisma.user.findUniqueOrThrow({ where: { id } })).active,
+      ).toBe(false);
+      expect(
+        (
+          await prisma.refreshToken.findFirstOrThrow({
+            where: { userId: id },
+          })
+        ).revokedAt,
+      ).not.toBeNull();
+      expect(one.body).toMatchObject({ accountDeactivated: false });
+    });
+  });
+
+  describe('AU-079 cada sede quita los roles de su sede a una cuenta compartida', () => {
+    it('AU-079 Norte quita el rol de Norte a quien también lo tiene en Sur, y el de Sur queda intacto', async () => {
+      const answer = await as(world.norteToken).put(grantsPath(account.both), {
+        grants: [{ roleId, siteId: world.surId }],
+      });
+      expect(answer.status, answer.text).toBe(200);
+      expect(await liveGrants(account.both)).toEqual([
+        { roleId, siteId: world.surId },
+      ]);
+      expect(
+        (await prisma.user.findUniqueOrThrow({ where: { id: account.both } }))
+          .active,
+      ).toBe(true);
+    });
+
+    it('AU-079 Norte no quita el de Sur, ni da uno nuevo en Norte a una cuenta compartida, y nada cambia', async () => {
+      const before = await liveGrants(account.both);
+      for (const grants of [
+        // Removing Sur's.
+        [{ roleId, siteId: world.norteId }],
+        // Adding at Norte to someone who also works at Sur.
+        [...before, { roleId: otherRoleId, siteId: world.norteId }],
+        // Removing Norte's while adding another at Norte: not «only removes».
+        [
+          { roleId, siteId: world.surId },
+          { roleId: otherRoleId, siteId: world.norteId },
+        ],
+      ]) {
+        const refused = await as(world.norteToken).put(
+          grantsPath(account.both),
+          { grants },
+        );
+        expect(refused.status, refused.text).toBe(403);
+        expect(codeOf(refused)).toBe('SITE_SCOPE_DENIED');
+      }
+      expect(await liveGrants(account.both)).toEqual(before);
+
+      // Control: the clinic-wide account does both.
+      const done = await as(world.clinicToken).put(grantsPath(account.both), {
+        grants: [
+          { roleId, siteId: world.norteId },
+          { roleId: otherRoleId, siteId: world.norteId },
+        ],
+      });
+      expect(done.status, done.text).toBe(200);
+    });
+  });
+
+  describe('AU-080 reiniciar el segundo factor, por las sedes de la cuenta', () => {
+    it('AU-080 Norte no reinicia el segundo factor de una cuenta de Sur; sí el de una de Norte, y toda la clínica el de Sur', async () => {
+      const refreshOf = (userId: string) =>
+        prisma.refreshToken.create({
+          data: {
+            userId,
+            familyId: randomUUID(),
+            tokenHash: randomUUID().replaceAll('-', '').padEnd(64, '0'),
+            expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+          },
+        });
+      const surSession = await refreshOf(account.sur);
+
+      const refused = await as(world.norteToken).post(
+        `/auth/users/${account.sur}/reset-mfa`,
+      );
+      expect(refused.status, refused.text).toBe(403);
+      expect(codeOf(refused)).toBe('SITE_SCOPE_DENIED');
+      expect(
+        (
+          await prisma.refreshToken.findUniqueOrThrow({
+            where: { id: surSession.id },
+          })
+        ).revokedAt,
+      ).toBeNull();
+
+      const atNorte = await as(world.norteToken).post(
+        `/auth/users/${account.norte}/reset-mfa`,
+      );
+      expect(atNorte.status, atNorte.text).toBe(200);
+
+      const done = await as(world.clinicToken).post(
+        `/auth/users/${account.sur}/reset-mfa`,
+      );
+      expect(done.status, done.text).toBe(200);
+    });
+  });
+
+  describe('AU-081 el nombre que se imprime en la receta', () => {
+    it('AU-081 Norte no edita el nombre de una cuenta de Norte cuya ficha atiende en Sur; toda la clínica sí, y Norte el de una que atiende en Norte', async () => {
+      const atSur = await createPractitioner(prisma);
+      await prisma.userRoleGrant.create({
+        data: { userId: atSur.userId, roleId, siteId: world.norteId },
+      });
+      await linkPractitionerToSite(prisma, atSur.id, world.surId, {
+        canAttend: true,
+      });
+      const atNorte = await createPractitioner(prisma);
+      await prisma.userRoleGrant.create({
+        data: { userId: atNorte.userId, roleId, siteId: world.norteId },
+      });
+      await linkPractitionerToSite(prisma, atNorte.id, world.norteId, {
+        canAttend: true,
+      });
+
+      const listed = await as(world.clinicToken).get('/auth/users');
+      expect(listed.status, listed.text).toBe(200);
+      const rows = listed.body as {
+        items: { id: string; practitionerSiteIds: string[] | null }[];
+      };
+      expect(
+        rows.items.find((row) => row.id === atSur.userId)?.practitionerSiteIds,
+      ).toEqual([world.surId]);
+      expect(
+        rows.items.find((row) => row.id === account.norte)?.practitionerSiteIds,
+      ).toBeNull();
+
+      const refused = await as(world.norteToken).patch(
+        `/auth/users/${atSur.userId}`,
+        { firstName: 'Otra' },
+      );
+      expect(refused.status, refused.text).toBe(403);
+      expect(codeOf(refused)).toBe('SITE_SCOPE_DENIED');
+      expect(
+        (await prisma.user.findUniqueOrThrow({ where: { id: atSur.userId } }))
+          .firstName,
+      ).toBe('Ana');
+
+      const norte = await as(world.norteToken).patch(
+        `/auth/users/${atNorte.userId}`,
+        { firstName: 'Otra' },
+      );
+      expect(norte.status, norte.text).toBe(200);
+      const clinic = await as(world.clinicToken).patch(
+        `/auth/users/${atSur.userId}`,
+        { firstName: 'Otra' },
+      );
+      expect(clinic.status, clinic.text).toBe(200);
+    });
+  });
+
+  describe('ST-058 el profesional que se queda sin sedes queda desactivado', () => {
+    it('ST-058 quitarle la última sede lo desactiva; quitarle una de dos no', async () => {
+      const only = await createPractitioner(prisma);
+      await linkPractitionerToSite(prisma, only.id, world.norteId, {
+        canAttend: true,
+      });
+      const both = await createPractitioner(prisma);
+      for (const siteId of [world.norteId, world.surId]) {
+        await linkPractitionerToSite(prisma, both.id, siteId, {
+          canAttend: true,
+        });
+      }
+      const activeOf = async (id: string) =>
+        (await prisma.practitioner.findUniqueOrThrow({ where: { id } })).active;
+
+      const one = await as(world.clinicToken).put(
+        `/staff/practitioners/${both.id}/sites`,
+        { siteIds: [world.surId] },
+      );
+      expect(one.status, one.text).toBe(200);
+      expect(await activeOf(both.id)).toBe(true);
+
+      const last = await as(world.norteToken).put(
+        `/staff/practitioners/${only.id}/sites`,
+        { siteIds: [] },
+      );
+      expect(last.status, last.text).toBe(200);
+      expect(await activeOf(only.id)).toBe(false);
+    });
+  });
+
+  describe('ST-059 dar ficha profesional, por las sedes de la cuenta', () => {
+    it('ST-059 Norte no da ficha a una cuenta con roles en Sur, y no se crea nada; sí a una sin roles o de Norte, y toda la clínica a la de Sur', async () => {
+      const norte = as(world.norteToken);
+      for (const userId of [account.sur, account.both]) {
+        const refused = await norte.post('/staff/practitioners', { userId });
+        expect(refused.status, refused.text).toBe(403);
+        expect(codeOf(refused)).toBe('SITE_SCOPE_DENIED');
+        expect(await prisma.practitioner.count({ where: { userId } })).toBe(0);
+      }
+      for (const userId of [account.none, account.norte]) {
+        const done = await norte.post('/staff/practitioners', { userId });
+        expect(done.status, done.text).toBe(201);
+      }
+      const clinic = await as(world.clinicToken).post('/staff/practitioners', {
+        userId: account.sur,
+      });
+      expect(clinic.status, clinic.text).toBe(201);
+    });
+  });
+
+  describe('OR-068 el establecimiento, de toda la clínica', () => {
+    it('OR-068 Norte no cambia los datos, la identidad en documentos ni el logo del establecimiento; toda la clínica sí', async () => {
+      const current = await as(world.clinicToken).get(
+        '/organization/establishment',
+      );
+      expect(current.status, current.text).toBe(200);
+      const establishment = current.body as Record<string, unknown> & {
+        id: string;
+        legalName: string;
+      };
+      const body = {
+        mspUnicode: establishment.mspUnicode,
+        typology: establishment.typology,
+        legalName: `${establishment.legalName} cambiada`,
+        ruc: establishment.ruc,
+        headOfficeAddress: establishment.headOfficeAddress,
+        keepsAccounting: establishment.keepsAccounting,
+        specialTaxpayerResolution: establishment.specialTaxpayerResolution,
+        withholdingAgentResolution: establishment.withholdingAgentResolution,
+        rimpeRegime: establishment.rimpeRegime,
+        active: establishment.active,
+      };
+      const identity = {
+        tradeName: 'Clínica cambiada',
+        contactEmail: '',
+        operatingPermit: null,
+      };
+      const png = await sharp({
+        create: {
+          width: 30,
+          height: 30,
+          channels: 3,
+          background: { r: 0, g: 0, b: 0 },
+        },
+      })
+        .png()
+        .toBuffer();
+      const row = () =>
+        prisma.establishment.findUniqueOrThrow({
+          where: { id: establishment.id },
+          select: { legalName: true, tradeName: true, logoImageId: true },
+        });
+      const before = await row();
+
+      const norte = as(world.norteToken);
+      for (const refused of [
+        await norte.put('/organization/establishment', body),
+        await norte.put('/organization/establishment/document-identity', identity), // prettier-ignore
+        await norte.upload(
+          `/documents/identity/establishments/${establishment.id}/logo`,
+          png,
+        ),
+      ]) {
+        expect(refused.status, refused.text).toBe(403);
+        expect(codeOf(refused)).toBe('SITE_SCOPE_DENIED');
+      }
+      expect(await row()).toEqual(before);
+
+      const clinic = as(world.clinicToken);
+      for (const done of [
+        await clinic.put('/organization/establishment', body),
+        await clinic.put('/organization/establishment/document-identity', identity), // prettier-ignore
+        await clinic.upload(
+          `/documents/identity/establishments/${establishment.id}/logo`,
+          png,
+        ),
+      ]) {
+        expect(done.status, done.text).toBe(200);
+      }
+      expect(await row()).not.toEqual(before);
+    });
+  });
+});

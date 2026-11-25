@@ -170,6 +170,10 @@ export class PrismaAccountAdminRepository implements AccountAdminRepositoryPort 
           select: GRANT_SELECT,
           orderBy: { grantedAt: 'asc' },
         },
+        // AU-081. Where the practitioner file attends, if there is one.
+        practitioner: {
+          select: { sites: { select: { siteId: true } } },
+        },
       },
       orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
     });
@@ -177,7 +181,18 @@ export class PrismaAccountAdminRepository implements AccountAdminRepositoryPort 
     return rows.map((row) => ({
       ...toView(row),
       grants: row.roleGrants.map(toGrantView),
+      practitionerSiteIds: row.practitioner
+        ? row.practitioner.sites.map((site) => site.siteId)
+        : null,
     }));
+  }
+
+  async listPractitionerSites(userId: string): Promise<readonly string[]> {
+    const rows = await this.prisma.practitionerSite.findMany({
+      where: { practitioner: { userId } },
+      select: { siteId: true },
+    });
+    return rows.map((row) => row.siteId);
   }
 
   /** `null` for an unknown id; the service decides the refusal. */
@@ -373,6 +388,7 @@ export class PrismaAccountAdminRepository implements AccountAdminRepositoryPort 
     userId: string,
     desired: readonly GrantInput[],
     grantedById: string,
+    options: { deactivate?: boolean } = {},
   ): Promise<readonly GrantView[]> {
     const key = (grant: { roleId: string; siteId: string | null }): string =>
       `${grant.roleId}@${grant.siteId ?? 'ALL'}`;
@@ -413,6 +429,11 @@ export class PrismaAccountAdminRepository implements AccountAdminRepositoryPort 
             grantedById,
           })),
         });
+      }
+
+      // AU-078. With the last grant, in the same transaction.
+      if (options.deactivate) {
+        await tx.user.update({ where: { id: userId }, data: { active: false } });
       }
     });
 

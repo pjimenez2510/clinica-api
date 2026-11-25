@@ -109,7 +109,9 @@ class AccountsDouble implements AccountAdminRepositoryPort {
 
   list(filter: AccountListFilter): Promise<readonly AccountListItem[]> {
     this.calls.push({ method: 'list', args: [filter] });
-    return Promise.resolve([{ ...ACCOUNT, grants: [] }]);
+    return Promise.resolve([
+      { ...ACCOUNT, grants: [], practitionerSiteIds: null },
+    ]);
   }
 
   findById(id: string): Promise<AccountView | null> {
@@ -151,12 +153,17 @@ class AccountsDouble implements AccountAdminRepositoryPort {
     return Promise.resolve(this.grants);
   }
 
+  listPractitionerSites(): Promise<readonly string[]> {
+    return Promise.resolve([]);
+  }
+
   replaceGrants(
     userId: string,
     desired: readonly GrantInput[],
     grantedById: string,
+    options?: { deactivate?: boolean },
   ): Promise<readonly GrantView[]> {
-    this.calls.push({ method: 'replaceGrants', args: [userId, desired, grantedById] }); // prettier-ignore
+    this.calls.push({ method: 'replaceGrants', args: [userId, desired, grantedById, options] }); // prettier-ignore
     return Promise.resolve(
       desired.map((grant) => ({
         roleId: grant.roleId,
@@ -499,7 +506,7 @@ describe('la administración de cuentas', () => {
 
   describe('los roles de una cuenta', () => {
     it('AU-032 fija el conjunto completo, con la sede de cada concesión', async () => {
-      const grants = await service.replaceGrants(
+      const { items: grants } = await service.replaceGrants(
         'user-1',
         [
           { roleId: NURSE_ROLE.id, siteId: 'site-1' },

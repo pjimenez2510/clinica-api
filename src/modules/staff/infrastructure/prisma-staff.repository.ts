@@ -533,13 +533,33 @@ export class PrismaStaffRepository implements StaffRepository {
   async replacePractitionerSites(
     practitionerId: string,
     siteIds: readonly string[],
+    options: { deactivate?: boolean } = {},
   ): Promise<void> {
     await this.prisma.$transaction([
       this.prisma.practitionerSite.deleteMany({ where: { practitionerId } }),
       this.prisma.practitionerSite.createMany({
         data: siteIds.map((siteId) => ({ practitionerId, siteId })),
       }),
+      // ST-058. With the last site, in the same transaction.
+      ...(options.deactivate
+        ? [
+            this.prisma.practitioner.update({
+              where: { id: practitionerId },
+              data: { active: false },
+            }),
+          ]
+        : []),
     ]);
+  }
+
+  async listAccountGrantSites(
+    userId: string,
+  ): Promise<readonly (string | null)[]> {
+    const rows = await this.prisma.userRoleGrant.findMany({
+      where: { userId, revokedAt: null },
+      select: { siteId: true },
+    });
+    return rows.map((row) => row.siteId);
   }
 
   /**

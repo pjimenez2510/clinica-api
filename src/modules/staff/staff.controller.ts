@@ -170,6 +170,11 @@ export class StaffController {
     @Body() dto: CreatePractitionerDto,
     @Req() req: Request,
   ): Promise<PractitionerResponse> {
+    // ST-059 (D-378 §4): by the sites of the account's grants.
+    await this.manageScope.assertMayCreateFor(
+      this.currentUser.requirePrincipal(),
+      dto.userId,
+    );
     return this.practitioners.create(
       {
         userId: dto.userId,

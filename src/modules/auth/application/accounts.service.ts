@@ -349,7 +349,7 @@ export class AccountsService {
     desired: readonly GrantInput[],
     requester: Requester,
     caller: Principal,
-  ): Promise<readonly GrantView[]> {
+  ): Promise<{ items: readonly GrantView[]; accountDeactivated: boolean }> {
     const account = await this.accounts.findById(userId);
     if (!account) throw new UserNotFoundError();
 
@@ -357,10 +357,11 @@ export class AccountsService {
     // refusal names the permission and never a site.
     // AU-052: kept, because it is also what the trail says was replaced.
     const current = await this.accounts.listGrants(userId);
-    assertScopesInScope(caller, 'user:manage', [
-      ...desired.map((grant) => grant.siteId),
-      ...current.map((grant) => grant.siteId),
-    ]);
+    assertScopesInScope(
+      caller,
+      'user:manage',
+      scopesToJudge(current, desired),
+    );
 
     // Every role has to exist before anything is written. Doing it inside the
     // replacement would leave the account with the roles that happened to be
@@ -379,10 +380,16 @@ export class AccountsService {
       await this.assertGrantsNothingToSelf(userId, desired);
     }
 
+    // AU-078 (D-378 §1). The last live grant taken away switches the account
+    // off in the same transaction. Never one's own: AU-024 above already
+    // refuses an empty set for the caller.
+    const deactivate =
+      account.active && desired.length === 0 && current.length > 0;
     const grants = await this.accounts.replaceGrants(
       userId,
       desired,
       requester.userId,
+      { deactivate },
     );
 
     // AU-012, AU-032: the change has to be in force NOW, not in thirty
@@ -395,11 +402,22 @@ export class AccountsService {
       before: grantsSnapshot(current),
       after: grantsSnapshot(grants),
     });
+    if (deactivate) {
+      // AU-023, as `deactivate`: after the flag, the open sessions.
+      await this.refreshTokens.revokeAllForUser(
+        userId,
+        RevocationReason.ACCOUNT_DEACTIVATED,
+      );
+      await this.trail.record('UPDATE', userId, requester, {
+        before: accountSnapshot(account),
+        after: accountSnapshot({ ...account, active: false }),
+      });
+    }
     // AU-068 (D-376 §1). Taking «Médico» away at Norte leaves its
     // appointments there without anybody to attend them: the agenda open at
     // each site a changed grant reaches reads «N sin quien atienda» again now.
     await this.attendance.grants(userId, changedGrants(current, grants));
-    return grants;
+    return { items: grants, accountDeactivated: deactivate };
   }
 
   /**
@@ -454,4 +472,27 @@ export class AccountsService {
 
     throw new CannotGrantToSelfError();
   }
+}
+
+/**
+ * AU-038, AU-079 (D-378 §2). The scopes a replacement of grants is judged on.
+ *
+ * A change that ONLY REMOVES is judged on what it removes: each site takes
+ * away its own roles from somebody who also works elsewhere, and the grants
+ * left as they were need nothing. Anything else — an addition, or nothing at
+ * all — is judged on both ends, as AU-038 always did: giving a role at Norte to
+ * somebody who works at Sur is administering Sur's staff too.
+ */
+export function scopesToJudge(
+  current: readonly GrantInput[],
+  desired: readonly GrantInput[],
+): (string | null)[] {
+  const key = (grant: GrantInput): string =>
+    `${grant.roleId}@${grant.siteId ?? 'ALL'}`;
+  const wanted = new Set(desired.map(key));
+  const held = new Set(current.map(key));
+  const removed = current.filter((grant) => !wanted.has(key(grant)));
+  const adds = desired.some((grant) => !held.has(key(grant)));
+  if (!adds && removed.length > 0) return removed.map((grant) => grant.siteId);
+  return [...desired, ...current].map((grant) => grant.siteId);
 }

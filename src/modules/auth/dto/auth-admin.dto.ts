@@ -195,8 +195,18 @@ export class GrantDto extends createZodDto(grantSchema) {}
 export const grantListSchema = z.object({
   items: z.array(grantSchema).readonly(),
 });
-/** Response of reading and replacing an account's roles. */
+/** Response of reading an account's roles. */
 export class GrantListDto extends createZodDto(grantListSchema) {}
+
+export const replacedGrantsSchema = grantListSchema.extend({
+  /**
+   * AU-078 (D-378 §1). `true` when this change took away the account's last
+   * live grant and deactivated it in the same gesture: the screen says so.
+   */
+  accountDeactivated: z.boolean(),
+});
+/** Response of replacing an account's roles. */
+export class ReplacedGrantsDto extends createZodDto(replacedGrantsSchema) {}
 
 export const accountListSchema = z.object({
   /**
@@ -208,6 +218,12 @@ export const accountListSchema = z.object({
     .array(
       accountSchema.extend({
         grants: z.array(grantSchema).readonly(),
+        /**
+         * AU-081 (D-378 §5). The sites where the account's practitioner file
+         * attends, `null` when it has none: editing its name and cedula needs
+         * `user:manage` there too, and the screen offers it accordingly.
+         */
+        practitionerSiteIds: z.array(z.uuid()).readonly().nullable(),
       }),
     )
     .readonly(),
@@ -465,6 +481,7 @@ export type AccountListResponse = z.infer<typeof accountListSchema>;
 export type CreatedAccountResponse = z.infer<typeof createdAccountSchema>;
 export type InvitationOutcomeResponse = z.infer<typeof invitationOutcomeSchema>;
 export type GrantListResponse = z.infer<typeof grantListSchema>;
+export type ReplacedGrantsResponse = z.infer<typeof replacedGrantsSchema>;
 export type RoleResponse = z.infer<typeof roleSchema>;
 export type RoleListResponse = z.infer<typeof roleListSchema>;
 export type RolePermissionsResponse = z.infer<typeof rolePermissionsSchema>;

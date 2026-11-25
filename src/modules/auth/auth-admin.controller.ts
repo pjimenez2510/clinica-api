@@ -48,6 +48,7 @@ import {
   PermissionListDto,
   ReplaceGrantsDto,
   ReplacePermissionsDto,
+  ReplacedGrantsDto,
   RoleDto,
   RoleListDto,
   RolePermissionsDto,
@@ -58,6 +59,7 @@ import {
   type CreatedAccountResponse,
   type GrantListResponse,
   type InvitationOutcomeResponse,
+  type ReplacedGrantsResponse,
   type PermissionListResponse,
   type RoleListResponse,
   type RolePermissionsResponse,
@@ -264,7 +266,11 @@ export class AuthAdminController {
     @Body() dto: UpdateAccountDto,
     @Req() req: Request,
   ): Promise<AccountResponse> {
-    await this.assertMayManage(id);
+    // AU-081 (D-378 §5): also where its practitioner file attends.
+    await this.scope.assertMayEditIdentity(
+      this.currentUser.requirePrincipal(),
+      id,
+    );
     return this.accounts.update(
       id,
       {
@@ -335,6 +341,12 @@ export class AuthAdminController {
     @Param('id', ParseUUIDPipe) id: string,
     @Req() req: Request,
   ): Promise<AccountResponse> {
+    // AU-080 (D-378 §4): the sites of the account's grants, as AU-076.
+    await this.scope.assertMayManage(
+      this.currentUser.requirePrincipal(),
+      id,
+      'user:reset-mfa',
+    );
     return this.mfaReset.reset(id, this.requester(req));
   }
 
@@ -375,13 +387,13 @@ export class AuthAdminController {
   @Put('users/:id/roles')
   @RequirePermission('user:manage', 'query')
   @ApiOperation({ summary: 'Fijar los roles de una cuenta, con su sede' })
-  @ApiOkResponse({ type: GrantListDto })
+  @ApiOkResponse({ type: ReplacedGrantsDto })
   async replaceUserRoles(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ReplaceGrantsDto,
     @Req() req: Request,
-  ): Promise<GrantListResponse> {
-    const items = await this.accounts.replaceGrants(
+  ): Promise<ReplacedGrantsResponse> {
+    return this.accounts.replaceGrants(
       id,
       dto.grants.map((grant) => ({
         roleId: grant.roleId,
@@ -392,7 +404,6 @@ export class AuthAdminController {
       // from the request — a body that could widen it would be no check.
       this.currentUser.requirePrincipal(),
     );
-    return { items };
   }
 
   // --- Roles ------------------------------------------------------------------

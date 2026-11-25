@@ -249,11 +249,21 @@ export interface StaffRepository {
    */
   accountActive(practitionerId: string): Promise<boolean>;
 
-  /** ST-007, replace-set in one transaction. */
+  /**
+   * ST-007, replace-set in one transaction. ST-058 (D-378 §1): `deactivate`
+   * switches the practitioner off in that same transaction.
+   */
   replacePractitionerSites(
     practitionerId: string,
     siteIds: readonly string[],
+    options?: { deactivate?: boolean },
   ): Promise<void>;
+
+  /**
+   * ST-059 (D-378 §4). The sites of the account's LIVE grants, `null` for a
+   * clinic-wide one: whom it may be given a practitioner file by.
+   */
+  listAccountGrantSites(userId: string): Promise<readonly (string | null)[]>;
 
   /**
    * D-021, SP-022. What each site dices its day into, so a per-practitioner
