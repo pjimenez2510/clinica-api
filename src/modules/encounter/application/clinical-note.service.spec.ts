@@ -17,6 +17,7 @@ import {
   AmendmentReasonRequiredError,
   DischargeConditionRequiredError,
   EncounterAlreadyClosedError,
+  EncounterNotFoundError,
   NoteAlreadySignedError,
   NoteSignWhileDraftingError,
   NoteSignWhileListeningError,
@@ -266,9 +267,21 @@ class FakeEncounters {
     return Promise.resolve(this.practitioner);
   }
 
+  /** AU-072: false = the attention is outside the caller's sites. */
+  inScope = true;
+
+  readonly lookups: { encounterId: string; sites: unknown }[] = [];
+
   /** EN-206. The chart the snapshot is read from. */
-  findById(): Promise<{ id: string; patientId: string; siteId: string }> {
-    return Promise.resolve({ id: ENCOUNTER, patientId: PATIENT, siteId: SITE });
+  findById(query: { encounterId: string; sites: unknown }): Promise<{
+    id: string;
+    patientId: string;
+    siteId: string;
+  } | null> {
+    this.lookups.push(query);
+    return Promise.resolve(
+      this.inScope ? { id: ENCOUNTER, patientId: PATIENT, siteId: SITE } : null,
+    );
   }
 }
 
@@ -1485,6 +1498,20 @@ describe('los casos de uso de la nota clínica', () => {
       resourceType: 'clinical_note',
       resourceId: ENCOUNTER,
       action: 'READ',
+    });
+  });
+
+  it('AU-072 las notas de una atención fuera de las sedes de quien pide: no encontrada y sin fila de bitácora', async () => {
+    encounters.inScope = false;
+
+    await expect(service.listOf(ENCOUNTER, requester)).rejects.toBeInstanceOf(
+      EncounterNotFoundError,
+    );
+    expect(audit.entries).toEqual([]);
+    // Asked within the caller's sites, not the clinic's.
+    expect(encounters.lookups.at(-1)).toEqual({
+      encounterId: ENCOUNTER,
+      sites: requester.sites,
     });
   });
 });

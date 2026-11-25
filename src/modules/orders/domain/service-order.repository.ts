@@ -319,7 +319,10 @@ export interface ServiceOrderRepository {
   /** ORD-009. One order with its lines, within the caller's scope. */
   byId(query: OrderQuery): Promise<ServiceOrderView | undefined>;
 
-  /** ORD-002, ORD-009. The orders of one attention, newest first. */
+  /**
+   * ORD-002, ORD-009. The orders of one attention, newest first. AU-072: an
+   * attention outside `sites` throws `OrderEncounterNotFoundError`.
+   */
   ofEncounter(
     encounterId: string,
     sites: SiteScopeFilter,

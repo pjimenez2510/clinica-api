@@ -215,6 +215,22 @@ prueba en rojo.
 
 **Solo servidor:** AU-069 a AU-071. Nada cambia en pantalla.
 
+### A11 — Una ruta de objeto o una escritura con el id de otra sede _(P1, 24-11-2026)_
+
+Seguimiento de A10 (OWASP API1:2023, BOLA): AU-070 recorre las listas, pero
+no las rutas que reciben el id de una fila ni las escrituras, y no tenía
+datos de facturación, caja, documentos, avisos ni privacidad.
+
+**Prueba independiente:** contra PostgreSQL real, con dos sedes con datos en
+cada una, cada ruta registrada por NestJS que recibe el id de un objeto se
+llama con el id de una fila de la otra sede desde una cuenta con permiso sólo
+en una: responde 403 o 404 y la base no cambia; la cuenta de toda la clínica,
+con el mismo id, llega al objeto. Una tercera cuenta lee en las dos sedes y
+escribe sólo en una.
+**Cubre:** AU-072, AU-073.
+
+**Solo servidor:** AU-072, AU-073. Nada cambia en pantalla.
+
 ---
 
 ## Requisitos
@@ -1334,6 +1350,17 @@ enlace que no sirve y con un correo que no sale.
   consulta o, si la fila no tiene la sede, comprobándola dentro de la misma
   transacción o antes de la lectura), aunque el servicio la haya comprobado
   antes: una fila de otra sede DEBERÁ dar «no encontrada» o ningún cambio.
+- **AU-072** — CUANDO una cuenta con un permiso sólo en unas sedes pida,
+  cambie o borre por su identificador una fila de otra sede (o una fila que
+  cuelgue de ella), el sistema DEBERÁ responder 403 o 404 y NO DEBERÁ cambiar
+  nada en la base. Las rutas que reciben a propósito el id de algo de toda la
+  clínica (de la persona, del catálogo o de la configuración) DEBERÁN constar
+  en una lista con su motivo, y una ruta nueva con parámetro de objeto DEBERÁ
+  entrar sola en la prueba.
+- **AU-073** — MIENTRAS una cuenta tenga un permiso de lectura en varias sedes
+  y los de escritura sólo en unas, una escritura sobre una fila de una sede
+  donde sólo lee DEBERÁ responder 403 o 404 sin cambiar nada, aunque la
+  lectura de esa misma fila sí se le permita.
 
 ## Códigos de error
 

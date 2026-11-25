@@ -268,6 +268,10 @@ export class PrismaEncounterRepository implements EncounterRepository {
           SELECT "status"::text AS status, "patient_id"::text AS patient_id
             FROM "agenda_entry"
            WHERE "id" = ${encounter.agendaEntryId}::uuid
+             -- AU-072. An appointment of another site is not this site's to
+             -- attend: no row, and the trigger refuses it as it refuses one
+             -- that does not exist, so the answer tells nothing about it.
+             AND "site_id" = ${encounter.siteId}::uuid
              FOR UPDATE
         `;
 

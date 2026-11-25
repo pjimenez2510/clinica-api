@@ -667,6 +667,21 @@ describe('DOC-006 reimprimir es servir los bytes guardados', () => {
     );
     expect(history).toHaveLength(2);
   });
+
+  it('AU-072 el historial de una receta fuera de las sedes de quien pide: no encontrada', async () => {
+    sources.subject = null;
+
+    await expect(
+      service.history(
+        { kind: 'PRESCRIPTION', subjectId: 'prescription-1' },
+        requester,
+      ),
+    ).rejects.toBeInstanceOf(DocumentSubjectNotFoundError);
+    expect(sources.queries.at(-1)).toMatchObject({
+      subjectId: 'prescription-1',
+      sites: requester.sites,
+    });
+  });
 });
 
 describe('SRI-089 el RIDE de la nota de crédito', () => {

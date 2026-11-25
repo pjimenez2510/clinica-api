@@ -228,7 +228,9 @@ export class PrismaHolidayRepository implements HolidayRepository {
         await tx.$queryRaw`SELECT 1 FROM holiday WHERE id = ${holidayId}::uuid FOR UPDATE`;
 
         const before = await this.find(tx, holidayId);
-        if (!before) return null;
+        // AU-072. A holiday of another site is not one this site observes:
+        // there is nothing to work, and it answers as if it did not exist.
+        if (!before || !observedBy(before, siteId)) return null;
 
         await tx.holidaySiteException.upsert({
           where: { holidayId_siteId: { holidayId, siteId } },
@@ -265,7 +267,7 @@ export class PrismaHolidayRepository implements HolidayRepository {
       await tx.$queryRaw`SELECT 1 FROM holiday WHERE id = ${holidayId}::uuid FOR UPDATE`;
 
       const before = await this.find(tx, holidayId);
-      if (!before) return null;
+      if (!before || !observedBy(before, siteId)) return null;
 
       await tx.holidaySiteException.deleteMany({
         where: { holidayId, siteId },
@@ -295,4 +297,9 @@ export class PrismaHolidayRepository implements HolidayRepository {
 
     return row ? toView(row) : null;
   }
+}
+
+/** A national holiday (no site) or the site's own: the only ones it observes. */
+function observedBy(holiday: HolidayView, siteId: string): boolean {
+  return holiday.siteId === null || holiday.siteId === siteId;
 }

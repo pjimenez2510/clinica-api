@@ -477,9 +477,12 @@ export class DiagnosticReportService {
   ): Promise<DiagnosticReportView[]> {
     // ORD-171 (D-168 §5). Who placed the order: their own notice can close it.
     const order = await this.orders.byId({ orderId, sites: requester.sites });
+    // AU-072. An order outside the caller's sites is «not found» BEFORE the
+    // trail: otherwise it records a read of what was never shown.
+    if (!order) throw new OrderNotFoundError();
     const reports = withCorrections(
       await this.reports.ofOrder(orderId, requester.sites),
-      order?.orderedByUserId,
+      order.orderedByUserId,
     );
 
     await this.audit.record({
