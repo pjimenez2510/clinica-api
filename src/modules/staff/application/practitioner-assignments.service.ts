@@ -3,6 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { Principal } from '../../../shared/authorisation/principal';
 import { assertSitesInScope } from '../../../shared/authorisation/site-scope';
 import { resolveDuration } from '../../../shared/domain/duration-resolution';
+import { LiveEventBus } from '../../../shared/events/live-event-bus';
 import {
   ConsultationNotFoundError,
   SpecialtyNotFoundError,
@@ -63,6 +64,7 @@ export class PractitionerAssignmentsService {
     @Inject(STAFF_REPOSITORY)
     private readonly repository: StaffRepository,
     private readonly trail: StaffAuditTrail,
+    private readonly liveEvents: LiveEventBus,
   ) {}
 
   // --- Sites (ST-007) --------------------------------------------------------
@@ -136,6 +138,19 @@ export class PractitionerAssignmentsService {
       before: { siteIds: current.map((site) => site.siteId) },
       after: { siteIds: after.map((site) => site.siteId) },
     });
+
+    // ST-056 (D-374 §4). A site unmarked leaves its appointments without
+    // anybody to attend them, and one marked anew may take them back: the
+    // agenda open there reads «N sin quien atienda» again now, not on focus.
+    // After the write and the trail; `publish` never throws (AU-058).
+    const was = new Set(current.map((site) => site.siteId));
+    const is = new Set(after.map((site) => site.siteId));
+    for (const siteId of [
+      ...[...was].filter((id) => !is.has(id)),
+      ...[...is].filter((id) => !was.has(id)),
+    ]) {
+      this.liveEvents.publish({ kind: 'agenda', siteId });
+    }
 
     return after;
   }

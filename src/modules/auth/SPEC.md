@@ -138,7 +138,7 @@ otra al correo nuevo, y que el de una cuenta que ya entró no se cambia; y leer
 en la bitácora el correo anterior.
 **Cubre:** AU-048 a AU-052, AU-068, AU-074, AU-075.
 
-**Solo interfaz:** AU-048, AU-049, AU-074. **Solo servidor:** AU-052 (la bitácora no
+**Solo interfaz:** AU-048, AU-049. **Solo servidor:** AU-052 (la bitácora no
 tiene pantalla todavía).
 
 ### A6 — El canal de avisos en vivo _(P1, 08-10-2026)_
@@ -1111,8 +1111,13 @@ enlace que no sirve y con un correo que no sale.
   desactivada no tiene concesiones vivas— y decir en la confirmación, por
   sede, las citas pendientes que se quedarían sin quien las atienda, con un
   enlace a ellas (AG-220); NO DEBERÁ dejar confirmar mientras no sepa la
-  respuesta, y NO DEBERÁ impedir la desactivación.
+  respuesta, y NO DEBERÁ impedir la desactivación. CUANDO se desactive o se
+  reactive una cuenta, el sistema DEBERÁ publicar, después de confirmar la
+  escritura, el aviso en vivo `agenda` de cada sede donde atiende su
+  profesional, y NO DEBERÁ publicarlo en ninguna otra.
   > Origen: D-368 §4 (24-11-2026). Mismo cálculo que AU-068, sin ruta nueva.
+  > Afinado el 25-11-2026 (D-374 §4): la agenda abierta no se enteraba del
+  > cambio hasta el foco o el minuto.
 - **AU-075** — CUANDO se pida la vista previa de un cambio de un rol
   (`POST /auth/roles/{id}/attendance-impact`, con `active` y/o
   `permissionCodes` propuestos), el sistema DEBERÁ devolver, por sede, cuántos
@@ -1122,8 +1127,15 @@ enlace que no sirve y con un correo que no sale.
   atender por otra concesión, NI devolver pacientes, NI escribir nada; y la
   pantalla, al desactivar el rol o quitarle `record:write`, DEBERÁ decirlo
   antes de guardar, con un enlace a las citas (AG-220), sin impedirlo.
+  CUANDO un rol con `record:write` se desactive o lo pierda —o uno activo lo
+  recupere, o uno que lo lleva se reactive—, el sistema DEBERÁ publicar,
+  después de confirmar la escritura, el aviso en vivo `agenda` de cada sede
+  donde atiende un profesional que tiene concesión vigente de ese rol en esa
+  sede o en toda la clínica, y NO DEBERÁ publicarlo en ninguna otra ni por un
+  cambio del rol que no toque si atiende.
   > Origen: D-368 §4 (24-11-2026). Desactivar «Médico» deja sin cupos a todos
   > los médicos a la vez: el aviso es el número de profesionales y citas.
+  > Afinado el 25-11-2026 (D-374 §4): la agenda abierta se entera al momento.
 - **AU-050** — MIENTRAS una cuenta tenga la primera credencial pendiente
   (nunca ha entrado), el sistema DEBERÁ permitir corregir su **correo**
   (`PATCH /auth/users/{id}` con `email`), con la misma validación y unicidad que

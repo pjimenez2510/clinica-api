@@ -31,6 +31,7 @@ import type {
   RoleView,
 } from './admin-ports';
 import { AuthAdminAuditTrail } from './auth-admin-audit.trail';
+import type { AttendanceChangeAnnouncer } from './attendance-change.announcer';
 import type { RefreshTokenPort } from './ports';
 
 /**
@@ -253,8 +254,10 @@ describe('la administración de cuentas', () => {
   let recorded: AccessAuditEntry[];
   let invalidations: number;
   let service: AccountsService;
+  let announced: string[];
 
   beforeEach(() => {
+    announced = [];
     accounts = new AccountsDouble();
     roles = new RolesDouble();
     refreshTokens = new RefreshTokensDouble();
@@ -277,6 +280,12 @@ describe('la administración de cuentas', () => {
         },
       }),
       invitations as unknown as CredentialInvitationsService,
+      {
+        account: (userId: string) => {
+          announced.push(userId);
+          return Promise.resolve();
+        },
+      } as unknown as AttendanceChangeAnnouncer,
     );
   });
 
@@ -444,6 +453,29 @@ describe('la administración de cuentas', () => {
         service.deactivate('user-9', REQUESTER),
       ).rejects.toBeInstanceOf(UserNotFoundError);
       expect(refreshTokens.revoked).toEqual([]);
+    });
+
+    it('AU-074 desactivar avisa a la agenda de las sedes de la cuenta, tras la escritura', async () => {
+      await service.deactivate('user-1', REQUESTER);
+
+      expect(announced).toEqual(['user-1']);
+    });
+
+    it('AU-074 reactivar también avisa: sus citas vuelven a tener quien las atienda', async () => {
+      accounts.setActiveAnswer = { ...ACCOUNT, active: true };
+
+      await service.activate('user-1', REQUESTER);
+
+      expect(announced).toEqual(['user-1']);
+    });
+
+    it('AU-074 no avisa si la desactivación no se escribió', async () => {
+      accounts.setActiveAnswer = null;
+
+      await expect(
+        service.deactivate('user-9', REQUESTER),
+      ).rejects.toBeInstanceOf(UserNotFoundError);
+      expect(announced).toEqual([]);
     });
 
     it('AU-022 reactiva una cuenta sin devolverle ninguna sesión', async () => {

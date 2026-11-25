@@ -85,3 +85,22 @@ export interface RoleAttendanceLoss {
   futureAppointments: number;
   inClinicNow: number;
 }
+
+/**
+ * AU-074, AU-075. Where an account's or a role's change touches who can
+ * attend: the sites whose «N sin quien atienda» (AG-220) may have moved.
+ */
+export interface AttendanceSitesReaderPort {
+  /** The sites where the account's practitioner «atiende»; none without one. */
+  sitesOfAccount(userId: string): Promise<readonly string[]>;
+  /**
+   * The sites where a practitioner attends AND holds a live grant of
+   * `roleId` there or for the whole clinic: the only ones where that role is
+   * what lets them attend.
+   */
+  sitesOfRoleHolders(roleId: string): Promise<readonly string[]>;
+  /** Whether the role carries `ATTEND_PERMISSION`, active or not. */
+  roleCarriesAttend(roleId: string): Promise<boolean>;
+}
+
+export const ATTENDANCE_SITES_READER = Symbol('ATTENDANCE_SITES_READER');
