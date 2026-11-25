@@ -16,7 +16,10 @@ import {
   PermissionNotInstalledError,
   UnknownPermissionError,
 } from '../../../shared/domain/errors/permission.errors';
+import { ATTEND_PERMISSION } from '../../../shared/authorisation/attendance';
 import { warningsFor } from '../domain/role-risk';
+
+import { AttendanceChangeAnnouncer } from './attendance-change.announcer';
 
 import {
   ROLE_ADMIN_REPOSITORY,
@@ -81,6 +84,8 @@ export class RolesService {
     @Inject(ROLE_PERMISSION_CACHE)
     private readonly cache: RolePermissionCachePort,
     private readonly trail: AuthAdminAuditTrail,
+    /** AU-075. A collaborator of this module, like the trail. */
+    private readonly attendance: AttendanceChangeAnnouncer,
   ) {}
 
   /** AU-031: deactivated roles travel only when explicitly asked for. */
@@ -178,6 +183,15 @@ export class RolesService {
       before: roleSnapshot(role),
       after: roleSnapshot(updated),
     });
+    // AU-075 (D-374 §4). Switching on or off a role that carries
+    // `record:write` changes who attends at its holders' sites: their agenda
+    // reads «N sin quien atienda» again now. A rename changes nothing there.
+    if (
+      updated.active !== role.active &&
+      (await this.roles.listPermissions(id)).includes(ATTEND_PERMISSION)
+    ) {
+      await this.attendance.role(id);
+    }
     return updated;
   }
 
@@ -294,6 +308,16 @@ export class RolesService {
       before: permissionsSnapshot(previous),
       after: permissionsSnapshot(permissions),
     });
+
+    // AU-075 (D-374 §4). `record:write` in or out of an ACTIVE role changes
+    // who attends at its holders' sites; an inactive one lets nobody attend.
+    if (
+      role.active &&
+      previous.includes(ATTEND_PERMISSION) !==
+        permissions.includes(ATTEND_PERMISSION)
+    ) {
+      await this.attendance.role(roleId);
+    }
 
     // AU-034: computed on what was actually saved, not on what was asked for.
     return { permissions, warnings: warningsFor(permissions) };

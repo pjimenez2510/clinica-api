@@ -11,6 +11,10 @@ import { MAILER } from '../../shared/mail/mail.port';
 import { AccountsService } from './application/accounts.service';
 import { AttendanceImpactController } from './attendance-impact.controller';
 import { AttendanceImpactService } from './application/attendance-impact.service';
+import {
+  ATTENDANCE_SITES_READER,
+  AttendanceChangeAnnouncer,
+} from './application/attendance-change.announcer';
 import { ATTENDANCE_IMPACT_READER } from './application/attendance-impact.types';
 import { PrismaAttendanceImpactReader } from './infrastructure/prisma-attendance-impact.reader';
 import { LiveEventsController } from './live-events.controller';
@@ -144,6 +148,8 @@ import { TotpService } from './infrastructure/totp.service';
     AttendanceImpactService,
     PrismaAttendanceImpactReader,
     { provide: ATTENDANCE_IMPACT_READER, useExisting: PrismaAttendanceImpactReader }, // prettier-ignore
+    { provide: ATTENDANCE_SITES_READER, useExisting: PrismaAttendanceImpactReader }, // prettier-ignore
+    AttendanceChangeAnnouncer,
     /**
      * AU-012, AU-032: dropping the role→permission cache the moment a role
      * changes, so a revocation takes effect on the NEXT request instead of

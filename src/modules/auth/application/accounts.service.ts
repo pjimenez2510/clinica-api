@@ -34,6 +34,7 @@ import {
   CredentialInvitationsService,
   type IssuedInvitation,
 } from './credential-invitations.service';
+import { AttendanceChangeAnnouncer } from './attendance-change.announcer';
 import { REFRESH_TOKENS, type RefreshTokenPort } from './ports';
 import type { Requester } from '../../../shared/kernel/requester';
 
@@ -111,6 +112,8 @@ export class AccountsService {
      * actually move.
      */
     private readonly invitations: CredentialInvitationsService,
+    /** AU-074. A collaborator of this module, like the two above. */
+    private readonly attendance: AttendanceChangeAnnouncer,
   ) {}
 
   /**
@@ -266,6 +269,9 @@ export class AccountsService {
       before: accountSnapshot(before),
       after: accountSnapshot(updated),
     });
+    // AU-074 (D-374 §4). Its appointments are now AG-220's: the agenda open
+    // at each of its sites reads «N sin quien atienda» again now.
+    await this.attendance.account(updated.id);
     return updated;
   }
 
@@ -281,6 +287,8 @@ export class AccountsService {
       before: accountSnapshot(before),
       after: accountSnapshot(updated),
     });
+    // AU-074. Back: its appointments may leave AG-220's list.
+    await this.attendance.account(updated.id);
     return updated;
   }
 

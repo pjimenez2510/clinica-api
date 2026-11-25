@@ -6,16 +6,55 @@ import {
   clinicalDayBounds,
 } from '../../../shared/domain/clinic-time';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
+import type { AttendanceSitesReaderPort } from '../application/attendance-change.announcer';
 import type { AttendanceImpactReaderPort } from '../application/attendance-impact.types';
 
 /**
  * AU-068. Reads the practitioner's sites and appointments through the shared
  * client: the rows belong to staff and agenda, but this is a read of the same
- * database, not an import of their modules (ADR-009 §1).
+ * database, not an import of their modules (ADR-009 §1). AU-074 and AU-075
+ * read here too where to announce a change (the same rows).
  */
 @Injectable()
-export class PrismaAttendanceImpactReader implements AttendanceImpactReaderPort {
+export class PrismaAttendanceImpactReader
+  implements AttendanceImpactReaderPort, AttendanceSitesReaderPort
+{
   constructor(private readonly prisma: PrismaService) {}
+
+  async sitesOfAccount(userId: string): Promise<readonly string[]> {
+    const rows = await this.prisma.practitionerSite.findMany({
+      where: { practitioner: { userId } },
+      select: { siteId: true },
+    });
+    return rows.map((row) => row.siteId);
+  }
+
+  async sitesOfRoleHolders(roleId: string): Promise<readonly string[]> {
+    const grants = await this.prisma.userRoleGrant.findMany({
+      where: { roleId, revokedAt: null },
+      select: {
+        siteId: true,
+        user: {
+          select: {
+            practitioner: { select: { sites: { select: { siteId: true } } } },
+          },
+        },
+      },
+    });
+    // A grant for one site lets them attend there only; a clinic-wide one,
+    // at every site they are marked at.
+    return [
+      ...new Set(
+        grants.flatMap((grant) =>
+          (grant.user.practitioner?.sites ?? [])
+            .map((site) => site.siteId)
+            .filter(
+              (siteId) => grant.siteId === null || grant.siteId === siteId,
+            ),
+        ),
+      ),
+    ];
+  }
 
   async exists(userId: string): Promise<boolean> {
     const row = await this.prisma.user.findUnique({
