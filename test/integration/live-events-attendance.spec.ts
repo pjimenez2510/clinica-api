@@ -28,7 +28,7 @@ import { closeApp, listenForTests } from './setup/http-server';
 import { until } from './setup/live-stream';
 
 /**
- * AU-074, AU-075, ST-056 (D-374 §4). The administration writes that change
+ * AU-068, AU-074, AU-075, ST-055, ST-056 (D-374 §4, D-376 §1). The administration writes that change
  * who attends publish `agenda` to the sites whose «N sin quien atienda»
  * (AG-220) moved, through the bus the application really uses —Redis, on
  * this file's own channel, when the `.env` names it—.
@@ -42,7 +42,7 @@ import { until } from './setup/live-stream';
 const PASSWORD = 'el caballo come alfalfa';
 const EMAIL = 'admin-avisos@clinica.ec';
 
-describe('AU-074, AU-075, ST-056 · la agenda abierta se entera de los cambios de administración', () => {
+describe('AU-068, AU-074, AU-075, ST-055, ST-056 · la agenda abierta se entera de los cambios de administración', () => {
   const db = useDatabase();
   let app: NestExpressApplication;
   let prisma: PrismaClient;
@@ -301,5 +301,56 @@ describe('AU-074, AU-075, ST-056 · la agenda abierta se entera de los cambios d
       .expect(200);
 
     expect(await fence()).toEqual([norte]);
+  });
+
+  it('AU-068 cambiar las concesiones de una cuenta avisa a las sedes que toca una que deja atender; un rol sin `record:write` no (control: la concesión pasa a toda la clínica)', async () => {
+    const practitioner = await practitionerAt(norte, sur);
+    const medico = await attendingRole('ATIENDE_CONCESIONES');
+    const reader = await prisma.role.create({
+      data: { code: 'SOLO_LEE_CONCESIONES', name: 'Solo lee' },
+    });
+    const put = (grants: { roleId: string; siteId: string | null }[]) =>
+      api()
+        .put(`/api/v1/auth/users/${practitioner.userId}/roles`)
+        .set(auth())
+        .send({ grants })
+        .expect(200);
+
+    // A role that does not let them attend: nothing moves.
+    await put([{ roleId: reader.id, siteId: null }]);
+    // «Médico» at Norte: Norte only.
+    await put([
+      { roleId: reader.id, siteId: null },
+      { roleId: medico, siteId: norte },
+    ]);
+    // Control: Norte goes, the whole clinic comes — both sites.
+    await put([
+      { roleId: reader.id, siteId: null },
+      { roleId: medico, siteId: null },
+    ]);
+
+    const before = await fence();
+    expect(before[0]).toBe(norte);
+    expect(new Set(before.slice(1))).toEqual(new Set([norte, sur]));
+    expect(before).toHaveLength(3);
+  });
+
+  it('ST-055 apagar «Toma citas» o desactivar la ficha avisa a sus sedes; guardar sin cambiarlos no (control: desactivar el de Sur)', async () => {
+    const atNorte = await practitionerAt(norte);
+    const atSur = await practitionerAt(sur);
+    const patch = (id: string, body: object) =>
+      api()
+        .patch(`/api/v1/staff/practitioners/${id}`)
+        .set(auth())
+        .send(body)
+        .expect(200);
+
+    // Saved as it was: nothing moves.
+    await patch(atSur.id, { schedulable: true, active: true });
+    await patch(atNorte.id, { schedulable: false });
+    // Control: the site left out is announced when its practitioner changes.
+    await patch(atSur.id, { active: false });
+
+    expect(await fence()).toEqual([norte, sur]);
   });
 });

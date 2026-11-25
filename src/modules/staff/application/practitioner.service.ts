@@ -5,6 +5,7 @@ import {
   addDays,
   clinicalDateOf,
 } from '../../../shared/domain/clinic-time';
+import { LiveEventBus } from '../../../shared/events/live-event-bus';
 import {
   ACESS_WARNING_DAYS,
   type AcessStatus,
@@ -77,6 +78,7 @@ export class PractitionerService {
     @Inject(STAFF_REPOSITORY)
     private readonly repository: StaffRepository,
     private readonly trail: StaffAuditTrail,
+    private readonly liveEvents: LiveEventBus,
   ) {}
 
   /** ST-010: administration lists everything on demand; selection defaults to active. */
@@ -150,7 +152,32 @@ export class PractitionerService {
       before: practitionerSnapshot(before),
       after: practitionerSnapshot(updated),
     });
+    if (
+      before.schedulable !== updated.schedulable ||
+      before.active !== updated.active
+    ) {
+      await this.announceToSites(updated.id);
+    }
     return updated;
+  }
+
+  /**
+   * ST-055 (D-376 §1). «Toma citas» or the profile switched on or off moves
+   * AG-220's list at every site the practitioner attends: the agenda open
+   * there reads «N sin quien atienda» again now, not on focus. After the
+   * write and the trail; a failed read of the sites loses the event —the
+   * screen reads again on focus— never the response (AU-058).
+   */
+  private async announceToSites(practitionerId: string): Promise<void> {
+    let sites: readonly { siteId: string }[];
+    try {
+      sites = await this.repository.listPractitionerSites(practitionerId);
+    } catch {
+      return;
+    }
+    for (const { siteId } of sites) {
+      this.liveEvents.publish({ kind: 'agenda', siteId });
+    }
   }
 
   /**
