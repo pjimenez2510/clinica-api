@@ -61,8 +61,16 @@ const NETWORK: Record<string, string> = {
     'ST-053: los horarios de toda la plantilla (staff:read, global); la regla no se solapa entre sedes y quien la arma ve todas',
   'ConfigurationController.listHolidays':
     'CF-060: el calendario de feriados de la clínica (settings:read, global), con el de cada sede; es configuración, no una visita',
+};
+
+/**
+ * A route whose answer to Norte may NAME Sur's site (its id, nothing of its
+ * rows) on purpose. Only the `site` row is excused; any other row of Sur is a
+ * leak as anywhere else.
+ */
+const NAMES_SITE: Record<string, string> = {
   'AuthAdminController.listUsers':
-    'administración de cuentas de toda la clínica (user:read, global): cada concesión dice en qué sede vale',
+    'AU-077: una cuenta que Norte ve lleva todas sus concesiones, también la de Sur; dice dónde vale su rol y nada de lo que pasa en esa sede',
 };
 
 /** Routes that cannot be exercised by a plain GET with this data. */
@@ -88,6 +96,8 @@ const QUERIES: Record<string, (day: string) => Record<string, string>> = {
  * they answer rows of Sur. Grow it with the data, never shrink it to pass.
  */
 const PROVEN_WITH_DATA = [
+  // AU-077 (D-375 §4): the account with roles only at Sur, sown below.
+  'AuthAdminController.listUsers',
   'AgendaController.availability',
   'AgendaController.dailyAgenda',
   'AgendaMetricsController.noShowRate',
@@ -336,6 +346,24 @@ describe('AU-070 una sede no ve lo de otra, ruta por ruta', () => {
 
   beforeAll(async () => {
     world = await twoSites(db());
+    // AU-077. An account whose only role is at Sur is Sur's staff: the list
+    // of accounts keeps it from Norte and shows it to the clinic. It has no
+    // `site_id` of its own, so it is added to Sur's rows by hand.
+    const surStaff = await world.prisma.user.create({
+      data: {
+        email: 'solo-sur@clinica.ec',
+        passwordHash: 'not-a-real-hash',
+        firstName: 'Marta',
+        lastName: 'Quiroz',
+      },
+    });
+    const surRole = await world.prisma.role.create({
+      data: { code: 'SOLO_SUR_PRUEBA', name: 'Sólo Sur (prueba)' },
+    });
+    await world.prisma.userRoleGrant.create({
+      data: { userId: surStaff.id, roleId: surRole.id, siteId: world.surId },
+    });
+    world.surRows.set(surStaff.id, 'app_user');
     routes = world.routes.filter((route) => route.method === RequestMethod.GET);
   }, 120_000);
 
@@ -349,6 +377,7 @@ describe('AU-070 una sede no ve lo de otra, ruta por ruta', () => {
     const names = new Set(routes.map((route) => route.route));
     for (const listed of [
       ...Object.keys(NETWORK),
+      ...Object.keys(NAMES_SITE),
       ...Object.keys(NOT_CALLABLE),
       ...Object.keys(QUERIES),
       ...Object.keys(SIN_SEDE),
@@ -394,8 +423,11 @@ describe('AU-070 una sede no ve lo de otra, ruta por ruta', () => {
         notAnswered.push(`${route.route} ${target.url} → ${norte.status}`);
         continue;
       }
-      if (norte.sur.length > 0) {
-        leaks.push(`${route.route} ${target.url}: ${norte.sur.join(', ')}`);
+      const shown = norte.sur.filter(
+        (row) => !(route.route in NAMES_SITE && row.startsWith('site:')),
+      );
+      if (shown.length > 0) {
+        leaks.push(`${route.route} ${target.url}: ${shown.join(', ')}`);
       }
       // Norte naming Sur: a refusal echoes the URL it was given, and that URL
       // holds Sur's id, so only an ANSWER counts, and the site Norte named is

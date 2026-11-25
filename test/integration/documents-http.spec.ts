@@ -157,9 +157,11 @@ describe('los documentos por HTTP', () => {
     cashierToken = (
       await signIn('CAJA', 'caja@clinica.ec', '0926687856', false)
     ).token;
-    adminToken = (
-      await signIn('ADMIN', 'admin@clinica.ec', '1104637283', false)
-    ).token;
+    adminToken =
+      // Clinic-wide: the seal and the signature are changed with `staff:manage`
+      // granted for every site (DOC-128).
+      (await signIn('ADMIN', 'admin@clinica.ec', '1104637283', false, null))
+        .token;
 
     const encounter = await prisma.encounter.create({
       data: {
@@ -204,6 +206,7 @@ describe('los documentos por HTTP', () => {
     email: string,
     cedula: string,
     withPractitioner = true,
+    grantedAt: string | null = siteId,
   ): Promise<{ token: string; practitionerId?: string }> {
     const user = await prisma.user.create({
       data: {
@@ -230,7 +233,7 @@ describe('los documentos por HTTP', () => {
       where: { code: roleCode },
     });
     await prisma.userRoleGrant.create({
-      data: { userId: user.id, roleId: role.id, siteId },
+      data: { userId: user.id, roleId: role.id, siteId: grantedAt },
     });
 
     const response = await request(app.getHttpServer())
