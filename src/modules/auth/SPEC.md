@@ -231,6 +231,24 @@ escribe sólo en una.
 
 **Solo servidor:** AU-072, AU-073. Nada cambia en pantalla.
 
+### A12 — Quien administra una sede no obra sobre otra (D-375) _(P1, 25-11-2026)_
+
+La prueba de objetos de dos sedes (A11) dejó rutas `global` a propósito con
+las que quien tiene `user:manage` en una sede desactivaba cuentas de otra o
+cambiaba los permisos de un rol que se tiene en otra. D-375 §2 y §4,
+aprobadas por el autor el 25-11-2026.
+
+**Prueba independiente:** contra PostgreSQL real, una cuenta con todos los
+permisos sólo en Norte no desactiva, reactiva, edita ni reinvita una cuenta
+con concesiones en Sur, ni crea, edita, borra o cambia los permisos de un
+rol, y la base no cambia; la de toda la clínica sí. La lista de cuentas que
+pide Norte no trae a la que sólo tiene concesiones en Sur, y la de toda la
+clínica sí.
+**Cubre:** AU-076, AU-077.
+
+**Solo servidor:** ninguno. En pantalla, quien administra sólo algunas sedes
+no ve lo que no alcanza y no se le ofrece lo que no puede hacer.
+
 ---
 
 ## Requisitos
@@ -1373,6 +1391,24 @@ enlace que no sirve y con un correo que no sale.
   y los de escritura sólo en unas, una escritura sobre una fila de una sede
   donde sólo lee DEBERÁ responder 403 o 404 sin cambiar nada, aunque la
   lectura de esa misma fila sí se le permita.
+- **AU-076** — CUANDO una cuenta desactive, reactive, edite o reenvíe la
+  invitación de otra cuenta, el sistema DEBERÁ exigirle `user:manage` en
+  **todas** las sedes donde esa cuenta tiene concesiones vivas (y en toda la
+  clínica SI alguna concesión es de toda la clínica); CUANDO cree, edite,
+  borre o fije los permisos de un rol, DEBERÁ exigirle `user:manage` concedido
+  en toda la clínica. SI no lo tiene, ENTONCES DEBERÁ responder 403
+  `SITE_SCOPE_DENIED`, sin nombrar ninguna sede, y NO DEBERÁ cambiar nada.
+  > Origen: D-375 §2 (25-11-2026). Una cuenta sin ninguna concesión viva no
+  > es de ninguna sede: la administra quien tenga `user:manage` en alguna.
+  > Fijar las concesiones ya era por sede (AU-038) y no cambia.
+- **AU-077** — MIENTRAS una cuenta tenga `user:read` sólo en unas sedes, la
+  lista de cuentas DEBERÁ traer sólo las que tienen alguna concesión viva en
+  esas sedes o en toda la clínica, y las que no tienen ninguna; CUANDO pida
+  los datos o las concesiones de una cuenta que no está en esa lista, el
+  sistema DEBERÁ responder 404 como a una inexistente.
+  > Origen: D-375 §4 (25-11-2026). Las cuentas sin concesión se ven para que
+  > quien acaba de crear una pueda darle su rol.
+
 
 ## Códigos de error
 

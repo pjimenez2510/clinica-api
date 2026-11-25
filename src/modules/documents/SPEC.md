@@ -420,6 +420,14 @@ el PDF que descarga `clinica-web/e2e/flujos/f07-resultados-pdf.spec.ts`).
 
 **Solo interfaz:** DOC-127.
 
+### H16 — El sello, la firma y el PDF que anula a otro, con el alcance que piden (D-375) _(P1, 25-11-2026)_
+
+**Prueba independiente:** contra PostgreSQL real, una cuenta con `staff:manage`
+sólo en Norte no sustituye el sello ni la firma de un profesional, y una que lee
+en las dos sedes y escribe sólo en Norte no anula el PDF de una receta de Sur;
+la de toda la clínica hace las dos cosas.
+**Cubre:** DOC-128, DOC-129.
+
 ---
 
 ## Criterios de éxito
@@ -834,6 +842,12 @@ el PDF que descarga `clinica-web/e2e/flujos/f07-resultados-pdf.spec.ts`).
   > Es lo que deja ver en pantalla qué está puesto antes de cambiarlo. Sirve los
   > bytes **reencodados** (DOC-054), nunca un fichero que llegó.
 
+- **DOC-128** — CUANDO se sustituya el sello o la firma de un profesional, el
+  sistema DEBERÁ exigir `staff:manage` concedido en toda la clínica; SI no lo
+  tiene, ENTONCES DEBERÁ responder 403 `SITE_SCOPE_DENIED` sin cambiar nada.
+  > Origen: D-375 §1 (25-11-2026): se imprimen en las recetas de cualquier
+  > sede donde ese profesional atienda.
+
 ---
 
 ## 4. La página: geometría y ranuras
@@ -1160,10 +1174,11 @@ el PDF que descarga `clinica-web/e2e/flujos/f07-resultados-pdf.spec.ts`).
 
 - **DOC-090** — Toda ruta de este módulo DEBERÁ declarar permiso. Las de los
   documentos clínicos —borrador, emisión, metadatos y bytes— DEBERÁN exigir
-  `record:read`; las del RIDE, `billing:read`; las de la plantilla,
+  `record:read` (y la que anula a otro, además `record:write`, DOC-129); las
+  del RIDE, `billing:read`; las de la plantilla,
   `config:read` para leer y `config:manage` para publicar; las del logo,
   `site:read` y `site:manage`; las del sello y la firma, `staff:read` para leer
-  y `staff:manage` para cambiar; y la de verificación (DOC-094) es `@Public()`
+  y `staff:manage` en toda la clínica para cambiar (DOC-128); y la de verificación (DOC-094) es `@Public()`
   con tope de peticiones, **la única**.
 
   > **Ningún permiso nuevo, y es una decisión.** Emitir el artefacto no revela
@@ -1231,6 +1246,13 @@ el PDF que descarga `clinica-web/e2e/flujos/f07-resultados-pdf.spec.ts`).
 - **DOC-097** — La página `/verificar/<código>` de la interfaz DEBERÁ ser
   **pública**, sin el marco de la aplicación, y mostrar lo de DOC-094 o, si el
   código no existe, que no hay ningún documento con ese código.
+
+- **DOC-129** — CUANDO se emita un documento que anula a otro (DOC-007), el
+  sistema DEBERÁ exigir `record:write`, además de `record:read`, en la sede
+  del documento; SI no lo tiene, ENTONCES DEBERÁ responder como a un documento
+  que no existe y NO DEBERÁ archivar nada. Emitir el primero sigue con
+  `record:read` (DOC-002).
+  > Origen: D-375 §3 (25-11-2026).
 
 ---
 
