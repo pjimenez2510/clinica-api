@@ -122,9 +122,35 @@ export class PrismaAccountAdminRepository implements AccountAdminRepositoryPort 
   async list(filter: AccountListFilter): Promise<readonly AccountListItem[]> {
     const search = filter.search?.trim();
 
+    const sites = filter.sites ?? 'all';
+
     const rows = await this.prisma.user.findMany({
       where: {
         ...(filter.includeInactive ? {} : { active: true }),
+        // AU-077. Another site's staff is not listed; an account without any
+        // live grant belongs to no site and is, so its first role can be given.
+        ...(sites === 'all'
+          ? {}
+          : {
+              AND: [
+                {
+                  OR: [
+                    { roleGrants: { none: { revokedAt: null } } },
+                    {
+                      roleGrants: {
+                        some: {
+                          revokedAt: null,
+                          OR: [
+                            { siteId: null },
+                            { siteId: { in: [...sites] } },
+                          ],
+                        },
+                      },
+                    },
+                  ],
+                },
+              ],
+            }),
         ...(search
           ? {
               OR: [

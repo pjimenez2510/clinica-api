@@ -8,6 +8,7 @@ import type { Env } from '../../shared/config/env.schema';
 import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/prisma-access-audit.recorder';
 import { NodemailerMailer } from '../../shared/infrastructure/mail/nodemailer.mailer';
 import { MAILER } from '../../shared/mail/mail.port';
+import { AccountAdministrationScope } from './application/account-administration.scope';
 import { AccountsService } from './application/accounts.service';
 import { AttendanceImpactController } from './attendance-impact.controller';
 import { AttendanceImpactService } from './application/attendance-impact.service';
@@ -121,6 +122,8 @@ import { TotpService } from './infrastructure/totp.service';
      * is recovered, not how somebody is hired and let go.
      */
     MfaResetService,
+    // AU-076, AU-077 (D-375): who may see and administer which account.
+    AccountAdministrationScope,
     AuthAdminAuditTrail,
     CurrentUserService,
 

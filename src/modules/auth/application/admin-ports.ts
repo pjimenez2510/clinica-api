@@ -1,3 +1,5 @@
+import type { SiteScopeFilter } from '../../../shared/kernel/requester';
+
 /**
  * Ports the ADMINISTRATION use cases depend on (A2: AU-020..AU-034).
  *
@@ -74,6 +76,12 @@ export interface AccountListFilter {
   includeInactive: boolean;
   /** Name or email. Never a cedula: that is a document, not a search box. */
   search?: string;
+  /**
+   * AU-077 (D-375 §4). The caller's `user:read` scope: `'all'`, or the sites
+   * whose accounts it lists — those with a live grant there or clinic-wide,
+   * and those with no live grant at all. Absent means `'all'`.
+   */
+  sites?: SiteScopeFilter;
 }
 
 /** A role held by an account, at one site or everywhere (AU-032). */
