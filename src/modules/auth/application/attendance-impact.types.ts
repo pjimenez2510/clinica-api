@@ -21,6 +21,29 @@ export interface AttendanceImpactReaderPort {
    * `inClinic` — checked in or in progress, whatever the hour: the patient in
    * front of the doctor, whose note would become unwritable.
    */
+  /**
+   * AU-075. The role's current state: `null` when it does not exist, and
+   * whether, as it is, it lets its holders attend (active, with
+   * `ATTEND_PERMISSION`).
+   */
+  roleState(roleId: string): Promise<{ attends: boolean } | null>;
+  /**
+   * AU-075. The ACTIVE accounts holding a live grant of `roleId` that have a
+   * clinical profile, each with the sites where it «atiende» and ALL its live
+   * grants (of any role): whoever keeps attending through another role must
+   * not be counted.
+   */
+  roleHolders(roleId: string): Promise<
+    readonly {
+      userId: string;
+      sites: readonly { siteId: string; name: string }[];
+      grants: readonly {
+        roleId: string;
+        siteId: string | null;
+        attends: boolean;
+      }[];
+    }[]
+  >;
   pendingAppointments(
     userId: string,
     siteIds: readonly string[],
@@ -36,5 +59,14 @@ export interface AttendanceLoss {
   siteName: string;
   futureAppointments: number;
   /** Patients checked in or being attended there right now. */
+  inClinicNow: number;
+}
+
+/** AU-075. A site where a role change leaves practitioners unable to attend. */
+export interface RoleAttendanceLoss {
+  siteId: string;
+  siteName: string;
+  practitioners: number;
+  futureAppointments: number;
   inClinicNow: number;
 }

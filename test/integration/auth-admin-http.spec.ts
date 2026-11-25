@@ -1582,6 +1582,104 @@ describe('la administración de cuentas y roles por HTTP', () => {
         }),
       ).resolves.toBe(before);
     });
+
+    it('AU-075 cuenta por sede los profesionales y citas que el cambio del rol deja sin atender, sin escribir nada', async () => {
+      const sur = await createSite(prisma, 'Sede Sur');
+      const medico = await roleIdOf('MEDICO');
+      // Otro rol que también atiende, en toda la clínica.
+      const residente = await prisma.role.create({
+        data: {
+          code: 'RESIDENTE_PRUEBA',
+          name: 'Residente',
+          permissions: { create: { permissionCode: 'record:write' } },
+        },
+      });
+      const patient = await createPatient(prisma);
+      const hour = 60 * 60 * 1000;
+
+      async function doctor(extraGrant: boolean) {
+        const account = await createAccount();
+        const practitioner = await prisma.practitioner.create({
+          data: { userId: account.id },
+        });
+        await prisma.practitionerSite.create({
+          data: { practitionerId: practitioner.id, siteId: sur.id },
+        });
+        await prisma.userRoleGrant.create({
+          data: { userId: account.id, roleId: medico, siteId: sur.id },
+        });
+        if (extraGrant) {
+          await prisma.userRoleGrant.create({
+            data: { userId: account.id, roleId: residente.id, siteId: null },
+          });
+        }
+        return practitioner.id;
+      }
+      const loses = await doctor(false);
+      const keeps = await doctor(true);
+      for (const [practitionerId, offset] of [
+        [loses, 24],
+        [loses, 48],
+        [keeps, 30],
+      ] as const) {
+        const startsAt = new Date(Date.now() + offset * hour);
+        await prisma.agendaEntry.create({
+          data: {
+            kind: 'APPOINTMENT',
+            status: 'BOOKED',
+            siteId: sur.id,
+            practitionerId,
+            patientId: patient.id,
+            bookingChannel: 'PHONE',
+            startsAt,
+            endsAt: new Date(startsAt.getTime() + hour / 3),
+          },
+        });
+      }
+
+      const expected = {
+        practitioners: 1,
+        futureAppointments: 2,
+        inClinicNow: 0,
+        bySite: [
+          {
+            siteId: sur.id,
+            siteName: 'Sede Sur',
+            practitioners: 1,
+            futureAppointments: 2,
+            inClinicNow: 0,
+          },
+        ],
+      };
+      const deactivating = await post(`/roles/${medico}/attendance-impact`, {
+        active: false,
+      }).expect(200);
+      expect(deactivating.body).toEqual(expected);
+      expect(JSON.stringify(deactivating.body)).not.toContain(patient.id);
+
+      const withoutWrite = await post(`/roles/${medico}/attendance-impact`, {
+        permissions: ['agenda:read'],
+      }).expect(200);
+      expect(withoutWrite.body).toEqual(expected);
+
+      // Control positivo por el mismo camino: quedarse con record:write no quita nada.
+      const kept = await post(`/roles/${medico}/attendance-impact`, {
+        permissions: ['record:write', 'agenda:read'],
+      }).expect(200);
+      expect(kept.body).toMatchObject({ practitioners: 0, bySite: [] });
+
+      await post(
+        `/roles/${residente.id.replace(/.$/, '0')}/attendance-impact`,
+        {
+          active: false,
+        },
+      ).expect(404);
+
+      // Una vista previa: el rol sigue activo.
+      await expect(
+        prisma.role.findUniqueOrThrow({ where: { id: medico } }),
+      ).resolves.toMatchObject({ active: true });
+    });
   });
 
   describe('quién puede administrar', () => {

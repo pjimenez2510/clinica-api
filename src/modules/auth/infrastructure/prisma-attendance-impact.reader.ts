@@ -75,6 +75,69 @@ export class PrismaAttendanceImpactReader implements AttendanceImpactReaderPort 
     return new Set(rows.map((row) => row.id));
   }
 
+  async roleState(roleId: string): Promise<{ attends: boolean } | null> {
+    const row = await this.prisma.role.findUnique({
+      where: { id: roleId },
+      select: {
+        active: true,
+        permissions: {
+          where: { permissionCode: ATTEND_PERMISSION },
+          select: { permissionCode: true },
+        },
+      },
+    });
+    if (!row) return null;
+    return { attends: row.active && row.permissions.length > 0 };
+  }
+
+  async roleHolders(roleId: string) {
+    const rows = await this.prisma.user.findMany({
+      where: {
+        active: true,
+        practitioner: { isNot: null },
+        roleGrants: { some: { roleId, revokedAt: null } },
+      },
+      select: {
+        id: true,
+        practitioner: {
+          select: {
+            sites: {
+              select: { siteId: true, site: { select: { name: true } } },
+            },
+          },
+        },
+        roleGrants: {
+          where: { revokedAt: null },
+          select: {
+            roleId: true,
+            siteId: true,
+            role: {
+              select: {
+                active: true,
+                permissions: {
+                  where: { permissionCode: ATTEND_PERMISSION },
+                  select: { permissionCode: true },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    return rows.map((row) => ({
+      userId: row.id,
+      sites: (row.practitioner?.sites ?? []).map((site) => ({
+        siteId: site.siteId,
+        name: site.site.name,
+      })),
+      grants: row.roleGrants.map((grant) => ({
+        roleId: grant.roleId,
+        siteId: grant.siteId,
+        attends: grant.role.active && grant.role.permissions.length > 0,
+      })),
+    }));
+  }
+
   async pendingAppointments(
     userId: string,
     siteIds: readonly string[],
