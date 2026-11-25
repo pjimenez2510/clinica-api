@@ -2,22 +2,10 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import { LiveEventBus } from '../../../shared/events/live-event-bus';
 
-/**
- * AU-074, AU-075. Where an account's or a role's change touches who can
- * attend: the sites whose «N sin quien atienda» (AG-220) may have moved.
- */
-export interface AttendanceSitesReaderPort {
-  /** The sites where the account's practitioner «atiende»; none without one. */
-  sitesOfAccount(userId: string): Promise<readonly string[]>;
-  /**
-   * The sites where a practitioner attends AND holds a live grant of
-   * `roleId` there or for the whole clinic: the only ones where that role is
-   * what lets them attend.
-   */
-  sitesOfRoleHolders(roleId: string): Promise<readonly string[]>;
-}
-
-export const ATTENDANCE_SITES_READER = Symbol('ATTENDANCE_SITES_READER');
+import {
+  ATTENDANCE_SITES_READER,
+  type AttendanceSitesReaderPort,
+} from './attendance-impact.types';
 
 /**
  * AU-074, AU-075 (D-374 §4). After an administration write that changes who
@@ -42,9 +30,22 @@ export class AttendanceChangeAnnouncer {
     return this.announce(() => this.sites.sitesOfAccount(userId));
   }
 
-  /** AU-075. The role started or stopped letting its holders attend. */
+  /** AU-075. `record:write` went into or out of an active role. */
   role(roleId: string): Promise<void> {
     return this.announce(() => this.sites.sitesOfRoleHolders(roleId));
+  }
+
+  /**
+   * AU-075. The role was switched on or off: it changes who attends only if
+   * it carries `record:write`. Asked HERE, inside the guard: a failed read
+   * after the role was saved loses the event, never the response.
+   */
+  roleSwitched(roleId: string): Promise<void> {
+    return this.announce(async () =>
+      (await this.sites.roleCarriesAttend(roleId))
+        ? this.sites.sitesOfRoleHolders(roleId)
+        : [],
+    );
   }
 
   private async announce(

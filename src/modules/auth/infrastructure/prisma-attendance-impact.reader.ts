@@ -6,8 +6,10 @@ import {
   clinicalDayBounds,
 } from '../../../shared/domain/clinic-time';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
-import type { AttendanceSitesReaderPort } from '../application/attendance-change.announcer';
-import type { AttendanceImpactReaderPort } from '../application/attendance-impact.types';
+import type {
+  AttendanceImpactReaderPort,
+  AttendanceSitesReaderPort,
+} from '../application/attendance-impact.types';
 
 /**
  * AU-068. Reads the practitioner's sites and appointments through the shared
@@ -27,6 +29,14 @@ export class PrismaAttendanceImpactReader
       select: { siteId: true },
     });
     return rows.map((row) => row.siteId);
+  }
+
+  async roleCarriesAttend(roleId: string): Promise<boolean> {
+    const row = await this.prisma.rolePermission.findFirst({
+      where: { roleId, permissionCode: ATTEND_PERMISSION },
+      select: { roleId: true },
+    });
+    return row !== null;
   }
 
   async sitesOfRoleHolders(roleId: string): Promise<readonly string[]> {

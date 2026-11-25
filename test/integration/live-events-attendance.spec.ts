@@ -34,8 +34,10 @@ import { until } from './setup/live-stream';
  * this file's own channel, when the `.env` names it—.
  *
  * EVERY «not that site» HAS ITS POSITIVE CONTROL: a later write that must
- * announce the site left out. One channel delivers in order, so once the
- * control is heard everything published before it has been heard too.
+ * announce the site left out. And every test ends on a FENCE —a write that
+ * announces a site of its own—: one channel delivers in order, so once the
+ * fence is heard everything published before it has been heard too, and
+ * the list compared is complete, not merely long enough.
  */
 const PASSWORD = 'el caballo come alfalfa';
 const EMAIL = 'admin-avisos@clinica.ec';
@@ -155,6 +157,22 @@ describe('AU-074, AU-075, ST-056 · la agenda abierta se entera de los cambios d
     await prisma.userRoleGrant.create({ data: { userId, roleId, siteId } });
   }
 
+  /**
+   * Marks a practitioner at a site of its own and waits for that site: the
+   * agenda events heard BEFORE it, all of them.
+   */
+  async function fence(): Promise<string[]> {
+    const site = (await createSite(prisma, 'Sede Cerco')).id;
+    const practitioner = await createPractitioner(prisma);
+    await api()
+      .put(`/api/v1/staff/practitioners/${practitioner.id}/sites`)
+      .set(auth())
+      .send({ siteIds: [site] })
+      .expect(200);
+    await until(() => heard.includes(site));
+    return heard.slice(0, heard.indexOf(site));
+  }
+
   it('ST-056 desmarcar y marcar sedes avisa a esas dos, no a la que sigue (control: desmarcar después la que seguía)', async () => {
     const practitioner = await practitionerAt(norte, sur);
 
@@ -170,9 +188,9 @@ describe('AU-074, AU-075, ST-056 · la agenda abierta se entera de los cambios d
       .send({ siteIds: [centro] })
       .expect(200);
 
-    await until(() => heard.length >= 3);
-    expect(new Set(heard.slice(0, 2))).toEqual(new Set([norte, centro]));
-    expect(heard.slice(2)).toEqual([sur]);
+    const before = await fence();
+    expect(new Set(before.slice(0, 2))).toEqual(new Set([norte, centro]));
+    expect(before.slice(2)).toEqual([sur]);
   });
 
   it('AU-074 desactivar una cuenta avisa a las sedes donde atiende su profesional y no a otra (control: otra cuenta de la otra sede)', async () => {
@@ -188,24 +206,34 @@ describe('AU-074, AU-075, ST-056 · la agenda abierta se entera de los cambios d
       .set(auth())
       .expect(200);
 
-    await until(() => heard.length >= 2);
-    expect(heard).toEqual([norte, sur]);
+    expect(await fence()).toEqual([norte, sur]);
   });
 
-  it('AU-074 reactivar avisa también', async () => {
+  it('AU-074 reactivar avisa también; una cuenta sin profesional no avisa a nadie', async () => {
     const atNorte = await practitionerAt(norte);
     await prisma.user.update({
       where: { id: atNorte.userId },
       data: { active: false },
     });
+    const clerk = await prisma.user.create({
+      data: {
+        email: 'caja-sin-ficha@clinica.ec',
+        passwordHash: 'not-a-real-hash',
+        firstName: 'Lía',
+        lastName: 'Mora',
+      },
+    });
 
+    await api()
+      .post(`/api/v1/auth/users/${clerk.id}/deactivate`)
+      .set(auth())
+      .expect(200);
     await api()
       .post(`/api/v1/auth/users/${atNorte.userId}/activate`)
       .set(auth())
       .expect(200);
 
-    await until(() => heard.length >= 1);
-    expect(heard).toEqual([norte]);
+    expect(await fence()).toEqual([norte]);
   });
 
   it('AU-075 desactivar un rol avisa sólo donde la concesión deja atender; renombrarlo no avisa (control: un rol de toda la clínica)', async () => {
@@ -232,9 +260,46 @@ describe('AU-074, AU-075, ST-056 · la agenda abierta se entera de los cambios d
       .send({ permissions: [] })
       .expect(200);
 
-    await until(() => heard.length >= 3);
-    expect(heard[0]).toBe(norte);
-    expect(new Set(heard.slice(1))).toEqual(new Set([norte, sur]));
-    expect(heard).toHaveLength(3);
+    const before = await fence();
+    expect(before[0]).toBe(norte);
+    expect(new Set(before.slice(1))).toEqual(new Set([norte, sur]));
+    expect(before).toHaveLength(3);
+  });
+
+  it('AU-075 ni un rol sin `record:write` ni una concesión revocada avisan (control: el mismo rol con la concesión vigente)', async () => {
+    const practitioner = await practitionerAt(norte, sur);
+    const reader = await prisma.role.create({
+      data: { code: 'SOLO_LEE', name: 'Solo lee' },
+    });
+    await grant(practitioner.userId, reader.id, null);
+    const revokedRole = await attendingRole('ATIENDE_REVOCADO');
+    // Revoked as the application revokes: after it was granted.
+    const revoked = await prisma.userRoleGrant.create({
+      data: { userId: practitioner.userId, roleId: revokedRole, siteId: sur },
+    });
+    await prisma.userRoleGrant.update({
+      where: { id: revoked.id },
+      data: { revokedAt: revoked.grantedAt },
+    });
+
+    await api()
+      .patch(`/api/v1/auth/roles/${reader.id}`)
+      .set(auth())
+      .send({ active: false })
+      .expect(200);
+    await api()
+      .patch(`/api/v1/auth/roles/${revokedRole}`)
+      .set(auth())
+      .send({ active: false })
+      .expect(200);
+    // Control: the same role, now held at Norte, is announced there.
+    await grant(practitioner.userId, revokedRole, norte);
+    await api()
+      .patch(`/api/v1/auth/roles/${revokedRole}`)
+      .set(auth())
+      .send({ active: true })
+      .expect(200);
+
+    expect(await fence()).toEqual([norte]);
   });
 });

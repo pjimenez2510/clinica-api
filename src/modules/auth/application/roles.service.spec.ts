@@ -177,7 +177,11 @@ describe('la administración de roles', () => {
       }),
       {
         role: (roleId: string) => {
-          announced.push(roleId);
+          announced.push(`permissions:${roleId}`);
+          return Promise.resolve();
+        },
+        roleSwitched: (roleId: string) => {
+          announced.push(`switched:${roleId}`);
           return Promise.resolve();
         },
       } as unknown as AttendanceChangeAnnouncer,
@@ -185,29 +189,23 @@ describe('la administración de roles', () => {
   });
 
   describe('aviso en vivo a la agenda (AU-075)', () => {
-    it('AU-075 desactivar un rol con `record:write` avisa a la agenda de sus sedes', async () => {
-      repository.permissions = ['record:write'];
-
+    it('AU-075 desactivar un rol pasa el cambio al aviso, tras guardarlo', async () => {
       await service.update(CUSTOM_ROLE.id, { active: false }, REQUESTER);
 
-      expect(announced).toEqual([CUSTOM_ROLE.id]);
+      expect(announced).toEqual([`switched:${CUSTOM_ROLE.id}`]);
     });
 
-    it('AU-075 reactivarlo también avisa', async () => {
+    it('AU-075 reactivarlo también', async () => {
       repository.roles = [ADMIN_ROLE, { ...CUSTOM_ROLE, active: false }];
-      repository.permissions = ['record:write'];
 
       await service.update(CUSTOM_ROLE.id, { active: true }, REQUESTER);
 
-      expect(announced).toEqual([CUSTOM_ROLE.id]);
+      expect(announced).toEqual([`switched:${CUSTOM_ROLE.id}`]);
     });
 
-    it('AU-075 no avisa por renombrar, ni por desactivar un rol que no deja atender', async () => {
-      repository.permissions = ['record:write'];
+    it('AU-075 no avisa por renombrar ni por dejarlo como estaba', async () => {
       await service.update(CUSTOM_ROLE.id, { name: 'Otro' }, REQUESTER);
       await service.update(CUSTOM_ROLE.id, { active: true }, REQUESTER);
-      repository.permissions = ['patient:read'];
-      await service.update(CUSTOM_ROLE.id, { active: false }, REQUESTER);
 
       expect(announced).toEqual([]);
     });
@@ -219,7 +217,7 @@ describe('la administración de roles', () => {
         ['patient:read'],
         REQUESTER,
       );
-      expect(announced).toEqual([CUSTOM_ROLE.id]);
+      expect(announced).toEqual([`permissions:${CUSTOM_ROLE.id}`]);
 
       repository.permissions = ['patient:read'];
       await service.replacePermissions(
@@ -227,7 +225,10 @@ describe('la administración de roles', () => {
         ['patient:read', 'record:write'],
         REQUESTER,
       );
-      expect(announced).toEqual([CUSTOM_ROLE.id, CUSTOM_ROLE.id]);
+      expect(announced).toEqual([
+        `permissions:${CUSTOM_ROLE.id}`,
+        `permissions:${CUSTOM_ROLE.id}`,
+      ]);
 
       repository.permissions = ['patient:read'];
       await service.replacePermissions(
@@ -235,7 +236,10 @@ describe('la administración de roles', () => {
         ['agenda:read'],
         REQUESTER,
       );
-      expect(announced).toEqual([CUSTOM_ROLE.id, CUSTOM_ROLE.id]);
+      expect(announced).toEqual([
+        `permissions:${CUSTOM_ROLE.id}`,
+        `permissions:${CUSTOM_ROLE.id}`,
+      ]);
     });
 
     it('AU-075 cambiar `record:write` de un rol inactivo no avisa: no deja atender a nadie', async () => {

@@ -186,11 +186,8 @@ export class RolesService {
     // AU-075 (D-374 §4). Switching on or off a role that carries
     // `record:write` changes who attends at its holders' sites: their agenda
     // reads «N sin quien atienda» again now. A rename changes nothing there.
-    if (
-      updated.active !== role.active &&
-      (await this.roles.listPermissions(id)).includes(ATTEND_PERMISSION)
-    ) {
-      await this.attendance.role(id);
+    if (updated.active !== role.active) {
+      await this.attendance.roleSwitched(id);
     }
     return updated;
   }
