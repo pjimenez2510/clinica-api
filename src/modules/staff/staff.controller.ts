@@ -82,6 +82,7 @@ import type { Requester } from '../../shared/kernel/requester';
 @ApiTags('staff')
 @Controller({ path: 'staff', version: '1' })
 export class StaffController {
+  // coordina: PractitionerManageScope (ST-057, D-375 §1) decides WHO may change the practitioner before the use case runs: authorisation by site, not a second use case.
   constructor(
     private readonly practitioners: PractitionerService,
     private readonly assignments: PractitionerAssignmentsService,

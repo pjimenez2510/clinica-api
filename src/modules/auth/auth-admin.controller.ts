@@ -115,6 +115,7 @@ import type { Requester } from '../../shared/kernel/requester';
 @ApiTags('auth')
 @Controller({ path: 'auth', version: '1' })
 export class AuthAdminController {
+  // coordina: AccountAdministrationScope (AU-076, AU-077, D-375) decides WHO may act on the account or role before the use case runs: authorisation by site, not a second use case.
   constructor(
     private readonly accounts: AccountsService,
     private readonly roles: RolesService,
