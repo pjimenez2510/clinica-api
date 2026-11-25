@@ -32,7 +32,7 @@ export class AgendaUnattendedController {
     @Param('siteId', ParseUUIDPipe) siteId: string,
     @Query() query: UnattendedAppointmentsQueryDto,
   ): Promise<UnattendedAppointmentsPageResponse> {
-    const { total, items } = await this.unattended.list(
+    const { total, toMove, items } = await this.unattended.list(
       siteId,
       query.page,
       query.pageSize,
@@ -40,6 +40,7 @@ export class AgendaUnattendedController {
     );
     return {
       total,
+      toMove,
       page: query.page,
       pageSize: query.pageSize,
       items: items.map((item) => ({

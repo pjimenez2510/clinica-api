@@ -8,8 +8,8 @@ import {
 } from './attendance-impact.types';
 
 /**
- * AU-074, AU-075 (D-374 §4). After an administration write that changes who
- * can attend, the agenda open at each affected site reads «N sin quien
+ * AU-068, AU-074, AU-075 (D-374 §4, D-376 §1). After an administration
+ * write that changes who can attend, the agenda open at each affected site reads «N sin quien
  * atienda» again now, not on focus or within the minute.
  *
  * CALLED AFTER THE WRITE COMMITTED, and it never throws: the sites are read
@@ -28,6 +28,18 @@ export class AttendanceChangeAnnouncer {
   /** AU-074. The account was deactivated or reactivated. */
   account(userId: string): Promise<void> {
     return this.announce(() => this.sites.sitesOfAccount(userId));
+  }
+
+  /**
+   * AU-068. The account's grants were replaced; `changed` is what came or
+   * went (by role and site). Nothing to ask when nothing changed.
+   */
+  async grants(
+    userId: string,
+    changed: readonly { roleId: string; siteId: string | null }[],
+  ): Promise<void> {
+    if (changed.length === 0) return;
+    await this.announce(() => this.sites.sitesOfGrantChange(userId, changed));
   }
 
   /** AU-075. `record:write` went into or out of an active role. */

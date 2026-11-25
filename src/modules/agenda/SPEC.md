@@ -941,17 +941,21 @@ blocks_calendar`, intervalo `[)`); y la lista de lo ocupado que acompaña a los
   «Toma citas» apagado (`NOT_BOOKING`, éste sólo para las `BOOKED` o
   `CONFIRMED`: el paciente que ya está en la clínica es de quien lo atiende);
   sin que una fila incoherente impida listar las demás; con fecha, paciente, profesional y
-  estado, y el total; y NO DEBERÁ incluir las de un profesional que sí puede
-  atenderlas, ni escribir nada. La agenda DEBERÁ ofrecerlas de una vez sólo
-  cuando haya alguna —o cuando no se pudo saber—, y abrirlas con
-  `?sin-quien-atienda=1`; y en las filas `NOT_BOOKING` DEBERÁ decir
-  «Confirme con el profesional si las atiende», no que se muevan.
+  estado, y el total y cuántas no son `NOT_BOOKING` (`toMove`); y NO DEBERÁ
+  incluir las de un profesional que sí puede atenderlas, ni escribir nada. La
+  agenda DEBERÁ ofrecerlas de una vez, con la cuenta de `toMove`, sólo cuando
+  haya alguna para mover —o cuando no se pudo saber—, y abrirlas con
+  `?sin-quien-atienda=1` aunque sólo haya `NOT_BOOKING`; y en las filas
+  `NOT_BOOKING` DEBERÁ decir «Confirme con el profesional si las atiende; si
+  no, muévala».
   > Origen: D-368 §4 (24-11-2026). Las vías que dejan citas sin quien las
   > atienda avisan antes (AU-068, AU-074, AU-075, ST-055, ST-056), pero las que
   > ya quedaron así —antes de los avisos, o con el aviso aceptado— no tenían
   > dónde verse juntas. Recepción las llama y las mueve; nada se mueve solo.
   > Afinado el 25-11-2026 (D-374 §1): quien apagó «Toma citas» todavía puede
-  > atenderlas; la fila lo dice en vez de pedir que se muevan.
+  > atenderlas; la fila lo dice en vez de pedir que se muevan. Afinado el
+  > 25-11-2026 (D-376 §2): la frase da la salida si no contesta, y esas citas
+  > no encienden el botón —uno siempre encendido enseña a no mirarlo—.
 - **AG-015** — CUANDO la fecha consultada sea un feriado nacional o local
   vigente, el sistema DEBERÁ marcar los cupos de ese día como no disponibles y
   DEBERÁ indicar el motivo.

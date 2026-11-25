@@ -17,6 +17,9 @@ import type {
   StaffRepository,
 } from '../domain/staff.repository';
 
+import type { LiveEvent } from '../../../shared/events/live-event';
+import { InProcessLiveEventBus } from '../../../shared/events/live-event-bus';
+
 import { PractitionerService } from './practitioner.service';
 import { StaffAuditTrail } from './staff-audit.trail';
 import type { Requester } from '../../../shared/kernel/requester';
@@ -55,6 +58,8 @@ interface Answers {
   updatePractitioner: PractitionerView | null;
   deletePractitioner: boolean | 'in-use';
   acessExpiring: AcessExpiryRow[];
+  /** ST-055. The read of the sites after the write fails. */
+  sitesFail?: boolean;
 }
 
 interface Call {
@@ -107,7 +112,12 @@ function makeDouble(answers: Answers): {
     isActiveConsultation: unused,
     upsertDurationException: unused,
     deleteDurationException: unused,
-    listPractitionerSites: unused,
+    listPractitionerSites: (id: string) => {
+      note('listPractitionerSites', id);
+      return answers.sitesFail
+        ? Promise.reject(new Error('db down'))
+        : Promise.resolve([{ siteId: 'norte' }, { siteId: 'sur' }]);
+    },
     listAttendRoles: unused,
     accountActive: unused,
     futureAppointments: unused,
@@ -128,6 +138,7 @@ describe('PractitionerService', () => {
   let calls: Call[];
   let recorded: AccessAuditEntry[];
   let service: PractitionerService;
+  let published: LiveEvent[];
 
   beforeEach(() => {
     answers = {
@@ -139,6 +150,9 @@ describe('PractitionerService', () => {
     const double = makeDouble(answers);
     calls = double.calls;
     recorded = [];
+    published = [];
+    const bus = new InProcessLiveEventBus();
+    bus.subscribe((event) => published.push(event));
     service = new PractitionerService(
       double.repository,
       new StaffAuditTrail({
@@ -147,6 +161,7 @@ describe('PractitionerService', () => {
           return Promise.resolve();
         },
       }),
+      bus,
     );
   });
 
@@ -220,6 +235,49 @@ describe('PractitionerService', () => {
         mspCode: 'MSP-43',
         schedulable: false,
       });
+    });
+
+    it('ST-055 apagar «Toma citas» avisa a la agenda de cada sede del profesional, tras la bitácora', async () => {
+      answers.updatePractitioner = { ...PRACTITIONER, schedulable: false };
+
+      await service.update(PRACTITIONER.id, { schedulable: false }, REQUESTER);
+
+      expect(recorded).toHaveLength(1);
+      expect(published).toEqual([
+        { kind: 'agenda', siteId: 'norte' },
+        { kind: 'agenda', siteId: 'sur' },
+      ]);
+    });
+
+    it('ST-055 desactivar el profesional también avisa', async () => {
+      answers.updatePractitioner = { ...PRACTITIONER, active: false };
+
+      await service.update(PRACTITIONER.id, { active: false }, REQUESTER);
+
+      expect(published).toHaveLength(2);
+    });
+
+    it('ST-055 no avisa si ni «Toma citas» ni activo cambian', async () => {
+      answers.updatePractitioner = { ...PRACTITIONER, mspCode: 'MSP-43' };
+
+      await service.update(
+        PRACTITIONER.id,
+        { mspCode: 'MSP-43', schedulable: true },
+        REQUESTER,
+      );
+
+      expect(published).toEqual([]);
+      expect(calls.some((call) => call.method === 'listPractitionerSites')).toBe(false); // prettier-ignore
+    });
+
+    it('ST-055 un fallo al leer las sedes tras guardar pierde el aviso, no la respuesta', async () => {
+      answers.updatePractitioner = { ...PRACTITIONER, schedulable: false };
+      answers.sitesFail = true;
+
+      await expect(
+        service.update(PRACTITIONER.id, { schedulable: false }, REQUESTER),
+      ).resolves.toMatchObject({ schedulable: false });
+      expect(published).toEqual([]);
     });
 
     it('ST-052 a new profile carries only the after half', async () => {

@@ -34,7 +34,11 @@ export class UnattendedAppointmentsService {
     page: number,
     pageSize: number,
     now: Date,
-  ): Promise<{ total: number; items: UnattendedAppointment[] }> {
+  ): Promise<{
+    total: number;
+    toMove: number;
+    items: UnattendedAppointment[];
+  }> {
     // From the START of the clinical day, like AU-068: a 10:00 patient
     // running late at 10:15 still needs somebody.
     const notBefore = clinicalDayBounds(clinicalDateOf(now)).startsAt;
@@ -44,6 +48,7 @@ export class UnattendedAppointmentsService {
     });
     return {
       total: result.total,
+      toMove: result.toMove,
       items: result.items.flatMap(({ facts, ...item }) => {
         const reason = unattendedReason(facts, siteId);
         // The query and the rule are the same rule written twice (SQL and
