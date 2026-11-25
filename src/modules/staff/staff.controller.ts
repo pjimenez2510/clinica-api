@@ -26,6 +26,7 @@ import { CurrentUserService } from '../../shared/authorisation/current-user.serv
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
 import { PractitionerAssignmentsService } from './application/practitioner-assignments.service';
+import { PractitionerManageScope } from './application/practitioner-manage.scope';
 import { PractitionerService } from './application/practitioner.service';
 import {
   // NO `import type` for parameter DTOs: with `type` the class is erased at
@@ -63,7 +64,9 @@ import type { Requester } from '../../shared/kernel/requester';
  * attend and what they practise (S1).
  *
  * EVERY ROUTE DECLARES ITS PERMISSION, and every one is `'global'` — a
- * decision, not an omission. A practitioner is not a resource OF a site: the
+ * decision, not an omission. (For the guard only: what CHANGES the file
+ * demands `staff:manage` at every site the practitioner attends at, ST-057,
+ * D-375 §1, which the handler asks before the use case.) A practitioner is not a resource OF a site: the
  * same person attends at two of them and their cedula, their ACESS and their
  * MSP code are the same in both, so scoping the file by site would mean either
  * hiding half a person or picking one of their sites arbitrarily. What IS
@@ -82,6 +85,8 @@ export class StaffController {
   constructor(
     private readonly practitioners: PractitionerService,
     private readonly assignments: PractitionerAssignmentsService,
+    /** ST-057 (D-375 §1): every site they attend at, before any write. */
+    private readonly manageScope: PractitionerManageScope,
     private readonly currentUser: CurrentUserService,
   ) {}
 
@@ -184,6 +189,7 @@ export class StaffController {
     @Body() dto: UpdatePractitionerDto,
     @Req() req: Request,
   ): Promise<PractitionerResponse> {
+    await this.assertMayManage(practitionerId);
     return this.practitioners.update(
       practitionerId,
       {
@@ -213,6 +219,7 @@ export class StaffController {
     @Param('practitionerId', ParseUUIDPipe) practitionerId: string,
     @Req() req: Request,
   ): Promise<void> {
+    await this.assertMayManage(practitionerId);
     await this.practitioners.delete(practitionerId, this.requester(req));
   }
 
@@ -326,6 +333,7 @@ export class StaffController {
     @Body() dto: AssignSpecialtiesDto,
     @Req() req: Request,
   ): Promise<PractitionerSpecialtyListResponse> {
+    await this.assertMayManage(practitionerId);
     const items = await this.assignments.replaceSpecialties(
       practitionerId,
       dto.items,
@@ -360,6 +368,7 @@ export class StaffController {
     @Body() dto: SetDurationExceptionDto,
     @Req() req: Request,
   ): Promise<void> {
+    await this.assertMayManage(practitionerId);
     await this.assignments.setDurationException(
       practitionerId,
       serviceId,
@@ -379,10 +388,22 @@ export class StaffController {
     @Param('serviceId', ParseUUIDPipe) serviceId: string,
     @Req() req: Request,
   ): Promise<void> {
+    await this.assertMayManage(practitionerId);
     await this.assignments.removeDurationException(
       practitionerId,
       serviceId,
       this.requester(req),
+    );
+  }
+
+  /**
+   * ST-057 (D-375 §1). `staff:manage` at every site the practitioner attends
+   * at, from the session the guard resolved, before the use case writes.
+   */
+  private assertMayManage(practitionerId: string): Promise<void> {
+    return this.manageScope.assertMayManage(
+      this.currentUser.requirePrincipal(),
+      practitionerId,
     );
   }
 

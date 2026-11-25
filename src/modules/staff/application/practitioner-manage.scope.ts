@@ -1,0 +1,44 @@
+import { Inject, Injectable } from '@nestjs/common';
+
+import type { Principal } from '../../../shared/authorisation/principal';
+import { assertSitesInScope } from '../../../shared/authorisation/site-scope';
+import {
+  STAFF_REPOSITORY,
+  type StaffRepository,
+} from '../domain/staff.repository';
+
+/**
+ * ST-057 (D-375 §1). WHO MAY CHANGE A PRACTITIONER'S FILE, by site.
+ *
+ * The file is the person's and the routes stay `global` for the guard, but
+ * what is written there —whether they take appointments, whether they are
+ * still active, what they practise and for how long— is read by the agenda of
+ * EVERY site where they attend. So changing it demands `staff:manage` at all
+ * of those sites, which is what `replaceSites` already asks of the sites
+ * themselves (ST-047). A practitioner who attends nowhere yet is managed by
+ * any holder of the permission.
+ *
+ * ITS OWN COLLABORATOR, asked by the controller before the use case: the
+ * refusal comes before any write, and the use cases keep changing for their
+ * own reasons.
+ */
+@Injectable()
+export class PractitionerManageScope {
+  constructor(
+    @Inject(STAFF_REPOSITORY)
+    private readonly repository: StaffRepository,
+  ) {}
+
+  /** `SITE_SCOPE_DENIED`, never naming the site that was missing. */
+  async assertMayManage(
+    caller: Principal,
+    practitionerId: string,
+  ): Promise<void> {
+    const sites = await this.repository.listPractitionerSites(practitionerId);
+    assertSitesInScope(
+      caller,
+      'staff:manage',
+      sites.map((site) => site.siteId),
+    );
+  }
+}

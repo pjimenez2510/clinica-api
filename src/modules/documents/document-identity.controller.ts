@@ -1,3 +1,4 @@
+import { assertClinicWideScope } from '../../shared/authorisation/site-scope';
 import {
   Controller,
   Get,
@@ -103,6 +104,9 @@ export class DocumentIdentityController {
     @Param('practitionerId', ParseUUIDPipe) practitionerId: string,
     @Req() req: Request,
   ): Promise<DocumentImageResponse> {
+    // DOC-128 (D-375 §1): printed on the recetas of every site they attend
+    // at, so it is changed with `staff:manage` granted clinic-wide.
+    assertClinicWideScope(this.currentUser.requirePrincipal(), 'staff:manage');
     const stored = await this.identity.setPractitionerImage(
       practitionerId,
       'seal',
@@ -130,6 +134,9 @@ export class DocumentIdentityController {
     @Param('practitionerId', ParseUUIDPipe) practitionerId: string,
     @Req() req: Request,
   ): Promise<DocumentImageResponse> {
+    // DOC-128 (D-375 §1): printed on the recetas of every site they attend
+    // at, so it is changed with `staff:manage` granted clinic-wide.
+    assertClinicWideScope(this.currentUser.requirePrincipal(), 'staff:manage');
     const stored = await this.identity.setPractitionerImage(
       practitionerId,
       'signature',
