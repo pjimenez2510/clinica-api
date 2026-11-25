@@ -460,9 +460,15 @@ async function cashAndPapersAt(
     data: { status: 'BILLED', invoiceId: invoice.id },
   });
   await authoriseVoucher(prisma, invoice.id);
-  const method = await prisma.paymentMethod.findFirstOrThrow({
-    orderBy: { displayOrder: 'asc' },
-  });
+  // The migration's catalogue, unless an earlier file truncated it.
+  const method =
+    (await prisma.paymentMethod.findFirst({
+      where: { sriCode: '01' },
+      orderBy: { displayOrder: 'asc' },
+    })) ??
+    (await prisma.paymentMethod.create({
+      data: { name: 'Efectivo', sriCode: '01', displayOrder: 1 },
+    }));
   const receivedAt = new Date(Date.now() - 2 * MINUTE);
   await prisma.payment.create({
     data: {
