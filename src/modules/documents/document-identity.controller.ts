@@ -1,4 +1,3 @@
-import { assertClinicWideScope } from '../../shared/authorisation/site-scope';
 import {
   Controller,
   Get,
@@ -19,6 +18,7 @@ import {
 import type { Request, Response } from 'express';
 
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
+import { assertClinicWideScope } from '../../shared/authorisation/site-scope';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 import { rawBodyOf } from '../../shared/http/raw-body';
 

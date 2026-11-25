@@ -1249,8 +1249,9 @@ la de toda la clínica hace las dos cosas.
 
 - **DOC-129** — CUANDO se emita un documento que anula a otro (DOC-007), el
   sistema DEBERÁ exigir `record:write`, además de `record:read`, en la sede
-  del documento; SI no lo tiene, ENTONCES DEBERÁ responder como a un documento
-  que no existe y NO DEBERÁ archivar nada. Emitir el primero sigue con
+  del documento; SI no tiene `record:write` en ninguna sede, ENTONCES DEBERÁ
+  responder 403; SI lo tiene en otras, ENTONCES DEBERÁ responder como a un
+  documento que no existe; y en los dos casos NO DEBERÁ archivar nada. Emitir el primero sigue con
   `record:read` (DOC-002).
   > Origen: D-375 §3 (25-11-2026).
 

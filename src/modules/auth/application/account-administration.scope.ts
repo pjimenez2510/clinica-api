@@ -1,11 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 
-import type { Principal } from '../../../shared/authorisation/principal';
+import {
+  ALL_SITES,
+  type Principal,
+} from '../../../shared/authorisation/principal';
 import {
   assertClinicWideScope,
   assertScopesInScope,
 } from '../../../shared/authorisation/site-scope';
-import { ALL_SITES } from '../../../shared/authorisation/principal';
 import { UserNotFoundError } from '../domain/auth.errors';
 import {
   ACCOUNT_ADMIN_REPOSITORY,

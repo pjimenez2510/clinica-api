@@ -302,7 +302,7 @@ describe('D-375 la administración de una sede no obra sobre otra', () => {
       expect((await userRow(account.sur)).firstName).toBe('Editada');
     });
 
-    it('AU-076 Norte no crea, edita, borra ni cambia los permisos de un rol; toda la clínica sí', async () => {
+    it('AU-076 Norte no crea, edita, borra ni cambia los permisos ni el tablero de un rol; toda la clínica sí', async () => {
       const norte = as(world.norteToken);
       const before = await prisma.role.findUniqueOrThrow({
         where: { id: roleId },
@@ -331,7 +331,35 @@ describe('D-375 la administración de una sede no obra sobre otra', () => {
         }),
       ).toEqual(before);
 
+      const boardBefore = await prisma.boardViewField.findMany({
+        where: { roleId },
+      });
+      for (const response of [
+        await norte.put(`/agenda/board-views/${roleId}`, {
+          fields: ['ROOM'],
+        }),
+        await norte.post(`/auth/roles/${roleId}/attendance-impact`, {
+          active: false,
+          permissions: [],
+        }),
+      ]) {
+        expect(response.status, response.text).toBe(403);
+        expect(codeOf(response)).toBe('SITE_SCOPE_DENIED');
+      }
+      expect(
+        await prisma.boardViewField.findMany({ where: { roleId } }),
+      ).toEqual(boardBefore);
+
       const clinic = as(world.clinicToken);
+      await clinic
+        .put(`/agenda/board-views/${roleId}`, { fields: ['ROOM'] })
+        .expect(200);
+      await clinic
+        .post(`/auth/roles/${roleId}/attendance-impact`, {
+          active: false,
+          permissions: [],
+        })
+        .expect(200);
       await clinic
         .post('/auth/roles', { code: 'ROL_DE_LA_CLINICA', name: 'Rol nuevo' })
         .expect(201);
@@ -372,6 +400,22 @@ describe('D-375 la administración de una sede no obra sobre otra', () => {
         expect(codeOf(answer)).toBe('USER_NOT_FOUND');
       }
       await norte.get(`/auth/users/${account.both}/roles`).expect(200);
+
+      // The site filter and the search are two conditions, not one OR.
+      const searched = (
+        await norte
+          .get('/auth/users?includeInactive=true&search=cuenta-sur')
+          .expect(200)
+      ).body as { items: { id: string }[] };
+      expect(searched.items).toEqual([]);
+      const searchedClinic = (
+        await as(world.clinicToken)
+          .get('/auth/users?includeInactive=true&search=cuenta-sur')
+          .expect(200)
+      ).body as { items: { id: string }[] };
+      expect(searchedClinic.items.map((item) => item.id)).toEqual([
+        account.sur,
+      ]);
     });
 
     it('AU-077 control: toda la clínica la ve y la encuentra', async () => {
@@ -410,12 +454,27 @@ describe('D-375 la administración de una sede no obra sobre otra', () => {
       expect(refused.status, refused.text).toBe(404);
       expect(await prisma.documentRender.count()).toBe(renders);
 
+      // Control: where it does write (Norte), the split account annuls.
+      const norteOriginal = await prisma.documentRender.findFirstOrThrow({
+        where: { siteId: world.norteId, kind: 'PRESCRIPTION' },
+        select: { id: true, prescriptionId: true },
+      });
+      const atNorte = await as(world.splitToken).post(
+        '/documents/renders/supersede',
+        {
+          ...body,
+          subjectId: norteOriginal.prescriptionId,
+          supersedesId: norteOriginal.id,
+        },
+      );
+      expect(atNorte.status, atNorte.text).toBe(201);
+
       const done = await as(world.clinicToken).post(
         '/documents/renders/supersede',
         body,
       );
       expect(done.status, done.text).toBe(201);
-      expect(await prisma.documentRender.count()).toBe(renders + 1);
+      expect(await prisma.documentRender.count()).toBe(renders + 2);
     });
   });
 });

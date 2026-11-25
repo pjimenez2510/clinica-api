@@ -1,4 +1,7 @@
-import { toSiteScope } from '../../shared/authorisation/site-scope';
+import {
+  assertClinicWideScope,
+  toSiteScope,
+} from '../../shared/authorisation/site-scope';
 import {
   Body,
   Controller,
@@ -210,6 +213,9 @@ export class BoardController {
     @Body() dto: ReplaceBoardViewDto,
     @Req() req: Request,
   ): Promise<BoardViewResponse> {
+    // AU-076 (D-375 §2): a property of the role, which holds at every site
+    // where the role is granted — changed with `user:manage` clinic-wide.
+    assertClinicWideScope(this.currentUser.requirePrincipal(), 'user:manage');
     const fields = await this.board.replaceView(
       { roleId, fields: dto.fields },
       {
