@@ -247,8 +247,11 @@ describe('D-378 personal compartido, cuentas sin roles y el establecimiento', ()
       await prisma.userRoleGrant.create({
         data: { userId: atSur.userId, roleId, siteId: world.norteId },
       });
+      // `canAttend: false`: `true` would also give the ACCOUNT a role at Sur,
+      // and then AU-076 alone would refuse — this is the case where the grants
+      // are only Norte's and the file attends only at Sur.
       await linkPractitionerToSite(prisma, atSur.id, world.surId, {
-        canAttend: true,
+        canAttend: false,
       });
       const atNorte = await createPractitioner(prisma);
       await prisma.userRoleGrant.create({
