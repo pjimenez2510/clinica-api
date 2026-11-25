@@ -157,6 +157,18 @@ describe('D-378 personal compartido, cuentas sin roles y el establecimiento', ()
 
   describe('AU-079 cada sede quita los roles de su sede a una cuenta compartida', () => {
     it('AU-079 Norte quita el rol de Norte a quien también lo tiene en Sur, y el de Sur queda intacto', async () => {
+      // AU-068: the preview the dialog asks first is judged as the PUT.
+      const preview = await as(world.norteToken).post(
+        `${grantsPath(account.both)}/attendance-impact`,
+        { grants: [{ roleId, siteId: world.surId }] },
+      );
+      expect(preview.status, preview.text).toBe(200);
+      const refusedPreview = await as(world.norteToken).post(
+        `${grantsPath(account.both)}/attendance-impact`,
+        { grants: [{ roleId, siteId: world.norteId }] },
+      );
+      expect(refusedPreview.status, refusedPreview.text).toBe(403);
+
       const answer = await as(world.norteToken).put(grantsPath(account.both), {
         grants: [{ roleId, siteId: world.surId }],
       });

@@ -13,7 +13,8 @@ import {
 } from '../domain/auth.errors';
 import { UNUSABLE_PASSWORD_HASH } from '../domain/password-hashing';
 
-import { AccountsService, scopesToJudge } from './accounts.service';
+import { AccountsService } from './accounts.service';
+import { scopesToJudge } from './grant-scope';
 import type {
   CredentialInvitationsService,
   IssuedInvitation,

@@ -8,6 +8,7 @@ import {
   sitesLostToAttend,
 } from '../../../shared/authorisation/attendance';
 import type { GrantInput } from './admin-ports';
+import { scopesToJudge } from './grant-scope';
 import {
   ATTENDANCE_IMPACT_READER,
   type AttendanceImpactReaderPort,
@@ -42,24 +43,16 @@ export class AttendanceImpactService {
     now: Date,
     caller: Principal,
   ): Promise<readonly AttendanceLoss[] | null> {
-    // AU-038, as the `PUT` it previews: the sites travel in the body, so the
-    // guard cannot judge them. Before any read, and naming no site.
-    //
-    // BOTH ENDS, like the `PUT`: the current grants too. Judging only the set
-    // sent let a one-site administrator send `[]` and read which other sites
-    // the account attends and how many appointments it has there.
-    assertScopesInScope(
-      caller,
-      'user:manage',
-      desired.map((grant) => grant.siteId),
-    );
+    // AU-038, AU-079: judged exactly as the `PUT` it previews — on what it
+    // removes when it only removes, on both ends otherwise. The current grants
+    // are read only after the account is known to exist; the scope is checked
+    // before anything is counted, and names no site. Judging only the set sent
+    // used to let a one-site administrator send `[]` and read which other
+    // sites the account attends: `[]` now removes every grant, so it is judged
+    // on all of them.
     if (!(await this.reader.exists(userId))) return null;
     const current = await this.reader.currentGrants(userId);
-    assertScopesInScope(
-      caller,
-      'user:manage',
-      current.map((grant) => grant.siteId),
-    );
+    assertScopesInScope(caller, 'user:manage', scopesToJudge(current, desired));
 
     const sites = await this.reader.practitionerSites(userId);
     if (sites.length === 0) return [];

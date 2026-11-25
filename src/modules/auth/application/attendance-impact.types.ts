@@ -11,7 +11,9 @@ export interface AttendanceImpactReaderPort {
   /** The live grants of the account, with whether their role lets them attend. */
   currentGrants(
     userId: string,
-  ): Promise<readonly { siteId: string | null; attends: boolean }[]>;
+  ): Promise<
+    readonly { roleId: string; siteId: string | null; attends: boolean }[]
+  >;
   /** Of these roles, the active ones carrying `ATTEND_PERMISSION`. */
   attendingRoleIds(roleIds: readonly string[]): Promise<ReadonlySet<string>>;
   /**

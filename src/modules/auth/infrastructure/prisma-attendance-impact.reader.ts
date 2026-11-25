@@ -104,11 +104,14 @@ export class PrismaAttendanceImpactReader
 
   async currentGrants(
     userId: string,
-  ): Promise<readonly { siteId: string | null; attends: boolean }[]> {
+  ): Promise<
+    readonly { roleId: string; siteId: string | null; attends: boolean }[]
+  > {
     const rows = await this.prisma.userRoleGrant.findMany({
       where: { userId, revokedAt: null, user: { active: true } },
       select: {
         siteId: true,
+        roleId: true,
         role: {
           select: {
             active: true,
@@ -121,6 +124,7 @@ export class PrismaAttendanceImpactReader
       },
     });
     return rows.map((row) => ({
+      roleId: row.roleId,
       siteId: row.siteId,
       attends: row.role.active && row.role.permissions.length > 0,
     }));
