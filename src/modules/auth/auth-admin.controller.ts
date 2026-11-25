@@ -105,6 +105,12 @@ import type { Requester } from '../../shared/kernel/requester';
  * Reading the grants stays `global`: hiding half of somebody's roles would
  * make the screen save an incomplete set, which is the silent revocation
  * AU-038 exists to prevent.
+ *
+ * `global` IS THE GUARD'S HALF ONLY (AU-076, AU-077, D-375). The guard lets in
+ * whoever holds the permission somewhere; the handler then asks
+ * `AccountAdministrationScope`: changing an account demands `user:manage` at
+ * every site of its live grants, changing a role demands it clinic-wide, and
+ * an account outside the caller's `user:read` is neither listed nor found.
  */
 @ApiTags('auth')
 @Controller({ path: 'auth', version: '1' })
