@@ -176,7 +176,13 @@ describe('notices: la campana de avisos, servidor V1', () => {
     });
     const grantIds: string[] = [];
     for (const siteId of siteIds) {
-      if (siteId) await linkPractitionerToSite(prisma, practitioner.id, siteId);
+      // `canAttend: false`: by default the fixture also grants `record:write`
+      // at the site (AG-218), and who holds `record:write` is exactly what
+      // AV-014 tests. The role given here is the person's whole authority.
+      if (siteId)
+        await linkPractitionerToSite(prisma, practitioner.id, siteId, {
+          canAttend: false,
+        });
       const grant = await prisma.userRoleGrant.create({
         data: { userId: user.id, roleId: role.id, siteId },
       });

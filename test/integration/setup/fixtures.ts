@@ -265,7 +265,9 @@ export async function linkPractitionerToSite(
  *
  * ITS OWN ROLE, NOT `MEDICO`: fixtures run before `syncAuthorisation` in most
  * files, and the permission row is upserted here for the same reason. The
- * role carries nothing else, so it widens no test's authorisation.
+ * role carries nothing else, but it DOES add `record:write` at the site: a
+ * test whose subject is who holds that permission links with
+ * `canAttend: false` (notices-http, AV-014).
  */
 export async function grantAttendAt(
   prisma: PrismaClient,
