@@ -4,7 +4,15 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { PrismaClient } from '@prisma/client';
 import argon2 from 'argon2';
 import request from 'supertest';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 import { syncAuthorisation } from '../../prisma/seed-authorisation.mts';
 import { AppModule } from '../../src/app.module';
@@ -13,6 +21,7 @@ import { PASSWORD_HASHING } from '../../src/modules/auth/domain/password-hashing
 import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/role-permission.registry';
 import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
 import {
+  addDays,
   clinicalDateOf,
   clinicalDayBounds,
 } from '../../src/shared/domain/clinic-time';
@@ -124,6 +133,11 @@ describe('AG-220 · las citas que ya no tienen quien las atienda', () => {
     await prisma.userRoleGrant.create({
       data: { userId: user.id, roleId: recepcion.id, siteId: norte },
     });
+    return logIn();
+  }
+
+  /** Again after moving the clock: the token of the real hour has expired. */
+  async function logIn(): Promise<string> {
     const response = await request(app.getHttpServer())
       .post('/api/v1/auth/login')
       .send({ email: EMAIL, password: PASSWORD })
@@ -161,6 +175,7 @@ describe('AG-220 · las citas que ya no tienen quien las atienda', () => {
     });
   }
 
+  /** 26 hours and more is never today: «No toma citas» stays out of toMove (D-377 §1). */
   const fromNow = (hours: number) => new Date(Date.now() + hours * HOUR);
 
   const list = (query = '', site = norte) =>
@@ -321,7 +336,7 @@ describe('AG-220 · las citas que ya no tienen quien las atienda', () => {
       where: { id },
       data: { schedulable: false },
     });
-    const booked = await appointment(id, fromNow(20));
+    const booked = await appointment(id, fromNow(26));
     await appointment(id, fromNow(-1), { status: 'IN_PROGRESS' });
     // Control positivo por el mismo camino: sin rol en la sede, el que está
     // en la clínica sí sale.
@@ -345,7 +360,7 @@ describe('AG-220 · las citas que ya no tienen quien las atienda', () => {
       where: { id },
       data: { schedulable: false },
     });
-    await appointment(id, fromNow(20));
+    await appointment(id, fromNow(26));
 
     const only = (await list().expect(200)) as { body: Page };
     expect(only.body).toMatchObject({ total: 1, toMove: 0 });
@@ -357,6 +372,60 @@ describe('AG-220 · las citas que ya no tienen quien las atienda', () => {
     const moved = (await list().expect(200)) as { body: Page };
     expect(moved.body).toMatchObject({ total: 1, toMove: 1 });
     expect(moved.body.items[0]?.reason).toBe('PRACTITIONER_INACTIVE');
+  });
+
+  describe('D-377 §1: la baja urgente de hoy', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('AG-220 las «No toma citas» del día clínico de hoy suman en toMove; las de mañana no (control: las dos se listan)', async () => {
+      const id = await attendingAtNorte();
+      await prisma.practitioner.update({
+        where: { id },
+        data: { schedulable: false },
+      });
+      const { endsAtExclusive } = clinicalDayBounds(clinicalDateOf(new Date()));
+      // 23:35 of today and 00:05 of tomorrow in Guayaquil.
+      const lateToday = new Date(endsAtExclusive.getTime() - 25 * 60_000);
+      const earlyTomorrow = new Date(endsAtExclusive.getTime() + 5 * 60_000);
+      await appointment(id, lateToday);
+      await appointment(id, earlyTomorrow);
+      // The app's clock at 23:30 of today: both still to come.
+      vi.useFakeTimers({
+        toFake: ['Date'],
+        now: new Date(endsAtExclusive.getTime() - 30 * 60_000),
+      });
+      token = await logIn();
+
+      const { body } = (await list().expect(200)) as { body: Page };
+      expect(body.items.map((item) => item.reason)).toEqual([
+        'NOT_BOOKING',
+        'NOT_BOOKING',
+      ]);
+      expect(body).toMatchObject({ total: 2, toMove: 1 });
+    });
+
+    it('AG-220 pasada la medianoche de Guayaquil, la de mañana es de hoy y suma', async () => {
+      const id = await attendingAtNorte();
+      await prisma.practitioner.update({
+        where: { id },
+        data: { schedulable: false },
+      });
+      const tomorrow = addDays(clinicalDateOf(new Date()), 1);
+      const { startsAt, endsAtExclusive } = clinicalDayBounds(tomorrow);
+      await appointment(id, new Date(startsAt.getTime() + 9 * HOUR));
+      await appointment(id, new Date(endsAtExclusive.getTime() + 9 * HOUR));
+      // 00:01 of tomorrow: the 09:00 is today now, the next day's is not.
+      vi.useFakeTimers({
+        toFake: ['Date'],
+        now: new Date(startsAt.getTime() + 60_000),
+      });
+      token = await logIn();
+
+      const { body } = (await list().expect(200)) as { body: Page };
+      expect(body).toMatchObject({ total: 2, toMove: 1 });
+    });
   });
 
   it('AG-220 pagina en el servidor, en orden de inicio', async () => {

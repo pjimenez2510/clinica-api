@@ -60,7 +60,7 @@ describe('UnattendedAppointmentsService', () => {
     );
   });
 
-  it('AG-220 pide la página desde el inicio del día clínico', async () => {
+  it('AG-220 pide la página con las lindes del día clínico de hoy en Guayaquil', async () => {
     const page = vi.fn().mockResolvedValue({ total: 0, toMove: 0, items: [] });
     const service = new UnattendedAppointmentsService({ page }, {
       setContext: vi.fn(),
@@ -69,9 +69,14 @@ describe('UnattendedAppointmentsService', () => {
     const now = new Date(Date.UTC(2026, 0, 2, 3)); // fecha-fija: el borde del día clínico en Guayaquil, que no depende de hoy
     await service.list(SITE, 3, 50, now);
     const startOfDay = new Date(Date.UTC(2026, 0, 1, 5)); // fecha-fija: medianoche del día 1 en Guayaquil
-    expect(page).toHaveBeenCalledWith(SITE, startOfDay, {
-      skip: 100,
-      take: 50,
-    });
+    const startOfNextDay = new Date(Date.UTC(2026, 0, 2, 5)); // fecha-fija: medianoche del día 2 en Guayaquil
+    expect(page).toHaveBeenCalledWith(
+      SITE,
+      { startsAt: startOfDay, endsAtExclusive: startOfNextDay },
+      {
+        skip: 100,
+        take: 50,
+      },
+    );
   });
 });
