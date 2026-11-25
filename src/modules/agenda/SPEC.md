@@ -69,7 +69,7 @@ regla del módulo cuyo fallo produce dos pacientes en la misma silla.
 concurrentes y comprobar que gana exactamente uno.
 **Cubre:** AG-001 a AG-003, AG-010 a AG-014, AG-017, AG-018, AG-020 a AG-030,
 AG-034, AG-070 a AG-074, AG-104, AG-105, AG-106, AG-107, AG-108, AG-109,
-AG-111, AG-112, AG-113, AG-144, AG-145, AG-218, AG-219.
+AG-111, AG-112, AG-113, AG-144, AG-145, AG-218, AG-219, AG-220.
 
 > AG-111 y AG-112 se añadieron el 14-08-2026, y pertenecen aquí por lo mismo
 > que AG-107 y AG-108: son **las listas de referencia que la pantalla de
@@ -927,6 +927,25 @@ blocks_calendar`, intervalo `[)`); y la lista de lo ocupado que acompaña a los
   > Origen: D-367 §6 (24-11-2026). Hasta aquí las columnas salían sólo de
   > AG-108, y apagar «Toma citas» a quien tenía citas las hacía desaparecer
   > de la rejilla, no de la clínica.
+- **AG-220** — CUANDO se pidan las citas de una sede que ya no tienen quien
+  las atienda (`GET /agenda/sites/{siteId}/unattended-appointments?page=&pageSize=`,
+  `agenda:read` en la sede), el sistema DEBERÁ devolver, paginadas en el
+  servidor y por instante de inicio, las citas sin liberar de esa sede
+  —en `BOOKED` o `CONFIRMED` desde el inicio del día clínico (America/Guayaquil)
+  del reloj de la aplicación, y las `CHECKED_IN` o `IN_PROGRESS` de cualquier
+  hora, como AU-068— cuyo profesional ya no puede atenderlas allí, con un solo
+  motivo por cita, en este orden: cuenta desactivada (`ACCOUNT_INACTIVE`),
+  profesional inactivo (`PRACTITIONER_INACTIVE`), sede ya no marcada
+  (`NOT_AT_SITE`), sin concesión vigente de un rol activo con `record:write`
+  en la sede o en toda la clínica (`CANNOT_ATTEND`, la regla de AG-218) o
+  «Toma citas» apagado (`NOT_BOOKING`); con fecha, paciente, profesional y
+  estado, y el total; y NO DEBERÁ incluir las de un profesional que sí puede
+  atenderlas, ni escribir nada. La agenda DEBERÁ ofrecerlas de una vez sólo
+  cuando haya alguna, y abrirlas con `?sin-quien-atienda=1`.
+  > Origen: D-368 §4 (24-11-2026). Las vías que dejan citas sin quien las
+  > atienda avisan antes (AU-068, AU-074, AU-075, ST-055, ST-056), pero las que
+  > ya quedaron así —antes de los avisos, o con el aviso aceptado— no tenían
+  > dónde verse juntas. Recepción las llama y las mueve; nada se mueve solo.
 - **AG-015** — CUANDO la fecha consultada sea un feriado nacional o local
   vigente, el sistema DEBERÁ marcar los cupos de ese día como no disponibles y
   DEBERÁ indicar el motivo.

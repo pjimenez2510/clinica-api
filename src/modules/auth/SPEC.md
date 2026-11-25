@@ -136,9 +136,9 @@ cambiar la sede de un rol concedido desde su fila; corregir el correo de una
 cuenta que aún no entró y comprobar que la invitación viva se anuló y salió
 otra al correo nuevo, y que el de una cuenta que ya entró no se cambia; y leer
 en la bitácora el correo anterior.
-**Cubre:** AU-048 a AU-052, AU-068.
+**Cubre:** AU-048 a AU-052, AU-068, AU-074, AU-075.
 
-**Solo interfaz:** AU-048, AU-049. **Solo servidor:** AU-052 (la bitácora no
+**Solo interfaz:** AU-048, AU-049, AU-074. **Solo servidor:** AU-052 (la bitácora no
 tiene pantalla todavía).
 
 ### A6 — El canal de avisos en vivo _(P1, 08-10-2026)_
@@ -1073,6 +1073,24 @@ enlace que no sirve y con un correo que no sale.
   > Origen: D-367 §2 (24-11-2026). Avisa y no impide: quitar una sede es una
   > decisión del administrador; las citas no se tocan, se cuentan para que
   > alguien llame a esos pacientes.
+- **AU-074** — CUANDO se vaya a desactivar una cuenta (AU-048), la pantalla
+  DEBERÁ pedir la vista previa de AU-068 con el conjunto vacío —una cuenta
+  desactivada no tiene concesiones vivas— y decir en la confirmación, por
+  sede, las citas pendientes que se quedarían sin quien las atienda, con un
+  enlace a ellas (AG-220); NO DEBERÁ dejar confirmar mientras no sepa la
+  respuesta, y NO DEBERÁ impedir la desactivación.
+  > Origen: D-368 §4 (24-11-2026). Mismo cálculo que AU-068, sin ruta nueva.
+- **AU-075** — CUANDO se pida la vista previa de un cambio de un rol
+  (`POST /auth/roles/{id}/attendance-impact`, con `active` y/o
+  `permissionCodes` propuestos), el sistema DEBERÁ devolver, por sede, cuántos
+  profesionales dejarían de poder atender allí (la regla de AG-218) porque el
+  rol deja de estar activo o de llevar `record:write`, y sus citas pendientes
+  —como AU-068—, con los totales; NO DEBERÁ contar a quien sigue pudiendo
+  atender por otra concesión, NI devolver pacientes, NI escribir nada; y la
+  pantalla, al desactivar el rol o quitarle `record:write`, DEBERÁ decirlo
+  antes de guardar, con un enlace a las citas (AG-220), sin impedirlo.
+  > Origen: D-368 §4 (24-11-2026). Desactivar «Médico» deja sin cupos a todos
+  > los médicos a la vez: el aviso es el número de profesionales y citas.
 - **AU-050** — MIENTRAS una cuenta tenga la primera credencial pendiente
   (nunca ha entrado), el sistema DEBERÁ permitir corregir su **correo**
   (`PATCH /auth/users/{id}` con `email`), con la misma validación y unicidad que

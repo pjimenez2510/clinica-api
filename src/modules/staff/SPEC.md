@@ -68,9 +68,9 @@ agendable, sedes donde atiende y especialidades que ejerce.
 leyendo estos datos sin dueño.
 **Prueba independiente:** un profesional con ACESS caducado ayer no puede
 firmar; el mismo con ACESS vigente sí.
-**Cubre:** ST-001 a ST-010, ST-047, ST-049, ST-054, ST-055.
+**Cubre:** ST-001 a ST-010, ST-047, ST-049, ST-054, ST-055, ST-056.
 
-**Solo servidor:** ST-047. Alcance por sede de una escritura: la pantalla no
+**Solo interfaz:** ST-056. **Solo servidor:** ST-047. Alcance por sede de una escritura: la pantalla no
 puede enseñar la negativa sin que el servidor la produzca.
 
 ### S2 — Horarios editables con vigencia _(P1)_
@@ -162,6 +162,12 @@ especialidad principal eligiendo en el mismo diálogo cuál queda como principal
   > Origen: D-367 §5 (24-11-2026). Apagar «Toma citas» no toca las citas ya
   > dadas (puede ser una baja urgente): alguien tiene que moverlas, y sin el
   > aviso nadie sabía que existían.
+- **ST-056** — CUANDO se desmarque una sede donde atiende un profesional
+  (ST-007), la pantalla DEBERÁ decir antes de guardar, con las citas de ST-055
+  de esa sede, cuántas pendientes se quedarían allí sin quien las atienda, con
+  un enlace a ellas (AG-220); NO DEBERÁ dejar guardar mientras no sepa la
+  respuesta, y NO DEBERÁ impedirlo.
+  > Origen: D-368 §4 (24-11-2026). Mismo cálculo que ST-055, sin ruta nueva.
 - **ST-047** — CUANDO se fijen las sedes donde atiende un profesional, el sistema
   NO DEBERÁ admitir ninguna sede fuera del alcance de quien llama, y DEBERÁ
   rechazarlo sin escribir nada.
