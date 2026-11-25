@@ -129,7 +129,7 @@ export class PrismaAccountAdminRepository implements AccountAdminRepositoryPort 
         ...(filter.includeInactive ? {} : { active: true }),
         // AU-077. Another site's staff is not listed; an account without any
         // live grant belongs to no site and is, so its first role can be given.
-        // With `'all'`, `siteWhere` adds nothing and every account matches.
+        // With `'all'`, every account matches.
         AND: [
           {
             OR: [
@@ -138,7 +138,13 @@ export class PrismaAccountAdminRepository implements AccountAdminRepositoryPort 
                 roleGrants: {
                   some: {
                     revokedAt: null,
-                    OR: [{ siteId: null }, siteWhere(sites)],
+                    // Never an empty `{}` inside the OR: Prisma reads it as
+                    // no match. `siteWhere` overrides the second `siteId`
+                    // with the list, and adds nothing for `'all'`.
+                    OR: [
+                      { siteId: null },
+                      { siteId: { not: null }, ...siteWhere(sites) },
+                    ],
                   },
                 },
               },
