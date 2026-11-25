@@ -70,7 +70,7 @@ leyendo estos datos sin dueño.
 firmar; el mismo con ACESS vigente sí.
 **Cubre:** ST-001 a ST-010, ST-047, ST-049, ST-054, ST-055, ST-056.
 
-**Solo interfaz:** ST-056. **Solo servidor:** ST-047. Alcance por sede de una escritura: la pantalla no
+**Solo servidor:** ST-047. Alcance por sede de una escritura: la pantalla no
 puede enseñar la negativa sin que el servidor la produzca.
 
 ### S2 — Horarios editables con vigencia _(P1)_
@@ -166,8 +166,12 @@ especialidad principal eligiendo en el mismo diálogo cuál queda como principal
   (ST-007), la pantalla DEBERÁ decir antes de guardar, con las citas de ST-055
   de esa sede, cuántas pendientes se quedarían allí sin quien las atienda, con
   un enlace a ellas (AG-220); NO DEBERÁ dejar guardar mientras no sepa la
-  respuesta, y NO DEBERÁ impedirlo.
+  respuesta, y NO DEBERÁ impedirlo. CUANDO se guarden las sedes de un
+  profesional, el sistema DEBERÁ publicar, después de confirmar la escritura,
+  el aviso en vivo `agenda` de cada sede desmarcada o marcada de nuevo, y NO
+  DEBERÁ publicarlo en las que siguen igual.
   > Origen: D-368 §4 (24-11-2026). Mismo cálculo que ST-055, sin ruta nueva.
+  > Afinado el 25-11-2026 (D-374 §4): la agenda abierta se entera al momento.
 - **ST-047** — CUANDO se fijen las sedes donde atiende un profesional, el sistema
   NO DEBERÁ admitir ninguna sede fuera del alcance de quien llama, y DEBERÁ
   rechazarlo sin escribir nada.
