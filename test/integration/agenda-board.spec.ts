@@ -147,7 +147,9 @@ describe('el tablero del día por HTTP (E9)', () => {
     receptionToken = await signIn('RECEPCION', 'recepcion@clinica.ec');
     nurseToken = await signIn('ENFERMERIA', 'enfermeria@clinica.ec');
     screenToken = await signIn('PANTALLA_SALA', 'sala@clinica.ec');
-    adminToken = await signIn('ADMIN', 'admin@clinica.ec');
+    // Clinic-wide: a role's board view is changed with `user:manage` granted
+    // for every site (AU-076, D-375 §2).
+    adminToken = await signIn('ADMIN', 'admin@clinica.ec', [], null);
   });
 
   afterAll(async () => {
@@ -170,6 +172,7 @@ describe('el tablero del día por HTTP (E9)', () => {
     roleCode: string,
     email: string,
     extra: { roleCode: string; siteId: string }[] = [],
+    grantedAt: string | null = siteId,
   ): Promise<string> {
     const user = await prisma.user.create({
       data: {
@@ -189,7 +192,7 @@ describe('el tablero del día por HTTP (E9)', () => {
       where: { code: roleCode },
     });
     await prisma.userRoleGrant.create({
-      data: { userId: user.id, roleId: role.id, siteId },
+      data: { userId: user.id, roleId: role.id, siteId: grantedAt },
     });
     for (const grant of extra) {
       const other = await prisma.role.findUniqueOrThrow({
