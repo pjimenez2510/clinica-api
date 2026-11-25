@@ -13,7 +13,7 @@ import {
 } from '../domain/auth.errors';
 import { UNUSABLE_PASSWORD_HASH } from '../domain/password-hashing';
 
-import { AccountsService } from './accounts.service';
+import { AccountsService, scopesToJudge } from './accounts.service';
 import type {
   CredentialInvitationsService,
   IssuedInvitation,
@@ -627,7 +627,7 @@ describe('la administración de cuentas', () => {
           REQUESTER,
           DIRECTOR,
         ),
-      ).resolves.toHaveLength(1);
+      ).resolves.toMatchObject({ items: [expect.anything()] });
     });
 
     it('AU-032 no deja que nadie se conceda a sí mismo un rol nuevo', async () => {
@@ -673,7 +673,7 @@ describe('la administración de cuentas', () => {
     it('AU-024 no estorba cuando se editan las concesiones de OTRA persona', async () => {
       await expect(
         service.replaceGrants('user-1', [], REQUESTER, DIRECTOR),
-      ).resolves.toEqual([]);
+      ).resolves.toMatchObject({ items: [] });
     });
 
     it('AU-025 deja en la bitácora el cambio de roles, sobre la cuenta afectada', async () => {
@@ -933,5 +933,28 @@ describe('la administración de cuentas', () => {
         accounts.calls.some((call) => call.method === 'replaceGrants'),
       ).toBe(true);
     });
+  });
+});
+
+describe('AU-079 el alcance con que se juzga un cambio de roles', () => {
+  const norte = { roleId: 'r', siteId: 'norte' };
+  const sur = { roleId: 'r', siteId: 'sur' };
+  const other = { roleId: 'o', siteId: 'norte' };
+
+  it('AU-079 si sólo retira, sólo las sedes de lo que retira', () => {
+    expect(scopesToJudge([norte, sur], [sur])).toEqual(['norte']);
+  });
+
+  it('AU-079 si añade algo, las dos puntas como AU-038', () => {
+    expect(scopesToJudge([norte, sur], [sur, other])).toEqual([
+      'sur',
+      'norte',
+      'norte',
+      'sur',
+    ]);
+  });
+
+  it('AU-079 sin cambio, las dos puntas: un PUT vacío no abre la cuenta de otra sede', () => {
+    expect(scopesToJudge([sur], [sur])).toEqual(['sur', 'sur']);
   });
 });

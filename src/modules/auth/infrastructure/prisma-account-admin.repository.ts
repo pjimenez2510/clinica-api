@@ -433,7 +433,10 @@ export class PrismaAccountAdminRepository implements AccountAdminRepositoryPort 
 
       // AU-078. With the last grant, in the same transaction.
       if (options.deactivate) {
-        await tx.user.update({ where: { id: userId }, data: { active: false } });
+        await tx.user.update({
+          where: { id: userId },
+          data: { active: false },
+        });
       }
     });
 

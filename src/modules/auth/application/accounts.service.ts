@@ -357,11 +357,7 @@ export class AccountsService {
     // refusal names the permission and never a site.
     // AU-052: kept, because it is also what the trail says was replaced.
     const current = await this.accounts.listGrants(userId);
-    assertScopesInScope(
-      caller,
-      'user:manage',
-      scopesToJudge(current, desired),
-    );
+    assertScopesInScope(caller, 'user:manage', scopesToJudge(current, desired));
 
     // Every role has to exist before anything is written. Doing it inside the
     // replacement would leave the account with the roles that happened to be
