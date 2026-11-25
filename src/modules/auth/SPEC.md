@@ -249,6 +249,25 @@ clínica sí.
 **Solo servidor:** ninguno. En pantalla, quien administra sólo algunas sedes
 no ve lo que no alcanza y no se le ofrece lo que no puede hacer.
 
+### A13 — El personal compartido y la cuenta que se queda sin roles (D-378) _(P1, 25-11-2026)_
+
+Lo que la entrega de D-375 dejó al autor, aprobado el 25-11-2026 como D-378
+§1, §2, §4 y §5.
+
+**Prueba independiente:** contra PostgreSQL real, con una cuenta de permisos
+repartidos: quitar el último rol de una cuenta la deja desactivada y sin
+sesiones; el administrador de Norte quita el rol de Norte a quien también
+tiene uno en Sur, y el de Sur sigue intacto, pero no le da uno nuevo en Norte
+ni le quita el de Sur; reiniciar el segundo factor de una cuenta de Sur desde
+Norte y editar el nombre de una cuenta cuya ficha atiende en Sur se rechazan
+sin cambiar nada, y la de toda la clínica lo hace.
+**Cubre:** AU-078, AU-079, AU-080, AU-081.
+
+**Solo servidor:** AU-080. En pantalla, el diálogo que quita el último rol
+avisa de que la cuenta queda desactivada, quien administra sólo una sede de
+una cuenta compartida puede quitar los roles de su sede y no otros, y los
+datos de una cuenta cuya ficha atiende fuera de su alcance no se ofrecen.
+
 ---
 
 ## Requisitos
@@ -1416,6 +1435,36 @@ enlace que no sirve y con un correo que no sale.
   sistema DEBERÁ responder 404 como a una inexistente.
   > Origen: D-375 §4 (25-11-2026). Las cuentas sin concesión se ven para que
   > quien acaba de crear una pueda darle su rol.
+- **AU-078** — CUANDO se fijen las concesiones de una cuenta y el resultado
+  no deje ninguna viva habiendo alguna antes, el sistema DEBERÁ desactivar la
+  cuenta en la misma transacción que retira las concesiones, cerrar sus
+  sesiones (AU-023) y dejarlo en la bitácora como una desactivación.
+  > Origen: D-378 §1 (25-11-2026). Una cuenta sin concesiones vivas no es de
+  > ninguna sede (AU-076) y la administra cualquiera con `user:manage`: si
+  > quedara activa, Sur la vaciaría y Norte podría reinvitarla. Un profesional
+  > sin sedes, igual (ST-058).
+- **AU-079** — CUANDO se fijen las concesiones de una cuenta y el cambio sólo
+  **retire** concesiones, el sistema DEBERÁ exigir `user:manage` sólo en las
+  sedes de las que retira (en toda la clínica SI retira una de toda la
+  clínica), sin mirar las que quedan igual; CUANDO el cambio añada alguna,
+  DEBERÁ seguir exigiéndolo en todas las sedes de lo que tiene y de lo que se
+  le da (AU-038).
+  > Origen: D-378 §2 (25-11-2026). Cada sede retira a tiempo el acceso a su
+  > sede de quien también trabaja en otra (LOPDP), sin tocar lo de la otra y
+  > sin poder dar nada fuera de su alcance.
+- **AU-080** — CUANDO una cuenta reinicie el segundo factor de otra, el sistema
+  DEBERÁ exigirle `user:reset-mfa` en todas las sedes donde esa cuenta tiene
+  concesiones vivas, como AU-076; SI no lo tiene, ENTONCES DEBERÁ responder 403
+  `SITE_SCOPE_DENIED` sin cambiar nada.
+  > Origen: D-378 §4 (25-11-2026).
+- **AU-081** — CUANDO se editen los datos de una cuenta que tiene ficha
+  profesional, el sistema DEBERÁ exigir además `user:manage` en todas las
+  sedes donde atiende esa ficha (`practitioner_site`, ST-057); SI no lo tiene,
+  ENTONCES DEBERÁ responder 403 `SITE_SCOPE_DENIED` sin cambiar nada. La lista
+  de cuentas DEBERÁ decir en qué sedes atiende la ficha de cada una, para que
+  la pantalla no ofrezca lo que se rechazaría.
+  > Origen: D-378 §5 (25-11-2026). El nombre y la cédula de la cuenta son los
+  > del prescriptor en la receta (art. 5): no los cambia otra sede.
 
 
 ## Códigos de error
