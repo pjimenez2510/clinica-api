@@ -404,7 +404,7 @@ function inTwoDays(minutes: number): string {
   return at.toISOString();
 }
 
-/** `2026-11-23` → `2026-11-24`, on the calendar. */
+/** The calendar day after `day` (`YYYY-MM-DD`). */
 function nextDay(day: string): string {
   const next = new Date(`${day}T12:00:00.000Z`);
   next.setUTCDate(next.getUTCDate() + 1);
