@@ -166,7 +166,9 @@ atiende sólo en Norte, y la de toda la clínica las de los dos.
   aplicación, y aparte las `CHECKED_IN` o `IN_PROGRESS` de cualquier hora
   (D-368 §3)—, por sede con su nombre, y la primera por venir (sede e
   instante); y la ficha, al apagar «Toma citas» (AG-013) con alguna, DEBERÁ
-  decirlo en el sitio con un enlace a la agenda, sin impedirlo. CUANDO se
+  decirlo en el sitio, sin impedirlo, y al guardar DEBERÁ ofrecer en el aviso
+  de éxito el listado de AG-220 de la primera sede con citas por venir,
+  nombrando las demás. CUANDO se
   edite la ficha de un profesional y cambie «Toma citas» o si está activo, el
   sistema DEBERÁ publicar, después de confirmar la escritura, el aviso en vivo
   `agenda` de cada sede donde atiende, y NO DEBERÁ publicarlo si no cambia
@@ -175,6 +177,9 @@ atiende sólo en Norte, y la de toda la clínica las de los dos.
   > dadas (puede ser una baja urgente): alguien tiene que moverlas, y sin el
   > aviso nadie sabía que existían. Afinado el 25-11-2026 (D-376 §1): la
   > agenda abierta se entera al momento.
+  > Afinado el 25-11-2026 (D-377 §3): el enlace lleva al listado de cada
+  > sede, que es donde se ven las citas por mover; tras guardar, porque antes
+  > el listado aún no las tiene (revisión clínica G-1).
 - **ST-056** — CUANDO se desmarque una sede donde atiende un profesional
   (ST-007), la pantalla DEBERÁ decir antes de guardar, con las citas de ST-055
   de esa sede, cuántas pendientes se quedarían allí sin quien las atienda, con

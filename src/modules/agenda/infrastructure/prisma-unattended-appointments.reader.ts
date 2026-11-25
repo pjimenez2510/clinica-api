@@ -28,7 +28,7 @@ export class PrismaUnattendedAppointmentsReader implements UnattendedAppointment
 
   async page(
     siteId: string,
-    notBefore: Date,
+    today: { startsAt: Date; endsAtExclusive: Date },
     page: { skip: number; take: number },
   ): Promise<{
     total: number;
@@ -43,7 +43,7 @@ export class PrismaUnattendedAppointmentsReader implements UnattendedAppointment
     } satisfies Prisma.AgendaEntryWhereInput;
     const booked = {
       status: { in: ['BOOKED', 'CONFIRMED'] },
-      startsAt: { gte: notBefore },
+      startsAt: { gte: today.startsAt },
     } satisfies Prisma.AgendaEntryWhereInput;
     const inClinic = {
       status: { in: ['CHECKED_IN', 'IN_PROGRESS'] },
@@ -69,24 +69,39 @@ export class PrismaUnattendedAppointmentsReader implements UnattendedAppointment
         ],
       },
     } satisfies Prisma.AgendaEntryWhereInput;
+    // «Toma citas» off: the practitioner could still attend, but takes
+    // leave of new ones. Only what is still booked; the patient in front of
+    // them is theirs (clinical review I-2).
+    const notBooking = {
+      ...booked,
+      practitioner: { schedulable: false },
+    } satisfies Prisma.AgendaEntryWhereInput;
     const where: Prisma.AgendaEntryWhereInput = {
       ...appointment,
-      OR: [
-        cannotAttend,
-        // «Toma citas» off: the practitioner could still attend, but takes
-        // leave of new ones. Only what is still booked; the patient in front
-        // of them is theirs (clinical review I-2).
-        { ...booked, practitioner: { schedulable: false } },
-      ],
+      OR: [cannotAttend, notBooking],
     };
 
     // ONE snapshot: the totals and the page from the same instant.
     const [total, toMove, rows] = await this.prisma.$transaction([
       this.prisma.agendaEntry.count({ where }),
-      // D-376 §2. Without «Toma citas» off: those the practitioner may still
-      // attend are listed, but are not what the agenda's button counts.
+      // D-376 §2. Those the practitioner may still attend are listed, but
+      // are not what the agenda's button counts — except today's (D-377 §1):
+      // an urgent leave at 07:30 leaves the 09:00 patient with nobody if
+      // nobody calls, and recepción must see it.
       this.prisma.agendaEntry.count({
-        where: { ...appointment, ...cannotAttend },
+        where: {
+          ...appointment,
+          OR: [
+            cannotAttend,
+            {
+              ...notBooking,
+              startsAt: {
+                gte: today.startsAt,
+                lt: today.endsAtExclusive,
+              },
+            },
+          ],
+        },
       }),
       this.prisma.agendaEntry.findMany({
         where,

@@ -20,14 +20,16 @@ export interface UnattendedCandidate {
 export interface UnattendedAppointmentsReaderPort {
   /**
    * A page of the pending appointments of `siteId` —booked or confirmed from
-   * `notBefore` (the start of today's clinical day), checked in or in progress
-   * whatever the hour— whose practitioner cannot attend there, in start order,
-   * and how many there are: `total`, and `toMove`, those whose reason is not
-   * `NOT_BOOKING` (D-376 §2). The query narrows; the domain names the reason.
+   * the start of `today` (the clinical day of the app's clock), checked in or
+   * in progress whatever the hour— whose practitioner cannot attend there, in
+   * start order, and how many there are: `total`, and `toMove`, those whose
+   * reason is not `NOT_BOOKING` (D-376 §2) plus the `NOT_BOOKING` that start
+   * before `today` ends (D-377 §1). The query narrows; the domain names the
+   * reason.
    */
   page(
     siteId: string,
-    notBefore: Date,
+    today: { startsAt: Date; endsAtExclusive: Date },
     page: { skip: number; take: number },
   ): Promise<{
     total: number;

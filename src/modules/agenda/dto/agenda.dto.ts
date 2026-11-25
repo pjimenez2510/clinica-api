@@ -1675,8 +1675,9 @@ export const unattendedAppointmentsPageSchema = z.object({
   total: z.number().int(),
   /**
    * D-376 §2. Of `total`, those to move: without «Toma citas» off
-   * (`NOT_BOOKING`), which the practitioner may still attend. What the
-   * agenda's button counts.
+   * (`NOT_BOOKING`), which the practitioner may still attend — except those
+   * of today's clinical day, which count (D-377 §1). What the agenda's
+   * button counts.
    */
   toMove: z.number().int(),
   page: z.number().int(),

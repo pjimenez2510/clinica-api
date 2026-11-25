@@ -40,9 +40,10 @@ export class UnattendedAppointmentsService {
     items: UnattendedAppointment[];
   }> {
     // From the START of the clinical day, like AU-068: a 10:00 patient
-    // running late at 10:15 still needs somebody.
-    const notBefore = clinicalDayBounds(clinicalDateOf(now)).startsAt;
-    const result = await this.reader.page(siteId, notBefore, {
+    // running late at 10:15 still needs somebody. Its end bounds what
+    // «No toma citas» adds to the button (D-377 §1).
+    const today = clinicalDayBounds(clinicalDateOf(now));
+    const result = await this.reader.page(siteId, today, {
       skip: (page - 1) * pageSize,
       take: pageSize,
     });
