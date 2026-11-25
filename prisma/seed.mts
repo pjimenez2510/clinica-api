@@ -38,8 +38,29 @@ import { seedRdacaa } from './seed-rdacaa.mts';
 export const DEV_PASSWORD = 'el caballo come alfalfa';
 
 /** Strips the seed-only `role` field before writing to the user table. */
-function userColumns({ role: _role, ...columns }: (typeof USERS)[number]) {
-  return columns;
+function userColumns({
+  role: _role,
+  acessExpiresInDays,
+  ...columns
+}: (typeof USERS)[number] & { acessExpiresInDays?: number }) {
+  return {
+    ...columns,
+    acessExpiresOn:
+      acessExpiresInDays === undefined ? null : clinicDay(acessExpiresInDays),
+  };
+}
+
+/** A `date` value `days` away from today in Ecuador, at UTC midnight. */
+function clinicDay(days: number, now = new Date()): Date {
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Guayaquil',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
+  const date = new Date(`${today}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date;
 }
 
 /**
@@ -92,6 +113,13 @@ const USERS = [
     lastName: 'Torres',
     cedula: '1710034065',
     acessRegistration: 'ACESS-1001',
+    /**
+     * ST-002: the registration and its expiry go together. With the number
+     * alone the ficha could not be saved from the screen (the form asks for
+     * both, rightly) and nobody could tell why. A year ahead: valid, and
+     * outside ST-005's warning, which `seed-staff.mts` sows on purpose.
+     */
+    acessExpiresInDays: 365,
     role: 'MEDICO',
   },
   {
@@ -262,11 +290,16 @@ export async function seedDevelopment(prisma: PrismaClient): Promise<void> {
   });
 
   for (const user of USERS) {
+    const columns = userColumns(user);
     const account = await prisma.user.upsert({
       where: { email: user.email },
       update: {
         passwordHash,
         active: true,
+        // ST-002: a database seeded before the expiry arrived still has the
+        // registration alone; «el mismo estado conocido» puts both back.
+        acessRegistration: columns.acessRegistration,
+        acessExpiresOn: columns.acessExpiresOn,
         // Reset anything a previous manual test may have left behind.
         failedAttempts: 0,
         lockedUntil: null,
@@ -279,7 +312,7 @@ export async function seedDevelopment(prisma: PrismaClient): Promise<void> {
         mfaPendingSecretEncrypted: null,
         mfaLastStep: null,
       },
-      create: { ...userColumns(user), passwordHash },
+      create: { ...columns, passwordHash },
     });
 
     // AU-005. The batch belongs to the secret that was just cleared. Left

@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { explicitFlag } from '../../../shared/http/query-flag';
 import { DELAY_BUCKETS } from '../domain/late-arrival-metric';
 import { TRIAGE_LEVELS } from '../domain/triage';
+import { UNATTENDED_REASONS } from '../domain/unattended-appointment';
 
 import {
   type ClinicalDate,
@@ -1637,3 +1638,45 @@ export class ArrivalReferralViewDto extends createZodDto(
 export type ArrivalReferralViewResponse = z.infer<
   typeof arrivalReferralViewSchema
 >;
+
+/**
+ * AG-220. Query of GET /agenda/sites/:siteId/unattended-appointments: a page
+ * of 20, 50 or 100 (ESTANDAR-UI §12.7).
+ */
+export const unattendedAppointmentsQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+});
+export class UnattendedAppointmentsQueryDto extends createZodDto(
+  unattendedAppointmentsQuerySchema,
+) {}
+
+/**
+ * AG-220. What recepción needs to call the patient and move the appointment:
+ * when, who, with whom and why nobody attends it. No reason for the visit, no
+ * note: the agenda grid already shows this much under `agenda:read`.
+ */
+export const unattendedAppointmentsPageSchema = z.object({
+  items: z
+    .array(
+      z.object({
+        entryId: z.uuid(),
+        startsAt: z.iso.datetime(),
+        endsAt: z.iso.datetime(),
+        status: STATUS,
+        patientId: z.uuid(),
+        patientName: z.string(),
+        practitionerId: z.uuid(),
+        practitionerName: z.string(),
+        reason: z.enum(UNATTENDED_REASONS),
+      }),
+    )
+    .readonly(),
+  total: z.number().int(),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+});
+export class UnattendedAppointmentsPageDto extends createZodDto(
+  unattendedAppointmentsPageSchema,
+) {}
+export type UnattendedAppointmentsPageResponse = z.infer<typeof unattendedAppointmentsPageSchema>; // prettier-ignore

@@ -75,6 +75,124 @@ export class PrismaAttendanceImpactReader implements AttendanceImpactReaderPort 
     return new Set(rows.map((row) => row.id));
   }
 
+  async roleState(roleId: string): Promise<{ attends: boolean } | null> {
+    const row = await this.prisma.role.findUnique({
+      where: { id: roleId },
+      select: {
+        active: true,
+        permissions: {
+          where: { permissionCode: ATTEND_PERMISSION },
+          select: { permissionCode: true },
+        },
+      },
+    });
+    if (!row) return null;
+    return { attends: row.active && row.permissions.length > 0 };
+  }
+
+  async roleHolders(roleId: string) {
+    const rows = await this.prisma.user.findMany({
+      where: {
+        active: true,
+        practitioner: { is: { active: true } },
+        roleGrants: { some: { roleId, revokedAt: null } },
+      },
+      select: {
+        id: true,
+        practitioner: {
+          select: {
+            sites: {
+              select: { siteId: true, site: { select: { name: true } } },
+            },
+          },
+        },
+        roleGrants: {
+          where: { revokedAt: null },
+          select: {
+            roleId: true,
+            siteId: true,
+            role: {
+              select: {
+                active: true,
+                permissions: {
+                  where: { permissionCode: ATTEND_PERMISSION },
+                  select: { permissionCode: true },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    return rows.map((row) => ({
+      userId: row.id,
+      sites: (row.practitioner?.sites ?? []).map((site) => ({
+        siteId: site.siteId,
+        name: site.site.name,
+      })),
+      grants: row.roleGrants.map((grant) => ({
+        roleId: grant.roleId,
+        siteId: grant.siteId,
+        attends: grant.role.active && grant.role.permissions.length > 0,
+      })),
+    }));
+  }
+
+  async pendingAppointmentsOf(
+    userIds: readonly string[],
+    siteIds: readonly string[],
+    now: Date,
+  ) {
+    const result = new Map<
+      string,
+      Map<string, { upcoming: number; inClinic: number }>
+    >();
+    if (userIds.length === 0 || siteIds.length === 0) return result;
+    const practitioners = await this.prisma.practitioner.findMany({
+      where: { userId: { in: [...userIds] } },
+      select: { id: true, userId: true },
+    });
+    const userOf = new Map(practitioners.map((row) => [row.id, row.userId]));
+    const base = {
+      practitionerId: { in: [...userOf.keys()] },
+      siteId: { in: [...siteIds] },
+      kind: 'APPOINTMENT' as const,
+      releasedAt: null,
+    };
+    const [upcoming, inClinic] = await Promise.all([
+      this.prisma.agendaEntry.groupBy({
+        by: ['practitionerId', 'siteId'],
+        where: {
+          ...base,
+          status: { in: ['BOOKED', 'CONFIRMED'] },
+          startsAt: {
+            gte: clinicalDayBounds(clinicalDateOf(now)).startsAt,
+          },
+        },
+        _count: { _all: true },
+      }),
+      this.prisma.agendaEntry.groupBy({
+        by: ['practitionerId', 'siteId'],
+        where: { ...base, status: { in: ['CHECKED_IN', 'IN_PROGRESS'] } },
+        _count: { _all: true },
+      }),
+    ]);
+    const at = (practitionerId: string, siteId: string) => {
+      const userId = userOf.get(practitionerId)!;
+      const bySite =
+        result.get(userId) ?? result.set(userId, new Map()).get(userId)!;
+      return (
+        bySite.get(siteId) ??
+        bySite.set(siteId, { upcoming: 0, inClinic: 0 }).get(siteId)!
+      );
+    };
+    for (const row of upcoming)
+      at(row.practitionerId, row.siteId).upcoming = row._count._all;
+    for (const row of inClinic)
+      at(row.practitionerId, row.siteId).inClinic = row._count._all;
+    return result;
+  }
+
   async pendingAppointments(
     userId: string,
     siteIds: readonly string[],

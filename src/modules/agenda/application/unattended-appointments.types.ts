@@ -1,0 +1,43 @@
+import type {
+  AttendanceFacts,
+  UnattendedReason,
+} from '../domain/unattended-appointment';
+
+/** AG-220. An appointment of the site and what is known of its practitioner. */
+export interface UnattendedCandidate {
+  entryId: string;
+  startsAt: Date;
+  endsAt: Date;
+  status: 'BOOKED' | 'CONFIRMED' | 'CHECKED_IN' | 'IN_PROGRESS';
+  patientId: string;
+  patientName: string;
+  practitionerId: string;
+  practitionerName: string;
+  facts: AttendanceFacts;
+}
+
+/** AG-220. What the listing needs from storage, and nothing else. */
+export interface UnattendedAppointmentsReaderPort {
+  /**
+   * A page of the pending appointments of `siteId` —booked or confirmed from
+   * `notBefore` (the start of today's clinical day), checked in or in progress
+   * whatever the hour— whose practitioner cannot attend there, in start order,
+   * and how many there are. The query narrows; the domain names the reason.
+   */
+  page(
+    siteId: string,
+    notBefore: Date,
+    page: { skip: number; take: number },
+  ): Promise<{ total: number; items: readonly UnattendedCandidate[] }>;
+}
+
+export const UNATTENDED_APPOINTMENTS_READER = Symbol(
+  'UNATTENDED_APPOINTMENTS_READER',
+);
+
+export interface UnattendedAppointment extends Omit<
+  UnattendedCandidate,
+  'facts'
+> {
+  reason: UnattendedReason;
+}

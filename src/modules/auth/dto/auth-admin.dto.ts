@@ -381,6 +381,52 @@ export class ReplacePermissionsDto extends createZodDto(
   replacePermissionsSchema,
 ) {}
 
+/**
+ * AU-075. Body of POST /auth/roles/:id/attendance-impact: the state the role
+ * WOULD have. Whatever is left out stays as it is; the permissions, as in the
+ * `PUT`, are the whole set.
+ */
+export const roleAttendanceImpactQuerySchema = z
+  .object({
+    active: z
+      .boolean({ error: 'Indique si el rol quedaría activo' })
+      .optional(),
+    permissions: z.array(permissionCodeSchema).max(100).optional(),
+  })
+  .refine(
+    (value) => value.active !== undefined || value.permissions !== undefined,
+    { message: 'Indique el estado o los permisos propuestos' },
+  );
+export class RoleAttendanceImpactQueryDto extends createZodDto(
+  roleAttendanceImpactQuerySchema,
+) {}
+
+/**
+ * AU-075. Per site, how many practitioners would stop being able to attend
+ * and their pending appointments there; and the totals. Counts only: no
+ * patient, no name.
+ */
+export const roleAttendanceImpactSchema = z.object({
+  practitioners: z.number().int(),
+  futureAppointments: z.number().int(),
+  inClinicNow: z.number().int(),
+  bySite: z
+    .array(
+      z.object({
+        siteId: z.uuid(),
+        siteName: z.string(),
+        practitioners: z.number().int(),
+        futureAppointments: z.number().int(),
+        inClinicNow: z.number().int(),
+      }),
+    )
+    .readonly(),
+});
+export class RoleAttendanceImpactDto extends createZodDto(
+  roleAttendanceImpactSchema,
+) {}
+export type RoleAttendanceImpactResponse = z.infer<typeof roleAttendanceImpactSchema>; // prettier-ignore
+
 export const rolePermissionsSchema = z.object({
   roleId: z.uuid(),
   permissions: z.array(z.string()).readonly(),
