@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
 import type { PinoLogger } from 'nestjs-pino';
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -8,11 +9,15 @@ import {
 } from '../../src/modules/agenda/domain/agenda.errors';
 import { PrismaAgendaRepository } from '../../src/modules/agenda/infrastructure/prisma-agenda.repository';
 import { PrismaWaitlistRepository } from '../../src/modules/agenda/infrastructure/prisma-waitlist.repository';
+import { PrismaHolidayRepository } from '../../src/modules/configuration/infrastructure/prisma-holiday.repository';
+import { OrderEncounterNotFoundError } from '../../src/modules/orders/domain/orders.errors';
+import { PrismaServiceOrderRepository } from '../../src/modules/orders/infrastructure/prisma-service-order.repository';
 import { clinicalDateOf } from '../../src/shared/domain/clinic-time';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';
 import {
+  createEncounter,
   createPatient,
   createPractitioner,
   createSite,
@@ -273,5 +278,130 @@ describe('the adapters apply the site they are given (AU-071)', () => {
     expect(
       await repository.entryVersions({ siteId: sur.id, entryId: slot.id }),
     ).toEqual([]);
+  });
+});
+
+/** The SQLSTATE of a refusal, through Prisma's two shapes of it. */
+function sqlStateOf(error: unknown): string | undefined {
+  const text = JSON.stringify(error, Object.getOwnPropertyNames(error ?? {}));
+  return /\b(23000|23503)\b/.exec(text)?.[1];
+}
+
+describe('an object of another site is not found, nor written (AU-072)', () => {
+  it('AU-072 the orders of an attention of another site: not found; of its own site, the list', async () => {
+    const prisma = db();
+    const { norte, sur, patient } = await twoSites(prisma);
+    const practitioner = await createPractitioner(prisma);
+    const encounter = await createEncounter(prisma, {
+      siteId: sur.id,
+      practitionerId: practitioner.id,
+      patientId: patient.id,
+    });
+    const orders = new PrismaServiceOrderRepository(
+      prisma as unknown as PrismaService,
+    );
+
+    // Control: asked at its own site, it is found (and has no orders).
+    await expect(orders.ofEncounter(encounter.id, [sur.id])).resolves.toEqual(
+      [],
+    );
+    await expect(
+      orders.ofEncounter(encounter.id, [norte.id]),
+    ).rejects.toBeInstanceOf(OrderEncounterNotFoundError);
+  });
+
+  it("AU-072 a site works only a holiday it observes: another site's own holiday is not found and nothing is written", async () => {
+    const prisma = db();
+    const { norte, sur } = await twoSites(prisma);
+    const date = new Date(
+      `${clinicalDateOf(new Date(Date.now() + 30 * DAY))}T00:00:00Z`,
+    );
+    const ofSur = await prisma.holiday.create({
+      data: { date, name: 'Fiesta de Sur', siteId: sur.id },
+    });
+    const national = await prisma.holiday.create({
+      data: { date, name: 'Feriado nacional' },
+    });
+    const holidays = new PrismaHolidayRepository(
+      prisma as unknown as PrismaService,
+    );
+
+    // Control: a national holiday, worked by Norte.
+    const worked = await holidays.markWorkedBy(national.id, norte.id);
+    expect(worked?.after.workedBySiteIds).toEqual([norte.id]);
+
+    expect(await holidays.markWorkedBy(ofSur.id, norte.id)).toBeNull();
+    expect(await holidays.unmarkWorkedBy(ofSur.id, norte.id)).toBeNull();
+    expect(
+      await prisma.holidaySiteException.count({
+        where: { holidayId: ofSur.id },
+      }),
+    ).toBe(0);
+  });
+
+  it('AU-072 the database refuses an attention at one site on an appointment of another, as it refuses one that does not exist', async () => {
+    const prisma = db();
+    const { norte, sur, patient } = await twoSites(prisma);
+    const entry = await appointment(prisma, {
+      patientId: patient.id,
+      siteId: sur.id,
+    });
+    const practitioner = await createPractitioner(prisma);
+    const open = (siteId: string, agendaEntryId: string) =>
+      createEncounter(prisma, {
+        siteId,
+        practitionerId: practitioner.id,
+        patientId: patient.id,
+        agendaEntryId,
+      });
+
+    const crossed = await refusalOf(open(norte.id, entry.id));
+    const missing = await refusalOf(open(norte.id, randomUUID()));
+    expect(sqlStateOf(crossed)).toBe('23000');
+    expect(sqlStateOf(missing)).toBe('23000');
+    expect(await prisma.encounter.count()).toBe(0);
+
+    // Control: at the appointment's own site, it opens.
+    await expect(open(sur.id, entry.id)).resolves.toMatchObject({
+      agendaEntryId: entry.id,
+    });
+  });
+
+  it('AU-072 the database refuses an account at one site on an attention of another, as it refuses one that does not exist', async () => {
+    const prisma = db();
+    const { norte, sur, patient } = await twoSites(prisma);
+    const practitioner = await createPractitioner(prisma);
+    const encounter = await createEncounter(prisma, {
+      siteId: sur.id,
+      practitionerId: practitioner.id,
+      patientId: patient.id,
+    });
+    const payer = await prisma.payer.create({
+      data: { code: 'PARTICULAR', name: 'Particular', kind: 'SELF_PAY' },
+    });
+    const priceList = await prisma.priceList.create({
+      data: { payerId: payer.id, name: 'Vigente' },
+    });
+    const openAccount = (siteId: string, encounterId: string) =>
+      prisma.patientAccount.create({
+        data: {
+          siteId,
+          encounterId,
+          patientId: patient.id,
+          payerId: payer.id,
+          priceListId: priceList.id,
+        },
+      });
+
+    const crossed = await refusalOf(openAccount(norte.id, encounter.id));
+    const missing = await refusalOf(openAccount(norte.id, randomUUID()));
+    expect(sqlStateOf(crossed)).toBe('23000');
+    expect(sqlStateOf(missing)).toBe('23000');
+    expect(await prisma.patientAccount.count()).toBe(0);
+
+    // Control: at the attention's own site, it opens.
+    await expect(openAccount(sur.id, encounter.id)).resolves.toMatchObject({
+      encounterId: encounter.id,
+    });
   });
 });
