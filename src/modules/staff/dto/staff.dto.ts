@@ -317,25 +317,23 @@ export class FutureAppointmentsDto extends createZodDto(
 ) {}
 export type FutureAppointmentsResponse = z.infer<typeof futureAppointmentsSchema>; // prettier-ignore
 
-const siteCountSchema = z.object({
-  siteId: z.uuid(),
-  siteName: z.string(),
-  count: z.number().int(),
-  inScope: z.boolean(),
-});
-
 /**
- * ST-061 (D-382 §2, D-385 §1). Response of «No atenderá sus citas»: how many
- * went back to «para mover», by site, and how many are still confirmed at
- * the sites the caller does not administer (`remaining`), each marked by the
- * caller's `staff:read` (ST-060) so the screen links only the agendas it may
- * open.
+ * ST-061 (D-382 §2). Response of «No atenderá sus citas»: how many went back
+ * to «para mover», by site, each marked by the caller's `staff:read` (ST-060)
+ * so the screen links only the agendas it may open.
  */
 export const attendanceWithdrawalSchema = z.object({
   cleared: z.number().int(),
-  bySite: z.array(siteCountSchema).readonly(),
-  /** D-385 §1. Still confirmed: another site's administrator says those. */
-  remaining: z.array(siteCountSchema).readonly(),
+  bySite: z
+    .array(
+      z.object({
+        siteId: z.uuid(),
+        siteName: z.string(),
+        count: z.number().int(),
+        inScope: z.boolean(),
+      }),
+    )
+    .readonly(),
 });
 export class AttendanceWithdrawalDto extends createZodDto(
   attendanceWithdrawalSchema,

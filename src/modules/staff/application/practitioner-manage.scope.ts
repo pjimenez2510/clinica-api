@@ -68,14 +68,14 @@ export class PractitionerManageScope {
     todayStartsAt: Date,
   ): Promise<readonly string[]> {
     await this.assertMayManage(caller, practitionerId);
-    const confirmed = await this.attendance.confirmedBySite(
+    const confirmed = await this.attendance.confirmedSites(
       practitionerId,
       todayStartsAt,
     );
     const manageable = scopeFor(caller, 'staff:manage');
-    return confirmed
-      .map((site) => site.siteId)
-      .filter((siteId) => manageable === 'all' || manageable.includes(siteId));
+    return confirmed.filter(
+      (siteId) => manageable === 'all' || manageable.includes(siteId),
+    );
   }
 
   /**

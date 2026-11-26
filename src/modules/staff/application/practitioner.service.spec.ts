@@ -65,8 +65,6 @@ interface Answers {
   sitesFail?: boolean;
   /** ST-061. What the agenda says it cleared, by site. */
   cleared?: { siteId: string; count: number }[];
-  /** D-385 §1. What is still confirmed after the clearing, by site. */
-  left?: { siteId: string; count: number }[];
 }
 
 interface Call {
@@ -174,7 +172,7 @@ describe('PractitionerService', () => {
       }),
       bus,
       {
-        confirmedBySite: () => Promise.resolve(answers.left ?? []),
+        confirmedSites: () => Promise.resolve([]),
         withdraw: (input) => {
           calls.push({ method: 'withdraw', args: [input] });
           return Promise.resolve(answers.cleared ?? []);
@@ -292,7 +290,6 @@ describe('PractitionerService', () => {
           { siteId: 'norte', siteName: 'Norte', count: 2 },
           { siteId: 'sur', siteName: 'Sur', count: 1 },
         ],
-        remaining: [],
       });
       // And one row on the file: the leave, not a reception «Deshacer».
       expect(recorded).toEqual([
@@ -332,45 +329,7 @@ describe('PractitionerService', () => {
         REQUESTER,
       );
 
-      expect(result).toEqual({ cleared: 0, bySite: [], remaining: [] });
-      expect(published).toEqual([]);
-      expect(recorded).toEqual([]);
-    });
-
-    it('ST-061 D-385 §1: dice lo que queda confirmado en las otras sedes, también sin nada propio que borrar', async () => {
-      answers.cleared = [{ siteId: 'norte', count: 1 }];
-      answers.left = [{ siteId: 'sur', count: 2 }];
-
-      await expect(
-        service.withdrawAttendanceConfirmations(
-          PRACTITIONER.id,
-          ['norte'],
-          new Date(),
-          REQUESTER,
-        ),
-      ).resolves.toEqual({
-        cleared: 1,
-        bySite: [{ siteId: 'norte', siteName: 'Norte', count: 1 }],
-        remaining: [{ siteId: 'sur', siteName: 'Sur', count: 2 }],
-      });
-      expect(published).toEqual([{ kind: 'agenda', siteId: 'norte' }]);
-
-      // Nothing of its own: no trail, no notice, and Sur still named.
-      answers.cleared = [];
-      published.length = 0;
-      recorded.length = 0;
-      await expect(
-        service.withdrawAttendanceConfirmations(
-          PRACTITIONER.id,
-          [],
-          new Date(),
-          REQUESTER,
-        ),
-      ).resolves.toEqual({
-        cleared: 0,
-        bySite: [],
-        remaining: [{ siteId: 'sur', siteName: 'Sur', count: 2 }],
-      });
+      expect(result).toEqual({ cleared: 0, bySite: [] });
       expect(published).toEqual([]);
       expect(recorded).toEqual([]);
     });

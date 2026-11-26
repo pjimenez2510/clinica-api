@@ -260,16 +260,13 @@ export class StaffController {
       this.requester(req),
     );
     const readable = scopeFor(principal, 'staff:read');
-    // ST-060: another site's agenda is named, not linked.
-    const marked = (sites: typeof result.bySite) =>
-      sites.map((site) => ({
-        ...site,
-        inScope: readable === 'all' || readable.includes(site.siteId),
-      }));
     return {
       cleared: result.cleared,
-      bySite: marked(result.bySite),
-      remaining: marked(result.remaining),
+      bySite: result.bySite.map((site) => ({
+        ...site,
+        // ST-060: another site's agenda is named, not linked.
+        inScope: readable === 'all' || readable.includes(site.siteId),
+      })),
     };
   }
 

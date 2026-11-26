@@ -264,7 +264,6 @@ describe('ST-061 · «No atenderá sus citas»', () => {
         { siteId: norte, siteName: 'Sede Norte', count: 2, inScope: true },
         { siteId: sur, siteName: 'Sede Sur', count: 1, inScope: true },
       ],
-      remaining: [],
     });
     const after = new Map(
       (await marks(id)).map((row) => [row.id, row.attendanceConfirmedAt]),
@@ -309,7 +308,7 @@ describe('ST-061 · «No atenderá sus citas»', () => {
 
     // Again: nothing to clear, no trail, no notice.
     published = [];
-    await withdraw(id).expect(200, { cleared: 0, bySite: [], remaining: [] });
+    await withdraw(id).expect(200, { cleared: 0, bySite: [] });
     expect(await trail()).toHaveLength(3);
     expect(published).toEqual([]);
   });
@@ -373,7 +372,7 @@ describe('ST-061 · «No atenderá sus citas»', () => {
     });
   });
 
-  it('AU-072 ST-061 D-385 §1: Norte retira las de Norte y deja la de Sur, nombrándola; la base lo confirma (control: toda la clínica retira la de Sur)', async () => {
+  it('AU-072 ST-061 D-385 §1: Norte retira las de Norte; la de Sur, de cuando también atendía allí, no la toca ni impide el retiro, y la base lo confirma (control: toda la clínica retira la de Sur)', async () => {
     // Attends only at Norte, but one of their appointments is at Sur.
     const id = await notBookingAt(norte);
     const atNorte = await appointment(id, 12);
@@ -386,10 +385,6 @@ describe('ST-061 · «No atenderá sus citas»', () => {
       cleared: 2,
       bySite: [
         { siteId: norte, siteName: 'Sede Norte', count: 2, inScope: true },
-      ],
-      // ST-060: Sur is outside Norte's staff:read, named but not linked.
-      remaining: [
-        { siteId: sur, siteName: 'Sede Sur', count: 1, inScope: false },
       ],
     });
     const after = new Map(
@@ -404,15 +399,9 @@ describe('ST-061 · «No atenderá sus citas»', () => {
     // Only Norte's agenda recounts.
     expect(published).toEqual([{ kind: 'agenda', siteId: norte }]);
 
-    // Again from Norte: nothing of its own left, nothing written, Sur named.
+    // Again from Norte: nothing of its own left, nothing written.
     published = [];
-    await withdraw(id, norteToken).expect(200, {
-      cleared: 0,
-      bySite: [],
-      remaining: [
-        { siteId: sur, siteName: 'Sede Sur', count: 1, inScope: false },
-      ],
-    });
+    await withdraw(id, norteToken).expect(200, { cleared: 0, bySite: [] });
     expect(await trail()).toHaveLength(2);
     expect(published).toEqual([]);
 
@@ -420,7 +409,6 @@ describe('ST-061 · «No atenderá sus citas»', () => {
     await withdraw(id).expect(200, {
       cleared: 1,
       bySite: [{ siteId: sur, siteName: 'Sede Sur', count: 1, inScope: true }],
-      remaining: [],
     });
     expect(
       (await marks(id)).every((row) => row.attendanceConfirmedAt === null),
@@ -432,6 +420,7 @@ describe('ST-061 · «No atenderá sus citas»', () => {
       request(app.getHttpServer())
         .patch(`/api/v1/staff/practitioners/${id}`)
         .set('Authorization', `Bearer ${token}`)
+        .set('User-Agent', 'recorrido-d385')
         .send({ schedulable });
 
     const stamped = () =>
@@ -442,6 +431,8 @@ describe('ST-061 · «No atenderá sus citas»', () => {
           action: true,
           userId: true,
           occurredAt: true,
+          ip: true,
+          userAgent: true,
         },
       });
 
@@ -480,7 +471,10 @@ describe('ST-061 · «No atenderá sus citas»', () => {
           userId: norteAdmin.id,
           // The fixed clock of the app, not the base's now().
           occurredAt: new Date(today.getTime() + 8 * HOUR),
+          userAgent: 'recorrido-d385',
         });
+        // Where from: the loopback of the test server, as `inet`.
+        expect(row.ip).toMatch(/127\.0\.0\.1|::1/);
       }
     });
 
@@ -530,7 +524,7 @@ describe('ST-061 · «No atenderá sus citas»', () => {
 
   it('ST-061 un profesional que no existe da 404 PRACTITIONER_NOT_FOUND (control: uno sin marcas responde 0)', async () => {
     const id = await notBookingAt(norte);
-    await withdraw(id).expect(200, { cleared: 0, bySite: [], remaining: [] });
+    await withdraw(id).expect(200, { cleared: 0, bySite: [] });
 
     const missing = await withdraw(unknownId(id)).expect(404);
     expect((missing.body as { code: string }).code).toBe(

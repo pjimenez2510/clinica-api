@@ -22,13 +22,13 @@ export interface AttendanceWithdrawalInput {
 
 export interface AttendanceWithdrawal {
   /**
-   * How many of the practitioner's pending appointments (booked or
-   * confirmed, unreleased, from `todayStartsAt`) carry the mark, by site.
+   * The sites of the practitioner's pending appointments (booked or
+   * confirmed, unreleased, from `todayStartsAt`) that carry the mark.
    */
-  confirmedBySite(
+  confirmedSites(
     practitionerId: string,
     todayStartsAt: Date,
-  ): Promise<readonly { siteId: string; count: number }[]>;
+  ): Promise<readonly string[]>;
   /**
    * Clears those marks at `siteIds`, in one transaction with one trail row
    * per appointment; how many, by site. Announces nothing: the caller does,

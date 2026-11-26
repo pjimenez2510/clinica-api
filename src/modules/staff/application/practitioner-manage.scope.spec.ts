@@ -21,13 +21,8 @@ function scopeOver(
       ),
   } as unknown as StaffRepository;
   return new PractitionerManageScope(repository, {
-    confirmedBySite: (practitionerId: string) =>
-      Promise.resolve(
-        (confirmed[practitionerId] ?? []).map((siteId) => ({
-          siteId,
-          count: 1,
-        })),
-      ),
+    confirmedSites: (practitionerId: string) =>
+      Promise.resolve(confirmed[practitionerId] ?? []),
     withdraw: () => Promise.resolve([]),
   });
 }

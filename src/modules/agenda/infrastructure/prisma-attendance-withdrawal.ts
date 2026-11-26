@@ -25,16 +25,16 @@ import { PENDING_STATUSES } from './prisma-attendance-confirmation.writer';
 export class PrismaAttendanceWithdrawal implements AttendanceWithdrawal {
   constructor(private readonly prisma: PrismaService) {}
 
-  async confirmedBySite(
+  async confirmedSites(
     practitionerId: string,
     todayStartsAt: Date,
-  ): Promise<readonly { siteId: string; count: number }[]> {
-    const rows = await this.prisma.agendaEntry.groupBy({
-      by: ['siteId'],
+  ): Promise<readonly string[]> {
+    const rows = await this.prisma.agendaEntry.findMany({
       where: confirmedPending(practitionerId, todayStartsAt),
-      _count: { _all: true },
+      distinct: ['siteId'],
+      select: { siteId: true },
     });
-    return rows.map((row) => ({ siteId: row.siteId, count: row._count._all }));
+    return rows.map((row) => row.siteId);
   }
 
   async withdraw(

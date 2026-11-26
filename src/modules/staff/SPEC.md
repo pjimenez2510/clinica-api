@@ -267,14 +267,13 @@ la clínica, sí.
   aplicación— **en las sedes donde quien lo pide tiene `staff:manage`**, dejar
   por cada cita una fila de bitácora
   (`agenda_entry_attendance_confirmation`, `DELETE`) y una en la ficha
-  (`staff`, `UPDATE`), devolver cuántas y por sede (`bySite`) y las que
-  quedan confirmadas en las demás sedes, por sede (`remaining`), ambas con el
-  nombre de la sede y si está en el alcance de `staff:read` de quien llama
-  (ST-060), y, tras confirmar la escritura, publicar el aviso en vivo `agenda`
+  (`staff`, `UPDATE`), devolver cuántas y por sede (con su nombre y si está
+  en el alcance de `staff:read` de quien llama, ST-060), y, tras confirmar la escritura, publicar el aviso en vivo `agenda`
   de cada sede con alguna borrada; y NO DEBERÁ borrar ninguna marca de una
   sede donde no tiene `staff:manage`, ni cambiar «Toma citas» ni ninguna otra
-  columna de la cita. Sin marcas que borrar en sus sedes DEBERÁ responder 0,
-  sin bitácora ni aviso, con lo que queda. SI el profesional no existe,
+  columna de la cita; una marca en otra sede no DEBERÁ impedir el retiro.
+  Sin marcas que borrar en sus sedes DEBERÁ responder 0, sin bitácora ni
+  aviso. SI el profesional no existe,
   ENTONCES `PRACTITIONER_NOT_FOUND` (404); SI falta el permiso en alguna sede
   donde atiende (ST-057), ENTONCES `SITE_SCOPE_DENIED` (403), sin nombrar la
   sede y sin escribir nada.
@@ -282,12 +281,9 @@ la clínica, sí.
   confirmadas, contando sólo las sedes donde el profesional aún puede atender
   (donde no, AG-220 ya las cuenta con marca o sin ella); y la ficha, con
   «Toma citas» apagado y alguna confirmada, DEBERÁ ofrecer «No atenderá sus
-  citas» a quien puede administrarla y tiene `staff:manage` en alguna sede con
-  confirmadas, nombrando en el aviso y en el diálogo las sedes que no
-  administra («lo indica quien administra {sedes}»); y el diálogo, hecho,
-  DEBERÁ decir cuántas vuelven a «para mover» con el listado de AG-220 de cada
-  sede de su alcance, y cuántas quedan en cada una de las demás («quedan 1 en
-  Sur: lo indica quien administra Sur»).
+  citas» a quien puede administrarla, y el diálogo, hecho, DEBERÁ decir
+  cuántas vuelven a «para mover» con el listado de AG-220 de cada sede de su
+  alcance, nombrando las demás.
   > Origen: D-382 §2 (26-11-2026). Las confirmadas no encienden el botón de
   > recepción (AG-221); si quien las iba a atender se da de baja de urgencia,
   > la salida era encender y volver a apagar «Toma citas», y nada lo decía.
@@ -297,7 +293,9 @@ la clínica, sí.
   > Afinado el 26-11-2026 (D-385 §1): ya no es todo o nada. Con una cita
   > confirmada en Norte y otra en Sur, quien administra sólo Norte no podía
   > devolver la de Norte, que es la urgencia de su sede; ahora la devuelve y
-  > se le dice quién debe indicar la de Sur.
+  > la de Sur se queda. No se nombra (D-386): para que Norte administre la
+  > ficha el profesional ya no atiende en Sur (ST-057), y allí AG-220 ya la
+  > cuenta para mover, con marca o sin ella; no hay nada que indicar.
 - **ST-047** — CUANDO se fijen las sedes donde atiende un profesional, el sistema
   NO DEBERÁ admitir ninguna sede fuera del alcance de quien llama, y DEBERÁ
   rechazarlo sin escribir nada.

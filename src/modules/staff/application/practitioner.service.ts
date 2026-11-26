@@ -183,9 +183,7 @@ export class PractitionerService {
    * AG-221 on the pending appointments at `siteIds` (where the caller holds
    * `staff:manage`) are cleared, «Toma citas» untouched — the same clearing
    * the trigger does when it changes. Each site with one cleared hears
-   * `agenda` after the commit: its button recounts now. `remaining` is what
-   * is still confirmed afterwards, at whichever site: another site's
-   * administrator says those.
+   * `agenda` after the commit: its button recounts now.
    */
   async withdrawAttendanceConfirmations(
     id: string,
@@ -195,41 +193,34 @@ export class PractitionerService {
   ): Promise<{
     cleared: number;
     bySite: readonly SiteCount[];
-    remaining: readonly SiteCount[];
   }> {
     await this.get(id);
-    const todayStartsAt = clinicalDayBounds(clinicalDateOf(now)).startsAt;
     const cleared = await this.attendance.withdraw({
       practitionerId: id,
       siteIds,
-      todayStartsAt,
+      todayStartsAt: clinicalDayBounds(clinicalDateOf(now)).startsAt,
       audit: writeAudit(
         requester,
         'agenda_entry_attendance_confirmation',
         'DELETE',
       ),
     });
-    if (cleared.length > 0) {
-      // Clinical review (minor 1): the file says it too, so the history of
-      // the practitioner tells the urgent leave from a reception «Deshacer».
-      await this.trail.record('UPDATE', id, requester);
-      for (const { siteId } of cleared) {
-        this.liveEvents.publish({ kind: 'agenda', siteId });
-      }
+    if (cleared.length === 0) return { cleared: 0, bySite: [] };
+    // Clinical review (minor 1): the file says it too, so the history of
+    // the practitioner tells the urgent leave from a reception «Deshacer».
+    await this.trail.record('UPDATE', id, requester);
+    for (const { siteId } of cleared) {
+      this.liveEvents.publish({ kind: 'agenda', siteId });
     }
-    const left = await this.attendance.confirmedBySite(id, todayStartsAt);
     const names = await this.repository.siteNames(
-      [...cleared, ...left].map((site) => site.siteId),
+      cleared.map((site) => site.siteId),
     );
-    const named = (sites: readonly { siteId: string; count: number }[]) =>
-      sites
-        .map((site) => ({ ...site, siteName: names.get(site.siteId) ?? '' }))
-        .sort((a, b) => a.siteName.localeCompare(b.siteName, 'es'));
-    const bySite = named(cleared);
+    const bySite = cleared
+      .map((site) => ({ ...site, siteName: names.get(site.siteId) ?? '' }))
+      .sort((a, b) => a.siteName.localeCompare(b.siteName, 'es'));
     return {
       cleared: bySite.reduce((sum, site) => sum + site.count, 0),
       bySite,
-      remaining: named(left),
     };
   }
 
