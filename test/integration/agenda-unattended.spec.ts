@@ -681,6 +681,49 @@ describe('AG-220 · las citas que ya no tienen quien las atienda', () => {
       });
     });
 
+    it('AU-072 AG-221 una cita de Sur, ya confirmada, no se confirma ni se deshace desde Norte, por su ruta ni por la de Norte, y nada cambia (control: la de Norte, sí)', async () => {
+      const id = await notBookingAtNorte();
+      await linkPractitionerToSite(prisma, id, sur, { canAttend: true });
+      const atNorte = await appointment(id, fromNow(30));
+      const atSur = await appointment(id, fromNow(31), { siteId: sur });
+      const someone = await prisma.user.findFirstOrThrow({
+        where: { email: EMAIL },
+      });
+      const stamp = {
+        attendanceConfirmedById: someone.id,
+        attendanceConfirmedAt: new Date(),
+      };
+      await prisma.agendaEntry.update({ where: { id: atSur.id }, data: stamp });
+      const surWithdraw = (site: string) =>
+        request(app.getHttpServer())
+          .delete(confirmation(atSur.id, site))
+          .set('Authorization', `Bearer ${token}`);
+
+      await confirm(atSur, { site: sur }).expect(403);
+      await confirm(atSur).expect(404);
+      await surWithdraw(sur).expect(403);
+      await surWithdraw(norte).expect(404);
+
+      await expect(
+        prisma.agendaEntry.findUniqueOrThrow({
+          where: { id: atSur.id },
+          select: {
+            attendanceConfirmedById: true,
+            attendanceConfirmedAt: true,
+          },
+        }),
+      ).resolves.toEqual(stamp);
+      await expect(trailOf(atSur.id)).resolves.toEqual([]);
+
+      // Control, by the same routes: Norte's own appointment.
+      await confirm(atNorte).expect(200);
+      await withdraw(atNorte.id).expect(200, { attendanceConfirmed: null });
+      await expect(trailOf(atNorte.id)).resolves.toEqual([
+        { action: 'UPDATE' },
+        { action: 'DELETE' },
+      ]);
+    });
+
     it('AG-221 rechaza fuera del alcance, sin agenda:write, una cita cerrada, liberada, un bloqueo, de ayer o inexistente, sin escribir nada (control: la abierta de Norte se confirma)', async () => {
       const id = await notBookingAtNorte();
       const today = clinicalDateOf(new Date());

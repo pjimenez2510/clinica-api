@@ -507,6 +507,10 @@ const SIN_CONTROL: Record<string, string> = {
     'el control de toda la clínica responde 422 BOOKING_IN_THE_PAST; con eso no basta para saber que llegó al objeto',
   'AgendaController.registerWalkIn':
     'el control de toda la clínica responde 422 EMERGENCY_ASSESSMENT_REQUIRED; con eso no basta para saber que llegó al objeto',
+  'AgendaUnattendedController.confirm':
+    'el control de toda la clínica responde 422 ATTENDANCE_CONFIRMATION_NOT_OPEN: la cita sembrada de Sur ya no está pendiente; la sonda con control positivo (cita de Sur confirmada que Norte no toca) está en agenda-unattended.spec.ts (AG-221)',
+  'AgendaUnattendedController.withdraw':
+    'el control de toda la clínica responde 422 ATTENDANCE_CONFIRMATION_NOT_OPEN: la cita sembrada de Sur ya no está pendiente; la sonda con control positivo (cita de Sur confirmada que Norte no toca) está en agenda-unattended.spec.ts (AG-221)',
   'ArrivalReferralController.attach':
     'el control de toda la clínica responde 422 REFERRAL_ATTACHMENT_INVALID; con eso no basta para saber que llegó al objeto',
   'ArrivalReferralController.read': 'la cita sembrada llega sin referencia',
