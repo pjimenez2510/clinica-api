@@ -118,7 +118,7 @@ describe('the adapters apply the site they are given (AU-071)', () => {
         siteId: sur.id,
         outcome: 'NO_ANSWER',
         recordedById: receptionist.id,
-        status: 'CONTACTED',
+        decide: () => 'CONTACTED',
       }),
     );
     expect(refusal).toBeInstanceOf(WaitlistEntryNotFoundError);
@@ -134,7 +134,7 @@ describe('the adapters apply the site they are given (AU-071)', () => {
       siteId: norte.id,
       outcome: 'NO_ANSWER',
       recordedById: receptionist.id,
-      status: 'CONTACTED',
+      decide: () => 'CONTACTED',
     });
     expect(own.status).toBe('CONTACTED');
     expect(
@@ -159,7 +159,7 @@ describe('the adapters apply the site they are given (AU-071)', () => {
       siteId: norte.id,
       outcome: 'NO_ANSWER',
       recordedById: receptionist.id,
-      status: 'CONTACTED',
+      decide: () => 'CONTACTED',
     });
     const edit = {
       entryId: entry.id,
@@ -168,6 +168,7 @@ describe('the adapters apply the site they are given (AU-071)', () => {
       at: new Date(),
       status: 'CONTACTED' as const,
       expectedAttempts: 1,
+      expectedStatus: 'CONTACTED' as const,
     };
 
     const refusal = await refusalOf(
@@ -200,7 +201,7 @@ describe('the adapters apply the site they are given (AU-071)', () => {
       siteId: norte.id,
       outcome: 'ACCEPTED',
       recordedById: receptionist.id,
-      status: 'CONTACTED',
+      decide: () => 'CONTACTED',
     });
     const slot = await appointment(prisma, ids);
 
