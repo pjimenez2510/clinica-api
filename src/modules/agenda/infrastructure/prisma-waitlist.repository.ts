@@ -281,7 +281,7 @@ export class PrismaWaitlistRepository implements WaitlistRepository {
         // AG-067. Closed by the call that held the lock, or by a sweep: no
         // attempt is added to a queue the patient is no longer in.
         if (!isOpenWaitlistStatus(locked.status)) {
-          throw new WaitlistEntryClosedError();
+          throw new WaitlistEntryClosedError(locked.status);
         }
         const contactAttempts = await tx.waitlistContactAttempt.count({
           where: { waitlistEntryId: attempt.entryId },
@@ -309,7 +309,7 @@ export class PrismaWaitlistRepository implements WaitlistRepository {
           select: ENTRY_SELECT,
         });
         return toEntryView(row);
-      });
+      }, READ_COMMITTED);
     } catch (error) {
       throw translateWaitlistRejection(error);
     }
@@ -329,9 +329,14 @@ export class PrismaWaitlistRepository implements WaitlistRepository {
         // Locks the entry, so two corrections or a correction and a new call
         // are judged one after the other on the same trail.
         const locked = await lockOwnEntry(tx, edit.entryId, edit.siteId);
-        // AG-223. Decided on an entry that has changed since: the sweep closed
-        // it, or a conversion did. Applying the decision would reopen it.
+        // AG-223. Decided on an entry that has changed since. Applying the
+        // decision could reopen it (`EXPIRED → CONTACTED` is AG-165's exit).
+        // Closed meanwhile — by the sweep or a conversion — is said as what
+        // it is; still correctable but different, as «look again».
         if (locked.status !== edit.expectedStatus) {
+          if (!isOpenWaitlistStatus(locked.status)) {
+            throw new WaitlistEntryClosedError(locked.status);
+          }
           throw new WaitlistContactChangedError();
         }
         const attempts = await tx.waitlistContactAttempt.count({
@@ -368,7 +373,7 @@ export class PrismaWaitlistRepository implements WaitlistRepository {
           select: ENTRY_SELECT,
         });
         return toEntryView(row);
-      });
+      }, READ_COMMITTED);
     } catch (error) {
       throw translateWaitlistRejection(error);
     }
@@ -396,7 +401,7 @@ export class PrismaWaitlistRepository implements WaitlistRepository {
         // changes — and the desk would be told it converted an entry somebody
         // else had already converted.
         if (!isOpenWaitlistStatus(locked.status)) {
-          throw new WaitlistEntryClosedError();
+          throw new WaitlistEntryClosedError(locked.status);
         }
         const appointment = await tx.agendaEntry.findFirst({
           where: { id: conversion.appointmentId, siteId: conversion.siteId },
@@ -415,7 +420,7 @@ export class PrismaWaitlistRepository implements WaitlistRepository {
           },
           select: ENTRY_SELECT,
         });
-      });
+      }, READ_COMMITTED);
       return toEntryView(row);
     } catch (error) {
       throw translateWaitlistRejection(error);
@@ -443,6 +448,21 @@ async function lockOwnEntry(
   if (row === undefined) throw new WaitlistEntryNotFoundError();
   return row;
 }
+
+/**
+ * AG-223. The isolation the lock-then-read of the three writes relies on,
+ * stated instead of inherited. Under READ COMMITTED each statement after
+ * `FOR UPDATE` sees what the transaction that held the lock committed — the
+ * count of attempts included. Under REPEATABLE READ the same lock on a row
+ * another transaction changed fails with 40001 instead.
+ *
+ * AND THE `status` IN EACH `where` IS DEFENCE, NOT ARBITRATION: under the lock
+ * it always matches. It is there so that a future path that writes without
+ * the lock fails loudly (P2025) rather than overwriting a status it never saw.
+ */
+const READ_COMMITTED = {
+  isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+} as const;
 
 const SLOT_CLAIM_INDEX = /waitlist_entry_one_per_converted_entry/;
 

@@ -4,10 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { WaitlistService } from '../../src/modules/agenda/application/waitlist.service';
 import type { AgendaRepository } from '../../src/modules/agenda/domain/agenda.repository';
-import {
-  WaitlistContactChangedError,
-  WaitlistEntryClosedError,
-} from '../../src/modules/agenda/domain/agenda.errors';
+import { WaitlistEntryClosedError } from '../../src/modules/agenda/domain/agenda.errors';
 import type { WaitlistRepository } from '../../src/modules/agenda/domain/waitlist.repository';
 import { PrismaAgendaRepository } from '../../src/modules/agenda/infrastructure/prisma-agenda.repository';
 import { PrismaWaitlistRepository } from '../../src/modules/agenda/infrastructure/prisma-waitlist.repository';
@@ -54,7 +51,11 @@ const logger = {
   error: () => undefined,
 } as unknown as PinoLogger;
 
-/** Resolves for everybody once `parties` callers are waiting on it. */
+/**
+ * Resolves for everybody once `parties` callers are waiting on it. If one
+ * operation fails before reaching it, the other waits until the test times
+ * out: a slow red, never a false green.
+ */
 function barrier(parties: number): () => Promise<void> {
   let arrived = 0;
   let release: () => void = () => undefined;
@@ -319,13 +320,17 @@ describe('AG-223 · la lista de espera decide sobre la fila bloqueada', () => {
     const refused = results.filter((r) => r instanceof Error);
     expect(refused).toHaveLength(1);
     expect(refused[0]).toBeInstanceOf(WaitlistEntryClosedError);
+    // The patient HAS the appointment: the loser is not sent to enrol again.
+    expect((refused[0] as WaitlistEntryClosedError).userTitle).toMatch(
+      /ya se convirtió en cita/,
+    );
     expect(await stateOf(prisma, raced.id)).toMatchObject({
       status: 'SCHEDULED',
       convertedEntryId: slot.id,
     });
   });
 
-  it('AG-223 a correction decided on an open entry that expired meanwhile is refused with WAITLIST_CONTACT_CHANGED and does not reopen it', async () => {
+  it('AG-223 a correction decided on an open entry that expired meanwhile is refused with WAITLIST_ENTRY_CLOSED and does not reopen it', async () => {
     const prisma = db();
     const { site, patient, lucia } = await context(prisma);
     const ids = { patientId: patient.id, siteId: site.id };
@@ -340,8 +345,10 @@ describe('AG-223 · la lista de espera decide sobre la fila bloqueada', () => {
       status: 'CONTACTED',
     });
 
-    // The entry is closed by the sweep of AG-065 (another request, another
-    // connection) after the service read it and before it writes.
+    // The entry is closed after the service read it and before it writes, as
+    // the sweep of AG-065/066 would from another request. A plain UPDATE
+    // stands in for the sweep: this entry's range has not lapsed, and what is
+    // under test is the write that comes after, not the sweep's criteria.
     const raced = await inscribe(prisma, ids);
     await priorCalls(prisma, raced.id, lucia.userId, 1);
     const sweepFirst = () =>
@@ -354,9 +361,104 @@ describe('AG-223 · la lista de espera decide sobre la fila bloqueada', () => {
       await outcomeOf(
         gated.editLastContact({ ...correction, entryId: raced.id }, lucia),
       ),
-    ).toBeInstanceOf(WaitlistContactChangedError);
+    ).toBeInstanceOf(WaitlistEntryClosedError);
     expect(await stateOf(prisma, raced.id)).toMatchObject({
       status: 'EXPIRED',
+    });
+  });
+
+  it('AG-223 a late acceptance on an entry closed meanwhile is refused by the adapter and does not reopen it', async () => {
+    // The most harmful case of BA-5: written as CONTACTED, an acceptance would
+    // take the entry out of EXPIRED through AG-165's exit. Here the service's
+    // own early check passes — the entry is still open when it reads — so the
+    // refusal can only come from the check under the lock.
+    const prisma = db();
+    const { site, patient, lucia, pedro } = await context(prisma);
+    const ids = { patientId: patient.id, siteId: site.id };
+    const acceptance = { siteId: site.id, outcome: 'ACCEPTED' as const };
+
+    // Positive control: nothing in between, the acceptance is recorded.
+    const calm = await inscribe(prisma, ids);
+    await priorCalls(prisma, calm.id, lucia.userId, 2);
+    const plain = serviceOver(prisma, gatedRepository(prisma));
+    await plain.recordContact({ ...acceptance, entryId: calm.id }, pedro);
+    expect(await stateOf(prisma, calm.id)).toMatchObject({
+      attempts: 3,
+      status: 'CONTACTED',
+    });
+
+    const raced = await inscribe(prisma, ids);
+    await priorCalls(prisma, raced.id, lucia.userId, 2);
+    const closeFirst = () =>
+      prisma.waitlistEntry
+        .update({ where: { id: raced.id }, data: { status: 'EXPIRED' } })
+        .then(() => undefined);
+    const gated = serviceOver(prisma, gatedRepository(prisma, closeFirst));
+
+    expect(
+      await outcomeOf(
+        gated.recordContact({ ...acceptance, entryId: raced.id }, pedro),
+      ),
+    ).toBeInstanceOf(WaitlistEntryClosedError);
+    expect(await stateOf(prisma, raced.id)).toMatchObject({
+      attempts: 2,
+      status: 'EXPIRED',
+    });
+  });
+
+  it('AG-223 a correction on an entry converted meanwhile answers WAITLIST_ENTRY_CLOSED, as an appointment', async () => {
+    const prisma = db();
+    const { site, patient, lucia } = await context(prisma);
+    const ids = { patientId: patient.id, siteId: site.id };
+    const correction = { siteId: site.id, outcome: 'DECLINED' as const };
+
+    async function acceptedEntry() {
+      const accepted = await inscribe(prisma, ids);
+      await prisma.waitlistContactAttempt.create({
+        data: {
+          waitlistEntryId: accepted.id,
+          outcome: 'ACCEPTED',
+          recordedById: lucia.userId,
+        },
+      });
+      await prisma.waitlistEntry.update({
+        where: { id: accepted.id },
+        data: { status: 'CONTACTED' },
+      });
+      return accepted;
+    }
+
+    // Positive control: nobody converts it, the correction goes through.
+    const calm = await acceptedEntry();
+    await serviceOver(prisma, gatedRepository(prisma)).editLastContact(
+      { ...correction, entryId: calm.id },
+      lucia,
+    );
+    expect(await stateOf(prisma, calm.id)).toMatchObject({
+      status: 'CONTACTED',
+    });
+
+    const entry = await acceptedEntry();
+    const slot = await appointment(prisma, ids);
+    const convertFirst = () =>
+      prisma.waitlistEntry
+        .update({
+          where: { id: entry.id },
+          data: { status: 'SCHEDULED', convertedEntryId: slot.id },
+        })
+        .then(() => undefined);
+    const gated = serviceOver(prisma, gatedRepository(prisma, convertFirst));
+
+    const refusal = await outcomeOf(
+      gated.editLastContact({ ...correction, entryId: entry.id }, lucia),
+    );
+    expect(refusal).toBeInstanceOf(WaitlistEntryClosedError);
+    expect((refusal as WaitlistEntryClosedError).userTitle).toMatch(
+      /ya se convirtió en cita/,
+    );
+    expect(await stateOf(prisma, entry.id)).toMatchObject({
+      status: 'SCHEDULED',
+      convertedEntryId: slot.id,
     });
   });
 
