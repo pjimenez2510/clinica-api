@@ -334,7 +334,9 @@ export class WaitlistService {
 
     // AG-067. Includes the entry the sweep above has just expired, which is
     // exactly right: calling somebody whose entry closed this second would be
-    // adding an attempt to a queue they are no longer in.
+    // adding an attempt to a queue they are no longer in. The adapter asks
+    // again with the row locked (AG-223); this only spares the closed entry
+    // the reading of the site's parameters.
     if (!isOpenWaitlistStatus(entry.status))
       throw new WaitlistEntryClosedError();
 
@@ -349,11 +351,14 @@ export class WaitlistService {
       // AG-064: who called comes from the session, never from the body. A
       // trail whose author a client picks proves nothing.
       recordedById: requester.userId,
-      status: statusAfterContact(
-        entry.contactAttempts + 1,
-        parameters,
-        request.outcome,
-      ),
+      // AG-223. Decided by the adapter's call, on the entry it locked: two
+      // receptionists calling at once each count the other's attempt.
+      decide: (locked) =>
+        statusAfterContact(
+          locked.contactAttempts + 1,
+          parameters,
+          request.outcome,
+        ),
     });
 
     // AG-074. The site, the fact and the outcome — never the chart or who
@@ -472,6 +477,8 @@ export class WaitlistService {
       at: now,
       status,
       expectedAttempts: entry.contactAttempts,
+      // AG-223: the decision above is only valid on this status.
+      expectedStatus: entry.status,
     });
 
     this.logger.info(
