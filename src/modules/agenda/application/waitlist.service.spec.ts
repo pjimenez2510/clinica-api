@@ -198,6 +198,8 @@ function build(
     locked?: WaitlistEntryView;
     /** AG-224. The open entries as the sweep finds them once they are locked. */
     lockedOpen?: readonly WaitlistCandidate[];
+    /** AG-224. The site's cap as the sweep reads it under the lock. */
+    lockedParameters?: StoredWaitlistParameters | null;
   } = {},
 ) {
   const recorded: Recorded = {
@@ -235,7 +237,12 @@ function build(
       const rows = (overrides.lockedOpen ?? overrides.open ?? []).filter(
         (row) => sweep.entryIds.includes(row.id),
       );
-      const ids = sweep.decide(rows);
+      const ids = sweep.decide(
+        rows,
+        overrides.lockedParameters !== undefined
+          ? overrides.lockedParameters
+          : (overrides.parameters ?? null),
+      );
       recorded.sweeps.push({ siteId: sweep.siteId, entryIds: [...sweep.entryIds] }); // prettier-ignore
       recorded.expired.push([...ids]);
       return Promise.resolve(ids.length);
@@ -625,6 +632,19 @@ describe('WaitlistService', () => {
       });
       await control.service.review({ siteId: SITE });
       expect(control.recorded.expired).toEqual([['entry-two']]);
+    });
+
+    it('AG-224 decides on the cap read under the lock: a cap raised since the reading expires nobody', async () => {
+      const twoCalls = candidate({ id: 'entry-two', contactAttempts: 2 });
+
+      const { service, recorded } = build({
+        open: [twoCalls],
+        parameters: { maxContactAttempts: 2 },
+        lockedParameters: { maxContactAttempts: 5 },
+      });
+      await service.review({ siteId: SITE });
+
+      expect(recorded.expired).toEqual([[]]);
     });
 
     it('AG-065 writes nothing when nothing has lapsed', async () => {

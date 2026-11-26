@@ -143,8 +143,15 @@ export interface WaitlistSweep {
   siteId: string;
   /** What the first reading found lapsed; the only rows that get locked. */
   entryIds: readonly string[];
-  /** `entriesToExpire` with the site's date and cap, on the locked rows. */
-  decide: (locked: readonly LapseFacts[]) => readonly string[];
+  /**
+   * `entriesToExpire` with the site's date, on the locked rows AND on the
+   * site's cap as read in the same transaction: a cap raised since the first
+   * reading must not expire an entry with the old one.
+   */
+  decide: (
+    locked: readonly LapseFacts[],
+    stored: StoredWaitlistParameters | null,
+  ) => readonly string[];
 }
 
 /** AG-064, AG-165. The correction of the outcome of the LAST attempt. */

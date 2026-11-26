@@ -8,7 +8,10 @@
 -- `FOR SHARE` y no una lectura simple: entre esta comprobación y el final de la
 -- transacción nadie cierra la entrada (cerrarla es un UPDATE, que espera). La
 -- aplicación ya tiene la fila `FOR UPDATE` en esa misma transacción, así que
--- para ella no cambia nada.
+-- para ella no cambia nada. Quien inserte fuera de la aplicación y después
+-- cambie el estado de la entrada en la misma transacción debe tomarla antes
+-- `FOR UPDATE`: dos transacciones que sólo tienen el `FOR SHARE` e intentan
+-- subirlo a la vez acaban en 40P01.
 --
 -- Corregir el último intento de una caducada sigue permitido (AG-165): es un
 -- UPDATE de `waitlist_contact_attempt`, no un INSERT.
@@ -19,6 +22,9 @@
 CREATE OR REPLACE FUNCTION waitlist_contact_attempt_on_open_entry()
 RETURNS TRIGGER
 LANGUAGE plpgsql
+-- Fijado: una restauración de sólo datos con `search_path = ''` no debe
+-- dejar de encontrar la tabla.
+SET search_path = public, pg_temp
 AS $$
 DECLARE
   entry_status text;

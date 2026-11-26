@@ -552,6 +552,35 @@ describe('AG-224 · el barrido decide sobre las filas bloqueadas y sólo en su s
     });
   });
 
+  it('AG-224 a «no contestó» corrected to a yes between the sweep reading and its write is not expired', async () => {
+    const prisma = db();
+    const { site, patient, lucia } = await context(prisma);
+    await loweredCap(prisma, site.id);
+    const entry = await inscribe(prisma, {
+      patientId: patient.id,
+      siteId: site.id,
+    });
+    await priorCalls(prisma, entry.id, lucia.userId, 2);
+
+    // The sweep read «2 de 2, no contestó»; before it writes, the last call
+    // is corrected to a yes through the real service (AG-064, AG-165).
+    const correctFirst = async () => {
+      await serviceOver(prisma, gatedRepository(prisma)).editLastContact(
+        { siteId: site.id, entryId: entry.id, outcome: 'ACCEPTED' },
+        lucia,
+      );
+    };
+    await serviceOver(
+      prisma,
+      sweepGatedRepository(prisma, correctFirst),
+    ).review({ siteId: site.id });
+
+    expect(await stateOf(prisma, entry.id)).toMatchObject({
+      attempts: 2,
+      status: 'CONTACTED',
+    });
+  });
+
   it('AG-224 skips an entry another operation holds, without waiting for it', async () => {
     const prisma = db();
     const { site, patient, lucia } = await context(prisma);

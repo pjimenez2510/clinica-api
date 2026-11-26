@@ -261,8 +261,17 @@ export class PrismaWaitlistRepository implements WaitlistRepository {
         where: { id: { in: locked.map((row) => row.id) } },
         select: ENTRY_SELECT,
       });
+      const parameters = await tx.siteParameter.findUnique({
+        where: { siteId: sweep.siteId },
+        select: { waitlistMaxContactAttempts: true },
+      });
       // Closed meanwhile is not open any more, and `decide` drops it.
-      const lapsed = sweep.decide(rows.map(toEntryView));
+      const lapsed = sweep.decide(
+        rows.map(toEntryView),
+        parameters === null
+          ? null
+          : { maxContactAttempts: parameters.waitlistMaxContactAttempts },
+      );
       if (lapsed.length === 0) return 0;
 
       const { count } = await tx.waitlistEntry.updateMany({

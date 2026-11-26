@@ -304,7 +304,8 @@ export function hasExhaustedContactAttempts(
  * passes: the clock moves and the database is not told. So the act is
  * performed by every use case that could otherwise act on a lapsed entry —
  * proposing candidates, listing the waiting list, recording a contact — before
- * it does anything else, and in the same transaction.
+ * it does anything else. The write locks only what this found lapsed and
+ * decides again on it there (AG-224).
  *
  * WHY NOT A SCHEDULED JOB. It is the answer that depends on somebody
  * remembering: to configure it, to keep it running, to notice the night it
@@ -382,10 +383,12 @@ export function rankCandidates(
   open: readonly WaitlistCandidate[],
   slot: FreedSlot,
   today: ClinicalDate,
+  parameters: WaitlistSiteParameters,
 ): readonly RankedCandidate[] {
   return rankWaiting(
     open.filter((entry) => isCompatibleWith(entry, slot)),
     today,
+    parameters,
   );
 }
 
@@ -400,15 +403,25 @@ export function rankCandidates(
 export function rankWaiting(
   open: readonly WaitlistCandidate[],
   today: ClinicalDate,
+  parameters: WaitlistSiteParameters,
 ): readonly RankedCandidate[] {
   return (
     open
       .filter((entry) => isOpenWaitlistStatus(entry.status))
       // AG-065, AG-066 restated as a filter, not as a second copy of the rule:
-      // the caller expires these in the same transaction, and reading them out
-      // here means a write that failed cannot put a closed entry back in the
-      // queue.
-      .filter((entry) => !hasLapsed(entry, today))
+      // the caller sweeps these first, and reading them out here means a sweep
+      // that did not close them —a write that failed, or an entry it skipped
+      // because another operation held it (AG-224)— cannot put a closed entry
+      // back in the queue.
+      .filter(
+        (entry) =>
+          !hasLapsed(entry, today) &&
+          !hasExhaustedContactAttempts(
+            entry.contactAttempts,
+            parameters,
+            entry.lastOutcome,
+          ),
+      )
       // PA-043. A chart merged into another cannot take the slot — see
       // `chartMergedAway`.
       .filter((entry) => !entry.patient.chartMergedAway)
