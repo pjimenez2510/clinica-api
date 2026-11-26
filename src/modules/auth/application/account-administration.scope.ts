@@ -45,25 +45,6 @@ export class AccountAdministrationScope {
   ) {}
 
   /**
-   * AU-076. `user:manage` at every site of the account's live grants, and
-   * clinic-wide for a clinic-wide grant. `SITE_SCOPE_DENIED` never names which
-   * site was missing. An unknown id has no grants and passes: the use case
-   * answers its 404.
-   *
-   * Reactivating only (AU-022): deactivating, re-inviting and resetting the
-   * second factor (AU-080) also ask where the practitioner file attends —
-   * `assertMayReachPractitioner`, AU-082.
-   */
-  async assertMayManage(caller: Principal, userId: string): Promise<void> {
-    const grants = await this.accounts.listGrants(userId);
-    assertScopesInScope(
-      caller,
-      'user:manage',
-      grants.map((grant) => grant.siteId),
-    );
-  }
-
-  /**
    * AU-081 (D-378 §5). Editing the name and cedula of an account: AU-076, and
    * also `user:manage` at every site where its practitioner file attends —
    * that name and cedula are the prescriber's on the prescriptions of those
@@ -77,11 +58,14 @@ export class AccountAdministrationScope {
   }
 
   /**
-   * AU-082 (D-380 §1). Deactivating, re-inviting and resetting the second
-   * factor of an account: AU-076 (or AU-080), and also the route's permission
-   * at every site where its practitioner file attends — one site does not
-   * leave without access whoever attends at another, nor that site's
-   * appointments without anybody to attend them.
+   * AU-082 (D-380 §1), AU-084 (D-381 §1). Deactivating, reactivating,
+   * re-inviting and resetting the second factor of an account: AU-076 (or
+   * AU-080) — the route's permission at every site of its live grants, and
+   * clinic-wide for a clinic-wide grant — and also at every site where its
+   * practitioner file attends: one site does not leave without access, nor
+   * give it back to, whoever attends at another. `SITE_SCOPE_DENIED` never
+   * names which site was missing. An unknown id has no grants and passes: the
+   * use case answers its 404.
    */
   async assertMayReachPractitioner(
     caller: Principal,

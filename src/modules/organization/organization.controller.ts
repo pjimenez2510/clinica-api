@@ -27,6 +27,7 @@ import {
 import type { Request } from 'express';
 
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
+import { ALL_SITES } from '../../shared/authorisation/principal';
 import {
   OwnAccount,
   RequirePermission,
@@ -256,7 +257,11 @@ export class OrganizationController {
     );
   }
 
-  /** OR-005, OR-007 (deactivate), OR-008, OR-034 (MSP code while unused). */
+  /**
+   * OR-005, OR-007 (deactivate), OR-008, OR-034 (MSP code while unused).
+   * OR-070 (D-381 §2): the rest with the site's scope, a changed RUC
+   * clinic-wide.
+   */
   @Patch('sites/:id')
   @RequirePermission('site:manage', 'param:id')
   @ApiOperation({ summary: 'Editar o desactivar una sede' })
@@ -266,13 +271,14 @@ export class OrganizationController {
     @Body() dto: UpdateSiteDto,
     @Req() req: Request,
   ): Promise<SiteResponse> {
+    const ruc = await this.rucToWrite(id, dto.ruc);
     return this.visibleSite(
       await this.organization.updateSite(
         id,
         {
           mspUnicode: dto.mspUnicode,
           name: dto.name,
-          ruc: dto.ruc,
+          ruc,
           parishConceptId: dto.parishConceptId,
           addressLine: dto.addressLine,
           phone: dto.phone,
@@ -296,6 +302,30 @@ export class OrganizationController {
     @Req() req: Request,
   ): Promise<void> {
     await this.organization.deleteSite(id, this.requester(req));
+  }
+
+  /**
+   * OR-070 (D-381 §2). A site's RUC is the establishment's, printed on the
+   * invoices of every site (OR-068): changing or clearing it asks `site:manage`
+   * clinic-wide. SENDING THE SAME ONE IS NOT CHANGING IT — the screen sends
+   * the whole form — so it is compared as the site stores it (trimmed, blank
+   * is none, OR-008). Read before the write, and only for a caller that is not
+   * clinic-wide — WHO THEN NEVER WRITES IT: the unchanged RUC is dropped from
+   * the patch, so a clinic-wide change landing between this read and the write
+   * is not put back by a site's own edit.
+   */
+  private async rucToWrite(
+    id: string,
+    ruc: string | null | undefined,
+  ): Promise<string | null | undefined> {
+    if (ruc === undefined) return undefined;
+    const principal = this.currentUser.requirePrincipal();
+    if (principal.sitesFor('site:manage') === ALL_SITES) return ruc;
+    const current = await this.organization.getSite(id);
+    if ((ruc?.trim() || null) !== current.ruc) {
+      assertClinicWideScope(principal, 'site:manage');
+    }
+    return undefined;
   }
 
   /**
