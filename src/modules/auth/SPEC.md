@@ -285,6 +285,19 @@ sede.
 ofrece desactivar, reenviar la invitación ni reiniciar el segundo factor de esa
 cuenta, y el rol de Sur se lee «… · Sede Sur», no «Sede no listada».
 
+### A15 — Reactivar a quien atiende en otra sede (D-381) _(P1, 26-11-2026)_
+
+Lo que la entrega de D-380 dejó al autor, aprobado el 26-11-2026 como D-381 §1.
+
+**Prueba independiente:** contra PostgreSQL real, una cuenta con `user:manage`
+sólo en Norte no reactiva una cuenta desactivada con roles sólo en Norte cuya
+ficha profesional atiende también en Sur, y la cuenta sigue desactivada; la de
+toda la clínica sí, y Norte sí reactiva la de ficha sólo en Norte.
+**Cubre:** AU-084.
+
+**Solo servidor:** ninguno. En pantalla, a quien administra sólo Norte no se le
+ofrece «Reactivar» en esa cuenta, y se le dice por qué sin decir dónde atiende.
+
 ---
 
 ## Requisitos
@@ -1501,6 +1514,14 @@ enlace que no sirve y con un correo que no sale.
   esa sede, aunque quien los lee no tenga `site:read` en ella.
   > Origen: D-380 §3 (25-11-2026). Quien sólo lee Norte veía «Sede no listada»
   > en el rol de Sur de una cuenta compartida.
+- **AU-084** — CUANDO se reactive una cuenta que tiene ficha profesional, el
+  sistema DEBERÁ exigir además `user:manage` en todas las sedes donde atiende
+  esa ficha (`practitioner_site`), como AU-082; SI no lo tiene, ENTONCES DEBERÁ
+  responder 403 `SITE_SCOPE_DENIED` y la cuenta DEBERÁ seguir desactivada. La
+  marca de la lista de cuentas de AU-081 vale también para reactivar.
+  > Origen: D-381 §1 (26-11-2026). Una cuenta vaciada por Sur o por toda la
+  > clínica (AU-078) no es de ninguna sede: sin esto Norte la devolvía, y con
+  > la ficha en Sur volvía a poder atender allí.
 
 ## Códigos de error
 

@@ -45,41 +45,54 @@ const scope = scopeOver({
 describe('AccountAdministrationScope', () => {
   it('AU-076 asks user:manage at every site the account holds a grant at', async () => {
     await expect(
-      scope.assertMayManage(NORTE_ADMIN, 'only-norte'),
+      scope.assertMayReachPractitioner(
+        NORTE_ADMIN,
+        'only-norte',
+        'user:manage',
+      ),
     ).resolves.toBeUndefined();
     await expect(
-      scope.assertMayManage(NORTE_ADMIN, 'only-sur'),
+      scope.assertMayReachPractitioner(NORTE_ADMIN, 'only-sur', 'user:manage'),
     ).rejects.toBeInstanceOf(SiteScopeDeniedError);
     await expect(
-      scope.assertMayManage(NORTE_ADMIN, 'both'),
+      scope.assertMayReachPractitioner(NORTE_ADMIN, 'both', 'user:manage'),
     ).rejects.toBeInstanceOf(SiteScopeDeniedError);
     await expect(
-      scope.assertMayManage(CLINIC_ADMIN, 'both'),
+      scope.assertMayReachPractitioner(CLINIC_ADMIN, 'both', 'user:manage'),
     ).resolves.toBeUndefined();
   });
 
   it('AU-076 a clinic-wide grant asks for user:manage clinic-wide', async () => {
     await expect(
-      scope.assertMayManage(at('norte', 'user:manage'), 'everywhere'),
+      scope.assertMayReachPractitioner(
+        at('norte', 'user:manage'),
+        'everywhere',
+        'user:manage',
+      ),
     ).rejects.toBeInstanceOf(SiteScopeDeniedError);
     // Holding Norte and Sur is not clinic-wide (D-023).
     await expect(
-      scope.assertMayManage(
+      scope.assertMayReachPractitioner(
         new Principal('caller', [
           { roleCode: 'A', siteId: 'norte', permissions: ['user:manage'] },
           { roleCode: 'A', siteId: 'sur', permissions: ['user:manage'] },
         ]),
         'everywhere',
+        'user:manage',
       ),
     ).rejects.toBeInstanceOf(SiteScopeDeniedError);
     await expect(
-      scope.assertMayManage(CLINIC_ADMIN, 'everywhere'),
+      scope.assertMayReachPractitioner(
+        CLINIC_ADMIN,
+        'everywhere',
+        'user:manage',
+      ),
     ).resolves.toBeUndefined();
   });
 
   it('AU-076 an account with no live grant belongs to no site: any administrator manages it', async () => {
     await expect(
-      scope.assertMayManage(NORTE_ADMIN, 'none'),
+      scope.assertMayReachPractitioner(NORTE_ADMIN, 'none', 'user:manage'),
     ).resolves.toBeUndefined();
   });
 
