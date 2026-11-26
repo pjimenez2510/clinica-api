@@ -271,14 +271,14 @@ export class OrganizationController {
     @Body() dto: UpdateSiteDto,
     @Req() req: Request,
   ): Promise<SiteResponse> {
-    await this.assertMayChangeRuc(id, dto.ruc);
+    const ruc = await this.rucToWrite(id, dto.ruc);
     return this.visibleSite(
       await this.organization.updateSite(
         id,
         {
           mspUnicode: dto.mspUnicode,
           name: dto.name,
-          ruc: dto.ruc,
+          ruc,
           parishConceptId: dto.parishConceptId,
           addressLine: dto.addressLine,
           phone: dto.phone,
@@ -305,6 +305,30 @@ export class OrganizationController {
   }
 
   /**
+   * OR-070 (D-381 §2). A site's RUC is the establishment's, printed on the
+   * invoices of every site (OR-068): changing or clearing it asks `site:manage`
+   * clinic-wide. SENDING THE SAME ONE IS NOT CHANGING IT — the screen sends
+   * the whole form — so it is compared as the site stores it (trimmed, blank
+   * is none, OR-008). Read before the write, and only for a caller that is not
+   * clinic-wide — WHO THEN NEVER WRITES IT: the unchanged RUC is dropped from
+   * the patch, so a clinic-wide change landing between this read and the write
+   * is not put back by a site's own edit.
+   */
+  private async rucToWrite(
+    id: string,
+    ruc: string | null | undefined,
+  ): Promise<string | null | undefined> {
+    if (ruc === undefined) return undefined;
+    const principal = this.currentUser.requirePrincipal();
+    if (principal.sitesFor('site:manage') === ALL_SITES) return ruc;
+    const current = await this.organization.getSite(id);
+    if ((ruc?.trim() || null) !== current.ruc) {
+      assertClinicWideScope(principal, 'site:manage');
+    }
+    return undefined;
+  }
+
+  /**
    * OR-025. The RUC, only for a caller who administers sites.
    *
    * The first ten digits of a natural-person RUC ARE the owner's cedula
@@ -319,27 +343,6 @@ export class OrganizationController {
    * out of every route, including the ones behind `site:manage`, so there is
    * one place to read rather than a rule each handler remembers.
    */
-  /**
-   * OR-070 (D-381 §2). A site's RUC is the establishment's, printed on the
-   * invoices of every site (OR-068): changing or clearing it asks `site:manage`
-   * clinic-wide. SENDING THE SAME ONE IS NOT CHANGING IT — the screen sends
-   * the whole form — so it is compared as the site stores it (trimmed, blank
-   * is none, OR-008). Read before the write, and only for a caller that is not
-   * clinic-wide.
-   */
-  private async assertMayChangeRuc(
-    id: string,
-    ruc: string | null | undefined,
-  ): Promise<void> {
-    if (ruc === undefined) return;
-    const principal = this.currentUser.requirePrincipal();
-    if (principal.sitesFor('site:manage') === ALL_SITES) return;
-    const current = await this.organization.getSite(id);
-    if ((ruc?.trim() || null) !== current.ruc) {
-      assertClinicWideScope(principal, 'site:manage');
-    }
-  }
-
   private visibleSite(site: SiteView): SiteResponse {
     const { ruc, ...rest } = site;
     return this.administersSites() ? { ...rest, ruc } : rest;

@@ -166,5 +166,35 @@ describe('D-381 reactivar a quien atiende en otra sede y el RUC de una sede', ()
         sriEstablishmentCode: '002',
       });
     });
+
+    it('OR-070 Norte no pone un RUC a una sede que no lo tiene, ni uno inválido; sí guarda el formulario sin RUC', async () => {
+      await prisma.site.update({
+        where: { id: world.norteId },
+        data: { ruc: null },
+      });
+      const before = await siteRow();
+
+      // Putting one is changing it too; an invalid one is refused for scope
+      // before its shape (OR-008), and the row stays as it was.
+      for (const ruc of [RUC_OTHER, '123']) {
+        const refused = await as(world.norteToken).patch(
+          `/organization/sites/${world.norteId}`,
+          { ruc },
+        );
+        expect(refused.status, `${ruc}: ${refused.text}`).toBe(403);
+        expect(codeOf(refused)).toBe('SITE_SCOPE_DENIED');
+      }
+      expect(await siteRow()).toEqual(before);
+
+      // The whole form of a site with no RUC sends it blank: not a change.
+      for (const ruc of ['', null]) {
+        const done = await as(world.norteToken).patch(
+          `/organization/sites/${world.norteId}`,
+          { ruc, phone: '022345678' },
+        );
+        expect(done.status, `${String(ruc)}: ${done.text}`).toBe(200);
+      }
+      expect(await siteRow()).toMatchObject({ ruc: null, phone: '022345678' });
+    });
   });
 });
