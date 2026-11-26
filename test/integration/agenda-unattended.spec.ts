@@ -24,6 +24,7 @@ import {
   addDays,
   clinicalDateOf,
   clinicalDayBounds,
+  isoWeekdayOf,
 } from '../../src/shared/domain/clinic-time';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
@@ -31,6 +32,7 @@ import { useDatabase } from './setup/database';
 import {
   createPatient,
   createPractitioner,
+  createScheduleRule,
   createSite,
   grantAttendAt,
   linkPractitionerToSite,
@@ -62,6 +64,7 @@ interface Page {
     practitionerId: string;
     practitionerName: string;
     reason: string;
+    attendanceConfirmed: { byName: string; at: string } | null;
   }[];
 }
 
@@ -466,5 +469,266 @@ describe('AG-220 · las citas que ya no tienen quien las atienda', () => {
     // Control positivo en Norte, por la misma ruta.
     await list().expect(200);
     await list('', sur).expect(403);
+  });
+
+  describe('D-379: confirmado que la atiende, y el siguiente día con agenda', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** «Toma citas» off, still able to attend at Norte. */
+    async function notBookingAtNorte(): Promise<string> {
+      const id = await attendingAtNorte();
+      await prisma.practitioner.update({
+        where: { id },
+        data: { schedulable: false },
+      });
+      return id;
+    }
+
+    /** The app's clock at `hours` past the start of today in Guayaquil. */
+    async function clockAt(hours: number, date = clinicalDateOf(new Date())) {
+      vi.useFakeTimers({
+        toFake: ['Date'],
+        now: new Date(
+          clinicalDayBounds(date).startsAt.getTime() + hours * HOUR,
+        ),
+      });
+      token = await logIn();
+    }
+
+    /** record_version: a raw edit of the hour or the practitioner is stamped. */
+    async function stampOf() {
+      const { id } = await prisma.user.findFirstOrThrow({
+        where: { email: EMAIL },
+      });
+      return { editedById: id, editedAt: new Date() };
+    }
+
+    const confirmation = (entryId: string, site = norte) =>
+      `/api/v1/agenda/sites/${site}/entries/${entryId}/attendance-confirmation`;
+
+    it('AG-221 la base borra la confirmación al cambiar de profesional o de hora, no al cambiar otra cosa (control)', async () => {
+      const id = await notBookingAtNorte();
+      const other = await attendingAtNorte();
+      const { id: userId } = await prisma.user.findFirstOrThrow({
+        where: { email: EMAIL },
+      });
+      const edited = () => ({ editedById: userId, editedAt: new Date() });
+      const stamp = {
+        attendanceConfirmedById: userId,
+        attendanceConfirmedAt: new Date(),
+      };
+      const entry = await appointment(id, fromNow(30));
+      const read = () =>
+        prisma.agendaEntry.findUniqueOrThrow({
+          where: { id: entry.id },
+          select: {
+            attendanceConfirmedById: true,
+            attendanceConfirmedAt: true,
+          },
+        });
+
+      // Control: the status and the board's note keep it.
+      await prisma.agendaEntry.update({ where: { id: entry.id }, data: stamp });
+      await prisma.agendaEntry.update({
+        where: { id: entry.id },
+        data: { status: 'CONFIRMED', boardNote: 'Control' },
+      });
+      await expect(read()).resolves.toMatchObject({
+        attendanceConfirmedById: userId,
+      });
+
+      // Another hour.
+      await prisma.agendaEntry.update({
+        where: { id: entry.id },
+        data: {
+          ...edited(),
+          startsAt: fromNow(31),
+          endsAt: new Date(fromNow(31).getTime() + HOUR / 3),
+        },
+      });
+      await expect(read()).resolves.toEqual({
+        attendanceConfirmedById: null,
+        attendanceConfirmedAt: null,
+      });
+
+      // Another practitioner.
+      await prisma.agendaEntry.update({ where: { id: entry.id }, data: stamp });
+      await prisma.agendaEntry.update({
+        where: { id: entry.id },
+        data: { ...edited(), practitionerId: other },
+      });
+      await expect(read()).resolves.toEqual({
+        attendanceConfirmedById: null,
+        attendanceConfirmedAt: null,
+      });
+
+      // Who and when go together.
+      await expect(
+        prisma.agendaEntry.update({
+          where: { id: entry.id },
+          data: { attendanceConfirmedById: userId },
+        }),
+      ).rejects.toThrow(/agenda_entry_attendance_confirmation_stamped/);
+    });
+
+    it('AG-221 recepción confirma una «No toma citas» de hoy: sigue en el listado y deja de sumar; deshacerlo la devuelve, con bitácora', async () => {
+      const id = await notBookingAtNorte();
+      const today = clinicalDateOf(new Date());
+      const { startsAt } = clinicalDayBounds(today);
+      const entry = await appointment(
+        id,
+        new Date(startsAt.getTime() + 10 * HOUR),
+      );
+      await clockAt(8, today);
+
+      const before = (await list().expect(200)) as { body: Page };
+      expect(before.body).toMatchObject({ total: 1, toMove: 1 });
+      expect(before.body.items[0]?.attendanceConfirmed).toBeNull();
+
+      const put = await request(app.getHttpServer())
+        .put(confirmation(entry.id))
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      expect(put.body).toEqual({
+        attendanceConfirmed: {
+          byName: 'Rosa Cedeño',
+          at: new Date().toISOString(),
+        },
+      });
+
+      const after = (await list().expect(200)) as { body: Page };
+      expect(after.body).toMatchObject({ total: 1, toMove: 0 });
+      expect(after.body.items[0]).toMatchObject({
+        reason: 'NOT_BOOKING',
+        attendanceConfirmed: { byName: 'Rosa Cedeño' },
+      });
+
+      await request(app.getHttpServer())
+        .delete(confirmation(entry.id))
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200, { attendanceConfirmed: null });
+      const undone = (await list().expect(200)) as { body: Page };
+      expect(undone.body).toMatchObject({ total: 1, toMove: 1 });
+
+      const me = await prisma.user.findFirstOrThrow({
+        where: { email: EMAIL },
+      });
+      const trail = await prisma.accessAudit.findMany({
+        where: {
+          resourceType: 'agenda_entry_attendance_confirmation',
+          resourceId: entry.id,
+        },
+        orderBy: { id: 'asc' },
+        select: { action: true, userId: true },
+      });
+      expect(trail).toEqual([
+        { action: 'UPDATE', userId: me.id },
+        { action: 'DELETE', userId: me.id },
+      ]);
+    });
+
+    it('AG-221 la confirmada vuelve a sumar cuando cambia de hora', async () => {
+      const id = await notBookingAtNorte();
+      const today = clinicalDateOf(new Date());
+      const { startsAt } = clinicalDayBounds(today);
+      const entry = await appointment(
+        id,
+        new Date(startsAt.getTime() + 10 * HOUR),
+      );
+      await clockAt(8, today);
+      await request(app.getHttpServer())
+        .put(confirmation(entry.id))
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+      await expect(list().expect(200)).resolves.toMatchObject({
+        body: { toMove: 0 },
+      });
+
+      const later = new Date(startsAt.getTime() + 11 * HOUR);
+      await prisma.agendaEntry.update({
+        where: { id: entry.id },
+        data: {
+          ...(await stampOf()),
+          startsAt: later,
+          endsAt: new Date(later.getTime() + HOUR / 3),
+        },
+      });
+      await expect(list().expect(200)).resolves.toMatchObject({
+        body: { toMove: 1 },
+      });
+    });
+
+    it('AG-221 rechaza fuera del alcance, una cita cerrada o inexistente, sin escribir nada (control: la abierta de Norte se confirma)', async () => {
+      const id = await notBookingAtNorte();
+      const open = await appointment(id, fromNow(30));
+      const cancelled = await appointment(id, fromNow(31), {
+        status: 'CANCELLED',
+      });
+      const atSur = await appointment(id, fromNow(32), { siteId: sur });
+      const put = (url: string) =>
+        request(app.getHttpServer())
+          .put(url)
+          .set('Authorization', `Bearer ${token}`);
+
+      await put(confirmation(open.id)).expect(200);
+      await put(confirmation(atSur.id, sur)).expect(403);
+      const notOpen = await put(confirmation(cancelled.id)).expect(422);
+      expect(notOpen.body).toMatchObject({
+        code: 'ATTENDANCE_CONFIRMATION_NOT_OPEN',
+      });
+      // Sur's appointment through Norte's route is not Norte's.
+      const elsewhere = await put(confirmation(atSur.id)).expect(404);
+      expect(elsewhere.body).toMatchObject({ code: 'AGENDA_ENTRY_NOT_FOUND' });
+
+      const stamped = await prisma.agendaEntry.findMany({
+        where: { attendanceConfirmedAt: { not: null } },
+        select: { id: true },
+      });
+      expect(stamped).toEqual([{ id: open.id }]);
+      await expect(
+        prisma.accessAudit.count({
+          where: { resourceType: 'agenda_entry_attendance_confirmation' },
+        }),
+      ).resolves.toBe(1);
+    });
+
+    it('AG-222 la víspera a las 17:00, la baja del siguiente día con agenda suma; la del día después no, y un feriado lo corre al siguiente', async () => {
+      const id = await notBookingAtNorte();
+      // Rules of an active practitioner at Norte on tomorrow's weekday only.
+      const today = clinicalDateOf(new Date());
+      const tomorrow = addDays(today, 1);
+      const scheduled = await attendingAtNorte();
+      await createScheduleRule(
+        prisma,
+        { practitionerId: scheduled, siteId: norte },
+        {
+          weekday: isoWeekdayOf(tomorrow),
+          startTime: '08:00',
+          endTime: '12:00',
+          validFrom: clinicalDayBounds(addDays(today, -30)).startsAt,
+        },
+      );
+      const at9 = (date: typeof today) =>
+        new Date(clinicalDayBounds(date).startsAt.getTime() + 9 * HOUR);
+      await appointment(id, at9(tomorrow));
+      await appointment(id, at9(addDays(tomorrow, 1)));
+      await clockAt(17, today);
+
+      const evening = (await list().expect(200)) as { body: Page };
+      expect(evening.body).toMatchObject({ total: 2, toMove: 1 });
+
+      // A national holiday tomorrow: the next day with agenda is a week on,
+      // and everything up to it counts.
+      await prisma.holiday.create({
+        data: {
+          date: new Date(`${tomorrow}T00:00:00Z`),
+          name: 'Feriado de prueba',
+        },
+      });
+      const holiday = (await list().expect(200)) as { body: Page };
+      expect(holiday.body).toMatchObject({ total: 2, toMove: 2 });
+    });
   });
 });

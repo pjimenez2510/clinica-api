@@ -69,7 +69,8 @@ regla del módulo cuyo fallo produce dos pacientes en la misma silla.
 concurrentes y comprobar que gana exactamente uno.
 **Cubre:** AG-001 a AG-003, AG-010 a AG-014, AG-017, AG-018, AG-020 a AG-030,
 AG-034, AG-070 a AG-074, AG-104, AG-105, AG-106, AG-107, AG-108, AG-109,
-AG-111, AG-112, AG-113, AG-144, AG-145, AG-218, AG-219, AG-220.
+AG-111, AG-112, AG-113, AG-144, AG-145, AG-218, AG-219, AG-220, AG-221,
+AG-222.
 
 > AG-111 y AG-112 se añadieron el 14-08-2026, y pertenecen aquí por lo mismo
 > que AG-107 y AG-108: son **las listas de referencia que la pantalla de
@@ -942,8 +943,8 @@ blocks_calendar`, intervalo `[)`); y la lista de lo ocupado que acompaña a los
   `CONFIRMED`: el paciente que ya está en la clínica es de quien lo atiende);
   sin que una fila incoherente impida listar las demás; con fecha, paciente, profesional y
   estado, y el total y cuántas hay que mover (`toMove`: las que no son
-  `NOT_BOOKING`, y las `NOT_BOOKING` que empiezan antes del fin del día
-  clínico de hoy); y NO DEBERÁ
+  `NOT_BOOKING`, y las `NOT_BOOKING` sin confirmar de AG-221 que empiezan
+  dentro del horizonte de AG-222); y NO DEBERÁ
   incluir las de un profesional que sí puede atenderlas, ni escribir nada. La
   agenda DEBERÁ ofrecerlas de una vez, con la cuenta de `toMove`, sólo cuando
   haya alguna para mover —o cuando no se pudo saber—, y abrirlas con
@@ -962,6 +963,43 @@ blocks_calendar`, intervalo `[)`); y la lista de lo ocupado que acompaña a los
   > Afinado el 25-11-2026 (D-377 §1–§2): las de hoy sí lo encienden —una
   > baja urgente hecha sólo con «Toma citas» dejaba a recepción sin aviso—, y
   > la cabecera pide confirmar las «No toma citas» antes de moverlas.
+  > Afinado el 25-11-2026 (D-379 §1–§2): las confirmadas no suman (AG-221) y
+  > el horizonte llega al siguiente día con agenda (AG-222).
+- **AG-221** — CUANDO quien tiene `agenda:write` en la sede de una cita
+  `BOOKED` o `CONFIRMED`, sin liberar y de hoy en adelante (día clínico de
+  America/Guayaquil), confirme que su profesional la atiende
+  (`PUT /agenda/sites/{siteId}/entries/{entryId}/attendance-confirmation`), el
+  sistema DEBERÁ guardar en la cita quién y cuándo, dejar en la bitácora quién
+  lo hizo y cuándo (`agenda_entry_attendance_confirmation`, `UPDATE`), y
+  avisar `agenda` a la sede; y CUANDO lo deshaga (`DELETE` de la misma ruta),
+  DEBERÁ borrarlo con su fila de bitácora (`DELETE`). Una cita `NOT_BOOKING`
+  confirmada DEBERÁ seguir en el listado de AG-220, con quién y cuándo, y NO
+  DEBERÁ sumar en `toMove`; las de los demás motivos suman confirmadas o no. SI
+  la cita cambia de profesional o de hora de inicio, ENTONCES la base DEBERÁ
+  borrar la confirmación (`trg_agenda_entry_attendance_confirmation_reset`),
+  venga de donde venga el cambio. SI la cita no existe en la sede, ENTONCES
+  `AGENDA_ENTRY_NOT_FOUND` (404); SI está cerrada, liberada, es un bloqueo o
+  es de un día ya pasado, ENTONCES `ATTENDANCE_CONFIRMATION_NOT_OPEN` (422), sin
+  escribir nada. En el listado, la fila `NOT_BOOKING` DEBERÁ ofrecer
+  «Confirmar que la atiende» y, confirmada, decir «Confirmado por {quién},
+  {fecha y hora}» con «Deshacer».
+  > Origen: D-379 §1 (25-11-2026). D-367 §5 deja «Toma citas» para quien no
+  > acepta citas nuevas pero atiende las dadas: recepción lo confirma una vez
+  > por cita, y el botón deja de pedirlo. Es de ESE profesional a ESA hora:
+  > lo que se le preguntó.
+- **AG-222** — El horizonte en que las `NOT_BOOKING` sin confirmar suman en
+  `toMove` (AG-220) DEBERÁ ir desde el inicio del día clínico de hoy
+  (America/Guayaquil, reloj de la aplicación) hasta el fin del siguiente día
+  con agenda de la sede: la primera fecha, de las 14 siguientes a hoy, que la
+  sede no tiene cerrada por feriado (AG-015, AG-016, AG-092) y en la que rige
+  alguna regla de horario activa de un profesional activo en la sede (día de
+  la semana y vigencia); sin ninguna, sólo hoy. Las citas de los días entre
+  hoy y ése también suman. Y la ficha, al apagar «Toma citas» con citas por
+  venir, DEBERÁ decir que recepción las ve desde ya para confirmarlas o
+  moverlas.
+  > Origen: D-379 §2 (25-11-2026). La baja avisada a las 17:00 para mañana
+  > no encendía el botón hasta las 00:00; el viernes por la tarde, la del
+  > lunes tampoco.
 - **AG-015** — CUANDO la fecha consultada sea un feriado nacional o local
   vigente, el sistema DEBERÁ marcar los cupos de ese día como no disponibles y
   DEBERÁ indicar el motivo.
@@ -3804,6 +3842,8 @@ falla si un requisito no tiene prueba o si una prueba cita un ID inexistente.
 | AG-215                                          | Unitario de dominio (las dos tablas y el plan de cada hecho) + integración contra PostgreSQL real con control positivo: un salto prohibido escrito en SQL crudo falla y uno permitido pasa; la atención anulada vuelve a la sala con su fila de historial                                                                                                                                                        |
 | AG-218                                          | Unitario de dominio (rol en otra sede, en esta, en toda la clínica; con sobrecupo) + integración contra PostgreSQL por HTTP (rol sólo en Norte: Sur rechazada; control positivo: con la concesión en Sur, admitida) + recorrido                                                                                                                                                                                  |
 | AG-219                                          | Integración contra PostgreSQL por HTTP (con «Toma citas» encendido no sale; apagado, sale; otro día, nadie) + unitario de la pantalla + recorrido                                                                                                                                                                                                                                                                |
+| AG-221                                          | Integración contra PostgreSQL (el disparador borra la marca al cambiar profesional u hora; control: otra columna la conserva) y por HTTP (poner y deshacer con bitácora; 403 fuera del alcance; 422 cerrada; toMove) + unitario de la pantalla + recorrido |
+| AG-222                                          | Unitario de dominio con reloj fijo (víspera, viernes → lunes, feriado, sede que lo trabaja, sin reglas) + integración por HTTP (el siguiente día con agenda suma; el de después no) |
 | AG-150                                          | Contrato HTTP + prueba de interfaz: el menú de una cita con atención viva no ofrece lo que AG-045 rechaza                                                                                                                                                                                                                                                                                                        |
 | AG-151                                          | Integración contra PostgreSQL real: los cuatro casos rechazados y, como control positivo, el sobrecupo encima de una cita de la misma sede admitido                                                                                                                                                                                                                                                              |
 | AG-129 (enmendado), AG-183                      | Integración contra PostgreSQL real con el reloj de la aplicación inyectado: avisa a quien tiene horario en la sede a esa hora y no a quien lo tiene en otra sede, a otra hora o con un bloqueo encima (control positivo: el mismo profesional sin bloqueo sí); sin nadie con horario, al de la cita; la marca del tablero aparece a los 2 min y no a 1 min 59 s, y se va con un «Enterado» + unitario de dominio |

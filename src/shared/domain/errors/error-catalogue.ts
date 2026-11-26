@@ -54,6 +54,9 @@ export const DOMAIN_ERROR_CODES = [
   'BOARD_NOTE_NEEDS_A_PATIENT',
   // AG-184: la nota del tablero, sólo en citas de hoy y abiertas.
   'BOARD_NOTE_NOT_TODAY',
+  // AG-221 (D-379 §1): «confirmado que la atiende», sólo en citas reservadas
+  // o confirmadas, sin liberar y de hoy en adelante (422).
+  'ATTENDANCE_CONFIRMATION_NOT_OPEN',
   // AG-138: la vista del tablero de un rol que no existe.
   'BOARD_VIEW_ROLE_NOT_FOUND',
   // AG-063: la cita que salió de la lista de espera no cambia de paciente.

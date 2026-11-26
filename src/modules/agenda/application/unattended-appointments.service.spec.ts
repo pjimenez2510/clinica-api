@@ -6,6 +6,9 @@ import type { UnattendedCandidate } from './unattended-appointments.types';
 
 const SITE = 'norte';
 
+const noAgendaDays = () => Promise.resolve({ rules: [], holidays: [] });
+const noWriter = { write: vi.fn() };
+
 function candidate(
   entryId: string,
   facts: Partial<UnattendedCandidate['facts']>,
@@ -19,6 +22,7 @@ function candidate(
     patientName: 'Guamán, María',
     practitionerId: 'pr',
     practitionerName: 'Ana Villacís',
+    attendanceConfirmed: null,
     facts: {
       accountActive: true,
       practitionerActive: true,
@@ -45,7 +49,9 @@ describe('UnattendedAppointmentsService', () => {
               candidate('attendable', {}),
             ],
           }),
+        agendaDays: noAgendaDays,
       },
+      noWriter,
       logger,
     );
 
@@ -60,23 +66,54 @@ describe('UnattendedAppointmentsService', () => {
     );
   });
 
-  it('AG-220 pide la página con las lindes del día clínico de hoy en Guayaquil', async () => {
+  it('AG-222 sin siguiente día con agenda, pide la página con las lindes del día clínico de hoy en Guayaquil', async () => {
     const page = vi.fn().mockResolvedValue({ total: 0, toMove: 0, items: [] });
-    const service = new UnattendedAppointmentsService({ page }, {
-      setContext: vi.fn(),
-    } as unknown as PinoLogger);
+    const agendaDays = vi.fn(noAgendaDays);
+    const service = new UnattendedAppointmentsService(
+      { page, agendaDays },
+      noWriter,
+      { setContext: vi.fn() } as unknown as PinoLogger,
+    );
     // 03:00Z del día 2 es todavía el día 1 en Guayaquil (22:00).
     const now = new Date(Date.UTC(2026, 0, 2, 3)); // fecha-fija: el borde del día clínico en Guayaquil, que no depende de hoy
     await service.list(SITE, 3, 50, now);
     const startOfDay = new Date(Date.UTC(2026, 0, 1, 5)); // fecha-fija: medianoche del día 1 en Guayaquil
     const startOfNextDay = new Date(Date.UTC(2026, 0, 2, 5)); // fecha-fija: medianoche del día 2 en Guayaquil
+    // The 14 days after the clinical day 1.
+    expect(agendaDays).toHaveBeenCalledWith(SITE, '2026-01-02', '2026-01-15'); // fecha-fija: los días que siguen al día 1
     expect(page).toHaveBeenCalledWith(
       SITE,
-      { startsAt: startOfDay, endsAtExclusive: startOfNextDay },
+      { todayStartsAt: startOfDay, notBookingUntil: startOfNextDay },
       {
         skip: 100,
         take: 50,
       },
+    );
+  });
+
+  it('AG-222 con siguiente día con agenda, «No toma citas» suma hasta el fin de ese día', async () => {
+    const page = vi.fn().mockResolvedValue({ total: 0, toMove: 0, items: [] });
+    // Thursday 1 January 2026 in Guayaquil, and a rule on Mondays only.
+    const service = new UnattendedAppointmentsService(
+      {
+        page,
+        agendaDays: () =>
+          Promise.resolve({
+            rules: [
+              { weekday: 1, validFrom: '2025-01-01', validTo: null }, // fecha-fija: regla vigente desde antes
+            ] as never,
+            holidays: [],
+          }),
+      },
+      noWriter,
+      { setContext: vi.fn() } as unknown as PinoLogger,
+    );
+    await service.list(SITE, 1, 20, new Date(Date.UTC(2026, 0, 2, 3))); // fecha-fija: jueves 1 de enero, 22:00 en Guayaquil
+    const endOfMonday = new Date(Date.UTC(2026, 0, 6, 5)); // fecha-fija: fin del lunes 5 en Guayaquil
+    expect(page).toHaveBeenCalledWith(
+      SITE,
+      expect.objectContaining({ notBookingUntil: endOfMonday }),
+      expect.anything(),
     );
   });
 });

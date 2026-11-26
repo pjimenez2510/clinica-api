@@ -1656,6 +1656,11 @@ export class UnattendedAppointmentsQueryDto extends createZodDto(
  * when, who, with whom and why nobody attends it. No reason for the visit, no
  * note: the agenda grid already shows this much under `agenda:read`.
  */
+/** AG-221. Who confirmed that the practitioner attends it, and when. */
+const ATTENDANCE_CONFIRMED = z
+  .object({ byName: z.string(), at: z.iso.datetime() })
+  .nullable();
+
 export const unattendedAppointmentsPageSchema = z.object({
   items: z
     .array(
@@ -1669,6 +1674,8 @@ export const unattendedAppointmentsPageSchema = z.object({
         practitionerId: z.uuid(),
         practitionerName: z.string(),
         reason: z.enum(UNATTENDED_REASONS),
+        /** AG-221: recepción confirmed the practitioner attends it. */
+        attendanceConfirmed: ATTENDANCE_CONFIRMED,
       }),
     )
     .readonly(),
@@ -1676,8 +1683,8 @@ export const unattendedAppointmentsPageSchema = z.object({
   /**
    * D-376 §2. Of `total`, those to move: without «Toma citas» off
    * (`NOT_BOOKING`), which the practitioner may still attend — except those
-   * of today's clinical day, which count (D-377 §1). What the agenda's
-   * button counts.
+   * up to the site's next day with agenda (D-377 §1, AG-222) not confirmed
+   * (AG-221), which count. What the agenda's button counts.
    */
   toMove: z.number().int(),
   page: z.number().int(),
@@ -1687,3 +1694,12 @@ export class UnattendedAppointmentsPageDto extends createZodDto(
   unattendedAppointmentsPageSchema,
 ) {}
 export type UnattendedAppointmentsPageResponse = z.infer<typeof unattendedAppointmentsPageSchema>; // prettier-ignore
+
+/** AG-221. The confirmation after writing it: `null` once taken back. */
+export const attendanceConfirmationSchema = z.object({
+  attendanceConfirmed: ATTENDANCE_CONFIRMED,
+});
+export class AttendanceConfirmationDto extends createZodDto(
+  attendanceConfirmationSchema,
+) {}
+export type AttendanceConfirmationResponse = z.infer<typeof attendanceConfirmationSchema>; // prettier-ignore

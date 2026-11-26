@@ -1333,3 +1333,20 @@ export class ReferralAttachmentNotFoundError extends NotFoundError {
     super('The arrival referral has no sheet');
   }
 }
+
+/**
+ * AG-221 (D-379 §1). «Confirmed that they attend it» asked of an appointment
+ * that is not pending any more —closed, released, a block, or of a day
+ * already gone—: there is nothing left for anyone to attend.
+ */
+export class AttendanceConfirmationNotOpenError extends BusinessRuleViolation {
+  readonly code = 'ATTENDANCE_CONFIRMATION_NOT_OPEN';
+  override readonly userTitle =
+    'Sólo se confirma una cita reservada o confirmada, de hoy en adelante';
+
+  constructor() {
+    super(
+      'Attendance confirmation requested on an appointment that is not pending',
+    );
+  }
+}

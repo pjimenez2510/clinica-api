@@ -2,11 +2,14 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 
 import { ATTEND_PERMISSION } from '../../../shared/authorisation/attendance';
+import type { ClinicalDate } from '../../../shared/domain/clinic-time';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import type {
   UnattendedAppointmentsReaderPort,
   UnattendedCandidate,
 } from '../application/unattended-appointments.types';
+import type { Holiday } from '../domain/holiday-calendar';
+import type { AgendaDayRule } from '../domain/next-agenda-day';
 
 /** AG-218: the live grants that let an account attend. */
 const ATTENDING_GRANT = {
@@ -28,7 +31,7 @@ export class PrismaUnattendedAppointmentsReader implements UnattendedAppointment
 
   async page(
     siteId: string,
-    today: { startsAt: Date; endsAtExclusive: Date },
+    window: { todayStartsAt: Date; notBookingUntil: Date },
     page: { skip: number; take: number },
   ): Promise<{
     total: number;
@@ -43,7 +46,7 @@ export class PrismaUnattendedAppointmentsReader implements UnattendedAppointment
     } satisfies Prisma.AgendaEntryWhereInput;
     const booked = {
       status: { in: ['BOOKED', 'CONFIRMED'] },
-      startsAt: { gte: today.startsAt },
+      startsAt: { gte: window.todayStartsAt },
     } satisfies Prisma.AgendaEntryWhereInput;
     const inClinic = {
       status: { in: ['CHECKED_IN', 'IN_PROGRESS'] },
@@ -85,9 +88,10 @@ export class PrismaUnattendedAppointmentsReader implements UnattendedAppointment
     const [total, toMove, rows] = await this.prisma.$transaction([
       this.prisma.agendaEntry.count({ where }),
       // D-376 §2. Those the practitioner may still attend are listed, but
-      // are not what the agenda's button counts — except today's (D-377 §1):
-      // an urgent leave at 07:30 leaves the 09:00 patient with nobody if
-      // nobody calls, and recepción must see it.
+      // are not what the agenda's button counts — except the near ones
+      // (D-377 §1, AG-222): an urgent leave at 07:30, or one announced the
+      // evening before, leaves the patient with nobody if nobody calls. And
+      // not once recepción confirmed the practitioner attends it (AG-221).
       this.prisma.agendaEntry.count({
         where: {
           ...appointment,
@@ -95,9 +99,10 @@ export class PrismaUnattendedAppointmentsReader implements UnattendedAppointment
             cannotAttend,
             {
               ...notBooking,
+              attendanceConfirmedAt: null,
               startsAt: {
-                gte: today.startsAt,
-                lt: today.endsAtExclusive,
+                gte: window.todayStartsAt,
+                lt: window.notBookingUntil,
               },
             },
           ],
@@ -115,6 +120,10 @@ export class PrismaUnattendedAppointmentsReader implements UnattendedAppointment
           status: true,
           patientId: true,
           patient: { select: { familyName: true, givenName: true } },
+          attendanceConfirmedAt: true,
+          attendanceConfirmedBy: {
+            select: { firstName: true, lastName: true },
+          },
           practitioner: {
             select: {
               id: true,
@@ -157,6 +166,14 @@ export class PrismaUnattendedAppointmentsReader implements UnattendedAppointment
           practitionerId: practitioner.id,
           practitionerName:
             `${practitioner.user.firstName} ${practitioner.user.lastName}`.trim(),
+          attendanceConfirmed:
+            row.attendanceConfirmedAt && row.attendanceConfirmedBy
+              ? {
+                  byName:
+                    `${row.attendanceConfirmedBy.firstName} ${row.attendanceConfirmedBy.lastName}`.trim(),
+                  at: row.attendanceConfirmedAt,
+                }
+              : null,
           facts: {
             accountActive: practitioner.user.active,
             practitionerActive: practitioner.active,
@@ -170,4 +187,63 @@ export class PrismaUnattendedAppointmentsReader implements UnattendedAppointment
       }),
     };
   }
+
+  async agendaDays(
+    siteId: string,
+    from: ClinicalDate,
+    to: ClinicalDate,
+  ): Promise<{ rules: AgendaDayRule[]; holidays: Holiday[] }> {
+    const [rules, holidays] = await this.prisma.$transaction([
+      this.prisma.practitionerScheduleRule.findMany({
+        where: {
+          siteId,
+          active: true,
+          practitioner: { active: true },
+          validFrom: { lte: civilDay(to) },
+          OR: [{ validTo: null }, { validTo: { gte: civilDay(from) } }],
+        },
+        select: { weekday: true, validFrom: true, validTo: true },
+      }),
+      this.prisma.holiday.findMany({
+        where: {
+          date: { gte: civilDay(from), lte: civilDay(to) },
+          OR: [{ siteId }, { siteId: null }],
+        },
+        select: {
+          id: true,
+          date: true,
+          name: true,
+          siteId: true,
+          workedBy: { select: { siteId: true } },
+        },
+      }),
+    ]);
+    return {
+      rules: rules.map((rule) => ({
+        weekday: rule.weekday,
+        validFrom: dateOf(rule.validFrom),
+        validTo: rule.validTo ? dateOf(rule.validTo) : null,
+      })),
+      holidays: holidays.map((row) => ({
+        id: row.id,
+        date: dateOf(row.date),
+        name: row.name,
+        siteId: row.siteId,
+        workedBySiteIds: row.workedBy.map((worked) => worked.siteId),
+      })),
+    };
+  }
+}
+
+/**
+ * A `date` column round-trips as UTC midnight, both ways: the bound is built
+ * with an explicit `Z` and the value read back by its ISO prefix, so the
+ * host's zone never moves a civil day (as `PrismaAgendaRepository`).
+ */
+function civilDay(date: ClinicalDate): Date {
+  return new Date(`${date}T00:00:00.000Z`);
+}
+
+function dateOf(value: Date): ClinicalDate {
+  return value.toISOString().slice(0, 10) as ClinicalDate;
 }
