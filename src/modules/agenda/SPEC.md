@@ -179,7 +179,7 @@ a esa lista y la pantalla no cambia.
 **Por qué es P4:** aporta ingreso y equidad, pero nada se rompe sin ella.
 **Dependía del módulo de paciente**, no solo de agenda: AG-062 necesitaba los
 campos de grupo prioritario que la ficha no tenía (D-003), y los tiene desde el
-16-08-2026. **Cubre:** AG-060 a AG-067.
+16-08-2026. **Cubre:** AG-060 a AG-067, AG-224, AG-225, AG-226.
 
 > ### ⏸ Construida y EN REPOSO desde el 19-08-2026
 >
@@ -271,7 +271,7 @@ campos de grupo prioritario que la ficha no tenía (D-003), y los tiene desde el
 > AG-060.
 
 **El barrido y la base, bajo bloqueo (26-11-2026, `fix/lista-espera-barrido`).**
-**Cubre:** AG-224, AG-225, AG-226. **Solo servidor:** AG-224, AG-225.
+AG-224 a AG-226 entran en el «Cubre» de E5. **Solo servidor:** AG-224, AG-225.
 **Solo interfaz:** AG-226.
 
 ### E6 — Métrica de inasistencia _(P5)_
