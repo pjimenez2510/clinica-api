@@ -6,7 +6,7 @@ import {
   clinicalDateOf,
   isoWeekdayOf,
 } from '../../../shared/domain/clinic-time';
-import type { Holiday } from './holiday-calendar';
+import { type Holiday, yearOf } from './holiday-calendar';
 import {
   AGENDA_LOOKAHEAD_DAYS,
   type AgendaDayRule,
@@ -108,5 +108,19 @@ describe('AG-222 · el siguiente día con agenda de la sede', () => {
         SITE,
       ),
     ).toBe(last);
+  });
+
+  it('AG-222 AG-093 un día de un año sin calendario de feriados no corta el horizonte: llega al siguiente con agenda (control: con el año cargado, sí)', () => {
+    const tuesday = addDays(MONDAY, 1);
+    const loaded = [yearOf(MONDAY), yearOf(tuesday)];
+    expect(nextAgendaDate(FRIDAY, weekdays(), [], SITE, loaded)).toBe(MONDAY);
+    const unloaded = loaded.filter((year) => year !== yearOf(MONDAY));
+    // Monday's year unloaded: Monday may be a holiday nobody declared.
+    expect(nextAgendaDate(FRIDAY, weekdays(), [], SITE, unloaded)).toBe(
+      tuesday,
+    );
+    // Nothing after it within the window: Monday is the best answer.
+    const onlyMonday = [{ weekday: 1, validFrom: MONDAY, validTo: MONDAY }];
+    expect(nextAgendaDate(FRIDAY, onlyMonday, [], SITE, [])).toBe(MONDAY);
   });
 });

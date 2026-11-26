@@ -8,7 +8,7 @@ import type {
   UnattendedAppointmentsReaderPort,
   UnattendedCandidate,
 } from '../application/unattended-appointments.types';
-import type { Holiday } from '../domain/holiday-calendar';
+import { type Holiday, yearOf } from '../domain/holiday-calendar';
 import type { AgendaDayRule } from '../domain/next-agenda-day';
 
 /** AG-218: the live grants that let an account attend. */
@@ -192,7 +192,28 @@ export class PrismaUnattendedAppointmentsReader implements UnattendedAppointment
     siteId: string,
     from: ClinicalDate,
     to: ClinicalDate,
-  ): Promise<{ rules: AgendaDayRule[]; holidays: Holiday[] }> {
+  ): Promise<{
+    rules: AgendaDayRule[];
+    holidays: Holiday[];
+    calendarYears: number[];
+  }> {
+    // AG-093: the years of the window the holiday catalogue has any row for.
+    const years = [...new Set([yearOf(from), yearOf(to)])];
+    const loaded = await Promise.all(
+      years.map((year) =>
+        this.prisma.holiday.findFirst({
+          where: {
+            date: {
+              gte: new Date(`${year}-01-01T00:00:00.000Z`),
+              lte: new Date(`${year}-12-31T00:00:00.000Z`),
+            },
+            OR: [{ siteId }, { siteId: null }],
+          },
+          select: { id: true },
+        }),
+      ),
+    );
+    const calendarYears = years.filter((_, index) => loaded[index] !== null);
     const [rules, holidays] = await this.prisma.$transaction([
       this.prisma.practitionerScheduleRule.findMany({
         where: {
@@ -219,6 +240,7 @@ export class PrismaUnattendedAppointmentsReader implements UnattendedAppointment
       }),
     ]);
     return {
+      calendarYears,
       rules: rules.map((rule) => ({
         weekday: rule.weekday,
         validFrom: dateOf(rule.validFrom),

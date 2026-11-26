@@ -44,27 +44,36 @@ export interface UnattendedAppointmentsReaderPort {
 
   /**
    * AG-222. The active schedule rules of active practitioners at the site,
-   * and the holidays it could observe, between two clinical dates inclusive.
+   * and the holidays it could observe, between two clinical dates inclusive
+   * (a window of 14 days: two calendar years at most).
    */
   agendaDays(
     siteId: string,
     from: ClinicalDate,
     to: ClinicalDate,
-  ): Promise<{ rules: AgendaDayRule[]; holidays: Holiday[] }>;
+  ): Promise<{
+    rules: AgendaDayRule[];
+    holidays: Holiday[];
+    /** AG-093: the years of the range whose holidays were loaded. */
+    calendarYears: number[];
+  }>;
 }
 
 /** AG-221. Writing and withdrawing «confirmed that they attend it». */
 export interface AttendanceConfirmationWriterPort {
   /**
-   * Sets (`confirmedById` given) or clears (`null`) the confirmation of an
-   * appointment of the site that is still pending: booked or confirmed, not
-   * released, starting from `todayStartsAt`. The trail row goes in the same
-   * transaction. `NOT_FOUND` when no appointment of the site has that id.
+   * Confirms (`confirm` given) or withdraws (`null`) on an appointment of the
+   * site that is still pending: booked or confirmed, not released, starting
+   * from `todayStartsAt`. Confirming also needs the row to be the one reception
+   * asked about —that hour, that practitioner— and the practitioner still with
+   * «Toma citas» off. The trail row is written only when the mark changes, in
+   * the same transaction. Confirming what is already confirmed answers the
+   * existing stamp; withdrawing what is not confirmed answers `null`.
    */
   write(input: {
     siteId: string;
     entryId: string;
-    confirmedById: string | null;
+    confirm: { startsAt: Date; practitionerId: string } | null;
     actorId: string;
     at: Date;
     todayStartsAt: Date;

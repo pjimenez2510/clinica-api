@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Delete,
   Get,
@@ -18,6 +19,7 @@ import { UnattendedAppointmentsService } from './application/unattended-appointm
 import {
   AttendanceConfirmationDto,
   type AttendanceConfirmationResponse,
+  ConfirmAttendanceDto,
   UnattendedAppointmentsPageDto,
   type UnattendedAppointmentsPageResponse,
   UnattendedAppointmentsQueryDto,
@@ -90,9 +92,17 @@ export class AgendaUnattendedController {
   async confirm(
     @Param('siteId', ParseUUIDPipe) siteId: string,
     @Param('entryId', ParseUUIDPipe) entryId: string,
+    // What the row showed: the hour and the practitioner reception asked
+    // about (clinical review G2).
+    @Body() dto: ConfirmAttendanceDto,
     @Req() req: Request,
   ): Promise<AttendanceConfirmationResponse> {
-    return this.write(siteId, entryId, true, req);
+    return this.write(
+      siteId,
+      entryId,
+      { startsAt: new Date(dto.startsAt), practitionerId: dto.practitionerId },
+      req,
+    );
   }
 
   /** AG-221. Takes the confirmation back: the appointment counts again. */
@@ -108,13 +118,13 @@ export class AgendaUnattendedController {
     @Param('entryId', ParseUUIDPipe) entryId: string,
     @Req() req: Request,
   ): Promise<AttendanceConfirmationResponse> {
-    return this.write(siteId, entryId, false, req);
+    return this.write(siteId, entryId, null, req);
   }
 
   private async write(
     siteId: string,
     entryId: string,
-    confirm: boolean,
+    confirm: { startsAt: Date; practitionerId: string } | null,
     req: Request,
   ): Promise<AttendanceConfirmationResponse> {
     const confirmed = await this.unattended.setAttendanceConfirmation(

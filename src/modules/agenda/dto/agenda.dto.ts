@@ -1695,6 +1695,19 @@ export class UnattendedAppointmentsPageDto extends createZodDto(
 ) {}
 export type UnattendedAppointmentsPageResponse = z.infer<typeof unattendedAppointmentsPageSchema>; // prettier-ignore
 
+/**
+ * AG-221 (clinical review G2). What reception saw in the row when it asked:
+ * the confirmation is written only if the appointment is still at that hour
+ * with that practitioner, who still does not take appointments.
+ */
+export const confirmAttendanceSchema = z.object({
+  startsAt: z.iso.datetime(),
+  practitionerId: z.uuid(),
+});
+export class ConfirmAttendanceDto extends createZodDto(
+  confirmAttendanceSchema,
+) {}
+
 /** AG-221. The confirmation after writing it: `null` once taken back. */
 export const attendanceConfirmationSchema = z.object({
   attendanceConfirmed: ATTENDANCE_CONFIRMED,

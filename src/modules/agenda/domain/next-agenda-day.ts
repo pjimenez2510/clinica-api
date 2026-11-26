@@ -14,7 +14,7 @@ import {
   addDays,
   isoWeekdayOf,
 } from '../../../shared/domain/clinic-time';
-import { type Holiday, closureOn } from './holiday-calendar';
+import { type Holiday, closureOn, yearOf } from './holiday-calendar';
 
 /**
  * How far ahead to look. Two weeks covers the longest run of closed days the
@@ -35,13 +35,22 @@ export interface AgendaDayRule {
 /**
  * The first date after `today`, within `AGENDA_LOOKAHEAD_DAYS`, with agenda at
  * the site; `null` when there is none.
+ *
+ * AG-093: A YEAR WHOSE HOLIDAYS WERE NEVER LOADED PROVES NOTHING. On the 31st
+ * of December with no 2027 calendar, the 1st of January looks like a working
+ * day and the horizon would stop on a holiday, hiding the 2nd. So a date of an
+ * unloaded year is not trusted to be THE next day: the horizon goes on to the
+ * following day with agenda, and only falls back to it when there is none
+ * (`calendarYears` omitted: every year is trusted).
  */
 export function nextAgendaDate(
   today: ClinicalDate,
   rules: readonly AgendaDayRule[],
   holidays: readonly Holiday[],
   siteId: string,
+  calendarYears?: readonly number[],
 ): ClinicalDate | null {
+  let unverified: ClinicalDate | null = null;
   for (let offset = 1; offset <= AGENDA_LOOKAHEAD_DAYS; offset += 1) {
     const date = addDays(today, offset);
     if (closureOn(holidays, date, siteId) !== null) continue;
@@ -53,7 +62,13 @@ export function nextAgendaDate(
         rule.validFrom <= date &&
         (rule.validTo === null || rule.validTo >= date),
     );
-    if (ruled) return date;
+    if (!ruled) continue;
+    if (unverified !== null) return date;
+    if (calendarYears && !calendarYears.includes(yearOf(date))) {
+      unverified = date;
+      continue;
+    }
+    return date;
   }
-  return null;
+  return unverified;
 }

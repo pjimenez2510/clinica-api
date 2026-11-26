@@ -58,12 +58,18 @@ export class UnattendedAppointmentsService {
     // leave announced the evening before is seen that evening.
     const todayDate = clinicalDateOf(now);
     const today = clinicalDayBounds(todayDate);
-    const { rules, holidays } = await this.reader.agendaDays(
+    const { rules, holidays, calendarYears } = await this.reader.agendaDays(
       siteId,
       addDays(todayDate, 1),
       addDays(todayDate, AGENDA_LOOKAHEAD_DAYS),
     );
-    const next = nextAgendaDate(todayDate, rules, holidays, siteId);
+    const next = nextAgendaDate(
+      todayDate,
+      rules,
+      holidays,
+      siteId,
+      calendarYears,
+    );
     const notBookingUntil = next
       ? clinicalDayBounds(next).endsAtExclusive
       : today.endsAtExclusive;
@@ -89,25 +95,41 @@ export class UnattendedAppointmentsService {
           );
           return [];
         }
-        return [{ ...item, reason }];
+        // AG-221: the mark answers «No toma citas» and nothing else. A row
+        // that is here for another reason has to move, confirmed or not
+        // (clinical review M2).
+        return [
+          {
+            ...item,
+            reason,
+            attendanceConfirmed:
+              reason === 'NOT_BOOKING' ? item.attendanceConfirmed : null,
+          },
+        ];
       }),
     };
   }
 
   /**
    * AG-221 (D-379 §1). Recepción confirmed that the practitioner attends this
-   * appointment (`confirm`), or takes it back. `now` is the app's clock: the
-   * stamp and «from today on» both come from it.
+   * appointment —`confirm` carries the hour and the practitioner the row
+   * showed—, or takes it back (`null`). `now` is the app's clock: the stamp and
+   * «from today on» both come from it.
    */
   async setAttendanceConfirmation(
-    request: { siteId: string; entryId: string; confirm: boolean },
+    request: {
+      siteId: string;
+      entryId: string;
+      /** What reception saw; `null` withdraws. */
+      confirm: { startsAt: Date; practitionerId: string } | null;
+    },
     actor: { userId: string; ip?: string; userAgent?: string },
     now: Date,
   ): Promise<{ byName: string; at: Date } | null> {
     const outcome = await this.confirmations.write({
       siteId: request.siteId,
       entryId: request.entryId,
-      confirmedById: request.confirm ? actor.userId : null,
+      confirm: request.confirm,
       actorId: actor.userId,
       at: now,
       todayStartsAt: clinicalDayBounds(clinicalDateOf(now)).startsAt,

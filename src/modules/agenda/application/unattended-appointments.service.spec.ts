@@ -1,12 +1,14 @@
 import type { PinoLogger } from 'nestjs-pino';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { ClinicalDate } from '../../../shared/domain/clinic-time';
 import { UnattendedAppointmentsService } from './unattended-appointments.service';
 import type { UnattendedCandidate } from './unattended-appointments.types';
 
 const SITE = 'norte';
 
-const noAgendaDays = () => Promise.resolve({ rules: [], holidays: [] });
+const noAgendaDays = () =>
+  Promise.resolve({ rules: [], holidays: [], calendarYears: [] });
 const noWriter = { write: vi.fn() };
 
 function candidate(
@@ -100,9 +102,14 @@ describe('UnattendedAppointmentsService', () => {
         agendaDays: () =>
           Promise.resolve({
             rules: [
-              { weekday: 1, validFrom: '2025-01-01', validTo: null }, // fecha-fija: regla vigente desde antes
-            ] as never,
+              {
+                weekday: 1,
+                validFrom: '2025-01-01' as ClinicalDate, // fecha-fija: regla vigente desde antes
+                validTo: null,
+              },
+            ],
             holidays: [],
+            calendarYears: [2026],
           }),
       },
       noWriter,
