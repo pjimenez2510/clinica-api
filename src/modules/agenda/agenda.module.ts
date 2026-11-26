@@ -13,7 +13,11 @@ import { AgendaMetricsController } from './agenda-metrics.controller';
 import { AgendaReferenceController } from './agenda-reference.controller';
 import { AgendaUnattendedController } from './agenda-unattended.controller';
 import { UnattendedAppointmentsService } from './application/unattended-appointments.service';
-import { UNATTENDED_APPOINTMENTS_READER } from './application/unattended-appointments.types';
+import {
+  ATTENDANCE_CONFIRMATION_WRITER,
+  UNATTENDED_APPOINTMENTS_READER,
+} from './application/unattended-appointments.types';
+import { PrismaAttendanceConfirmationWriter } from './infrastructure/prisma-attendance-confirmation.writer';
 import { PrismaUnattendedAppointmentsReader } from './infrastructure/prisma-unattended-appointments.reader';
 import { ArrivalReferralController } from './arrival-referral.controller';
 import { ArrivalReferralService } from './application/arrival-referral.service';
@@ -86,6 +90,11 @@ import { WaitlistController } from './waitlist.controller';
     {
       provide: UNATTENDED_APPOINTMENTS_READER,
       useClass: PrismaUnattendedAppointmentsReader,
+    },
+    // AG-221: «confirmed that they attend it», the other answer to the list.
+    {
+      provide: ATTENDANCE_CONFIRMATION_WRITER,
+      useClass: PrismaAttendanceConfirmationWriter,
     },
     // E5. A service of its own because the waiting list is another aggregate
     // (ADR-008 §2): it shares no method with booking and changes for different

@@ -1333,3 +1333,21 @@ export class ReferralAttachmentNotFoundError extends NotFoundError {
     super('The arrival referral has no sheet');
   }
 }
+
+/**
+ * AG-221 (D-379 §1). «Confirmed that they attend it» asked of an appointment
+ * that is not pending any more —closed, released, a block, or of a day
+ * already gone—, or that is not the one reception asked about: another hour,
+ * another practitioner, or «Toma citas» switched back on.
+ */
+export class AttendanceConfirmationNotOpenError extends BusinessRuleViolation {
+  readonly code = 'ATTENDANCE_CONFIRMATION_NOT_OPEN';
+  override readonly userTitle =
+    'La cita cambió o ya no está pendiente. Actualice el listado y vuelva a preguntar';
+
+  constructor() {
+    super(
+      'Attendance confirmation requested on an appointment that is not pending or changed',
+    );
+  }
+}
