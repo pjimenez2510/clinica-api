@@ -542,10 +542,9 @@ describe('AG-224 · el barrido decide sobre las filas bloqueadas y sólo en su s
     const raced = await inscribe(prisma, ids);
     await priorCalls(prisma, raced.id, lucia.userId, 2);
     const acceptFirst = () => acceptanceFrom(prisma, raced.id, lucia.userId);
-    await serviceOver(
-      prisma,
-      sweepGatedRepository(prisma, acceptFirst),
-    ).review({ siteId: site.id });
+    await serviceOver(prisma, sweepGatedRepository(prisma, acceptFirst)).review(
+      { siteId: site.id },
+    );
 
     expect(await stateOf(prisma, raced.id)).toMatchObject({
       attempts: 3,
