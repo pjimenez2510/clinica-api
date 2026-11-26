@@ -46,6 +46,28 @@ export class PractitionerManageScope {
   }
 
   /**
+   * ST-061 (D-382 §2). «No atenderá sus citas» changes the agenda of every
+   * site where one of the practitioner's pending appointments is confirmed:
+   * `staff:manage` at the file's sites (ST-057) AND at those — an appointment
+   * may sit at a site the practitioner no longer attends. Returns the sites
+   * judged: the clearing is confined to them, so a confirmation landing
+   * elsewhere after this check is not cleared on a scope nobody checked.
+   */
+  async assertMayWithdrawAttendance(
+    caller: Principal,
+    practitionerId: string,
+    todayStartsAt: Date,
+  ): Promise<readonly string[]> {
+    await this.assertMayManage(caller, practitionerId);
+    const sites = await this.repository.listConfirmedAttendanceSites(
+      practitionerId,
+      todayStartsAt,
+    );
+    assertSitesInScope(caller, 'staff:manage', sites);
+    return sites;
+  }
+
+  /**
    * ST-057, AU-081 (D-378 §5). Changing the CEDULA from the practitioner's
    * file writes the account's (`app_user.cedula`), the prescriber's on every
    * prescription: the file's sites AND the sites of the account's live

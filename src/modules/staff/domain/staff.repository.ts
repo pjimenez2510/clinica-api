@@ -1,5 +1,6 @@
 import type { ClinicalDate } from '../../../shared/domain/clinic-time';
 import type { SiteScopeFilter } from '../../../shared/kernel/requester';
+import type { AccessAuditEntry } from '../../../shared/audit/access-audit.port';
 
 /**
  * What administering the clinical profile of the staff needs from storage,
@@ -106,6 +107,8 @@ export interface FutureAppointmentsView {
     siteName: string;
     count: number;
     inClinic: number;
+    /** ST-061 (D-382 §2). Of `count`, those confirmed to be attended (AG-221). */
+    confirmed: number;
     /** ST-060 (D-380 §3). Within the caller's `staff:read`; outside, only the counts. */
     inScope: boolean;
   }[];
@@ -244,6 +247,28 @@ export interface StaffRepository {
     /** ST-060. The caller's `staff:read` scope. */
     sites: SiteScopeFilter,
   ): Promise<FutureAppointmentsView>;
+
+  /**
+   * ST-061 (D-382 §2). The sites of the practitioner's pending appointments
+   * (booked or confirmed, unreleased, from `todayStartsAt`) that carry the
+   * mark «confirmado que la atiende» (AG-221): whose scope the gesture needs.
+   */
+  listConfirmedAttendanceSites(
+    practitionerId: string,
+    todayStartsAt: Date,
+  ): Promise<readonly string[]>;
+
+  /**
+   * ST-061. Clears that mark on those appointments at `siteIds`, one trail
+   * row per appointment, in one transaction; what was cleared, by site.
+   */
+  clearConfirmedAttendance(input: {
+    practitionerId: string;
+    siteIds: readonly string[];
+    todayStartsAt: Date;
+    /** The trail row of each appointment, without its id. */
+    audit: Omit<AccessAuditEntry, 'resourceId'>;
+  }): Promise<readonly { siteId: string; siteName: string; count: number }[]>;
 
   /** ST-054. Active roles with `ATTEND_PERMISSION` the account holds live grants of. */
   listAttendRoles(practitionerId: string): Promise<readonly AttendRoleView[]>;

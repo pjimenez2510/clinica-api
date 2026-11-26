@@ -24,6 +24,10 @@ import type { Request } from 'express';
 
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import { scopeFor } from '../../shared/authorisation/site-scope';
+import {
+  clinicalDateOf,
+  clinicalDayBounds,
+} from '../../shared/domain/clinic-time';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
 import { PractitionerAssignmentsService } from './application/practitioner-assignments.service';
@@ -38,6 +42,8 @@ import {
   AcessExpiryQueryDto,
   AssignSitesDto,
   AssignSpecialtiesDto,
+  AttendanceWithdrawalDto,
+  type AttendanceWithdrawalResponse,
   CreatePractitionerDto,
   ListPractitionersQueryDto,
   PractitionerDto,
@@ -221,6 +227,46 @@ export class StaffController {
       },
       this.requester(req),
     );
+  }
+
+  /**
+   * ST-061 (D-382 §2). «No atenderá sus citas»: the urgent leave of someone
+   * whose «Toma citas» is already off. Clears the marks of AG-221 on their
+   * pending appointments without touching «Toma citas»; `staff:manage` at
+   * every site of the file and of those appointments, asked before the write.
+   */
+  @Delete('practitioners/:practitionerId/attendance-confirmations')
+  @RequirePermission('staff:manage', 'global')
+  @ApiOperation({
+    summary: 'Indicar que el profesional no atenderá sus citas confirmadas',
+  })
+  @ApiOkResponse({ type: AttendanceWithdrawalDto })
+  async withdrawAttendanceConfirmations(
+    @Param('practitionerId', ParseUUIDPipe) practitionerId: string,
+    @Req() req: Request,
+  ): Promise<AttendanceWithdrawalResponse> {
+    const now = new Date();
+    const principal = this.currentUser.requirePrincipal();
+    const sites = await this.manageScope.assertMayWithdrawAttendance(
+      principal,
+      practitionerId,
+      clinicalDayBounds(clinicalDateOf(now)).startsAt,
+    );
+    const result = await this.practitioners.withdrawAttendanceConfirmations(
+      practitionerId,
+      sites,
+      now,
+      this.requester(req),
+    );
+    const readable = scopeFor(principal, 'staff:read');
+    return {
+      cleared: result.cleared,
+      bySite: result.bySite.map((site) => ({
+        ...site,
+        // ST-060: another site's agenda is named, not linked.
+        inScope: readable === 'all' || readable.includes(site.siteId),
+      })),
+    };
   }
 
   /**

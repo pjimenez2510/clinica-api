@@ -11,6 +11,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
 import { siteWhere } from '../../../shared/authorisation/site-scope';
+import { recordManyInTransaction } from '../../../shared/infrastructure/audit/access-audit-in-transaction';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import type { SiteScopeFilter } from '../../../shared/kernel/requester';
 import { PractitionerInUseError } from '../domain/staff.errors';
@@ -425,7 +426,7 @@ export class PrismaStaffRepository implements StaffRepository {
       // 10:15 is still pending.
       startsAt: { gte: clinicalDayBounds(clinicalDateOf(now)).startsAt },
     };
-    const [groups, present, first] = await Promise.all([
+    const [groups, present, first, confirmed] = await Promise.all([
       this.prisma.agendaEntry.groupBy({
         by: ['siteId'],
         where: upcoming,
@@ -444,6 +445,12 @@ export class PrismaStaffRepository implements StaffRepository {
         where: { ...upcoming, ...siteWhere(sites) },
         orderBy: { startsAt: 'asc' },
         select: { siteId: true, startsAt: true },
+      }),
+      // ST-061 (D-382 §2): of those, the ones confirmed to be attended.
+      this.prisma.agendaEntry.groupBy({
+        by: ['siteId'],
+        where: { ...upcoming, attendanceConfirmedAt: { not: null } },
+        _count: { _all: true },
       }),
     ]);
     const siteIds = [
@@ -465,6 +472,7 @@ export class PrismaStaffRepository implements StaffRepository {
         siteName: names.get(siteId) ?? '',
         count: countOf(groups, siteId),
         inClinic: countOf(present, siteId),
+        confirmed: countOf(confirmed, siteId),
         inScope: inScope(siteId),
       }))
       .sort((a, b) => a.siteName.localeCompare(b.siteName, 'es'));
@@ -474,6 +482,64 @@ export class PrismaStaffRepository implements StaffRepository {
       bySite,
       first,
     };
+  }
+
+  async listConfirmedAttendanceSites(
+    practitionerId: string,
+    todayStartsAt: Date,
+  ): Promise<readonly string[]> {
+    const rows = await this.prisma.agendaEntry.findMany({
+      where: confirmedPending(practitionerId, todayStartsAt),
+      distinct: ['siteId'],
+      select: { siteId: true },
+    });
+    return rows.map((row) => row.siteId);
+  }
+
+  /**
+   * ST-061 (D-382 §2). ONE STATEMENT DECIDES WHAT IS CLEARED: `UPDATE …
+   * RETURNING` gives exactly the rows whose mark this call removed, so the
+   * trail never says it cleared one that a concurrent «Deshacer» (AG-221)
+   * already had. Only the two columns of the mark: `trg_agenda_entry_record_version`
+   * does not watch them, as with the trigger on «Toma citas».
+   */
+  async clearConfirmedAttendance(
+    input: Parameters<StaffRepository['clearConfirmedAttendance']>[0],
+  ): ReturnType<StaffRepository['clearConfirmedAttendance']> {
+    if (input.siteIds.length === 0) return [];
+    return this.prisma.$transaction(async (tx) => {
+      const cleared = await tx.$queryRaw<{ id: string; site_id: string }[]>`
+        UPDATE "agenda_entry"
+           SET attendance_confirmed_by_id = NULL,
+               attendance_confirmed_at = NULL
+         WHERE practitioner_id = ${input.practitionerId}::uuid
+           AND site_id = ANY(${[...input.siteIds]}::uuid[])
+           AND kind = 'APPOINTMENT'
+           AND released_at IS NULL
+           AND status IN ('BOOKED', 'CONFIRMED')
+           AND starts_at >= ${input.todayStartsAt}
+           AND attendance_confirmed_at IS NOT NULL
+        RETURNING id, site_id`;
+      await recordManyInTransaction(
+        tx,
+        cleared.map((row) => ({ ...input.audit, resourceId: row.id })),
+      );
+      const counts = new Map<string, number>();
+      for (const row of cleared) {
+        counts.set(row.site_id, (counts.get(row.site_id) ?? 0) + 1);
+      }
+      const sites = await tx.site.findMany({
+        where: { id: { in: [...counts.keys()] } },
+        select: { id: true, name: true },
+      });
+      return sites
+        .map((site) => ({
+          siteId: site.id,
+          siteName: site.name,
+          count: counts.get(site.id) ?? 0,
+        }))
+        .sort((a, b) => a.siteName.localeCompare(b.siteName, 'es'));
+    });
   }
 
   async listAttendRoles(
@@ -607,5 +673,23 @@ function toView(row: PractitionerRow): PractitionerView {
     active: row.active,
     primarySpecialty: primary,
     siteIds: row.sites.map((site) => site.siteId),
+  };
+}
+
+/**
+ * ST-061. The pending appointments of AU-068 (booked or confirmed, unreleased,
+ * from the start of today's clinical day) that carry the mark of AG-221.
+ */
+function confirmedPending(
+  practitionerId: string,
+  todayStartsAt: Date,
+): Prisma.AgendaEntryWhereInput {
+  return {
+    practitionerId,
+    kind: 'APPOINTMENT',
+    releasedAt: null,
+    status: { in: ['BOOKED', 'CONFIRMED'] },
+    startsAt: { gte: todayStartsAt },
+    attendanceConfirmedAt: { not: null },
   };
 }

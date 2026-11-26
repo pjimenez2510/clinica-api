@@ -1,9 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 
+import { writeAudit } from '../../../shared/audit/access-audit.port';
 import {
   type ClinicalDate,
   addDays,
   clinicalDateOf,
+  clinicalDayBounds,
 } from '../../../shared/domain/clinic-time';
 import { LiveEventBus } from '../../../shared/events/live-event-bus';
 import {
@@ -164,6 +166,42 @@ export class PractitionerService {
       await this.announceToSites(updated.id);
     }
     return updated;
+  }
+
+  /**
+   * ST-061 (D-382 §2). «No atenderá sus citas»: the marks of AG-221 on the
+   * pending appointments at `siteIds` (the sites the caller was judged at)
+   * are cleared, «Toma citas» untouched — the same clearing the trigger does
+   * when it changes. Each site with one cleared hears `agenda` after the
+   * commit: its button recounts now.
+   */
+  async withdrawAttendanceConfirmations(
+    id: string,
+    siteIds: readonly string[],
+    now: Date,
+    requester: Requester,
+  ): Promise<{
+    cleared: number;
+    bySite: readonly { siteId: string; siteName: string; count: number }[];
+  }> {
+    await this.get(id);
+    const bySite = await this.repository.clearConfirmedAttendance({
+      practitionerId: id,
+      siteIds,
+      todayStartsAt: clinicalDayBounds(clinicalDateOf(now)).startsAt,
+      audit: writeAudit(
+        requester,
+        'agenda_entry_attendance_confirmation',
+        'DELETE',
+      ),
+    });
+    for (const { siteId } of bySite) {
+      this.liveEvents.publish({ kind: 'agenda', siteId });
+    }
+    return {
+      cleared: bySite.reduce((sum, site) => sum + site.count, 0),
+      bySite,
+    };
   }
 
   /**
