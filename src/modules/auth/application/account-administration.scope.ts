@@ -50,18 +50,15 @@ export class AccountAdministrationScope {
    * site was missing. An unknown id has no grants and passes: the use case
    * answers its 404.
    *
-   * AU-080 (D-378 §4): the same scope for `user:reset-mfa`, which is why the
-   * permission is a parameter.
+   * Reactivating only (AU-022): deactivating, re-inviting and resetting the
+   * second factor (AU-080) also ask where the practitioner file attends —
+   * `assertMayReachPractitioner`, AU-082.
    */
-  async assertMayManage(
-    caller: Principal,
-    userId: string,
-    permission: Permission = 'user:manage',
-  ): Promise<void> {
+  async assertMayManage(caller: Principal, userId: string): Promise<void> {
     const grants = await this.accounts.listGrants(userId);
     assertScopesInScope(
       caller,
-      permission,
+      'user:manage',
       grants.map((grant) => grant.siteId),
     );
   }
@@ -76,27 +73,47 @@ export class AccountAdministrationScope {
     caller: Principal,
     userId: string,
   ): Promise<void> {
+    await this.assertMayReachPractitioner(caller, userId, 'user:manage');
+  }
+
+  /**
+   * AU-082 (D-380 §1). Deactivating, re-inviting and resetting the second
+   * factor of an account: AU-076 (or AU-080), and also the route's permission
+   * at every site where its practitioner file attends — one site does not
+   * leave without access whoever attends at another, nor that site's
+   * appointments without anybody to attend them.
+   */
+  async assertMayReachPractitioner(
+    caller: Principal,
+    userId: string,
+    permission: Permission,
+  ): Promise<void> {
     const [grants, attends] = await Promise.all([
       this.accounts.listGrants(userId),
       this.accounts.listPractitionerSites(userId),
     ]);
-    assertScopesInScope(caller, 'user:manage', [
+    assertScopesInScope(caller, permission, [
       ...grants.map((grant) => grant.siteId),
       ...attends,
     ]);
   }
 
   /**
-   * AU-081, as a yes or no for a row of the list already read: the same two
-   * ends `assertMayEditIdentity` judges, without a query per row.
+   * AU-081, AU-082, as a yes or no for a row of the list already read: the
+   * same two ends `assertMayReachPractitioner` judges, without a query per row.
    */
-  mayEditIdentity(
+  mayReachPractitioner(
     caller: Principal,
+    permission: Permission,
     grantSites: readonly (string | null)[],
     attends: readonly string[] | null,
   ): boolean {
+    // Not held anywhere: no. An account with no grants and no file judges an
+    // empty set, which `assertScopesInScope` lets through.
+    const held = caller.sitesFor(permission);
+    if (held !== ALL_SITES && held.length === 0) return false;
     try {
-      assertScopesInScope(caller, 'user:manage', [
+      assertScopesInScope(caller, permission, [
         ...grantSites,
         ...(attends ?? []),
       ]);

@@ -23,6 +23,7 @@ import {
 import type { Request } from 'express';
 
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
+import { scopeFor } from '../../shared/authorisation/site-scope';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
 import { PractitionerAssignmentsService } from './application/practitioner-assignments.service';
@@ -135,6 +136,9 @@ export class StaffController {
    * ST-055 (D-367 §5). Asked by the profile screen when «Toma citas» is
    * switched off: it warns, it does not stop it. `staff:read` like the profile
    * itself: a count and a date, no patient.
+   *
+   * ST-060 (D-380 §3): every site's count, each marked by whether it is in the
+   * caller's `staff:read`, and the first appointment only from those.
    */
   @Get('practitioners/:practitionerId/future-appointments')
   @RequirePermission('staff:read', 'global')
@@ -146,6 +150,7 @@ export class StaffController {
     const view = await this.practitioners.futureAppointments(
       practitionerId,
       new Date(),
+      scopeFor(this.currentUser.requirePrincipal(), 'staff:read'),
     );
     return {
       total: view.total,

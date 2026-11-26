@@ -171,6 +171,7 @@ class AccountsDouble implements AccountAdminRepositoryPort {
         roleCode: 'ROLE',
         roleName: 'Rol',
         siteId: grant.siteId,
+        siteName: null,
       })),
     );
   }
@@ -522,8 +523,8 @@ describe('la administración de cuentas', () => {
 
     it('AU-068 avisa a la agenda con las concesiones que entraron o salieron, tras la escritura', async () => {
       accounts.grants = [
-        { roleId: NURSE_ROLE.id, roleCode: 'ENFERMERIA', roleName: 'E', siteId: 'site-1' }, // prettier-ignore
-        { roleId: ADMIN_ROLE.id, roleCode: 'ADMIN', roleName: 'A', siteId: null }, // prettier-ignore
+        { roleId: NURSE_ROLE.id, roleCode: 'ENFERMERIA', roleName: 'E', siteId: 'site-1', siteName: null }, // prettier-ignore
+        { roleId: ADMIN_ROLE.id, roleCode: 'ADMIN', roleName: 'A', siteId: null, siteName: null }, // prettier-ignore
       ];
 
       await service.replaceGrants(
@@ -617,8 +618,8 @@ describe('la administración de cuentas', () => {
       // quedarse sin administración. Un administrador que además es médico
       // puede soltar la mitad clínica.
       accounts.grants = [
-        { roleId: ADMIN_ROLE.id, roleCode: 'ADMIN', roleName: 'A', siteId: null }, // prettier-ignore
-        { roleId: NURSE_ROLE.id, roleCode: 'ENFERMERIA', roleName: 'E', siteId: null }, // prettier-ignore
+        { roleId: ADMIN_ROLE.id, roleCode: 'ADMIN', roleName: 'A', siteId: null, siteName: null }, // prettier-ignore
+        { roleId: NURSE_ROLE.id, roleCode: 'ENFERMERIA', roleName: 'E', siteId: null, siteName: null }, // prettier-ignore
       ];
 
       await expect(
@@ -637,7 +638,7 @@ describe('la administración de cuentas', () => {
       // historias» no puede responderse «ella misma». Alcanzarla produciría un
       // `CHECK_FAILED` que no le dice nada a una clínica.
       accounts.grants = [
-        { roleId: ADMIN_ROLE.id, roleCode: 'ADMIN', roleName: 'A', siteId: null }, // prettier-ignore
+        { roleId: ADMIN_ROLE.id, roleCode: 'ADMIN', roleName: 'A', siteId: null, siteName: null }, // prettier-ignore
       ];
 
       await expect(
@@ -658,7 +659,7 @@ describe('la administración de cuentas', () => {
       // concesión distinta, y concedérsela uno mismo es exactamente lo que la
       // separación de funciones impide.
       accounts.grants = [
-        { roleId: ADMIN_ROLE.id, roleCode: 'ADMIN', roleName: 'A', siteId: 'site-1' }, // prettier-ignore
+        { roleId: ADMIN_ROLE.id, roleCode: 'ADMIN', roleName: 'A', siteId: 'site-1', siteName: null }, // prettier-ignore
       ];
 
       await expect(
@@ -818,6 +819,7 @@ describe('la administración de cuentas', () => {
           roleCode: 'ADMIN',
           roleName: 'Administrador',
           siteId: 'site-1',
+          siteName: 'Sede 1',
         },
       ];
 
@@ -905,7 +907,7 @@ describe('la administración de cuentas', () => {
       // The account already holds a grant at `site-2`; the caller sends only
       // its own site, which as a replacement would drop the other one.
       accounts.grants = [
-        { roleId: NURSE_ROLE.id, roleCode: 'ENFERMERIA', roleName: 'E', siteId: 'site-2' }, // prettier-ignore
+        { roleId: NURSE_ROLE.id, roleCode: 'ENFERMERIA', roleName: 'E', siteId: 'site-2', siteName: null }, // prettier-ignore
       ];
 
       await expect(

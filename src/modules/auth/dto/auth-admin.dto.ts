@@ -188,6 +188,11 @@ export const grantSchema = z.object({
   roleName: z.string(),
   /** `null` = todas las sedes. */
   siteId: z.uuid().nullable(),
+  /**
+   * AU-083 (D-380 §3). El nombre de la sede, aunque quien lee la cuenta no lea
+   * esa sede. `null` con `siteId: null`.
+   */
+  siteName: z.string().nullable(),
 });
 /** One grant; no route returns it on its own, it travels inside `GrantListDto`. */
 export class GrantDto extends createZodDto(grantSchema) {}
@@ -225,6 +230,12 @@ export const accountListSchema = z.object({
          * the list does not tell one site where somebody works at another.
          */
         identityEditable: z.boolean(),
+        /**
+         * AU-082 (D-380 §1). `identityEditable` also says whether the caller
+         * may deactivate it and re-send its invitation; this one, whether it
+         * may reset its second factor (`user:reset-mfa`), at the same sites.
+         */
+        mfaResettable: z.boolean(),
       }),
     )
     .readonly(),

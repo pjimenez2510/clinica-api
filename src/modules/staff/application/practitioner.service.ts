@@ -25,7 +25,10 @@ import {
 } from '../domain/staff.repository';
 
 import { StaffAuditTrail } from './staff-audit.trail';
-import type { Requester } from '../../../shared/kernel/requester';
+import type {
+  Requester,
+  SiteScopeFilter,
+} from '../../../shared/kernel/requester';
 
 /**
  * ST-052. The fields of the file this service edits, and nothing else: the
@@ -101,9 +104,11 @@ export class PractitionerService {
   async futureAppointments(
     id: string,
     now: Date,
+    /** ST-060 (D-380 §3). The caller's `staff:read` scope. */
+    sites: SiteScopeFilter,
   ): Promise<FutureAppointmentsView> {
     await this.get(id);
-    return this.repository.futureAppointments(id, now);
+    return this.repository.futureAppointments(id, now, sites);
   }
 
   /** ST-001..ST-003, ST-006. */

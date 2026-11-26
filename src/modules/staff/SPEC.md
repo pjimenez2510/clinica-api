@@ -120,6 +120,18 @@ cualquiera.
 quitar la última que el profesional queda desactivado, y «Dar ficha
 profesional» no ofrece cuentas fuera del alcance.
 
+### S6 — Las citas por venir de otra sede (D-380) _(P1, 25-11-2026)_
+
+**Prueba independiente:** contra PostgreSQL real, una cuenta con `staff:read`
+sólo en Norte pide las citas por venir de un profesional que atiende en Norte
+y en Sur: recibe el conteo de cada sede, la de Sur marcada como fuera de su
+alcance, y la primera cita por venir sólo de Norte; la de toda la clínica las
+recibe todas en su alcance.
+**Cubre:** ST-060.
+
+**Solo servidor:** ninguno. En pantalla, el aviso tras apagar «Toma citas»
+enlaza el listado de una sede del alcance y sólo nombra las demás.
+
 ---
 
 ## Requisitos
@@ -224,6 +236,12 @@ profesional» no ofrece cuentas fuera del alcance.
   nada. Una cuenta sin concesiones vivas la recibe de cualquiera con el
   permiso.
   > Origen: D-378 §4 (25-11-2026).
+- **ST-060** — CUANDO se consulten las citas por venir de un profesional
+  (ST-055), el sistema DEBERÁ marcar cada sede según esté o no en el alcance de
+  `staff:read` de quien llama, y DEBERÁ dar la primera cita por venir sólo de
+  las sedes de su alcance; de las otras sedes DEBERÁ dar sólo los conteos.
+  `GET /practitioners/:id/sites` DEBERÁ seguir siendo de toda la red.
+  > Origen: D-380 §3 (25-11-2026).
 - **ST-047** — CUANDO se fijen las sedes donde atiende un profesional, el sistema
   NO DEBERÁ admitir ninguna sede fuera del alcance de quien llama, y DEBERÁ
   rechazarlo sin escribir nada.
