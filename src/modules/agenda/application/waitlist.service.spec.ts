@@ -33,6 +33,7 @@ import type {
   WaitlistEntryQuery,
   WaitlistEntryView,
   WaitlistRepository,
+  WaitlistSweep,
 } from '../domain/waitlist.repository';
 
 import { WaitlistService } from './waitlist.service';
@@ -89,6 +90,8 @@ type DecidedContactAttempt = Omit<NewContactAttempt, 'decide'> & {
 interface Recorded {
   enrolled: NewWaitlistEntry[];
   expired: string[][];
+  /** AG-224. Which site and which ids each sweep asked the adapter to lock. */
+  sweeps: { siteId: string; entryIds: string[] }[];
   /** What reached the adapter, with `decide` applied to the locked entry. */
   attempts: DecidedContactAttempt[];
   edits: ContactAttemptEdit[];
@@ -193,11 +196,16 @@ function build(
     patient?: PatientBookingStatus | null;
     /** AG-223. The entry as the adapter finds it once the row is locked. */
     locked?: WaitlistEntryView;
+    /** AG-224. The open entries as the sweep finds them once they are locked. */
+    lockedOpen?: readonly WaitlistCandidate[];
+    /** AG-224. The site's cap as the sweep reads it under the lock. */
+    lockedParameters?: StoredWaitlistParameters | null;
   } = {},
 ) {
   const recorded: Recorded = {
     enrolled: [],
     expired: [],
+    sweeps: [],
     attempts: [],
     edits: [],
     conversions: [],
@@ -223,7 +231,19 @@ function build(
         overrides.parameters === undefined ? null : overrides.parameters,
       ),
     openWaitlistEntriesFor: () => Promise.resolve(overrides.open ?? []),
-    expireWaitlistEntries: (ids: readonly string[]) => {
+    // AG-224. Like the adapter: decides again on the rows as the lock reads
+    // them — here `lockedOpen`, or the rows the service read.
+    expireWaitlistEntries: (sweep: WaitlistSweep) => {
+      const rows = (overrides.lockedOpen ?? overrides.open ?? []).filter(
+        (row) => sweep.entryIds.includes(row.id),
+      );
+      const ids = sweep.decide(
+        rows,
+        overrides.lockedParameters !== undefined
+          ? overrides.lockedParameters
+          : (overrides.parameters ?? null),
+      );
+      recorded.sweeps.push({ siteId: sweep.siteId, entryIds: [...sweep.entryIds] }); // prettier-ignore
       recorded.expired.push([...ids]);
       return Promise.resolve(ids.length);
     },
@@ -576,6 +596,55 @@ describe('WaitlistService', () => {
       });
       await strict.service.review({ siteId: SITE });
       expect(strict.recorded.expired).toEqual([['entry-two']]);
+    });
+
+    it('AG-224 decides again on the locked rows: an acceptance recorded since the reading is not expired', async () => {
+      // Read: two «no contestó» at a cap of two. Locked: a third call came
+      // in meanwhile and was a yes, which AG-165 spares from the cap.
+      const read = candidate({
+        id: 'entry-two',
+        contactAttempts: 2,
+        lastOutcome: 'NO_ANSWER',
+      });
+      const accepted = candidate({
+        id: 'entry-two',
+        status: 'CONTACTED',
+        contactAttempts: 3,
+        lastOutcome: 'ACCEPTED',
+      });
+
+      const { service, recorded } = build({
+        open: [read],
+        lockedOpen: [accepted],
+        parameters: { maxContactAttempts: 2 },
+      });
+      await service.review({ siteId: SITE });
+
+      expect(recorded.sweeps).toEqual([
+        { siteId: SITE, entryIds: ['entry-two'] },
+      ]);
+      expect(recorded.expired).toEqual([[]]);
+
+      // Control: locked as it was read, it expires.
+      const control = build({
+        open: [read],
+        parameters: { maxContactAttempts: 2 },
+      });
+      await control.service.review({ siteId: SITE });
+      expect(control.recorded.expired).toEqual([['entry-two']]);
+    });
+
+    it('AG-224 decides on the cap read under the lock: a cap raised since the reading expires nobody', async () => {
+      const twoCalls = candidate({ id: 'entry-two', contactAttempts: 2 });
+
+      const { service, recorded } = build({
+        open: [twoCalls],
+        parameters: { maxContactAttempts: 2 },
+        lockedParameters: { maxContactAttempts: 5 },
+      });
+      await service.review({ siteId: SITE });
+
+      expect(recorded.expired).toEqual([[]]);
     });
 
     it('AG-065 writes nothing when nothing has lapsed', async () => {

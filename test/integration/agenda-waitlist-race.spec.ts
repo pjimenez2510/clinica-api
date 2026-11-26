@@ -480,3 +480,164 @@ describe('AG-223 · la lista de espera decide sobre la fila bloqueada', () => {
     );
   });
 });
+
+/**
+ * AG-224. The real adapter with the sweep's write held at `before`: what runs
+ * there lands between the service's unlocked reading and the adapter's lock.
+ */
+function sweepGatedRepository(
+  prisma: PrismaClient,
+  before: () => Promise<void>,
+): WaitlistRepository {
+  const real = new PrismaWaitlistRepository(prisma as unknown as PrismaService);
+  return Object.assign(Object.create(real) as WaitlistRepository, {
+    expireWaitlistEntries: async (
+      ...args: Parameters<WaitlistRepository['expireWaitlistEntries']>
+    ) => {
+      await before();
+      return real.expireWaitlistEntries(...args);
+    },
+  });
+}
+
+/** AG-064, AG-165. A «sí» recorded by another desk, committed on its own. */
+async function acceptanceFrom(
+  prisma: PrismaClient,
+  entryId: string,
+  recordedById: string,
+) {
+  await prisma.waitlistContactAttempt.create({
+    data: { waitlistEntryId: entryId, outcome: 'ACCEPTED', recordedById },
+  });
+}
+
+describe('AG-224 · el barrido decide sobre las filas bloqueadas y sólo en su sede', () => {
+  async function loweredCap(prisma: PrismaClient, siteId: string) {
+    await prisma.siteParameter.update({
+      where: { siteId },
+      data: { waitlistMaxContactAttempts: 2 },
+    });
+  }
+
+  it('AG-224 an acceptance recorded between the sweep reading and its write is not expired', async () => {
+    const prisma = db();
+    const { site, patient, lucia } = await context(prisma);
+    const ids = { patientId: patient.id, siteId: site.id };
+    await loweredCap(prisma, site.id);
+
+    // Positive control: nobody calls in between, two «no contestó» at a cap
+    // of two expire.
+    const calm = await inscribe(prisma, ids);
+    await priorCalls(prisma, calm.id, lucia.userId, 2);
+    await serviceOver(prisma, gatedRepository(prisma)).review({
+      siteId: site.id,
+    });
+    expect(await stateOf(prisma, calm.id)).toMatchObject({
+      attempts: 2,
+      status: 'EXPIRED',
+    });
+
+    // The sweep read «2 de 2, no contestó»; before it writes, the patient
+    // says yes to a third call (AG-165 spares an acceptance from the cap).
+    const raced = await inscribe(prisma, ids);
+    await priorCalls(prisma, raced.id, lucia.userId, 2);
+    const acceptFirst = () => acceptanceFrom(prisma, raced.id, lucia.userId);
+    await serviceOver(prisma, sweepGatedRepository(prisma, acceptFirst)).review(
+      { siteId: site.id },
+    );
+
+    expect(await stateOf(prisma, raced.id)).toMatchObject({
+      attempts: 3,
+      status: 'CONTACTED',
+    });
+  });
+
+  it('AG-224 a «no contestó» corrected to a yes between the sweep reading and its write is not expired', async () => {
+    const prisma = db();
+    const { site, patient, lucia } = await context(prisma);
+    await loweredCap(prisma, site.id);
+    const entry = await inscribe(prisma, {
+      patientId: patient.id,
+      siteId: site.id,
+    });
+    await priorCalls(prisma, entry.id, lucia.userId, 2);
+
+    // The sweep read «2 de 2, no contestó»; before it writes, the last call
+    // is corrected to a yes through the real service (AG-064, AG-165).
+    const correctFirst = async () => {
+      await serviceOver(prisma, gatedRepository(prisma)).editLastContact(
+        { siteId: site.id, entryId: entry.id, outcome: 'ACCEPTED' },
+        lucia,
+      );
+    };
+    await serviceOver(
+      prisma,
+      sweepGatedRepository(prisma, correctFirst),
+    ).review({ siteId: site.id });
+
+    expect(await stateOf(prisma, entry.id)).toMatchObject({
+      attempts: 2,
+      status: 'CONTACTED',
+    });
+  });
+
+  it('AG-224 skips an entry another operation holds, without waiting for it', async () => {
+    const prisma = db();
+    const { site, patient, lucia } = await context(prisma);
+    const ids = { patientId: patient.id, siteId: site.id };
+    await loweredCap(prisma, site.id);
+    const held = await inscribe(prisma, ids);
+    await priorCalls(prisma, held.id, lucia.userId, 2);
+    const service = serviceOver(prisma, gatedRepository(prisma));
+
+    // A call holds the row while the sweep runs on another connection: the
+    // sweep returns without closing it — and without waiting, or this
+    // transaction would never get past its await.
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM waitlist_entry WHERE id = ${held.id}::uuid FOR UPDATE`;
+      await service.review({ siteId: site.id });
+    });
+    expect(await stateOf(prisma, held.id)).toMatchObject({
+      status: 'CONTACTED',
+    });
+
+    // Positive control: released, the next reading sweeps it.
+    await service.review({ siteId: site.id });
+    expect(await stateOf(prisma, held.id)).toMatchObject({
+      status: 'EXPIRED',
+    });
+  });
+
+  it('AG-224 never closes an entry of another site, whatever ids it is given', async () => {
+    const prisma = db();
+    const { site, patient, lucia } = await context(prisma);
+    const other = await createSite(prisma, 'Sede Sur');
+    const foreign = await inscribe(prisma, {
+      patientId: patient.id,
+      siteId: other.id,
+    });
+    await priorCalls(prisma, foreign.id, lucia.userId, 1);
+    const repository = new PrismaWaitlistRepository(
+      prisma as unknown as PrismaService,
+    );
+    const closeAll = {
+      entryIds: [foreign.id],
+      decide: (locked: readonly { id: string }[]) => locked.map((e) => e.id),
+    };
+
+    expect(
+      await repository.expireWaitlistEntries({ ...closeAll, siteId: site.id }),
+    ).toBe(0);
+    expect(await stateOf(prisma, foreign.id)).toMatchObject({
+      status: 'CONTACTED',
+    });
+
+    // Positive control: the same call on its own site closes it.
+    expect(
+      await repository.expireWaitlistEntries({ ...closeAll, siteId: other.id }),
+    ).toBe(1);
+    expect(await stateOf(prisma, foreign.id)).toMatchObject({
+      status: 'EXPIRED',
+    });
+  });
+});

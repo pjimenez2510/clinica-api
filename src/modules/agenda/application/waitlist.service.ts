@@ -24,6 +24,7 @@ import {
   type FreedSlot,
   type RankedCandidate,
   type WaitlistContactOutcome,
+  type WaitlistSiteParameters,
   entriesToExpire,
   hasLapsed,
   hasSlotPassed,
@@ -220,11 +221,12 @@ export class WaitlistService {
     request: WaitlistReviewRequest,
   ): Promise<readonly RankedCandidate[]> {
     const today = this.todayIn(this.now());
-    await this.sweep(request.siteId, today);
+    const parameters = await this.sweep(request.siteId, today);
 
     return rankWaiting(
       await this.waitlist.openWaitlistEntriesFor(request.siteId),
       today,
+      parameters,
     );
   }
 
@@ -295,12 +297,12 @@ export class WaitlistService {
     }
 
     const today = this.todayIn(now);
-    await this.sweep(request.siteId, today);
+    const parameters = await this.sweep(request.siteId, today);
 
     const open = await this.waitlist.openWaitlistEntriesFor(request.siteId);
     const slot = this.slotOf(released);
 
-    return { slot, candidates: rankCandidates(open, slot, today) };
+    return { slot, candidates: rankCandidates(open, slot, today, parameters) };
   }
 
   /**
@@ -493,26 +495,37 @@ export class WaitlistService {
     return updated;
   }
 
-  private async sweep(siteId: string, today: ClinicalDate): Promise<void> {
+  /** Returns the site's resolved parameters, which the ranking needs too. */
+  private async sweep(
+    siteId: string,
+    today: ClinicalDate,
+  ): Promise<WaitlistSiteParameters> {
     const [open, stored] = await Promise.all([
       this.waitlist.openWaitlistEntriesFor(siteId),
       this.waitlist.waitlistParametersFor(siteId),
     ]);
 
-    const lapsed = entriesToExpire(
-      open,
-      today,
-      resolveWaitlistParameters(stored),
-    );
-    if (lapsed.length === 0) return;
+    const parameters = resolveWaitlistParameters(stored);
+    const lapsed = entriesToExpire(open, today, parameters);
+    // The usual answer: nothing lapsed, and no lock is ever taken.
+    if (lapsed.length === 0) return parameters;
 
-    const closed = await this.waitlist.expireWaitlistEntries(lapsed);
+    // AG-224. Decided again on the rows as the lock reads them, and on the
+    // cap as it stands then: an acceptance recorded since the reading above is
+    // spared from the cap (AG-165), and a cap raised since spares the rest.
+    const closed = await this.waitlist.expireWaitlistEntries({
+      siteId,
+      entryIds: lapsed,
+      decide: (locked, current) =>
+        entriesToExpire(locked, today, resolveWaitlistParameters(current)),
+    });
 
     // AG-074. How many, never who.
     this.logger.info(
       { site_id: siteId, action: 'WAITLIST_ENTRIES_EXPIRED', count: closed },
       'waiting list entries expired',
     );
+    return parameters;
   }
 
   private async requireEntry(

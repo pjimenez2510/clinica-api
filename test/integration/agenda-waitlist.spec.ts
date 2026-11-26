@@ -1,6 +1,9 @@
 import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
+import { WaitlistEntryClosedError } from '../../src/modules/agenda/domain/agenda.errors';
+import { translateWaitlistRejection } from '../../src/modules/agenda/infrastructure/prisma-waitlist.repository';
+
 import { useDatabase } from './setup/database';
 import {
   createConsultation,
@@ -935,6 +938,103 @@ describe('waitlist entry invariants (migration 20260819125906)', () => {
         data: { status: 'CANCELLED' },
       });
       expect(cancelled.status).toBe('CANCELLED');
+    });
+  });
+
+  describe('AG-225 · un intento sólo sobre una entrada abierta, lo diga la base', () => {
+    async function attemptOn(
+      prisma: PrismaClient,
+      entryId: string,
+      recordedById: string,
+    ) {
+      return prisma.waitlistContactAttempt.create({
+        data: { waitlistEntryId: entryId, recordedById, outcome: 'NO_ANSWER' },
+      });
+    }
+
+    it('AG-225 la base acepta un intento sobre WAITING y CONTACTED (control) y lo rechaza sobre EXPIRED, CANCELLED y SCHEDULED', async () => {
+      const { prisma, site, patient, receptionist } = await waitingContext();
+      const ids = { patientId: patient.id, siteId: site.id };
+
+      // Control positivo: el mismo INSERT, por el mismo camino, pasa sobre
+      // las dos abiertas.
+      const waiting = await inscribe(prisma, ids);
+      await attemptOn(prisma, waiting.id, receptionist.id);
+      await prisma.waitlistEntry.update({
+        where: { id: waiting.id },
+        data: { status: 'CONTACTED' },
+      });
+      await attemptOn(prisma, waiting.id, receptionist.id);
+      expect(
+        await prisma.waitlistContactAttempt.count({
+          where: { waitlistEntryId: waiting.id },
+        }),
+      ).toBe(2);
+
+      for (const closed of ['EXPIRED', 'CANCELLED'] as const) {
+        const entry = await inscribe(prisma, ids);
+        await prisma.waitlistEntry.update({
+          where: { id: entry.id },
+          data: { status: closed },
+        });
+
+        const rejection = await rejectionOf(
+          attemptOn(prisma, entry.id, receptionist.id),
+        );
+        expect(rejection.message).toMatch(/takes no contact attempt/);
+        // Lo que la recepción lee: la entrada cerrada, no un CHECK_FAILED.
+        expect(translateWaitlistRejection(rejection)).toBeInstanceOf(
+          WaitlistEntryClosedError,
+        );
+      }
+
+      const scheduled = await inscribe(prisma, ids);
+      await prisma.waitlistContactAttempt.create({
+        data: {
+          waitlistEntryId: scheduled.id,
+          recordedById: receptionist.id,
+          outcome: 'ACCEPTED',
+        },
+      });
+      await prisma.waitlistEntry.update({
+        where: { id: scheduled.id },
+        data: {
+          status: 'SCHEDULED',
+          convertedEntryId: (await anAppointmentFor(prisma, ids)).id,
+        },
+      });
+      const late = await rejectionOf(
+        attemptOn(prisma, scheduled.id, receptionist.id),
+      );
+      expect(late.message).toMatch(/takes no contact attempt/);
+      expect(
+        await prisma.waitlistContactAttempt.count({
+          where: { waitlistEntryId: scheduled.id },
+        }),
+      ).toBe(1);
+    });
+
+    it('AG-225 corregir el último intento de una caducada sigue permitido (AG-165): es un UPDATE, no un intento', async () => {
+      const { prisma, site, patient, receptionist } = await waitingContext();
+      const entry = await inscribe(prisma, {
+        patientId: patient.id,
+        siteId: site.id,
+      });
+      const last = await attemptOn(prisma, entry.id, receptionist.id);
+      await prisma.waitlistEntry.update({
+        where: { id: entry.id },
+        data: { status: 'EXPIRED' },
+      });
+
+      const corrected = await prisma.waitlistContactAttempt.update({
+        where: { id: last.id },
+        data: {
+          outcome: 'ACCEPTED',
+          editedById: receptionist.id,
+          editedAt: new Date(),
+        },
+      });
+      expect(corrected.outcome).toBe('ACCEPTED');
     });
   });
 

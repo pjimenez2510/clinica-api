@@ -22,6 +22,9 @@ const d = parseClinicalDate;
 /** Today, for every test in this file. */
 const TODAY = d('2026-09-10');
 
+/** The site's parameters when it stored none: a cap of three calls. */
+const PARAMS = DEFAULT_WAITLIST_PARAMETERS;
+
 /** An adult with no priority group: level 2 unless a test says otherwise. */
 const ADULT = d('1990-03-15');
 
@@ -147,7 +150,12 @@ describe('lista de espera', () => {
         },
       });
 
-      const ranked = rankCandidates([early, lateButPrioritised], SLOT, TODAY);
+      const ranked = rankCandidates(
+        [early, lateButPrioritised],
+        SLOT,
+        TODAY,
+        PARAMS,
+      );
 
       expect(idsOf(ranked)).toEqual([lateButPrioritised.id, early.id]);
       expect(ranked[0]?.priority).toBe(PRIORITY_LEVEL.PRIORITY);
@@ -162,10 +170,9 @@ describe('lista de espera', () => {
         enrolledAt: new Date(Date.UTC(2026, 8, 2, 9, 0)),
       });
 
-      expect(idsOf(rankCandidates([second, first], SLOT, TODAY))).toEqual([
-        first.id,
-        second.id,
-      ]);
+      expect(
+        idsOf(rankCandidates([second, first], SLOT, TODAY, PARAMS)),
+      ).toEqual([first.id, second.id]);
     });
 
     it('AG-061 answers the same order twice when two entries share both criteria', () => {
@@ -178,11 +185,11 @@ describe('lista de espera', () => {
       const a = waiting({ id: 'entry-aaa', enrolledAt: sameInstant });
       const b = waiting({ id: 'entry-bbb', enrolledAt: sameInstant });
 
-      expect(idsOf(rankCandidates([b, a], SLOT, TODAY))).toEqual([
+      expect(idsOf(rankCandidates([b, a], SLOT, TODAY, PARAMS))).toEqual([
         'entry-aaa',
         'entry-bbb',
       ]);
-      expect(idsOf(rankCandidates([a, b], SLOT, TODAY))).toEqual([
+      expect(idsOf(rankCandidates([a, b], SLOT, TODAY, PARAMS))).toEqual([
         'entry-aaa',
         'entry-bbb',
       ]);
@@ -197,7 +204,14 @@ describe('lista de espera', () => {
       const wrongPractitioner = waiting({ practitionerId: 'practitioner-q' });
 
       expect(
-        idsOf(rankCandidates([fits, wrongDay, wrongPractitioner], SLOT, TODAY)),
+        idsOf(
+          rankCandidates(
+            [fits, wrongDay, wrongPractitioner],
+            SLOT,
+            TODAY,
+            PARAMS,
+          ),
+        ),
       ).toEqual([fits.id]);
     });
   });
@@ -215,11 +229,11 @@ describe('lista de espera', () => {
       // The very same row, unchanged, read on two consecutive days. A number
       // frozen at enrolment — the `priority` column this table used to carry —
       // would still say 1 in October.
-      expect(rankCandidates([pregnant], SLOT, TODAY)[0]?.priority).toBe(
+      expect(rankCandidates([pregnant], SLOT, TODAY, PARAMS)[0]?.priority).toBe(
         PRIORITY_LEVEL.PRIORITY,
       );
       expect(
-        rankCandidates([pregnant], SLOT, d('2026-09-11'))[0]?.priority,
+        rankCandidates([pregnant], SLOT, d('2026-09-11'), PARAMS)[0]?.priority, // fecha-fija: día siguiente al fin del periodo; el dominio no lee reloj
       ).toBe(PRIORITY_LEVEL.STANDARD);
     });
 
@@ -240,7 +254,7 @@ describe('lista de espera', () => {
       });
 
       for (const entry of [child, elder]) {
-        expect(rankCandidates([entry], SLOT, TODAY)[0]?.priority).toBe(
+        expect(rankCandidates([entry], SLOT, TODAY, PARAMS)[0]?.priority).toBe(
           PRIORITY_LEVEL.PRIORITY,
         );
       }
@@ -262,7 +276,7 @@ describe('lista de espera', () => {
         },
       });
 
-      const [ranked] = rankCandidates([victim], SLOT, TODAY);
+      const [ranked] = rankCandidates([victim], SLOT, TODAY, PARAMS);
 
       expect(ranked?.priority).toBe(PRIORITY_LEVEL.PRIORITY);
       expect(Object.keys(ranked ?? {})).not.toContain('group');
@@ -281,7 +295,7 @@ describe('lista de espera', () => {
         },
       });
 
-      expect(rankCandidates([merged], SLOT, TODAY)).toEqual([]);
+      expect(rankCandidates([merged], SLOT, TODAY, PARAMS)).toEqual([]);
     });
   });
 
@@ -306,11 +320,24 @@ describe('lista de espera', () => {
 
       // Both halves: it does not reach the proposal even if the write that
       // marks it EXPIRED has not happened yet.
-      expect(rankCandidates([lapsed], SLOT, TODAY)).toEqual([]);
+      expect(rankCandidates([lapsed], SLOT, TODAY, PARAMS)).toEqual([]);
     });
   });
 
   describe('AG-066 · caducar por agotar los intentos de la sede', () => {
+    it('AG-224 never proposes an entry at the cap that the sweep skipped, but keeps one whose last call was a yes', () => {
+      // The sweep skips a row another operation holds (`SKIP LOCKED`), so
+      // the reading that follows can still see it open.
+      const atCap = waiting({ contactAttempts: 3, lastOutcome: 'NO_ANSWER' });
+      const accepted = waiting({ contactAttempts: 3, lastOutcome: 'ACCEPTED' });
+
+      expect(rankCandidates([atCap], SLOT, TODAY, PARAMS)).toEqual([]);
+      // AG-165: a yes waits for its appointment, not for another call.
+      expect(
+        rankCandidates([accepted], SLOT, TODAY, PARAMS).map((c) => c.entryId),
+      ).toEqual([accepted.id]);
+    });
+
     it('AG-066 expires an entry that reached the site cap and spares the one below it', () => {
       const parameters = { maxContactAttempts: 3 };
       const exhausted = waiting({ contactAttempts: 3 });
@@ -363,9 +390,9 @@ describe('lista de espera', () => {
         (status) => waiting({ status }),
       );
 
-      expect(idsOf(rankCandidates([...closed, open], SLOT, TODAY))).toEqual([
-        open.id,
-      ]);
+      expect(
+        idsOf(rankCandidates([...closed, open], SLOT, TODAY, PARAMS)),
+      ).toEqual([open.id]);
     });
 
     it('AG-067 does not expire again what is already closed', () => {
