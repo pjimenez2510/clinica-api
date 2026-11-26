@@ -203,6 +203,17 @@ sólo en Norte no crea una sede, y la base no cambia; la de toda la clínica sí
 **Solo servidor:** ninguno. En pantalla, a quien administra sólo algunas sedes
 no se le ofrece «Nueva sede».
 
+### O13 — El RUC de una sede es de toda la clínica (D-381) _(P1, 26-11-2026)_
+
+**Prueba independiente:** contra PostgreSQL real, una cuenta con `site:manage`
+sólo en Norte no cambia ni borra el RUC de Norte, y la sede no cambia; sí
+cambia su nombre, teléfono y código de establecimiento del SRI mandando el
+mismo RUC; la de toda la clínica cambia el RUC.
+**Cubre:** OR-070.
+
+**Solo servidor:** ninguno. En pantalla, quien administra sólo esa sede ve el
+RUC en sólo lectura, con su motivo, y guarda lo demás.
+
 ## Requisitos
 
 ### Establecimiento y sedes (REQ-042, REQ-020)
@@ -631,6 +642,15 @@ no se le ofrece «Nueva sede».
   responder 403 `SITE_SCOPE_DENIED` sin crear nada.
   > Origen: D-380 §2 (25-11-2026). La sede nace con el RUC y el código del
   > establecimiento, que es uno (OR-068).
+- **OR-070** — CUANDO una cuenta edite una sede y cambie o borre su RUC, el
+  sistema DEBERÁ exigirle `site:manage` concedido en toda la clínica; SI no lo
+  tiene, ENTONCES DEBERÁ responder 403 `SITE_SCOPE_DENIED` sin cambiar nada.
+  Mandar el mismo RUC que ya tiene la sede (sin espacios, vacío es ninguno) NO
+  DEBERÁ contar como cambiarlo, y el resto de los datos de la sede DEBERÁ
+  seguir pidiendo `site:manage` en esa sede.
+  > Origen: D-381 §2 (26-11-2026). El RUC es el del establecimiento (OR-068,
+  > OR-069); nombre, dirección, teléfono y código de establecimiento del SRI
+  > son de cada sede.
 
 ## Códigos de error
 
