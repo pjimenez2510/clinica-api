@@ -108,6 +108,10 @@ export class AccountAdministrationScope {
     grantSites: readonly (string | null)[],
     attends: readonly string[] | null,
   ): boolean {
+    // Not held anywhere: no. An account with no grants and no file judges an
+    // empty set, which `assertScopesInScope` lets through.
+    const held = caller.sitesFor(permission);
+    if (held !== ALL_SITES && held.length === 0) return false;
     try {
       assertScopesInScope(caller, permission, [
         ...grantSites,

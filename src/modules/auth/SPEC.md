@@ -276,7 +276,7 @@ y §3.
 **Prueba independiente:** contra PostgreSQL real, una cuenta con `user:manage`
 y `user:reset-mfa` sólo en Norte no desactiva, no reinvita ni reinicia el
 segundo factor de una cuenta con roles sólo en Norte cuya ficha profesional
-atiende también en Sur, y la base no cambia; la de toda la clínica sí. Los
+atiende también en Sur, ni le quita su único rol, y la base no cambia; la de toda la clínica sí. Los
 roles de una cuenta traen el nombre de su sede aunque quien los lee no lea esa
 sede.
 **Cubre:** AU-082, AU-083.
@@ -1489,8 +1489,9 @@ enlace que no sirve y con un correo que no sale.
   profesional, el sistema DEBERÁ exigir además el permiso de la ruta
   (`user:manage`, o `user:reset-mfa` para el segundo factor) en todas las sedes
   donde atiende esa ficha (`practitioner_site`), como AU-081; SI no lo tiene,
-  ENTONCES DEBERÁ responder 403 `SITE_SCOPE_DENIED` sin cambiar nada. La lista
-  de cuentas DEBERÁ decir si quien la pide puede reiniciar el segundo factor de
+  ENTONCES DEBERÁ responder 403 `SITE_SCOPE_DENIED` sin cambiar nada. Lo mismo
+  DEBERÁ exigir quitarle a esa cuenta su último rol, que la desactiva (AU-078).
+  La lista de cuentas DEBERÁ decir si quien la pide puede reiniciar el segundo factor de
   cada una (y la de AU-081 vale también para desactivar y reinvitar), sin decir
   en qué sedes atiende su ficha.
   > Origen: D-380 §1 (25-11-2026). Desde Norte no se deja sin acceso a quien

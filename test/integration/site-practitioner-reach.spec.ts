@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import type { PrismaClient } from '@prisma/client';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -36,7 +38,23 @@ describe('D-380 la ficha que atiende en otra sede, crear sedes y las citas de ot
         .post(`/api/v1${path}`)
         .set('Authorization', `Bearer ${token}`)
         .send(body),
+    put: (path: string, body: object) =>
+      api()
+        .put(`/api/v1${path}`)
+        .set('Authorization', `Bearer ${token}`)
+        .send(body),
   });
+
+  /** An open session of `userId`, to see that a refusal does not close it. */
+  const openSession = (userId: string) =>
+    prisma.refreshToken.create({
+      data: {
+        userId,
+        familyId: randomUUID(),
+        tokenHash: randomUUID().replaceAll('-', '').padEnd(64, '0'),
+        expiresAt: new Date(Date.now() + 60 * MINUTE),
+      },
+    });
 
   beforeEach(async () => {
     world = await twoSites(db());
@@ -80,6 +98,7 @@ describe('D-380 la ficha que atiende en otra sede, crear sedes y las citas de ot
   describe('AU-082 desactivar, reinvitar y reiniciar el segundo factor, también por las sedes de la ficha', () => {
     it('AU-082 Norte no desactiva, no reinvita ni reinicia el segundo factor de una cuenta de Norte cuya ficha atiende en Sur, y nada cambia; toda la clínica sí', async () => {
       const userId = await sharedPractitionerAccount();
+      const session = await openSession(userId);
       const state = async () => {
         const user = await prisma.user.findUniqueOrThrow({
           where: { id: userId },
@@ -87,9 +106,16 @@ describe('D-380 la ficha que atiende en otra sede, crear sedes y las citas de ot
         return {
           active: user.active,
           mfaEnabledAt: user.mfaEnabledAt,
-          invitations: await prisma.credentialInvitation.count({
+          mfaSecretEncrypted: user.mfaSecretEncrypted,
+          invitations: await prisma.credentialInvitation.findMany({
             where: { userId },
+            orderBy: { id: 'asc' },
           }),
+          sessionRevokedAt: (
+            await prisma.refreshToken.findUniqueOrThrow({
+              where: { id: session.id },
+            })
+          ).revokedAt,
         };
       };
       const before = await state();
@@ -134,7 +160,10 @@ describe('D-380 la ficha que atiende en otra sede, crear sedes y las citas de ot
       const after = await state();
       expect(after.active).toBe(false);
       expect(after.mfaEnabledAt).toBeNull();
-      expect(after.invitations).toBeGreaterThan(before.invitations);
+      expect(after.invitations.length).toBeGreaterThan(
+        before.invitations.length,
+      );
+      expect(after.sessionRevokedAt).not.toBeNull();
     });
 
     it('AU-082 Norte sí desactiva y reinicia el segundo factor de una cuenta de Norte cuya ficha atiende sólo en Norte', async () => {
@@ -151,6 +180,24 @@ describe('D-380 la ficha que atiende en otra sede, crear sedes y las citas de ot
       });
       await linkPractitionerToSite(prisma, practitioner.id, world.norteId);
 
+      const row = (
+        (await as(world.norteToken).get('/auth/users')).body as {
+          items: {
+            id: string;
+            identityEditable: boolean;
+            mfaResettable: boolean;
+          }[];
+        }
+      ).items.find((item) => item.id === practitioner.userId);
+      expect(row).toMatchObject({
+        identityEditable: true,
+        mfaResettable: true,
+      });
+
+      const invitation = await as(world.norteToken).post(
+        `/auth/users/${practitioner.userId}/invitation`,
+      );
+      expect(invitation.status, invitation.text).toBe(200);
       const reset = await as(world.norteToken).post(
         `/auth/users/${practitioner.userId}/reset-mfa`,
       );
@@ -159,6 +206,52 @@ describe('D-380 la ficha que atiende en otra sede, crear sedes y las citas de ot
         `/auth/users/${practitioner.userId}/deactivate`,
       );
       expect(deactivated.status, deactivated.text).toBe(200);
+      expect(
+        (
+          await prisma.user.findUniqueOrThrow({
+            where: { id: practitioner.userId },
+          })
+        ).active,
+      ).toBe(false);
+    });
+
+    it('AU-082 Norte no le quita el único rol (que la desactivaría) a una cuenta de Norte cuya ficha atiende en Sur, y nada cambia; toda la clínica sí', async () => {
+      const userId = await sharedPractitionerAccount();
+      const session = await openSession(userId);
+      const grants = () =>
+        prisma.userRoleGrant.findMany({
+          where: { userId, revokedAt: null },
+          select: { roleId: true, siteId: true },
+        });
+      const before = await grants();
+      expect(before).toHaveLength(1);
+
+      const refused = await as(world.norteToken).put(
+        `/auth/users/${userId}/roles`,
+        { grants: [] },
+      );
+      expect(refused.status, refused.text).toBe(403);
+      expect(codeOf(refused)).toBe('SITE_SCOPE_DENIED');
+      expect(await grants()).toEqual(before);
+      expect(
+        (await prisma.user.findUniqueOrThrow({ where: { id: userId } })).active,
+      ).toBe(true);
+      expect(
+        (
+          await prisma.refreshToken.findUniqueOrThrow({
+            where: { id: session.id },
+          })
+        ).revokedAt,
+      ).toBeNull();
+
+      const done = await as(world.clinicToken).put(
+        `/auth/users/${userId}/roles`,
+        { grants: [] },
+      );
+      expect(done.status, done.text).toBe(200);
+      expect(
+        (done.body as { accountDeactivated: boolean }).accountDeactivated,
+      ).toBe(true);
     });
   });
 

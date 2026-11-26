@@ -15,10 +15,15 @@ const grant = (siteId: string | null): GrantView => ({
   siteName: null,
 });
 
-/** Only `listGrants` is read: the scope is the account's live grants. */
-function scopeOver(grants: Record<string, GrantView[]>) {
+/** The account's live grants and, for AU-082, where its practitioner file attends. */
+function scopeOver(
+  grants: Record<string, GrantView[]>,
+  attends: Record<string, string[]> = {},
+) {
   const repository = {
     listGrants: (userId: string) => Promise.resolve(grants[userId] ?? []),
+    listPractitionerSites: (userId: string) =>
+      Promise.resolve(attends[userId] ?? []),
   } as unknown as AccountAdminRepositoryPort;
   return new AccountAdministrationScope(repository);
 }
@@ -133,6 +138,43 @@ describe('AccountAdministrationScope', () => {
         ['norte'],
         ['sur'],
       ),
+    ).toBe(true);
+  });
+
+  it('AU-082 with a file attending elsewhere, deactivating asks that site too', async () => {
+    const shared = scopeOver(
+      { 'file-at-sur': [grant('norte')], 'file-at-norte': [grant('norte')] },
+      { 'file-at-sur': ['norte', 'sur'], 'file-at-norte': ['norte'] },
+    );
+    await expect(
+      shared.assertMayReachPractitioner(
+        NORTE_ADMIN,
+        'file-at-sur',
+        'user:manage',
+      ),
+    ).rejects.toBeInstanceOf(SiteScopeDeniedError);
+    await expect(
+      shared.assertMayReachPractitioner(
+        NORTE_ADMIN,
+        'file-at-norte',
+        'user:manage',
+      ),
+    ).resolves.toBeUndefined();
+    await expect(
+      shared.assertMayReachPractitioner(
+        CLINIC_ADMIN,
+        'file-at-sur',
+        'user:manage',
+      ),
+    ).resolves.toBeUndefined();
+  });
+
+  it('AU-082 the row never says yes to whoever does not hold the permission anywhere', () => {
+    expect(
+      scope.mayReachPractitioner(NORTE_ADMIN, 'user:reset-mfa', [], null),
+    ).toBe(false);
+    expect(
+      scope.mayReachPractitioner(NORTE_ADMIN, 'user:manage', [], null),
     ).toBe(true);
   });
 });

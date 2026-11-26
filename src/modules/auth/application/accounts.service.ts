@@ -382,6 +382,16 @@ export class AccountsService {
     // refuses an empty set for the caller.
     const deactivating =
       account.active && desired.length === 0 && current.length > 0;
+    // AU-082 (D-380 §1). That deactivation is one: with a practitioner file it
+    // also asks `user:manage` where the file attends, or one site would leave
+    // without access whoever attends at another — before anything is written.
+    if (deactivating) {
+      assertScopesInScope(
+        caller,
+        'user:manage',
+        await this.accounts.listPractitionerSites(userId),
+      );
+    }
     const grants = await this.accounts.replaceGrants(
       userId,
       desired,
