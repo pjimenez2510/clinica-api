@@ -6,8 +6,14 @@ import { SiteScopeDeniedError } from '../../../shared/authorisation/site-scope';
 import type { StaffRepository } from '../domain/staff.repository';
 import { PractitionerManageScope } from './practitioner-manage.scope';
 
-/** Only `listPractitionerSites` is read: where they attend. */
-function scopeOver(sites: Record<string, string[]>) {
+/**
+ * Only `listPractitionerSites` is read: where they attend; and, for ST-061,
+ * where their confirmed appointments are.
+ */
+function scopeOver(
+  sites: Record<string, string[]>,
+  confirmed: Record<string, string[]> = {},
+) {
   const repository = {
     listPractitionerSites: (practitionerId: string) =>
       Promise.resolve(
@@ -15,7 +21,8 @@ function scopeOver(sites: Record<string, string[]>) {
       ),
   } as unknown as StaffRepository;
   return new PractitionerManageScope(repository, {
-    confirmedSites: () => Promise.resolve([]),
+    confirmedSites: (practitionerId: string) =>
+      Promise.resolve(confirmed[practitionerId] ?? []),
     withdraw: () => Promise.resolve([]),
   });
 }
@@ -51,5 +58,30 @@ describe('PractitionerManageScope', () => {
 
   it('ST-057 a practitioner who attends nowhere is managed by any holder of staff:manage', async () => {
     await expect(scope.assertMayManage(NORTE, 'none')).resolves.toBeUndefined();
+  });
+
+  it('ST-061 D-385 §1: retira sólo en las sedes de las marcas donde quien llama tiene staff:manage, y la ficha sigue pidiendo ST-057', async () => {
+    const withMarks = scopeOver(
+      { 'only-norte': ['norte'], both: ['norte', 'sur'] },
+      { 'only-norte': ['norte', 'sur'], both: ['norte', 'sur'] },
+    );
+    const today = new Date();
+
+    await expect(
+      withMarks.withdrawableAttendanceSites(NORTE, 'only-norte', today),
+    ).resolves.toEqual(['norte']);
+    await expect(
+      withMarks.withdrawableAttendanceSites(CLINIC, 'only-norte', today),
+    ).resolves.toEqual(['norte', 'sur']);
+    await expect(
+      withMarks.withdrawableAttendanceSites(NORTE, 'both', today),
+    ).rejects.toBeInstanceOf(SiteScopeDeniedError);
+    await expect(
+      withMarks.withdrawableAttendanceSites(
+        at('sur', 'staff:manage'),
+        'only-norte',
+        today,
+      ),
+    ).rejects.toBeInstanceOf(SiteScopeDeniedError);
   });
 });

@@ -159,7 +159,10 @@ export class PractitionerService {
     const before = await this.repository.findPractitioner(id);
     if (!before) throw new PractitionerNotFoundError();
 
-    const updated = await this.repository.updatePractitioner(id, patch);
+    const updated = await this.repository.updatePractitioner(id, patch, {
+      requester,
+      at: new Date(),
+    });
     if (!updated) throw new PractitionerNotFoundError();
 
     await this.trail.record('UPDATE', updated.id, requester, {
@@ -176,11 +179,11 @@ export class PractitionerService {
   }
 
   /**
-   * ST-061 (D-382 §2). «No atenderá sus citas»: the marks of AG-221 on the
-   * pending appointments at `siteIds` (the sites the caller was judged at)
-   * are cleared, «Toma citas» untouched — the same clearing the trigger does
-   * when it changes. Each site with one cleared hears `agenda` after the
-   * commit: its button recounts now.
+   * ST-061 (D-382 §2, D-385 §1). «No atenderá sus citas»: the marks of
+   * AG-221 on the pending appointments at `siteIds` (where the caller holds
+   * `staff:manage`) are cleared, «Toma citas» untouched — the same clearing
+   * the trigger does when it changes. Each site with one cleared hears
+   * `agenda` after the commit: its button recounts now.
    */
   async withdrawAttendanceConfirmations(
     id: string,
@@ -189,7 +192,7 @@ export class PractitionerService {
     requester: Requester,
   ): Promise<{
     cleared: number;
-    bySite: readonly { siteId: string; siteName: string; count: number }[];
+    bySite: readonly SiteCount[];
   }> {
     await this.get(id);
     const cleared = await this.attendance.withdraw({
@@ -321,4 +324,11 @@ export class PractitionerService {
     }
     return status;
   }
+}
+
+/** ST-061. Appointments of one site, with its name. */
+interface SiteCount {
+  siteId: string;
+  siteName: string;
+  count: number;
 }

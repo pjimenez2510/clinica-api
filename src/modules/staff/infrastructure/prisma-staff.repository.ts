@@ -12,7 +12,11 @@ import { Prisma } from '@prisma/client';
 
 import { siteWhere } from '../../../shared/authorisation/site-scope';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
-import type { SiteScopeFilter } from '../../../shared/kernel/requester';
+import { declareAuditActorInTransaction } from '../../../shared/infrastructure/audit/access-audit-in-transaction';
+import type {
+  Requester,
+  SiteScopeFilter,
+} from '../../../shared/kernel/requester';
 import { PractitionerInUseError } from '../domain/staff.errors';
 import type {
   AcessExpiryRow,
@@ -148,6 +152,7 @@ export class PrismaStaffRepository implements StaffRepository {
       acessRegistration?: string | null;
       acessExpiresOn?: ClinicalDate | null;
     },
+    actor: { requester: Requester; at: Date },
   ): Promise<PractitionerView | null> {
     const { cedula, acessRegistration, acessExpiresOn, ...profile } = patch;
     const touchesAccount =
@@ -157,6 +162,10 @@ export class PrismaStaffRepository implements StaffRepository {
 
     try {
       return await this.prisma.$transaction(async (tx) => {
+        // AG-221 (D-385 §2): the trigger on «Toma citas» stamps its trail
+        // rows with this account. Declared always: cheap, and no patch shape
+        // can forget it.
+        await declareAuditActorInTransaction(tx, actor.requester, actor.at);
         const updated = await tx.practitioner.update({
           where: { id },
           data: profile,

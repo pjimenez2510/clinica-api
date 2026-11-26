@@ -356,39 +356,169 @@ describe('ST-061 · «No atenderá sus citas»', () => {
     expect(await confirmedAtNorte()).toBe(0);
   });
 
-  it('AU-072 ST-061 Norte no borra las de quien atiende también en Sur ni la de una cita de Sur, y nada cambia (control: lo sólo de Norte sí, y toda la clínica todo)', async () => {
+  it('AU-072 ST-061 Norte no toca la ficha de quien atiende también en Sur: 403 y nada cambia (control: toda la clínica, sí)', async () => {
     const both = await notBookingAt(norte, sur);
     await appointment(both, 10);
-    // Attends only at Norte, but one of their appointments is at Sur.
-    const norteOnly = await notBookingAt(norte);
-    await appointment(norteOnly, 12);
-    await appointment(norteOnly, 13, { siteId: sur });
-    const before = [...(await marks(both)), ...(await marks(norteOnly))];
+    const before = await marks(both);
 
-    for (const id of [both, norteOnly]) {
-      const refused = await withdraw(id, norteToken).expect(403);
-      expect((refused.body as { code: string }).code).toBe('SITE_SCOPE_DENIED');
-    }
-    expect([...(await marks(both)), ...(await marks(norteOnly))]).toEqual(
-      before,
-    );
+    const refused = await withdraw(both, norteToken).expect(403);
+    expect((refused.body as { code: string }).code).toBe('SITE_SCOPE_DENIED');
+    expect(await marks(both)).toEqual(before);
     expect(await trail()).toEqual([]);
     expect(published).toEqual([]);
 
-    // Control: once the Sur appointment is no longer pending, Norte may.
-    await prisma.agendaEntry.updateMany({
-      where: { practitionerId: norteOnly, siteId: sur },
-      data: { releasedAt: new Date() },
-    });
-    await withdraw(norteOnly, norteToken).expect(200);
-    expect(
-      (await marks(norteOnly)).filter(
-        (row) => row.attendanceConfirmedAt === null,
-      ),
-    ).toHaveLength(1);
-    // And the clinic-wide account reaches the one of both sites.
     await expect(withdraw(both).expect(200)).resolves.toMatchObject({
       body: { cleared: 1 },
+    });
+  });
+
+  it('AU-072 ST-061 D-385 §1: Norte retira las de Norte; la de Sur, de cuando también atendía allí, no la toca ni impide el retiro, y la base lo confirma (control: toda la clínica retira la de Sur)', async () => {
+    // Attends only at Norte, but one of their appointments is at Sur.
+    const id = await notBookingAt(norte);
+    const atNorte = await appointment(id, 12);
+    const atNorte2 = await appointment(id, 14);
+    const atSur = await appointment(id, 13, { siteId: sur });
+
+    const response = await withdraw(id, norteToken).expect(200);
+
+    expect(response.body).toEqual({
+      cleared: 2,
+      bySite: [
+        { siteId: norte, siteName: 'Sede Norte', count: 2, inScope: true },
+      ],
+    });
+    const after = new Map(
+      (await marks(id)).map((row) => [row.id, row.attendanceConfirmedAt]),
+    );
+    expect(after.get(atNorte.id)).toBeNull();
+    expect(after.get(atNorte2.id)).toBeNull();
+    expect(after.get(atSur.id)).not.toBeNull();
+    expect((await trail()).map((row) => row.resourceId).sort()).toEqual(
+      [atNorte.id, atNorte2.id].sort(),
+    );
+    // Only Norte's agenda recounts.
+    expect(published).toEqual([{ kind: 'agenda', siteId: norte }]);
+
+    // Again from Norte: nothing of its own left, nothing written.
+    published = [];
+    await withdraw(id, norteToken).expect(200, { cleared: 0, bySite: [] });
+    expect(await trail()).toHaveLength(2);
+    expect(published).toEqual([]);
+
+    // Control: the clinic-wide account clears Sur's.
+    await withdraw(id).expect(200, {
+      cleared: 1,
+      bySite: [{ siteId: sur, siteName: 'Sede Sur', count: 1, inScope: true }],
+    });
+    expect(
+      (await marks(id)).every((row) => row.attendanceConfirmedAt === null),
+    ).toBe(true);
+  });
+
+  describe('AG-221 D-385 §2: «Toma citas» deja bitácora por cada marca que borra', () => {
+    const toggle = (id: string, schedulable: boolean, token: string) =>
+      request(app.getHttpServer())
+        .patch(`/api/v1/staff/practitioners/${id}`)
+        .set('Authorization', `Bearer ${token}`)
+        .set('User-Agent', 'recorrido-d385')
+        .send({ schedulable });
+
+    const stamped = () =>
+      prisma.accessAudit.findMany({
+        where: { resourceType: 'agenda_entry_attendance_confirmation' },
+        select: {
+          resourceId: true,
+          action: true,
+          userId: true,
+          occurredAt: true,
+          ip: true,
+          userAgent: true,
+        },
+      });
+
+    it('AG-221 encender «Toma citas» desde la ficha borra también la de Sur, con una fila por cita con la cuenta y el reloj de la aplicación (control: cambiar otra cosa no escribe nada)', async () => {
+      const id = await notBookingAt(norte);
+      const atNorte = await appointment(id, 12);
+      const atSur = await appointment(id, 13, { siteId: sur });
+      const norteAdmin = await prisma.user.findUniqueOrThrow({
+        where: { email: 'admin-norte@clinica.ec' },
+        select: { id: true },
+      });
+
+      // Control: a patch without «Toma citas» clears nothing.
+      await request(app.getHttpServer())
+        .patch(`/api/v1/staff/practitioners/${id}`)
+        .set('Authorization', `Bearer ${norteToken}`)
+        .send({ emergencyContactPhone: '0991234567' })
+        .expect(200);
+      expect(await stamped()).toEqual([]);
+      expect(
+        (await marks(id)).every((row) => row.attendanceConfirmedAt !== null),
+      ).toBe(true);
+
+      await toggle(id, true, norteToken).expect(200);
+
+      expect(
+        (await marks(id)).every((row) => row.attendanceConfirmedAt === null),
+      ).toBe(true);
+      const rows = await stamped();
+      expect(rows.map((row) => row.resourceId).sort()).toEqual(
+        [atNorte.id, atSur.id].sort(),
+      );
+      for (const row of rows) {
+        expect(row).toMatchObject({
+          action: 'DELETE',
+          userId: norteAdmin.id,
+          // The fixed clock of the app, not the base's now().
+          occurredAt: new Date(today.getTime() + 8 * HOUR),
+          userAgent: 'recorrido-d385',
+        });
+        // Where from: the loopback of the test server, as `inet`.
+        expect(row.ip).toMatch(/127\.0\.0\.1|::1/);
+      }
+    });
+
+    it('AG-221 un cambio de «Toma citas» que no viene de la aplicación deja sus filas sin cuenta (control: sin marcas, ninguna)', async () => {
+      const id = await notBookingAt(norte);
+      const entry = await appointment(id, 12);
+      const bare = await notBookingAt(norte);
+      await appointment(bare, 15, { confirmed: false });
+
+      await prisma.practitioner.update({
+        where: { id: bare },
+        data: { schedulable: true },
+      });
+      expect(await stamped()).toEqual([]);
+
+      await prisma.practitioner.update({
+        where: { id },
+        data: { schedulable: true },
+      });
+
+      expect(await stamped()).toEqual([
+        expect.objectContaining({
+          resourceId: entry.id,
+          action: 'DELETE',
+          userId: null,
+        }),
+      ]);
+    });
+
+    it('AG-221 la declaración de quién escribe muere con su transacción: el cambio siguiente, fuera de la aplicación, no la hereda', async () => {
+      const first = await notBookingAt(norte);
+      await appointment(first, 12);
+      await toggle(first, true, clinicToken).expect(200);
+      const second = await notBookingAt(norte);
+      await appointment(second, 13);
+
+      await prisma.practitioner.update({
+        where: { id: second },
+        data: { schedulable: true },
+      });
+
+      const users = (await stamped()).map((row) => row.userId);
+      expect(users).toEqual(expect.arrayContaining([clinicUserId, null]));
+      expect(users).toHaveLength(2);
     });
   });
 

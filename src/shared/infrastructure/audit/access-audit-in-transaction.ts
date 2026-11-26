@@ -82,3 +82,25 @@ function addressOrNull(ip: string | undefined): string | null {
   const address = ip?.split('%')[0];
   return address !== undefined && isIP(address) !== 0 ? address : null;
 }
+
+/**
+ * AG-221 (D-385 §2). Who is writing, declared to the BASE for this one
+ * transaction (`set_config(…, true)` ends with it), so a trigger that writes
+ * trail rows of its own —the marks «Toma citas» clears— stamps the same
+ * account, address and instant a row of `recordInTransaction` would. `at`
+ * is the application's clock: the e2e move it, and the base's `now()` would
+ * not follow.
+ */
+export async function declareAuditActorInTransaction(
+  tx: Pick<Prisma.TransactionClient, '$executeRaw'>,
+  audit: Pick<WriteAudit, 'userId' | 'ip' | 'userAgent'>,
+  at: Date,
+): Promise<void> {
+  const actor = JSON.stringify({
+    userId: audit.userId,
+    ip: addressOrNull(audit.ip),
+    userAgent: audit.userAgent?.slice(0, MAX_USER_AGENT) ?? null,
+    at: at.toISOString(),
+  });
+  await tx.$executeRaw`SELECT set_config('clinica.audit_actor', ${actor}, true)`;
+}

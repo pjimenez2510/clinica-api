@@ -9,7 +9,10 @@ import type { WriteAudit } from '../audit/access-audit.port';
  */
 export interface AttendanceWithdrawalInput {
   practitionerId: string;
-  /** The sites the caller was judged at: nothing outside them is cleared. */
+  /**
+   * The sites where the caller holds `staff:manage` (D-385 §1): nothing
+   * outside them is cleared.
+   */
   siteIds: readonly string[];
   /** Start of today's clinical day in Guayaquil, from the app's clock. */
   todayStartsAt: Date;
