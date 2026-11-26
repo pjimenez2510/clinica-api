@@ -233,7 +233,7 @@ describe('lista de espera', () => {
         PRIORITY_LEVEL.PRIORITY,
       );
       expect(
-        rankCandidates([pregnant], SLOT, d('2026-09-11'), PARAMS)[0]?.priority,
+        rankCandidates([pregnant], SLOT, d('2026-09-11'), PARAMS)[0]?.priority, // fecha-fija: día siguiente al fin del periodo; el dominio no lee reloj
       ).toBe(PRIORITY_LEVEL.STANDARD);
     });
 
