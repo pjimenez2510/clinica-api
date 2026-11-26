@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { AccessAuditEntry } from '../../../shared/audit/access-audit.port';
 import {
   type ClinicalDate,
+  addDays,
+  clinicalDateOf,
+  clinicalDayBounds,
   parseClinicalDate,
 } from '../../../shared/domain/clinic-time';
 import {
@@ -60,6 +63,8 @@ interface Answers {
   acessExpiring: AcessExpiryRow[];
   /** ST-055. The read of the sites after the write fails. */
   sitesFail?: boolean;
+  /** ST-061. What the agenda says it cleared, by site. */
+  cleared?: { siteId: string; count: number }[];
 }
 
 interface Call {
@@ -122,6 +127,10 @@ function makeDouble(answers: Answers): {
     accountActive: unused,
     futureAppointments: unused,
     replacePractitionerSites: unused,
+    siteNames: (ids: string[]) =>
+      Promise.resolve(
+        new Map(ids.map((id) => [id, id === 'norte' ? 'Norte' : 'Sur'])),
+      ),
   } as unknown as StaffRepository;
 
   return { repository, calls };
@@ -162,6 +171,13 @@ describe('PractitionerService', () => {
         },
       }),
       bus,
+      {
+        confirmedSites: () => Promise.resolve([]),
+        withdraw: (input) => {
+          calls.push({ method: 'withdraw', args: [input] });
+          return Promise.resolve(answers.cleared ?? []);
+        },
+      },
     );
   });
 
@@ -247,6 +263,89 @@ describe('PractitionerService', () => {
         { kind: 'agenda', siteId: 'norte' },
         { kind: 'agenda', siteId: 'sur' },
       ]);
+    });
+
+    it('ST-061 «No atenderá sus citas» borra en las sedes juzgadas, desde el día clínico de hoy, con bitácora DELETE de la marca, y avisa a cada sede con alguna borrada', async () => {
+      // The agenda answers in its own order; the file sorts by name.
+      answers.cleared = [
+        { siteId: 'sur', count: 1 },
+        { siteId: 'norte', count: 2 },
+      ];
+      // 22:00 of yesterday in Guayaquil: already tomorrow in UTC.
+      const today = clinicalDateOf(new Date());
+      const now = new Date(
+        clinicalDayBounds(today).startsAt.getTime() - 2 * 3_600_000,
+      );
+
+      const result = await service.withdrawAttendanceConfirmations(
+        PRACTITIONER.id,
+        ['norte', 'sur'],
+        now,
+        REQUESTER,
+      );
+
+      expect(result).toEqual({
+        cleared: 3,
+        bySite: [
+          { siteId: 'norte', siteName: 'Norte', count: 2 },
+          { siteId: 'sur', siteName: 'Sur', count: 1 },
+        ],
+      });
+      // And one row on the file: the leave, not a reception «Deshacer».
+      expect(recorded).toEqual([
+        expect.objectContaining({
+          resourceType: 'staff',
+          resourceId: PRACTITIONER.id,
+          action: 'UPDATE',
+        }),
+      ]);
+      expect(calls.find((call) => call.method === 'withdraw')?.args).toEqual([
+        {
+          practitionerId: PRACTITIONER.id,
+          siteIds: ['norte', 'sur'],
+          todayStartsAt: clinicalDayBounds(addDays(today, -1)).startsAt,
+          audit: {
+            userId: 'user-1',
+            resourceType: 'agenda_entry_attendance_confirmation',
+            action: 'DELETE',
+            ip: '10.0.0.1',
+            userAgent: undefined,
+          },
+        },
+      ]);
+      expect(published).toEqual([
+        { kind: 'agenda', siteId: 'sur' },
+        { kind: 'agenda', siteId: 'norte' },
+      ]);
+      // «Toma citas» is not the gesture's to change.
+      expect(writes()).toEqual([]);
+    });
+
+    it('ST-061 sin marcas que borrar responde 0 y no avisa', async () => {
+      const result = await service.withdrawAttendanceConfirmations(
+        PRACTITIONER.id,
+        [],
+        new Date(),
+        REQUESTER,
+      );
+
+      expect(result).toEqual({ cleared: 0, bySite: [] });
+      expect(published).toEqual([]);
+      expect(recorded).toEqual([]);
+    });
+
+    it('ST-061 un profesional que no existe da PRACTITIONER_NOT_FOUND sin borrar nada', async () => {
+      answers.findPractitioner = null;
+
+      await expect(
+        service.withdrawAttendanceConfirmations(
+          'nadie',
+          ['norte'],
+          new Date(),
+          REQUESTER,
+        ),
+      ).rejects.toBeInstanceOf(PractitionerNotFoundError);
+      expect(calls.some((call) => call.method === 'withdraw')).toBe(false);
     });
 
     it('ST-055 desactivar el profesional también avisa', async () => {

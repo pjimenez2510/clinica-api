@@ -1,9 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
 
+import { writeAudit } from '../../../shared/audit/access-audit.port';
+import {
+  ATTENDANCE_WITHDRAWAL,
+  type AttendanceWithdrawal,
+} from '../../../shared/contracts/attendance-withdrawal.port';
 import {
   type ClinicalDate,
   addDays,
   clinicalDateOf,
+  clinicalDayBounds,
 } from '../../../shared/domain/clinic-time';
 import { LiveEventBus } from '../../../shared/events/live-event-bus';
 import {
@@ -82,6 +88,9 @@ export class PractitionerService {
     private readonly repository: StaffRepository,
     private readonly trail: StaffAuditTrail,
     private readonly liveEvents: LiveEventBus,
+    /** ST-061: the marks are the agenda's to clear (ADR-011). */
+    @Inject(ATTENDANCE_WITHDRAWAL)
+    private readonly attendance: AttendanceWithdrawal,
   ) {}
 
   /** ST-010: administration lists everything on demand; selection defaults to active. */
@@ -164,6 +173,52 @@ export class PractitionerService {
       await this.announceToSites(updated.id);
     }
     return updated;
+  }
+
+  /**
+   * ST-061 (D-382 §2). «No atenderá sus citas»: the marks of AG-221 on the
+   * pending appointments at `siteIds` (the sites the caller was judged at)
+   * are cleared, «Toma citas» untouched — the same clearing the trigger does
+   * when it changes. Each site with one cleared hears `agenda` after the
+   * commit: its button recounts now.
+   */
+  async withdrawAttendanceConfirmations(
+    id: string,
+    siteIds: readonly string[],
+    now: Date,
+    requester: Requester,
+  ): Promise<{
+    cleared: number;
+    bySite: readonly { siteId: string; siteName: string; count: number }[];
+  }> {
+    await this.get(id);
+    const cleared = await this.attendance.withdraw({
+      practitionerId: id,
+      siteIds,
+      todayStartsAt: clinicalDayBounds(clinicalDateOf(now)).startsAt,
+      audit: writeAudit(
+        requester,
+        'agenda_entry_attendance_confirmation',
+        'DELETE',
+      ),
+    });
+    if (cleared.length === 0) return { cleared: 0, bySite: [] };
+    // Clinical review (minor 1): the file says it too, so the history of
+    // the practitioner tells the urgent leave from a reception «Deshacer».
+    await this.trail.record('UPDATE', id, requester);
+    for (const { siteId } of cleared) {
+      this.liveEvents.publish({ kind: 'agenda', siteId });
+    }
+    const names = await this.repository.siteNames(
+      cleared.map((site) => site.siteId),
+    );
+    const bySite = cleared
+      .map((site) => ({ ...site, siteName: names.get(site.siteId) ?? '' }))
+      .sort((a, b) => a.siteName.localeCompare(b.siteName, 'es'));
+    return {
+      cleared: bySite.reduce((sum, site) => sum + site.count, 0),
+      bySite,
+    };
   }
 
   /**

@@ -132,6 +132,22 @@ recibe todas en su alcance.
 **Solo servidor:** ninguno. En pantalla, el aviso tras apagar «Toma citas»
 enlaza el listado de una sede del alcance y sólo nombra las demás.
 
+### S7 — «No atenderá sus citas» (D-382 §2) _(P1, 26-11-2026)_
+
+**Prueba independiente:** contra PostgreSQL real, en la ficha de un
+profesional con «Toma citas» apagado y citas confirmadas (AG-221), «No
+atenderá sus citas» borra las marcas de sus citas pendientes de hoy en
+adelante, con una fila de bitácora por cita, sin tocar «Toma citas» ni las de
+un día pasado, y el botón «N sin quien atienda» de cada sede vuelve a
+contarlas; una cuenta con `staff:manage` sólo en Norte no lo hace con quien
+atiende también en Sur ni con una cita de Sur, y la base no cambia; la de toda
+la clínica, sí.
+**Cubre:** ST-061.
+
+**Solo servidor:** ninguno. En pantalla, la ficha ofrece el gesto sólo con
+«Toma citas» apagado y alguna confirmada, y el diálogo dice cuántas vuelven a
+«para mover» con el listado de cada sede.
+
 ---
 
 ## Requisitos
@@ -242,6 +258,34 @@ enlaza el listado de una sede del alcance y sólo nombra las demás.
   las sedes de su alcance; de las otras sedes DEBERÁ dar sólo los conteos.
   `GET /practitioners/:id/sites` DEBERÁ seguir siendo de toda la red.
   > Origen: D-380 §3 (25-11-2026).
+- **ST-061** — CUANDO quien tiene `staff:manage` en todas las sedes donde
+  atiende un profesional y en todas las sedes de sus citas marcadas pida que no
+  atenderá sus citas (`DELETE /staff/practitioners/:id/attendance-confirmations`),
+  el sistema DEBERÁ borrar, en una transacción, la marca «confirmado que la
+  atiende» (AG-221) de sus citas pendientes —`BOOKED` o `CONFIRMED`, sin
+  liberar, desde el inicio del día clínico (America/Guayaquil) del reloj de la
+  aplicación—, dejar por cada cita una fila de bitácora
+  (`agenda_entry_attendance_confirmation`, `DELETE`) y una en la ficha
+  (`staff`, `UPDATE`), devolver cuántas y por
+  sede (con su nombre y si está en el alcance de `staff:read` de quien llama,
+  ST-060), y, tras confirmar la escritura, publicar el aviso en vivo `agenda`
+  de cada sede con alguna borrada; y NO DEBERÁ cambiar «Toma citas» ni ninguna
+  otra columna de la cita. Sin marcas que borrar DEBERÁ responder 0, sin
+  bitácora ni aviso. SI el profesional no existe, ENTONCES
+  `PRACTITIONER_NOT_FOUND` (404); SI falta el permiso en alguna de esas sedes,
+  ENTONCES `SITE_SCOPE_DENIED` (403), sin nombrar la sede y sin escribir nada.
+  Las citas por venir (ST-055) DEBERÁN decir, por sede, cuántas están
+  confirmadas, contando sólo las sedes donde el profesional aún puede atender
+  (donde no, AG-220 ya las cuenta con marca o sin ella); y la ficha, con «Toma citas» apagado y alguna confirmada, DEBERÁ
+  ofrecer «No atenderá sus citas» a quien puede administrarla, y el diálogo,
+  hecho, DEBERÁ decir cuántas vuelven a «para mover» con el listado de AG-220
+  de cada sede de su alcance, nombrando las demás.
+  > Origen: D-382 §2 (26-11-2026). Las confirmadas no encienden el botón de
+  > recepción (AG-221); si quien las iba a atender se da de baja de urgencia,
+  > la salida era encender y volver a apagar «Toma citas», y nada lo decía.
+  > Es el mismo borrado que hace el disparador al cambiar «Toma citas», sin
+  > cambiarlo. El borrado lo hace `agenda`, dueña de la cita (ADR-011), por
+  > `ATTENDANCE_WITHDRAWAL`; `staff` juzga quién puede pedirlo.
 - **ST-047** — CUANDO se fijen las sedes donde atiende un profesional, el sistema
   NO DEBERÁ admitir ninguna sede fuera del alcance de quien llama, y DEBERÁ
   rechazarlo sin escribir nada.

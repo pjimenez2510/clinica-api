@@ -2,6 +2,10 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import type { Principal } from '../../../shared/authorisation/principal';
 import {
+  ATTENDANCE_WITHDRAWAL,
+  type AttendanceWithdrawal,
+} from '../../../shared/contracts/attendance-withdrawal.port';
+import {
   assertScopesInScope,
   assertSitesInScope,
 } from '../../../shared/authorisation/site-scope';
@@ -30,6 +34,9 @@ export class PractitionerManageScope {
   constructor(
     @Inject(STAFF_REPOSITORY)
     private readonly repository: StaffRepository,
+    /** ST-061: the agenda says where the marks are (ADR-011). */
+    @Inject(ATTENDANCE_WITHDRAWAL)
+    private readonly attendance: AttendanceWithdrawal,
   ) {}
 
   /** `SITE_SCOPE_DENIED`, never naming the site that was missing. */
@@ -43,6 +50,28 @@ export class PractitionerManageScope {
       'staff:manage',
       sites.map((site) => site.siteId),
     );
+  }
+
+  /**
+   * ST-061 (D-382 §2). «No atenderá sus citas» changes the agenda of every
+   * site where one of the practitioner's pending appointments is confirmed:
+   * `staff:manage` at the file's sites (ST-057) AND at those — an appointment
+   * may sit at a site the practitioner no longer attends. Returns the sites
+   * judged: the clearing is confined to them, so a confirmation landing
+   * elsewhere after this check is not cleared on a scope nobody checked.
+   */
+  async assertMayWithdrawAttendance(
+    caller: Principal,
+    practitionerId: string,
+    todayStartsAt: Date,
+  ): Promise<readonly string[]> {
+    await this.assertMayManage(caller, practitionerId);
+    const sites = await this.attendance.confirmedSites(
+      practitionerId,
+      todayStartsAt,
+    );
+    assertSitesInScope(caller, 'staff:manage', sites);
+    return sites;
   }
 
   /**

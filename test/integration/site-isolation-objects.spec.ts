@@ -218,6 +218,10 @@ const NETWORK_ROUTES: readonly string[] = [
   'StaffController.setDurationException',
   'StaffController.signingEligibility',
   'StaffController.updatePractitioner',
+  // ST-061: the id is the practitioner's (network); the sites of the
+  // appointments it clears are judged in the handler, and their probe with
+  // its positive control is staff-attendance-withdrawal.spec.ts (AU-072 ST-061).
+  'StaffController.withdrawAttendanceConfirmations',
   'StaffScheduleController.list',
   'TariffPublicationController.publish',
 ];

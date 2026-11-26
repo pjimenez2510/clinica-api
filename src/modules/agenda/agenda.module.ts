@@ -4,6 +4,7 @@ import express from 'express';
 
 import { ACCESS_AUDIT_RECORDER } from '../../shared/audit/access-audit.port';
 import { APPOINTMENT_FLOW } from '../../shared/contracts/appointment-flow.port';
+import { ATTENDANCE_WITHDRAWAL } from '../../shared/contracts/attendance-withdrawal.port';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/prisma-access-audit.recorder';
 
@@ -18,6 +19,7 @@ import {
   UNATTENDED_APPOINTMENTS_READER,
 } from './application/unattended-appointments.types';
 import { PrismaAttendanceConfirmationWriter } from './infrastructure/prisma-attendance-confirmation.writer';
+import { PrismaAttendanceWithdrawal } from './infrastructure/prisma-attendance-withdrawal';
 import { PrismaUnattendedAppointmentsReader } from './infrastructure/prisma-unattended-appointments.reader';
 import { ArrivalReferralController } from './arrival-referral.controller';
 import { ArrivalReferralService } from './application/arrival-referral.service';
@@ -64,7 +66,9 @@ import { WaitlistController } from './waitlist.controller';
  * when it cannot write it: a reason that is health data and a file that
  * leaves are not served unrecorded (fail closed).
  *
- * EXPORTS ONE TOKEN, `APPOINTMENT_FLOW` (AG-215, D-361 §1): `encounter`
+ * EXPORTS TWO TOKENS. `ATTENDANCE_WITHDRAWAL` (ST-061, D-382 §2): `staff`
+ * clears the marks of AG-221 of a practitioner through it, handed in the same
+ * way (`StaffModule.withAgenda`). And `APPOINTMENT_FLOW` (AG-215, D-361 §1): `encounter`
  * tells the appointment what happened to its attention through the contract
  * in `shared/contracts`, and the agenda moves it by its own table. NOT
  * `@Global` (M7): the composition root hands this module to `encounter`
@@ -129,8 +133,10 @@ import { WaitlistController } from './waitlist.controller';
       useClass: PrismaAttentionStepRepository,
     },
     { provide: APPOINTMENT_FLOW, useExisting: AppointmentFlowService },
+    // ST-061 (D-382 §2): `staff` says «no atenderá sus citas» through it.
+    { provide: ATTENDANCE_WITHDRAWAL, useClass: PrismaAttendanceWithdrawal },
   ],
-  exports: [APPOINTMENT_FLOW],
+  exports: [APPOINTMENT_FLOW, ATTENDANCE_WITHDRAWAL],
 })
 export class AgendaModule implements NestModule {
   /**

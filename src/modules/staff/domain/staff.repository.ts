@@ -106,6 +106,8 @@ export interface FutureAppointmentsView {
     siteName: string;
     count: number;
     inClinic: number;
+    /** ST-061 (D-382 §2). Of `count`, those confirmed to be attended (AG-221). */
+    confirmed: number;
     /** ST-060 (D-380 §3). Within the caller's `staff:read`; outside, only the counts. */
     inScope: boolean;
   }[];
@@ -244,6 +246,9 @@ export interface StaffRepository {
     /** ST-060. The caller's `staff:read` scope. */
     sites: SiteScopeFilter,
   ): Promise<FutureAppointmentsView>;
+
+  /** ST-061. The names of these sites, for the answer of the gesture. */
+  siteNames(siteIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
 
   /** ST-054. Active roles with `ATTEND_PERMISSION` the account holds live grants of. */
   listAttendRoles(practitionerId: string): Promise<readonly AttendRoleView[]>;

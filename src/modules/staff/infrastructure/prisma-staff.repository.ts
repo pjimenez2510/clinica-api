@@ -425,7 +425,7 @@ export class PrismaStaffRepository implements StaffRepository {
       // 10:15 is still pending.
       startsAt: { gte: clinicalDayBounds(clinicalDateOf(now)).startsAt },
     };
-    const [groups, present, first] = await Promise.all([
+    const [groups, present, first, confirmed, attendable] = await Promise.all([
       this.prisma.agendaEntry.groupBy({
         by: ['siteId'],
         where: upcoming,
@@ -445,6 +445,13 @@ export class PrismaStaffRepository implements StaffRepository {
         orderBy: { startsAt: 'asc' },
         select: { siteId: true, startsAt: true },
       }),
+      // ST-061 (D-382 §2): of those, the ones confirmed to be attended.
+      this.prisma.agendaEntry.groupBy({
+        by: ['siteId'],
+        where: { ...upcoming, attendanceConfirmedAt: { not: null } },
+        _count: { _all: true },
+      }),
+      this.attendableSites(practitionerId),
     ]);
     const siteIds = [
       ...new Set([...groups, ...present].map((group) => group.siteId)),
@@ -465,6 +472,9 @@ export class PrismaStaffRepository implements StaffRepository {
         siteName: names.get(siteId) ?? '',
         count: countOf(groups, siteId),
         inClinic: countOf(present, siteId),
+        // Clinical review M1: where nobody can attend them, AG-220 counts
+        // them with the mark or without it — there is nothing to withdraw.
+        confirmed: attendable.has(siteId) ? countOf(confirmed, siteId) : 0,
         inScope: inScope(siteId),
       }))
       .sort((a, b) => a.siteName.localeCompare(b.siteName, 'es'));
@@ -474,6 +484,16 @@ export class PrismaStaffRepository implements StaffRepository {
       bySite,
       first,
     };
+  }
+
+  async siteNames(
+    siteIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    const sites = await this.prisma.site.findMany({
+      where: { id: { in: [...siteIds] } },
+      select: { id: true, name: true },
+    });
+    return new Map(sites.map((site) => [site.id, site.name]));
   }
 
   async listAttendRoles(
@@ -501,6 +521,33 @@ export class PrismaStaffRepository implements StaffRepository {
       select: { user: { select: { active: true } } },
     });
     return row?.user.active ?? false;
+  }
+
+  /**
+   * ST-061 (clinical review M1). The sites where the practitioner could still
+   * attend — profile and account active, linked to the site, a live attending
+   * grant there or clinic-wide: the opposite of AG-220's `cannotAttend`, so
+   * the reason there would be «No toma citas» and the mark is what hides it.
+   */
+  private async attendableSites(practitionerId: string): Promise<Set<string>> {
+    const [practitioner, grants] = await Promise.all([
+      this.prisma.practitioner.findUnique({
+        where: { id: practitionerId },
+        select: {
+          active: true,
+          user: { select: { active: true } },
+          sites: { select: { siteId: true } },
+        },
+      }),
+      this.attendGrants(practitionerId),
+    ]);
+    if (!practitioner?.active || !practitioner.user.active) return new Set();
+    const scopes = grants.map((grant) => grant.siteId);
+    return new Set(
+      practitioner.sites
+        .map((site) => site.siteId)
+        .filter((siteId) => canAttendAt(scopes, siteId)),
+    );
   }
 
   /**
