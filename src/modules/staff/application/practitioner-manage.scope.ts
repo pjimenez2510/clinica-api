@@ -8,6 +8,7 @@ import {
 import {
   assertScopesInScope,
   assertSitesInScope,
+  scopeFor,
 } from '../../../shared/authorisation/site-scope';
 import {
   STAFF_REPOSITORY,
@@ -53,25 +54,28 @@ export class PractitionerManageScope {
   }
 
   /**
-   * ST-061 (D-382 §2). «No atenderá sus citas» changes the agenda of every
-   * site where one of the practitioner's pending appointments is confirmed:
-   * `staff:manage` at the file's sites (ST-057) AND at those — an appointment
-   * may sit at a site the practitioner no longer attends. Returns the sites
-   * judged: the clearing is confined to them, so a confirmation landing
-   * elsewhere after this check is not cleared on a scope nobody checked.
+   * ST-061 (D-382 §2, D-385 §1). «No atenderá sus citas» asks `staff:manage`
+   * at the file's sites (ST-057) and clears only where the caller holds it:
+   * an appointment may sit at a site the practitioner no longer attends, and
+   * another site's administrator says it for that one. Returns the sites
+   * with marks the caller may clear: the clearing is confined to them, so a
+   * confirmation landing elsewhere after this check is not cleared on a
+   * scope nobody checked.
    */
-  async assertMayWithdrawAttendance(
+  async withdrawableAttendanceSites(
     caller: Principal,
     practitionerId: string,
     todayStartsAt: Date,
   ): Promise<readonly string[]> {
     await this.assertMayManage(caller, practitionerId);
-    const sites = await this.attendance.confirmedSites(
+    const confirmed = await this.attendance.confirmedBySite(
       practitionerId,
       todayStartsAt,
     );
-    assertSitesInScope(caller, 'staff:manage', sites);
-    return sites;
+    const manageable = scopeFor(caller, 'staff:manage');
+    return confirmed
+      .map((site) => site.siteId)
+      .filter((siteId) => manageable === 'all' || manageable.includes(siteId));
   }
 
   /**

@@ -159,7 +159,10 @@ export class PractitionerService {
     const before = await this.repository.findPractitioner(id);
     if (!before) throw new PractitionerNotFoundError();
 
-    const updated = await this.repository.updatePractitioner(id, patch);
+    const updated = await this.repository.updatePractitioner(id, patch, {
+      requester,
+      at: new Date(),
+    });
     if (!updated) throw new PractitionerNotFoundError();
 
     await this.trail.record('UPDATE', updated.id, requester, {
@@ -176,11 +179,13 @@ export class PractitionerService {
   }
 
   /**
-   * ST-061 (D-382 §2). «No atenderá sus citas»: the marks of AG-221 on the
-   * pending appointments at `siteIds` (the sites the caller was judged at)
-   * are cleared, «Toma citas» untouched — the same clearing the trigger does
-   * when it changes. Each site with one cleared hears `agenda` after the
-   * commit: its button recounts now.
+   * ST-061 (D-382 §2, D-385 §1). «No atenderá sus citas»: the marks of
+   * AG-221 on the pending appointments at `siteIds` (where the caller holds
+   * `staff:manage`) are cleared, «Toma citas» untouched — the same clearing
+   * the trigger does when it changes. Each site with one cleared hears
+   * `agenda` after the commit: its button recounts now. `remaining` is what
+   * is still confirmed afterwards, at whichever site: another site's
+   * administrator says those.
    */
   async withdrawAttendanceConfirmations(
     id: string,
@@ -189,35 +194,42 @@ export class PractitionerService {
     requester: Requester,
   ): Promise<{
     cleared: number;
-    bySite: readonly { siteId: string; siteName: string; count: number }[];
+    bySite: readonly SiteCount[];
+    remaining: readonly SiteCount[];
   }> {
     await this.get(id);
+    const todayStartsAt = clinicalDayBounds(clinicalDateOf(now)).startsAt;
     const cleared = await this.attendance.withdraw({
       practitionerId: id,
       siteIds,
-      todayStartsAt: clinicalDayBounds(clinicalDateOf(now)).startsAt,
+      todayStartsAt,
       audit: writeAudit(
         requester,
         'agenda_entry_attendance_confirmation',
         'DELETE',
       ),
     });
-    if (cleared.length === 0) return { cleared: 0, bySite: [] };
-    // Clinical review (minor 1): the file says it too, so the history of
-    // the practitioner tells the urgent leave from a reception «Deshacer».
-    await this.trail.record('UPDATE', id, requester);
-    for (const { siteId } of cleared) {
-      this.liveEvents.publish({ kind: 'agenda', siteId });
+    if (cleared.length > 0) {
+      // Clinical review (minor 1): the file says it too, so the history of
+      // the practitioner tells the urgent leave from a reception «Deshacer».
+      await this.trail.record('UPDATE', id, requester);
+      for (const { siteId } of cleared) {
+        this.liveEvents.publish({ kind: 'agenda', siteId });
+      }
     }
+    const left = await this.attendance.confirmedBySite(id, todayStartsAt);
     const names = await this.repository.siteNames(
-      cleared.map((site) => site.siteId),
+      [...cleared, ...left].map((site) => site.siteId),
     );
-    const bySite = cleared
-      .map((site) => ({ ...site, siteName: names.get(site.siteId) ?? '' }))
-      .sort((a, b) => a.siteName.localeCompare(b.siteName, 'es'));
+    const named = (sites: readonly { siteId: string; count: number }[]) =>
+      sites
+        .map((site) => ({ ...site, siteName: names.get(site.siteId) ?? '' }))
+        .sort((a, b) => a.siteName.localeCompare(b.siteName, 'es'));
+    const bySite = named(cleared);
     return {
       cleared: bySite.reduce((sum, site) => sum + site.count, 0),
       bySite,
+      remaining: named(left),
     };
   }
 
@@ -321,4 +333,11 @@ export class PractitionerService {
     }
     return status;
   }
+}
+
+/** ST-061. Appointments of one site, with its name. */
+interface SiteCount {
+  siteId: string;
+  siteName: string;
+  count: number;
 }

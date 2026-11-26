@@ -65,6 +65,8 @@ interface Answers {
   sitesFail?: boolean;
   /** ST-061. What the agenda says it cleared, by site. */
   cleared?: { siteId: string; count: number }[];
+  /** D-385 §1. What is still confirmed after the clearing, by site. */
+  left?: { siteId: string; count: number }[];
 }
 
 interface Call {
@@ -95,8 +97,8 @@ function makeDouble(answers: Answers): {
       note('createPractitioner', input);
       return Promise.resolve(PRACTITIONER);
     },
-    updatePractitioner: (id: string, patch: unknown) => {
-      note('updatePractitioner', id, patch);
+    updatePractitioner: (id: string, patch: unknown, actor: unknown) => {
+      note('updatePractitioner', id, patch, actor);
       return Promise.resolve(answers.updatePractitioner);
     },
     deletePractitioner: (id: string) => {
@@ -172,7 +174,7 @@ describe('PractitionerService', () => {
       }),
       bus,
       {
-        confirmedSites: () => Promise.resolve([]),
+        confirmedBySite: () => Promise.resolve(answers.left ?? []),
         withdraw: (input) => {
           calls.push({ method: 'withdraw', args: [input] });
           return Promise.resolve(answers.cleared ?? []);
@@ -290,6 +292,7 @@ describe('PractitionerService', () => {
           { siteId: 'norte', siteName: 'Norte', count: 2 },
           { siteId: 'sur', siteName: 'Sur', count: 1 },
         ],
+        remaining: [],
       });
       // And one row on the file: the leave, not a reception «Deshacer».
       expect(recorded).toEqual([
@@ -329,9 +332,57 @@ describe('PractitionerService', () => {
         REQUESTER,
       );
 
-      expect(result).toEqual({ cleared: 0, bySite: [] });
+      expect(result).toEqual({ cleared: 0, bySite: [], remaining: [] });
       expect(published).toEqual([]);
       expect(recorded).toEqual([]);
+    });
+
+    it('ST-061 D-385 §1: dice lo que queda confirmado en las otras sedes, también sin nada propio que borrar', async () => {
+      answers.cleared = [{ siteId: 'norte', count: 1 }];
+      answers.left = [{ siteId: 'sur', count: 2 }];
+
+      await expect(
+        service.withdrawAttendanceConfirmations(
+          PRACTITIONER.id,
+          ['norte'],
+          new Date(),
+          REQUESTER,
+        ),
+      ).resolves.toEqual({
+        cleared: 1,
+        bySite: [{ siteId: 'norte', siteName: 'Norte', count: 1 }],
+        remaining: [{ siteId: 'sur', siteName: 'Sur', count: 2 }],
+      });
+      expect(published).toEqual([{ kind: 'agenda', siteId: 'norte' }]);
+
+      // Nothing of its own: no trail, no notice, and Sur still named.
+      answers.cleared = [];
+      published.length = 0;
+      recorded.length = 0;
+      await expect(
+        service.withdrawAttendanceConfirmations(
+          PRACTITIONER.id,
+          [],
+          new Date(),
+          REQUESTER,
+        ),
+      ).resolves.toEqual({
+        cleared: 0,
+        bySite: [],
+        remaining: [{ siteId: 'sur', siteName: 'Sur', count: 2 }],
+      });
+      expect(published).toEqual([]);
+      expect(recorded).toEqual([]);
+    });
+
+    it('AG-221 D-385 §2: cambiar la ficha declara quién escribe, para la bitácora de las marcas que borre la base', async () => {
+      answers.updatePractitioner = { ...PRACTITIONER, schedulable: false };
+
+      await service.update(PRACTITIONER.id, { schedulable: false }, REQUESTER);
+
+      expect(
+        calls.find((call) => call.method === 'updatePractitioner')?.args[2],
+      ).toEqual({ requester: REQUESTER, at: expect.any(Date) });
     });
 
     it('ST-061 un profesional que no existe da PRACTITIONER_NOT_FOUND sin borrar nada', async () => {

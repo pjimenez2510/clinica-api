@@ -232,8 +232,9 @@ export class StaffController {
   /**
    * ST-061 (D-382 §2). «No atenderá sus citas»: the urgent leave of someone
    * whose «Toma citas» is already off. Clears the marks of AG-221 on their
-   * pending appointments without touching «Toma citas»; `staff:manage` at
-   * every site of the file and of those appointments, asked before the write.
+   * pending appointments without touching «Toma citas»: `staff:manage` at
+   * every site of the file, asked before the write, and only at the sites of
+   * those appointments where the caller holds it (D-385 §1).
    */
   @Delete('practitioners/:practitionerId/attendance-confirmations')
   @RequirePermission('staff:manage', 'global')
@@ -247,7 +248,7 @@ export class StaffController {
   ): Promise<AttendanceWithdrawalResponse> {
     const now = new Date();
     const principal = this.currentUser.requirePrincipal();
-    const sites = await this.manageScope.assertMayWithdrawAttendance(
+    const sites = await this.manageScope.withdrawableAttendanceSites(
       principal,
       practitionerId,
       clinicalDayBounds(clinicalDateOf(now)).startsAt,
@@ -259,13 +260,16 @@ export class StaffController {
       this.requester(req),
     );
     const readable = scopeFor(principal, 'staff:read');
+    // ST-060: another site's agenda is named, not linked.
+    const marked = (sites: typeof result.bySite) =>
+      sites.map((site) => ({
+        ...site,
+        inScope: readable === 'all' || readable.includes(site.siteId),
+      }));
     return {
       cleared: result.cleared,
-      bySite: result.bySite.map((site) => ({
-        ...site,
-        // ST-060: another site's agenda is named, not linked.
-        inScope: readable === 'all' || readable.includes(site.siteId),
-      })),
+      bySite: marked(result.bySite),
+      remaining: marked(result.remaining),
     };
   }
 
