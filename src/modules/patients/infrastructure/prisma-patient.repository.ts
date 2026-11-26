@@ -345,6 +345,213 @@ function nameMatchesEveryWord(query: string): Prisma.Sql {
 }
 
 /**
+ * PA-086. The register search as SQL: the page (each row carrying the total
+ * when the statement can give it) and the count to use when it cannot.
+ * Exported so the integration suite can EXPLAIN the very statement the
+ * repository runs.
+ */
+export function patientSearchSql(criteria: PatientSearchCriteria): {
+  page: Prisma.Sql;
+  count: Prisma.Sql;
+} {
+  const query = criteria.query?.trim() ?? '';
+  const offset = (criteria.page - 1) * criteria.pageSize;
+
+  // `Prisma.sql` with placeholders: never string concatenation. The query is
+  // whatever a receptionist typed.
+  const matches = Prisma.sql`
+    p.merged_into_id IS NULL OR ${criteria.includeMerged}
+  `;
+  /**
+   * PA-009. La madre, como un FILTRO MÁS y no como otra búsqueda.
+   *
+   * Se combina con el texto en vez de sustituirlo: al recién nacido se le
+   * busca por su madre porque no tiene documento ni, a veces, nombre
+   * todavía, pero el apellido sigue sirviendo para acotar entre hermanos.
+   * `Prisma.empty` cuando no se pide, para no mandar un parámetro que
+   * PostgreSQL tendría que tipar sin contexto.
+   *
+   * ═══════════════════════════════════════════════════════════════════════
+   * ⚠️ LA MADRE ES **LA FICHA Y LAS QUE ABSORBIÓ** (PA-055), Y NO ES UN
+   * ADORNO: SIN ESTO, FUSIONAR A LA MADRE HACE DESAPARECER AL RECIÉN NACIDO
+   * ═══════════════════════════════════════════════════════════════════════
+   *
+   * El escenario, entero y corriente:
+   *
+   *   1. Se da de alta a la madre → ficha `A`.
+   *   2. Se da de alta al recién nacido SIN documento, con `motherPatientId:
+   *      A`. Es el caso normal de PA-003 y PA-009.
+   *   3. Admisión descubre que la madre estaba duplicada y fusiona `A→B`.
+   *   4. `GET /patients?motherId=B` devolvía CERO, y `GET /patients/A`
+   *      responde 409 con el MRN de `B` (PA-045): nadie podía llegar a `A`.
+   *
+   * El neonato quedaba inalcanzable por el ÚNICO camino que tenía antes de
+   * tener documento propio, así que se le volvía a registrar y su historia
+   * se partía en dos — exactamente el duplicado que PA-009 existe para
+   * evitar, provocado por la operación que existe para arreglarlos.
+   *
+   * `assertMotherExists` no cubría esto y no podía: defiende el instante de
+   * ESCRIBIR el vínculo, y aquí la fusión ocurre después, sobre un vínculo
+   * que ya era correcto cuando se escribió.
+   *
+   * `chartScopeIds` Y NO UN `OR` A MANO: es el mismo predicado que
+   * `chartScope` en el ORM, escrito una sola vez (D-038, opción C), y
+   * `patient-chart-scope.spec.ts` falla si esta comparación vuelve a
+   * escribirse con un id desnudo.
+   */
+  const motherFilter =
+    criteria.motherId === undefined
+      ? Prisma.empty
+      : Prisma.sql`AND p.mother_patient_id IN ${chartScopeIds(criteria.motherId)}`;
+  /**
+   * PA-079. The charts a screen already names. A bare id and not
+   * `chartScopeIds`: the caller asks for these charts, and an absorbed one
+   * stays out through `matches` like anywhere else in the listing.
+   */
+  const idsFilter =
+    criteria.ids === undefined
+      ? Prisma.empty
+      : Prisma.sql`AND p.id IN (${Prisma.join(criteria.ids.map((id) => Prisma.sql`${id}::uuid`))})`;
+  /**
+   * EL DOCUMENTO SE BUSCA POR PREFIJO, con un mínimo de cuatro dígitos.
+   *
+   * Coincidencia exacta era demasiado rígida: en el mostrador se teclean los
+   * primeros dígitos mientras el paciente sigue leyendo la cédula en voz
+   * alta, y obligar a escribir los diez completos hace que se abandone la
+   * búsqueda y se registre un duplicado — el problema que el registro existe
+   * para evitar.
+   *
+   * PREFIJO Y NO `%valor%`, y el mínimo de cuatro tampoco es capricho:
+   *
+   *  - Un `contains` sobre documentos convierte el buscador en un oráculo:
+   *    con `7` se enumera medio registro. El prefijo sólo responde a quien
+   *    ya sabe cómo empieza el número.
+   *  - Menos de cuatro dígitos devuelve cientos de personas que no se
+   *    buscaban, y de paso pierde el índice B-tree `varchar_pattern_ops`
+   *    —que es exactamente el que sirve un `LIKE 'algo%'`—.
+   *
+   * El nombre sí va con `%…%`: se teclea a medias y mal, y no identifica a
+   * nadie por sí solo.
+   */
+  /**
+   * `Prisma.raw` SÓLO sobre valores que salen del mapa de arriba.
+   *
+   * Es la única forma de parametrizar un ORDER BY —PostgreSQL no admite un
+   * placeholder ahí— y por eso el campo llega como una unión cerrada y la
+   * dirección se normaliza a dos literales. Nada de lo que escribe el
+   * usuario toca esta línea.
+   */
+  const direction = criteria.sortDirection === 'desc' ? 'DESC' : 'ASC';
+
+  /**
+   * La dirección en CADA columna, y un desempate final por id.
+   *
+   * El desempate no es cosmético: sin un orden total, dos pacientes con el
+   * mismo apellido y nombre pueden intercambiarse entre dos consultas, y con
+   * `LIMIT/OFFSET` eso hace que una fila aparezca dos veces en páginas
+   * distintas o no aparezca en ninguna. `id` es único, así que basta.
+   */
+  const orderBy = [
+    ...SORT_COLUMNS[criteria.sortBy].map((column) => `${column} ${direction}`),
+    `p.id ${direction}`,
+  ].join(', ');
+
+  /**
+   * EL NÚMERO DE HISTORIA SE ESCRIBE COMO SE DICE.
+   *
+   * `HC0000000801` es lo que hay impreso en la carpeta, pero nadie lo dicta
+   * así: se dice «la ochocientos uno». Exigir los diez dígitos y el prefijo
+   * convertía el buscador en un ejercicio de transcripción, y un cero de más
+   * o de menos no devolvía nada sin explicar por qué.
+   *
+   * Se normaliza a la parte numérica: `801`, `0801`, `hc801` y
+   * `HC0000000801` son la misma historia. Sigue siendo COINCIDENCIA EXACTA
+   * sobre ese número —no un prefijo—, así que teclear `80` no lista todas
+   * las que empiezan por 80.
+   */
+  const mrnBuscado = normaliseMrn(query);
+
+  const documentPrefix = `${query}%`;
+  const searchesDocument = /^[A-Za-z0-9-]{4,}$/.test(query);
+
+  /**
+   * PA-086. ONE INDEXED PATH PER WAY OF SEARCHING, then their union.
+   *
+   * This used to be a single `WHERE name OR mrn = … OR EXISTS (document)`.
+   * PostgreSQL cannot combine the trigram index with a correlated `EXISTS`, so
+   * the planner walked `patient_name_es_collation` in order and filtered row by
+   * row until the `LIMIT` was filled — with few matches, the whole register:
+   * 30 000–60 000 buffers and ~100 ms over 60 000 charts (the figures are in
+   * `clinica-docs/planes/perf-busqueda-pacientes.md`). As a `UNION` each branch
+   * uses its own index (trigram, `varchar_pattern_ops`, the MRN key) and the
+   * sort only sees the hits. A `UNION` of id sets is exactly the old `OR`: an
+   * identifier row always belongs to an existing chart.
+   *
+   * The scope (`matches`, mother, ids) stays OUTSIDE the branches, applied to
+   * the union exactly as it was applied to the `OR`, so it cannot drift from
+   * one branch to another.
+   */
+  const scope = Prisma.sql`(${matches}) ${motherFilter} ${idsFilter}`;
+  const page = (from: Prisma.Sql, total: Prisma.Sql): Prisma.Sql => Prisma.sql`
+    ${from}
+    SELECT p.id, ${total} AS total
+    FROM patient p ${query === '' ? Prisma.empty : Prisma.sql`JOIN hits ON hits.id = p.id`}
+    WHERE ${scope}
+    ORDER BY ${Prisma.raw(orderBy)}
+    LIMIT ${criteria.pageSize} OFFSET ${offset}
+  `;
+  const count = (from: Prisma.Sql): Prisma.Sql => Prisma.sql`
+    ${from}
+    SELECT count(*) AS count
+    FROM patient p ${query === '' ? Prisma.empty : Prisma.sql`JOIN hits ON hits.id = p.id`}
+    WHERE ${scope}
+  `;
+
+  /**
+   * THE BARE LISTING KEEPS ITS SEPARATE COUNT. Without text the page comes
+   * straight off the name index, in order, stopping at the `LIMIT`; a
+   * `count(*) OVER ()` would force reading and sorting the whole register
+   * before the first row. The count on its own is an index-only scan.
+   */
+  if (query === '') {
+    return {
+      page: page(Prisma.empty, Prisma.sql`NULL::bigint`),
+      count: count(Prisma.empty),
+    };
+  }
+
+  /**
+   * Las ramas se COMPONEN, no se escriben todas siempre.
+   *
+   * Un parámetro suelto dentro de `IS NOT NULL` deja a PostgreSQL sin forma
+   * de deducir su tipo y la consulta falla con `could not determine data type
+   * of parameter`. Incluir sólo las ramas que aplican evita el problema
+   * y, de paso, no manda parámetros que no se van a usar.
+   */
+  const branches: Prisma.Sql[] = [
+    Prisma.sql`SELECT p.id FROM patient p WHERE ${nameMatchesEveryWord(query)}`,
+  ];
+  if (mrnBuscado !== null) {
+    branches.push(
+      Prisma.sql`SELECT p.id FROM patient p WHERE p.mrn = ${mrnBuscado}`,
+    );
+  }
+  if (searchesDocument) {
+    branches.push(Prisma.sql`
+      SELECT pi.patient_id FROM patient_identifier pi
+      WHERE pi.valid_to IS NULL AND pi.value LIKE ${documentPrefix}`);
+  }
+  const hits = Prisma.sql`WITH hits AS (${Prisma.join(branches, ' UNION ')})`;
+
+  /**
+   * With text the hits are already gathered and sorted, so the total costs
+   * nothing more in the same statement. It is only asked for apart when the
+   * page holds no row to carry it (no match, or a page past the last one).
+   */
+  return { page: page(hits, Prisma.sql`count(*) OVER ()`), count: count(hits) };
+}
+
+/**
  * The patient port over PostgreSQL. Search goes through raw SQL on the
  * generated `search_name` column; uniqueness, merge chains and immutability
  * are enforced by indexes and triggers, and this class translates their
@@ -377,169 +584,12 @@ export class PrismaPatientRepository implements PatientRepository {
    * result on this screen.
    */
   async search(criteria: PatientSearchCriteria): Promise<PatientPage> {
-    const query = criteria.query?.trim() ?? '';
-    const offset = (criteria.page - 1) * criteria.pageSize;
-
-    // `Prisma.sql` with placeholders: never string concatenation. The query is
-    // whatever a receptionist typed.
-    const matches = Prisma.sql`
-      p.merged_into_id IS NULL OR ${criteria.includeMerged}
-    `;
-    /**
-     * PA-009. La madre, como un FILTRO MÁS y no como otra búsqueda.
-     *
-     * Se combina con el texto en vez de sustituirlo: al recién nacido se le
-     * busca por su madre porque no tiene documento ni, a veces, nombre
-     * todavía, pero el apellido sigue sirviendo para acotar entre hermanos.
-     * `Prisma.empty` cuando no se pide, para no mandar un parámetro que
-     * PostgreSQL tendría que tipar sin contexto.
-     *
-     * ═══════════════════════════════════════════════════════════════════════
-     * ⚠️ LA MADRE ES **LA FICHA Y LAS QUE ABSORBIÓ** (PA-055), Y NO ES UN
-     * ADORNO: SIN ESTO, FUSIONAR A LA MADRE HACE DESAPARECER AL RECIÉN NACIDO
-     * ═══════════════════════════════════════════════════════════════════════
-     *
-     * El escenario, entero y corriente:
-     *
-     *   1. Se da de alta a la madre → ficha `A`.
-     *   2. Se da de alta al recién nacido SIN documento, con `motherPatientId:
-     *      A`. Es el caso normal de PA-003 y PA-009.
-     *   3. Admisión descubre que la madre estaba duplicada y fusiona `A→B`.
-     *   4. `GET /patients?motherId=B` devolvía CERO, y `GET /patients/A`
-     *      responde 409 con el MRN de `B` (PA-045): nadie podía llegar a `A`.
-     *
-     * El neonato quedaba inalcanzable por el ÚNICO camino que tenía antes de
-     * tener documento propio, así que se le volvía a registrar y su historia
-     * se partía en dos — exactamente el duplicado que PA-009 existe para
-     * evitar, provocado por la operación que existe para arreglarlos.
-     *
-     * `assertMotherExists` no cubría esto y no podía: defiende el instante de
-     * ESCRIBIR el vínculo, y aquí la fusión ocurre después, sobre un vínculo
-     * que ya era correcto cuando se escribió.
-     *
-     * `chartScopeIds` Y NO UN `OR` A MANO: es el mismo predicado que
-     * `chartScope` en el ORM, escrito una sola vez (D-038, opción C), y
-     * `patient-chart-scope.spec.ts` falla si esta comparación vuelve a
-     * escribirse con un id desnudo.
-     */
-    const motherFilter =
-      criteria.motherId === undefined
-        ? Prisma.empty
-        : Prisma.sql`AND p.mother_patient_id IN ${chartScopeIds(criteria.motherId)}`;
-    /**
-     * PA-079. The charts a screen already names. A bare id and not
-     * `chartScopeIds`: the caller asks for these charts, and an absorbed one
-     * stays out through `matches` like anywhere else in the listing.
-     */
-    const idsFilter =
-      criteria.ids === undefined
-        ? Prisma.empty
-        : Prisma.sql`AND p.id IN (${Prisma.join(criteria.ids.map((id) => Prisma.sql`${id}::uuid`))})`;
-    /**
-     * EL DOCUMENTO SE BUSCA POR PREFIJO, con un mínimo de cuatro dígitos.
-     *
-     * Coincidencia exacta era demasiado rígida: en el mostrador se teclean los
-     * primeros dígitos mientras el paciente sigue leyendo la cédula en voz
-     * alta, y obligar a escribir los diez completos hace que se abandone la
-     * búsqueda y se registre un duplicado — el problema que el registro existe
-     * para evitar.
-     *
-     * PREFIJO Y NO `%valor%`, y el mínimo de cuatro tampoco es capricho:
-     *
-     *  - Un `contains` sobre documentos convierte el buscador en un oráculo:
-     *    con `7` se enumera medio registro. El prefijo sólo responde a quien
-     *    ya sabe cómo empieza el número.
-     *  - Menos de cuatro dígitos devuelve cientos de personas que no se
-     *    buscaban, y de paso pierde el índice B-tree `varchar_pattern_ops`
-     *    —que es exactamente el que sirve un `LIKE 'algo%'`—.
-     *
-     * El nombre sí va con `%…%`: se teclea a medias y mal, y no identifica a
-     * nadie por sí solo.
-     */
-    /**
-     * `Prisma.raw` SÓLO sobre valores que salen del mapa de arriba.
-     *
-     * Es la única forma de parametrizar un ORDER BY —PostgreSQL no admite un
-     * placeholder ahí— y por eso el campo llega como una unión cerrada y la
-     * dirección se normaliza a dos literales. Nada de lo que escribe el
-     * usuario toca esta línea.
-     */
-    const direction = criteria.sortDirection === 'desc' ? 'DESC' : 'ASC';
-
-    /**
-     * La dirección en CADA columna, y un desempate final por id.
-     *
-     * El desempate no es cosmético: sin un orden total, dos pacientes con el
-     * mismo apellido y nombre pueden intercambiarse entre dos consultas, y con
-     * `LIMIT/OFFSET` eso hace que una fila aparezca dos veces en páginas
-     * distintas o no aparezca en ninguna. `id` es único, así que basta.
-     */
-    const orderBy = [
-      ...SORT_COLUMNS[criteria.sortBy].map(
-        (column) => `${column} ${direction}`,
-      ),
-      `p.id ${direction}`,
-    ].join(', ');
-
-    /**
-     * EL NÚMERO DE HISTORIA SE ESCRIBE COMO SE DICE.
-     *
-     * `HC0000000801` es lo que hay impreso en la carpeta, pero nadie lo dicta
-     * así: se dice «la ochocientos uno». Exigir los diez dígitos y el prefijo
-     * convertía el buscador en un ejercicio de transcripción, y un cero de más
-     * o de menos no devolvía nada sin explicar por qué.
-     *
-     * Se normaliza a la parte numérica: `801`, `0801`, `hc801` y
-     * `HC0000000801` son la misma historia. Sigue siendo COINCIDENCIA EXACTA
-     * sobre ese número —no un prefijo—, así que teclear `80` no lista todas
-     * las que empiezan por 80.
-     */
-    const mrnBuscado = normaliseMrn(query);
-
-    const documentPrefix = `${query}%`;
-    const searchesDocument = /^[A-Za-z0-9-]{4,}$/.test(query);
-
-    /**
-     * Las condiciones se COMPONEN, no se escriben todas siempre.
-     *
-     * Un parámetro suelto dentro de `IS NOT NULL` deja a PostgreSQL sin forma
-     * de deducir su tipo y la consulta falla con `could not determine data type
-     * of parameter`. Incluir sólo las condiciones que aplican evita el problema
-     * y, de paso, no manda parámetros que no se van a usar.
-     */
-    const condiciones: Prisma.Sql[] = [nameMatchesEveryWord(query)];
-
-    if (mrnBuscado !== null) {
-      condiciones.push(Prisma.sql`p.mrn = ${mrnBuscado}`);
-    }
-
-    if (searchesDocument) {
-      condiciones.push(Prisma.sql`EXISTS (
-        SELECT 1 FROM patient_identifier pi
-        WHERE pi.patient_id = p.id
-          AND pi.valid_to IS NULL
-          AND pi.value LIKE ${documentPrefix}
-      )`);
-    }
-
-    const filter =
-      query === ''
-        ? Prisma.sql`TRUE`
-        : Prisma.sql`(${Prisma.join(condiciones, ' OR ')})`;
-
-    const rows = await this.prisma.$queryRaw<{ id: string }[]>`
-      SELECT p.id
-      FROM patient p
-      WHERE (${matches}) AND ${filter} ${motherFilter} ${idsFilter}
-      ORDER BY ${Prisma.raw(orderBy)}
-      LIMIT ${criteria.pageSize} OFFSET ${offset}
-    `;
-
-    const [{ count }] = await this.prisma.$queryRaw<[{ count: bigint }]>`
-      SELECT count(*) AS count
-      FROM patient p
-      WHERE (${matches}) AND ${filter} ${motherFilter} ${idsFilter}
-    `;
+    const { page, count } = patientSearchSql(criteria);
+    const rows =
+      await this.prisma.$queryRaw<{ id: string; total: bigint | null }[]>(page);
+    const total =
+      rows[0]?.total ??
+      (await this.prisma.$queryRaw<[{ count: bigint }]>(count))[0].count;
 
     // The ids come from SQL; the ROWS come back through Prisma so the shape
     // stays in one place and `select` cannot drift between the two paths.
@@ -564,7 +614,7 @@ export class PrismaPatientRepository implements PatientRepository {
 
     return {
       items: items.map((row) => this.toSummary(row)),
-      total: Number(count),
+      total: Number(total),
     };
   }
 
