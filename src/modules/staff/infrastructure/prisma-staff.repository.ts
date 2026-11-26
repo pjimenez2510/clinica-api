@@ -10,6 +10,7 @@ import {
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
+import { siteWhere } from '../../../shared/authorisation/site-scope';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import type { SiteScopeFilter } from '../../../shared/kernel/requester';
 import { PractitionerInUseError } from '../domain/staff.errors';
@@ -440,10 +441,7 @@ export class PrismaStaffRepository implements StaffRepository {
       }),
       // ST-060 (D-380 §3): the first one, only where the caller reads.
       this.prisma.agendaEntry.findFirst({
-        where:
-          sites === 'all'
-            ? upcoming
-            : { ...upcoming, siteId: { in: [...sites] } },
+        where: { ...upcoming, ...siteWhere(sites) },
         orderBy: { startsAt: 'asc' },
         select: { siteId: true, startsAt: true },
       }),
