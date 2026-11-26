@@ -1,5 +1,8 @@
 import type { ClinicalDate } from '../../../shared/domain/clinic-time';
-import type { SiteScopeFilter } from '../../../shared/kernel/requester';
+import type {
+  Requester,
+  SiteScopeFilter,
+} from '../../../shared/kernel/requester';
 
 /**
  * What administering the clinical profile of the staff needs from storage,
@@ -174,6 +177,12 @@ export interface StaffRepository {
       acessRegistration?: string | null;
       acessExpiresOn?: ClinicalDate | null;
     },
+    /**
+     * AG-221 (D-385 §2). Who writes, at the app's clock: changing «Toma
+     * citas» clears the marks in the base, and each cleared one's trail row
+     * carries this account.
+     */
+    actor: { requester: Requester; at: Date },
   ): Promise<PractitionerView | null>;
 
   /**
