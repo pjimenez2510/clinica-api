@@ -11,6 +11,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
+import type { SiteScopeFilter } from '../../../shared/kernel/requester';
 import { PractitionerInUseError } from '../domain/staff.errors';
 import type {
   AcessExpiryRow,
@@ -405,7 +406,10 @@ export class PrismaStaffRepository implements StaffRepository {
   async futureAppointments(
     practitionerId: string,
     now: Date,
+    sites: SiteScopeFilter,
   ): Promise<FutureAppointmentsView> {
+    const inScope = (siteId: string) =>
+      sites === 'all' || sites.includes(siteId);
     // D-368 §3: the same pending appointments as AU-068 — an appointment
     // always has a patient (a BLOCK never does), unreleased.
     const base = {
@@ -434,8 +438,12 @@ export class PrismaStaffRepository implements StaffRepository {
         },
         _count: { _all: true },
       }),
+      // ST-060 (D-380 §3): the first one, only where the caller reads.
       this.prisma.agendaEntry.findFirst({
-        where: upcoming,
+        where:
+          sites === 'all'
+            ? upcoming
+            : { ...upcoming, siteId: { in: [...sites] } },
         orderBy: { startsAt: 'asc' },
         select: { siteId: true, startsAt: true },
       }),
@@ -459,6 +467,7 @@ export class PrismaStaffRepository implements StaffRepository {
         siteName: names.get(siteId) ?? '',
         count: countOf(groups, siteId),
         inClinic: countOf(present, siteId),
+        inScope: inScope(siteId),
       }))
       .sort((a, b) => a.siteName.localeCompare(b.siteName, 'es'));
     return {

@@ -12,6 +12,7 @@ const grant = (siteId: string | null): GrantView => ({
   roleCode: 'RECEPCION',
   roleName: 'Recepción',
   siteId,
+  siteName: null,
 });
 
 /** Only `listGrants` is read: the scope is the account's live grants. */
@@ -96,5 +97,42 @@ describe('AccountAdministrationScope', () => {
     await expect(
       scope.assertVisible(CLINIC_ADMIN, 'only-sur'),
     ).resolves.toBeUndefined();
+  });
+
+  it('AU-082 the row says yes only with the permission also where the practitioner file attends', () => {
+    const resetNorte = at('norte', 'user:reset-mfa');
+    expect(
+      scope.mayReachPractitioner(
+        resetNorte,
+        'user:reset-mfa',
+        ['norte'],
+        ['norte'],
+      ),
+    ).toBe(true);
+    expect(
+      scope.mayReachPractitioner(
+        resetNorte,
+        'user:reset-mfa',
+        ['norte'],
+        ['norte', 'sur'],
+      ),
+    ).toBe(false);
+    // `user:manage` at both is not `user:reset-mfa`.
+    expect(
+      scope.mayReachPractitioner(
+        NORTE_ADMIN,
+        'user:reset-mfa',
+        ['norte'],
+        null,
+      ),
+    ).toBe(false);
+    expect(
+      scope.mayReachPractitioner(
+        CLINIC_ADMIN,
+        'user:manage',
+        ['norte'],
+        ['sur'],
+      ),
+    ).toBe(true);
   });
 });

@@ -299,9 +299,15 @@ export const futureAppointmentsSchema = z.object({
         siteName: z.string(),
         count: z.number().int(),
         inClinic: z.number().int(),
+        /**
+         * ST-060 (D-380 §3). Within the caller's `staff:read`. Outside it the
+         * site comes with its counts only: no link to its agenda.
+         */
+        inScope: z.boolean(),
       }),
     )
     .readonly(),
+  /** ST-060: the first one only from the sites in the caller's scope. */
   first: z.object({ siteId: z.uuid(), startsAt: z.iso.datetime() }).nullable(),
 });
 export class FutureAppointmentsDto extends createZodDto(

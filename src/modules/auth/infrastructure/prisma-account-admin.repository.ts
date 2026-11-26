@@ -92,6 +92,8 @@ const GRANT_SELECT = {
   roleId: true,
   siteId: true,
   role: { select: { code: true, name: true } },
+  // AU-083: the site's name travels with the grant.
+  site: { select: { name: true } },
 } satisfies Prisma.UserRoleGrantSelect;
 
 type GrantRow = Prisma.UserRoleGrantGetPayload<{
@@ -104,6 +106,7 @@ function toGrantView(row: GrantRow): GrantView {
     roleCode: row.role.code,
     roleName: row.role.name,
     siteId: row.siteId,
+    siteName: row.site?.name ?? null,
   };
 }
 

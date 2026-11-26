@@ -93,6 +93,11 @@ export interface GrantView {
   roleName: string;
   /** `null` = every site. */
   siteId: string | null;
+  /**
+   * AU-083 (D-380 §3). The site's name, read with the grant: whoever reads the
+   * account may not read that site's catalogue. `null` with `siteId: null`.
+   */
+  siteName: string | null;
 }
 
 /**

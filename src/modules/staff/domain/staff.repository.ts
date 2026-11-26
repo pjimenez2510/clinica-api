@@ -1,4 +1,5 @@
 import type { ClinicalDate } from '../../../shared/domain/clinic-time';
+import type { SiteScopeFilter } from '../../../shared/kernel/requester';
 
 /**
  * What administering the clinical profile of the staff needs from storage,
@@ -105,8 +106,10 @@ export interface FutureAppointmentsView {
     siteName: string;
     count: number;
     inClinic: number;
+    /** ST-060 (D-380 §3). Within the caller's `staff:read`; outside, only the counts. */
+    inScope: boolean;
   }[];
-  /** `null` with none. */
+  /** `null` with none. ST-060: only from the sites in the caller's scope. */
   first: { siteId: string; startsAt: Date } | null;
 }
 
@@ -238,6 +241,8 @@ export interface StaffRepository {
   futureAppointments(
     practitionerId: string,
     now: Date,
+    /** ST-060. The caller's `staff:read` scope. */
+    sites: SiteScopeFilter,
   ): Promise<FutureAppointmentsView>;
 
   /** ST-054. Active roles with `ATTEND_PERMISSION` the account holds live grants of. */

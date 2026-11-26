@@ -237,6 +237,8 @@ export class OrganizationController {
     @Body() dto: CreateSiteDto,
     @Req() req: Request,
   ): Promise<SiteResponse> {
+    // OR-069 (D-380 §2): a site is born with the establishment's RUC and code.
+    assertClinicWideScope(this.currentUser.requirePrincipal(), 'site:manage');
     return this.visibleSite(
       await this.organization.createSite(
         {

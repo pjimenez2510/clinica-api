@@ -160,16 +160,27 @@ export class AuthAdminController {
       // AU-077: another site's staff is not listed to whoever reads only here.
       sites: scopeFor(caller, 'user:read'),
     });
-    // AU-081: whether the caller may edit each one's name and cedula, and not
-    // where its practitioner file attends.
-    const items = rows.map(({ practitionerSiteIds, ...row }) => ({
-      ...row,
-      identityEditable: this.scope.mayEditIdentity(
-        caller,
-        row.grants.map((grant) => grant.siteId),
-        practitionerSiteIds,
-      ),
-    }));
+    // AU-081, AU-082: whether the caller may edit each one's name and cedula
+    // (and deactivate and re-invite it), and reset its second factor — and
+    // not where its practitioner file attends.
+    const items = rows.map(({ practitionerSiteIds, ...row }) => {
+      const grantSites = row.grants.map((grant) => grant.siteId);
+      return {
+        ...row,
+        identityEditable: this.scope.mayReachPractitioner(
+          caller,
+          'user:manage',
+          grantSites,
+          practitionerSiteIds,
+        ),
+        mfaResettable: this.scope.mayReachPractitioner(
+          caller,
+          'user:reset-mfa',
+          grantSites,
+          practitionerSiteIds,
+        ),
+      };
+    });
     return { items };
   }
 
@@ -258,7 +269,8 @@ export class AuthAdminController {
     @Param('id', ParseUUIDPipe) id: string,
     @Req() req: Request,
   ): Promise<InvitationOutcomeResponse> {
-    await this.assertMayManage(id);
+    // AU-082 (D-380 §1): also where its practitioner file attends.
+    await this.assertMayReachPractitioner(id, 'user:manage');
     const invitation = await this.invitations.issue(id, this.requester(req));
 
     return {
@@ -315,7 +327,8 @@ export class AuthAdminController {
     @Param('id', ParseUUIDPipe) id: string,
     @Req() req: Request,
   ): Promise<AccountResponse> {
-    await this.assertMayManage(id);
+    // AU-082 (D-380 §1): also where its practitioner file attends.
+    await this.assertMayReachPractitioner(id, 'user:manage');
     return this.accounts.deactivate(id, this.requester(req));
   }
 
@@ -352,12 +365,9 @@ export class AuthAdminController {
     @Param('id', ParseUUIDPipe) id: string,
     @Req() req: Request,
   ): Promise<AccountResponse> {
-    // AU-080 (D-378 §4): the sites of the account's grants, as AU-076.
-    await this.scope.assertMayManage(
-      this.currentUser.requirePrincipal(),
-      id,
-      'user:reset-mfa',
-    );
+    // AU-080 (D-378 §4): the sites of the account's grants, as AU-076; and
+    // AU-082 (D-380 §1) also where its practitioner file attends.
+    await this.assertMayReachPractitioner(id, 'user:reset-mfa');
     return this.mfaReset.reset(id, this.requester(req));
   }
 
@@ -559,6 +569,18 @@ export class AuthAdminController {
     return this.scope.assertMayManage(
       this.currentUser.requirePrincipal(),
       userId,
+    );
+  }
+
+  /** AU-082 (D-380 §1). AU-076, and the sites where its practitioner file attends. */
+  private assertMayReachPractitioner(
+    userId: string,
+    permission: 'user:manage' | 'user:reset-mfa',
+  ): Promise<void> {
+    return this.scope.assertMayReachPractitioner(
+      this.currentUser.requirePrincipal(),
+      userId,
+      permission,
     );
   }
 
