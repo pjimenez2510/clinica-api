@@ -6,7 +6,7 @@ import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.serv
 import type { AttendanceConfirmationWriterPort } from '../application/unattended-appointments.types';
 
 /** AG-221: what still has somebody to attend it. */
-const PENDING_STATUSES = ['BOOKED', 'CONFIRMED'] as const;
+export const PENDING_STATUSES = ['BOOKED', 'CONFIRMED'] as const;
 
 const fullName = (user: { firstName: string; lastName: string }): string =>
   `${user.firstName} ${user.lastName}`.trim();

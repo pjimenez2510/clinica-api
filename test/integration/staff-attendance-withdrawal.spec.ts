@@ -179,7 +179,12 @@ describe('ST-061 · «No atenderá sus citas»', () => {
   function appointment(
     practitionerId: string,
     hours: number,
-    { siteId = norte, confirmed = true, status = 'BOOKED' } = {},
+    {
+      siteId = norte,
+      confirmed = true,
+      status = 'BOOKED',
+      released = false,
+    } = {},
   ) {
     const startsAt = new Date(today.getTime() + hours * HOUR);
     return prisma.agendaEntry.create({
@@ -192,6 +197,7 @@ describe('ST-061 · «No atenderá sus citas»', () => {
         bookingChannel: 'PHONE',
         startsAt,
         endsAt: new Date(startsAt.getTime() + HOUR / 3),
+        ...(released ? { releasedAt: new Date() } : {}),
         ...(confirmed
           ? {
               attendanceConfirmedById: clinicUserId,
@@ -242,6 +248,12 @@ describe('ST-061 · «No atenderá sus citas»', () => {
     // Control: an unconfirmed one and a cancelled confirmed one are not counted.
     await appointment(id, 12, { confirmed: false });
     await appointment(id, 13, { status: 'CANCELLED' });
+    // Marks that stay: the patient already in the clinic, a released slot
+    // and another practitioner's appointment at the same site.
+    const checkedIn = await appointment(id, 7, { status: 'CHECKED_IN' });
+    const released = await appointment(id, 14, { released: true });
+    const other = await notBookingAt(norte);
+    const othersEntry = await appointment(other, 16);
     expect(await toMove(norte)).toBe(1);
 
     const response = await withdraw(id).expect(200);
@@ -260,6 +272,10 @@ describe('ST-061 · «No atenderá sus citas»', () => {
     expect(after.get(earlyToday.id)).toBeNull();
     expect(after.get(later.id)).toBeNull();
     expect(after.get(atSur.id)).toBeNull();
+    expect(after.get(checkedIn.id)).not.toBeNull();
+    expect(after.get(released.id)).not.toBeNull();
+    expect((await marks(other))[0]?.id).toBe(othersEntry.id);
+    expect((await marks(other))[0]?.attendanceConfirmedAt).not.toBeNull();
     await expect(
       prisma.practitioner.findUniqueOrThrow({
         where: { id },
@@ -275,6 +291,12 @@ describe('ST-061 · «No atenderá sus citas»', () => {
         userId: clinicUserId,
       })),
     );
+    // And one row on the practitioner's file (clinical review, minor 1).
+    await expect(
+      prisma.accessAudit.count({
+        where: { resourceType: 'staff', resourceId: id, action: 'UPDATE' },
+      }),
+    ).resolves.toBe(1);
     expect(published).toEqual(
       expect.arrayContaining([
         { kind: 'agenda', siteId: norte },
@@ -311,6 +333,27 @@ describe('ST-061 · «No atenderá sus citas»', () => {
         body.bySite.map((site) => [site.siteId, [site.count, site.confirmed]]),
       ),
     ).toEqual({ [norte]: [2, 1], [sur]: [1, 1] });
+  });
+
+  it('ST-061 donde nadie puede atenderlas no hay confirmadas que retirar: AG-220 ya las cuenta (control: con la cuenta activa, sí)', async () => {
+    const id = await notBookingAt(norte);
+    await appointment(id, 10);
+    const confirmedAtNorte = async () =>
+      (
+        (
+          await request(app.getHttpServer())
+            .get(`/api/v1/staff/practitioners/${id}/future-appointments`)
+            .set('Authorization', `Bearer ${clinicToken}`)
+            .expect(200)
+        ).body as { bySite: { confirmed: number }[] }
+      ).bySite[0]?.confirmed;
+
+    expect(await confirmedAtNorte()).toBe(1);
+    await prisma.user.updateMany({
+      where: { practitioner: { id } },
+      data: { active: false },
+    });
+    expect(await confirmedAtNorte()).toBe(0);
   });
 
   it('AU-072 ST-061 Norte no borra las de quien atiende también en Sur ni la de una cita de Sur, y nada cambia (control: lo sólo de Norte sí, y toda la clínica todo)', async () => {

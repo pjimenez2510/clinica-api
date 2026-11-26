@@ -14,7 +14,10 @@ function scopeOver(sites: Record<string, string[]>) {
         (sites[practitionerId] ?? []).map((siteId) => ({ siteId })),
       ),
   } as unknown as StaffRepository;
-  return new PractitionerManageScope(repository);
+  return new PractitionerManageScope(repository, {
+    confirmedSites: () => Promise.resolve([]),
+    withdraw: () => Promise.resolve([]),
+  });
 }
 
 const at = (siteId: string | null, ...permissions: Permission[]) =>

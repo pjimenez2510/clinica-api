@@ -2,6 +2,10 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import { writeAudit } from '../../../shared/audit/access-audit.port';
 import {
+  ATTENDANCE_WITHDRAWAL,
+  type AttendanceWithdrawal,
+} from '../../../shared/contracts/attendance-withdrawal.port';
+import {
   type ClinicalDate,
   addDays,
   clinicalDateOf,
@@ -84,6 +88,9 @@ export class PractitionerService {
     private readonly repository: StaffRepository,
     private readonly trail: StaffAuditTrail,
     private readonly liveEvents: LiveEventBus,
+    /** ST-061: the marks are the agenda's to clear (ADR-011). */
+    @Inject(ATTENDANCE_WITHDRAWAL)
+    private readonly attendance: AttendanceWithdrawal,
   ) {}
 
   /** ST-010: administration lists everything on demand; selection defaults to active. */
@@ -185,7 +192,7 @@ export class PractitionerService {
     bySite: readonly { siteId: string; siteName: string; count: number }[];
   }> {
     await this.get(id);
-    const bySite = await this.repository.clearConfirmedAttendance({
+    const cleared = await this.attendance.withdraw({
       practitionerId: id,
       siteIds,
       todayStartsAt: clinicalDayBounds(clinicalDateOf(now)).startsAt,
@@ -195,9 +202,19 @@ export class PractitionerService {
         'DELETE',
       ),
     });
-    for (const { siteId } of bySite) {
+    if (cleared.length === 0) return { cleared: 0, bySite: [] };
+    // Clinical review (minor 1): the file says it too, so the history of
+    // the practitioner tells the urgent leave from a reception «Deshacer».
+    await this.trail.record('UPDATE', id, requester);
+    for (const { siteId } of cleared) {
       this.liveEvents.publish({ kind: 'agenda', siteId });
     }
+    const names = await this.repository.siteNames(
+      cleared.map((site) => site.siteId),
+    );
+    const bySite = cleared
+      .map((site) => ({ ...site, siteName: names.get(site.siteId) ?? '' }))
+      .sort((a, b) => a.siteName.localeCompare(b.siteName, 'es'));
     return {
       cleared: bySite.reduce((sum, site) => sum + site.count, 0),
       bySite,

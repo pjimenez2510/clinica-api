@@ -1,5 +1,5 @@
 import './infrastructure/staff.constraints';
-import { Module } from '@nestjs/common';
+import { type DynamicModule, Module, type Type } from '@nestjs/common';
 
 import { ACCESS_AUDIT_RECORDER } from '../../shared/audit/access-audit.port';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
@@ -56,4 +56,13 @@ import { StaffController } from './staff.controller';
     { provide: ACCESS_AUDIT_RECORDER, useClass: PrismaAccessAuditRecorder },
   ],
 })
-export class StaffModule {}
+export class StaffModule {
+  /**
+   * ST-061 (D-382 §2). The appointments are the agenda's (ADR-011): whoever
+   * composes the application hands in the module that provides
+   * `ATTENDANCE_WITHDRAWAL`, as `EncounterModule.withAppointments` does.
+   */
+  static withAgenda(agenda: Type): DynamicModule {
+    return { module: StaffModule, imports: [agenda] };
+  }
+}

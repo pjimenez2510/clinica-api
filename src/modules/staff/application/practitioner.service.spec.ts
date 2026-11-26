@@ -63,8 +63,8 @@ interface Answers {
   acessExpiring: AcessExpiryRow[];
   /** ST-055. The read of the sites after the write fails. */
   sitesFail?: boolean;
-  /** ST-061. What the clearing says it cleared, by site. */
-  cleared?: { siteId: string; siteName: string; count: number }[];
+  /** ST-061. What the agenda says it cleared, by site. */
+  cleared?: { siteId: string; count: number }[];
 }
 
 interface Call {
@@ -127,10 +127,10 @@ function makeDouble(answers: Answers): {
     accountActive: unused,
     futureAppointments: unused,
     replacePractitionerSites: unused,
-    clearConfirmedAttendance: (input: unknown) => {
-      note('clearConfirmedAttendance', input);
-      return Promise.resolve(answers.cleared ?? []);
-    },
+    siteNames: (ids: string[]) =>
+      Promise.resolve(
+        new Map(ids.map((id) => [id, id === 'norte' ? 'Norte' : 'Sur'])),
+      ),
   } as unknown as StaffRepository;
 
   return { repository, calls };
@@ -171,6 +171,13 @@ describe('PractitionerService', () => {
         },
       }),
       bus,
+      {
+        confirmedSites: () => Promise.resolve([]),
+        withdraw: (input) => {
+          calls.push({ method: 'withdraw', args: [input] });
+          return Promise.resolve(answers.cleared ?? []);
+        },
+      },
     );
   });
 
@@ -259,9 +266,10 @@ describe('PractitionerService', () => {
     });
 
     it('ST-061 «No atenderá sus citas» borra en las sedes juzgadas, desde el día clínico de hoy, con bitácora DELETE de la marca, y avisa a cada sede con alguna borrada', async () => {
+      // The agenda answers in its own order; the file sorts by name.
       answers.cleared = [
-        { siteId: 'norte', siteName: 'Norte', count: 2 },
-        { siteId: 'sur', siteName: 'Sur', count: 1 },
+        { siteId: 'sur', count: 1 },
+        { siteId: 'norte', count: 2 },
       ];
       // 22:00 of yesterday in Guayaquil: already tomorrow in UTC.
       const today = clinicalDateOf(new Date());
@@ -276,10 +284,22 @@ describe('PractitionerService', () => {
         REQUESTER,
       );
 
-      expect(result).toEqual({ cleared: 3, bySite: answers.cleared });
-      expect(
-        calls.find((call) => call.method === 'clearConfirmedAttendance')?.args,
-      ).toEqual([
+      expect(result).toEqual({
+        cleared: 3,
+        bySite: [
+          { siteId: 'norte', siteName: 'Norte', count: 2 },
+          { siteId: 'sur', siteName: 'Sur', count: 1 },
+        ],
+      });
+      // And one row on the file: the leave, not a reception «Deshacer».
+      expect(recorded).toEqual([
+        expect.objectContaining({
+          resourceType: 'staff',
+          resourceId: PRACTITIONER.id,
+          action: 'UPDATE',
+        }),
+      ]);
+      expect(calls.find((call) => call.method === 'withdraw')?.args).toEqual([
         {
           practitionerId: PRACTITIONER.id,
           siteIds: ['norte', 'sur'],
@@ -294,8 +314,8 @@ describe('PractitionerService', () => {
         },
       ]);
       expect(published).toEqual([
-        { kind: 'agenda', siteId: 'norte' },
         { kind: 'agenda', siteId: 'sur' },
+        { kind: 'agenda', siteId: 'norte' },
       ]);
       // «Toma citas» is not the gesture's to change.
       expect(writes()).toEqual([]);
@@ -311,6 +331,7 @@ describe('PractitionerService', () => {
 
       expect(result).toEqual({ cleared: 0, bySite: [] });
       expect(published).toEqual([]);
+      expect(recorded).toEqual([]);
     });
 
     it('ST-061 un profesional que no existe da PRACTITIONER_NOT_FOUND sin borrar nada', async () => {
@@ -324,9 +345,7 @@ describe('PractitionerService', () => {
           REQUESTER,
         ),
       ).rejects.toBeInstanceOf(PractitionerNotFoundError);
-      expect(
-        calls.some((call) => call.method === 'clearConfirmedAttendance'),
-      ).toBe(false);
+      expect(calls.some((call) => call.method === 'withdraw')).toBe(false);
     });
 
     it('ST-055 desactivar el profesional también avisa', async () => {

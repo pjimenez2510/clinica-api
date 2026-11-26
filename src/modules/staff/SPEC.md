@@ -265,7 +265,8 @@ la clínica, sí.
   atiende» (AG-221) de sus citas pendientes —`BOOKED` o `CONFIRMED`, sin
   liberar, desde el inicio del día clínico (America/Guayaquil) del reloj de la
   aplicación—, dejar por cada cita una fila de bitácora
-  (`agenda_entry_attendance_confirmation`, `DELETE`), devolver cuántas y por
+  (`agenda_entry_attendance_confirmation`, `DELETE`) y una en la ficha
+  (`staff`, `UPDATE`), devolver cuántas y por
   sede (con su nombre y si está en el alcance de `staff:read` de quien llama,
   ST-060), y, tras confirmar la escritura, publicar el aviso en vivo `agenda`
   de cada sede con alguna borrada; y NO DEBERÁ cambiar «Toma citas» ni ninguna
@@ -274,7 +275,8 @@ la clínica, sí.
   `PRACTITIONER_NOT_FOUND` (404); SI falta el permiso en alguna de esas sedes,
   ENTONCES `SITE_SCOPE_DENIED` (403), sin nombrar la sede y sin escribir nada.
   Las citas por venir (ST-055) DEBERÁN decir, por sede, cuántas están
-  confirmadas; y la ficha, con «Toma citas» apagado y alguna confirmada, DEBERÁ
+  confirmadas, contando sólo las sedes donde el profesional aún puede atender
+  (donde no, AG-220 ya las cuenta con marca o sin ella); y la ficha, con «Toma citas» apagado y alguna confirmada, DEBERÁ
   ofrecer «No atenderá sus citas» a quien puede administrarla, y el diálogo,
   hecho, DEBERÁ decir cuántas vuelven a «para mover» con el listado de AG-220
   de cada sede de su alcance, nombrando las demás.
@@ -282,7 +284,8 @@ la clínica, sí.
   > recepción (AG-221); si quien las iba a atender se da de baja de urgencia,
   > la salida era encender y volver a apagar «Toma citas», y nada lo decía.
   > Es el mismo borrado que hace el disparador al cambiar «Toma citas», sin
-  > cambiarlo.
+  > cambiarlo. El borrado lo hace `agenda`, dueña de la cita (ADR-011), por
+  > `ATTENDANCE_WITHDRAWAL`; `staff` juzga quién puede pedirlo.
 - **ST-047** — CUANDO se fijen las sedes donde atiende un profesional, el sistema
   NO DEBERÁ admitir ninguna sede fuera del alcance de quien llama, y DEBERÁ
   rechazarlo sin escribir nada.
