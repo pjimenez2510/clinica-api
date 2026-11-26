@@ -2950,6 +2950,28 @@ decide un agente, en D-307.
   seguir proponiéndola como candidata.
 - **AG-067** — MIENTRAS una entrada esté en `SCHEDULED`, `EXPIRED` o `CANCELLED`,
   el sistema NO DEBERÁ proponerla como candidata de AG-061.
+- **AG-223** — CUANDO se registre un intento de contacto, se corrija el último o
+  se convierta una entrada de lista de espera, el sistema DEBERÁ bloquear la
+  entrada por su identificador y su sede, DEBERÁ decidir el estado resultante
+  sobre lo leído con la entrada bloqueada y DEBERÁ escribirlo condicionado a ese
+  estado; y SI otra operación cerró la entrada antes, ENTONCES DEBERÁ rechazar la
+  segunda con `WAITLIST_ENTRY_CLOSED` (intento o conversión) o
+  `WAITLIST_CONTACT_CHANGED` (corrección) sin escribir nada.
+  > **Añadido el 26-11-2026 (`fix/lista-espera-carrera`, auditoría BA-5).** El
+  > bloqueo por sede existía desde AU-071, pero el estado se decidía antes, sobre
+  > una lectura sin bloquear: dos llamadas a la vez contaban el mismo «2 de 3» y
+  > dejaban la entrada abierta con el tope alcanzado (AG-066), o la segunda
+  > añadía un intento a una entrada ya cerrada (AG-067) e incluso la reabría si
+  > era una aceptación (`EXPIRED → CONTACTED` es la salida de AG-165). Dos
+  > conversiones a la vez en la misma cita respondían las dos 200. Mismo patrón
+  > que `transition` (AG-025): la decisión viaja como función y el adaptador la
+  > evalúa dentro de la transacción. Sin código de error nuevo.
+  >
+  > **El índice de los candidatos abiertos ya existe**:
+  > `waitlist_entry_open_candidates (site_id, created_at) WHERE status IN
+  > ('WAITING','CONTACTED')` desde `20260819125906`, que sustituyó a propósito al
+  > completo `(site_id, status, priority, created_at)`. La prueba lo comprueba con
+  > `EXPLAIN`; no hace falta migración.
 
 ## 8. Autorización y trazabilidad
 
@@ -3585,7 +3607,7 @@ Entran en `shared/domain/errors/error-catalogue.ts` (regla de ADR-008 §1):
 | `BOARD_NOTE_NOT_TODAY`                           | 409    | AG-184                 |
 | `BOARD_VIEW_ROLE_NOT_FOUND`                      | 404    | AG-138                 |
 | `WAITLIST_CONTACT_OF_ANOTHER`                    | 403    | AG-064                 |
-| `WAITLIST_CONTACT_CHANGED`                       | 409    | AG-064                 |
+| `WAITLIST_CONTACT_CHANGED`                       | 409    | AG-064, AG-223         |
 | `BOOKING_IN_THE_PAST`                            | 422    | AG-031                 |
 | `BOOKING_TOO_SOON`                               | 422    | AG-032                 |
 | `BOOKING_TOO_FAR`                                | 422    | AG-033                 |
@@ -3605,7 +3627,7 @@ Entran en `shared/domain/errors/error-catalogue.ts` (regla de ADR-008 §1):
 | `EMERGENCY_ALERT_NOT_FOUND`                      | 404    | AG-175                 |
 | `ACCESS_CONTEXT_NOT_FOUND`                       | 404    | AG-073                 |
 | `WAITLIST_ENTRY_NOT_FOUND`                       | 404    | AG-071                 |
-| `WAITLIST_ENTRY_CLOSED`                          | 409    | AG-067                 |
+| `WAITLIST_ENTRY_CLOSED`                          | 409    | AG-067, AG-223         |
 | `WAITLIST_ACCEPTANCE_REQUIRED`                   | 422    | AG-064                 |
 | `WAITLIST_PATIENT_MISMATCH`                      | 422    | AG-063                 |
 | `WAITLIST_SLOT_ALREADY_CLAIMED`                  | 409    | AG-063                 |
@@ -3821,6 +3843,7 @@ falla si un requisito no tiene prueba o si una prueba cita un ID inexistente.
 | AG-114                                          | Unitario de dominio + integración contra PostgreSQL real: liberar libera de verdad cuando el mismo intervalo se vuelve a reservar, y la fila de historial existe                                                                                                                                                                                                                                                 |
 | AG-001, AG-015, AG-017, AG-100                  | Unitario con huso alterado, como en `encounter_freeze_age`                                                                                                                                                                                                                                                                                                                                                       |
 | AG-018, AG-046, AG-066, AG-067                  | Integración contra PostgreSQL real                                                                                                                                                                                                                                                                                                                                                                               |
+| AG-223                                          | Integración contra PostgreSQL con dos transacciones concurrentes reales (`agenda-waitlist-race.spec.ts`: una barrera garantiza que ambas leyeron antes de escribir; cada caso con su gemelo en serie como control) + unitario del servicio (decide sobre lo bloqueado)                                                                                                                                           |
 | AG-060, AG-063, AG-064, AG-065                  | Integración contra PostgreSQL real + contrato HTTP: el rastro es append-only y los dos disparadores llegan por SQLSTATE, así que sólo la base demuestra que existen y sólo el contrato demuestra que se traducen                                                                                                                                                                                                 |
 | AG-061, AG-062                                  | Unitario de dominio (el orden y la compatibilidad) + integración: la prioridad se deriva de los periodos ALMACENADOS, incluidos los de las fichas absorbidas (PA-055), y eso no lo demuestra ningún doble                                                                                                                                                                                                        |
 | AG-012, AG-104, AG-105                          | Unitario de dominio + contrato HTTP                                                                                                                                                                                                                                                                                                                                                                              |

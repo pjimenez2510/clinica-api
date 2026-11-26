@@ -746,14 +746,22 @@ export class WaitlistEntryNotFoundError extends NotFoundError {
  * The entry NEVER reopens: it would return to the queue with its original
  * seniority, ahead of everybody who enrolled afterwards, and
  * `trg_waitlist_entry_closure_final` guarantees it in the database too.
+ *
+ * AG-223. EXCEPT WHEN IT CLOSED AS `SCHEDULED`: the patient already has the
+ * appointment — typically a colleague converted the same entry a moment
+ * earlier — and «inscríbalo de nuevo» would put an already scheduled patient
+ * back in the queue. Same code and status; only the sentence changes.
  */
 export class WaitlistEntryClosedError extends ConflictError {
   readonly code = 'WAITLIST_ENTRY_CLOSED';
-  override readonly userTitle =
-    'Esa inscripción ya está cerrada y no vuelve a la lista. Si el paciente sigue esperando, inscríbalo de nuevo';
+  override readonly userTitle: string;
 
-  constructor() {
+  constructor(closedAs?: string) {
     super('Waitlist entry is closed and cannot be acted upon');
+    this.userTitle =
+      closedAs === 'SCHEDULED'
+        ? 'Esa inscripción ya se convirtió en cita. Actualice la lista: el paciente ya está agendado y no hace falta inscribirlo de nuevo'
+        : 'Esa inscripción ya está cerrada y no vuelve a la lista. Si el paciente sigue esperando, inscríbalo de nuevo';
   }
 }
 
