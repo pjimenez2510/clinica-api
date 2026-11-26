@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 
+import { siteWhere } from '../../../shared/authorisation/site-scope';
 import type {
   AttendanceWithdrawal,
   AttendanceWithdrawalInput,
@@ -44,7 +45,8 @@ export class PrismaAttendanceWithdrawal implements AttendanceWithdrawal {
       const cleared = await tx.agendaEntry.updateManyAndReturn({
         where: {
           ...confirmedPending(input.practitionerId, input.todayStartsAt),
-          siteId: { in: [...input.siteIds] },
+          // AU-069: the sites the caller was judged at, through the one filter.
+          ...siteWhere(input.siteIds),
         },
         data: { attendanceConfirmedById: null, attendanceConfirmedAt: null },
         select: { id: true, siteId: true },
