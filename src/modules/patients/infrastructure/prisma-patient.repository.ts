@@ -330,8 +330,9 @@ const SORT_COLUMNS: Record<PatientSortField, readonly string[]> = {
  * One `LIKE` per word joined with `AND`, over the same column and the same
  * trigram index as before (PA-016): no new column, no new index. The
  * normalisation stays in the database (`immutable_unaccent`) for the reason
- * PA-016 gives. An empty text never reaches here (the caller filters on
- * `TRUE`), but it is still a single `LIKE '%%'` rather than an empty `AND`.
+ * PA-016 gives. An empty text never reaches here (`patientSearchSql` lists
+ * on `TRUE` instead), but it is still a single `LIKE '%%'` rather than an
+ * empty `AND`.
  */
 function nameMatchesEveryWord(query: string): Prisma.Sql {
   const words = query.split(/\s+/).filter((word) => word !== '');
@@ -474,6 +475,40 @@ export function patientSearchSql(criteria: PatientSearchCriteria): {
   const documentPrefix = `${query}%`;
   const searchesDocument = /^[A-Za-z0-9-]{4,}$/.test(query);
 
+  const scope = Prisma.sql`(${matches}) ${motherFilter} ${idsFilter}`;
+
+  /**
+   * ONE STATEMENT OVER `patient`, filtered row by row: the page and its count
+   * apart. It is the right plan whenever the filter is a single condition —
+   * the bare listing, or a name alone — because the page then comes off the
+   * name index in order and stops at the `LIMIT`. With one or two letters the
+   * trigram index cannot help (no trigram to extract), and gathering every
+   * match first to count them in the same statement was 2.5× slower over
+   * 60 000 charts (`a`: 6.9 → 17.4 ms; figures in
+   * `clinica-docs/planes/perf-busqueda-pacientes.md`).
+   */
+  const plain = (
+    filter: Prisma.Sql,
+  ): { page: Prisma.Sql; count: Prisma.Sql } => ({
+    page: Prisma.sql`
+      SELECT p.id, NULL::bigint AS total
+      FROM patient p
+      WHERE ${scope} AND ${filter}
+      ORDER BY ${Prisma.raw(orderBy)}
+      LIMIT ${criteria.pageSize} OFFSET ${offset}
+    `,
+    count: Prisma.sql`
+      SELECT count(*) AS count
+      FROM patient p
+      WHERE ${scope} AND ${filter}
+    `,
+  });
+
+  if (query === '') return plain(Prisma.sql`TRUE`);
+
+  const name = nameMatchesEveryWord(query);
+  if (mrnBuscado === null && !searchesDocument) return plain(name);
+
   /**
    * PA-086. ONE INDEXED PATH PER WAY OF SEARCHING, then their union.
    *
@@ -481,74 +516,60 @@ export function patientSearchSql(criteria: PatientSearchCriteria): {
    * PostgreSQL cannot combine the trigram index with a correlated `EXISTS`, so
    * the planner walked `patient_name_es_collation` in order and filtered row by
    * row until the `LIMIT` was filled — with few matches, the whole register:
-   * 30 000–60 000 buffers and ~100 ms over 60 000 charts (the figures are in
-   * `clinica-docs/planes/perf-busqueda-pacientes.md`). As a `UNION` each branch
-   * uses its own index (trigram, `varchar_pattern_ops`, the MRN key) and the
-   * sort only sees the hits. A `UNION` of id sets is exactly the old `OR`: an
-   * identifier row always belongs to an existing chart.
+   * 30 000–60 000 buffers and ~100 ms over 60 000 charts. As a `UNION` each
+   * branch uses its own index (trigram, `varchar_pattern_ops`, the MRN key)
+   * and the sort only sees the hits. A `UNION` of id sets is exactly the old
+   * `OR`: an identifier row always belongs to an existing chart. `UNION`, and
+   * NOT `UNION ALL`: a chart found by two paths (its name and its document,
+   * or two documents with the same prefix) must come out once, or the page
+   * repeats it and the total counts it twice.
    *
-   * The scope (`matches`, mother, ids) stays OUTSIDE the branches, applied to
-   * the union exactly as it was applied to the `OR`, so it cannot drift from
-   * one branch to another.
-   */
-  const scope = Prisma.sql`(${matches}) ${motherFilter} ${idsFilter}`;
-  const page = (from: Prisma.Sql, total: Prisma.Sql): Prisma.Sql => Prisma.sql`
-    ${from}
-    SELECT p.id, ${total} AS total
-    FROM patient p ${query === '' ? Prisma.empty : Prisma.sql`JOIN hits ON hits.id = p.id`}
-    WHERE ${scope}
-    ORDER BY ${Prisma.raw(orderBy)}
-    LIMIT ${criteria.pageSize} OFFSET ${offset}
-  `;
-  const count = (from: Prisma.Sql): Prisma.Sql => Prisma.sql`
-    ${from}
-    SELECT count(*) AS count
-    FROM patient p ${query === '' ? Prisma.empty : Prisma.sql`JOIN hits ON hits.id = p.id`}
-    WHERE ${scope}
-  `;
-
-  /**
-   * THE BARE LISTING KEEPS ITS SEPARATE COUNT. Without text the page comes
-   * straight off the name index, in order, stopping at the `LIMIT`; a
-   * `count(*) OVER ()` would force reading and sorting the whole register
-   * before the first row. The count on its own is an index-only scan.
-   */
-  if (query === '') {
-    return {
-      page: page(Prisma.empty, Prisma.sql`NULL::bigint`),
-      count: count(Prisma.empty),
-    };
-  }
-
-  /**
-   * Las ramas se COMPONEN, no se escriben todas siempre.
+   * The whole scope is applied to the union, exactly as it was applied to the
+   * `OR`. The mother and the ids are ALSO applied inside every branch, only to
+   * narrow it early: PostgreSQL does not push an `IN` through a `UNION`, and
+   * without them «Pacheco» under one mother would gather every Pacheco first.
    *
-   * Un parámetro suelto dentro de `IS NOT NULL` deja a PostgreSQL sin forma
-   * de deducir su tipo y la consulta falla con `could not determine data type
-   * of parameter`. Incluir sólo las ramas que aplican evita el problema
-   * y, de paso, no manda parámetros que no se van a usar.
+   * Las ramas se COMPONEN, no se escriben todas siempre: un parámetro suelto
+   * dentro de `IS NOT NULL` deja a PostgreSQL sin forma de deducir su tipo y
+   * la consulta falla con `could not determine data type of parameter`.
    */
+  const narrow = Prisma.sql`${motherFilter} ${idsFilter}`;
   const branches: Prisma.Sql[] = [
-    Prisma.sql`SELECT p.id FROM patient p WHERE ${nameMatchesEveryWord(query)}`,
+    Prisma.sql`SELECT p.id FROM patient p WHERE ${name} ${narrow}`,
   ];
   if (mrnBuscado !== null) {
     branches.push(
-      Prisma.sql`SELECT p.id FROM patient p WHERE p.mrn = ${mrnBuscado}`,
+      Prisma.sql`SELECT p.id FROM patient p WHERE p.mrn = ${mrnBuscado} ${narrow}`,
     );
   }
   if (searchesDocument) {
     branches.push(Prisma.sql`
-      SELECT pi.patient_id FROM patient_identifier pi
-      WHERE pi.valid_to IS NULL AND pi.value LIKE ${documentPrefix}`);
+      SELECT p.id FROM patient_identifier pi JOIN patient p ON p.id = pi.patient_id
+      WHERE pi.valid_to IS NULL AND pi.value LIKE ${documentPrefix} ${narrow}`);
   }
   const hits = Prisma.sql`WITH hits AS (${Prisma.join(branches, ' UNION ')})`;
 
   /**
-   * With text the hits are already gathered and sorted, so the total costs
-   * nothing more in the same statement. It is only asked for apart when the
-   * page holds no row to carry it (no match, or a page past the last one).
+   * The hits are already gathered and sorted, so the total costs nothing more
+   * in the same statement. It is only asked for apart when the page holds no
+   * row to carry it (no match, or a page past the last one).
    */
-  return { page: page(hits, Prisma.sql`count(*) OVER ()`), count: count(hits) };
+  return {
+    page: Prisma.sql`
+      ${hits}
+      SELECT p.id, count(*) OVER () AS total
+      FROM patient p JOIN hits ON hits.id = p.id
+      WHERE ${scope}
+      ORDER BY ${Prisma.raw(orderBy)}
+      LIMIT ${criteria.pageSize} OFFSET ${offset}
+    `,
+    count: Prisma.sql`
+      ${hits}
+      SELECT count(*) AS count
+      FROM patient p JOIN hits ON hits.id = p.id
+      WHERE ${scope}
+    `,
+  };
 }
 
 /**

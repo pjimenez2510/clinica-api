@@ -673,12 +673,12 @@ requisitos que cambian.
   > Una búsqueda se dispara con cada letra tecleada. Enviar la ficha completa
   > para pintar una fila pone datos clínicos en memoria que nadie pidió ver, y
   > sin tope alguien se lleva el registro entero en una petición.
-- **PA-086** — CUANDO se busque con texto, el sistema DEBERÁ resolver cada
-  camino de la búsqueda —fragmentos del nombre, prefijo del documento, número
-  de historia— por su propio índice y unir sus fichas, y DEBERÁ devolver la
-  página y el total en la misma consulta, con las mismas fichas, el mismo orden
-  y el mismo alcance (PA-009, PA-020, PA-055, PA-079) que PA-016 a PA-021 y
-  PA-070.
+- **PA-086** — CUANDO se busque con un texto que abra más de un camino —el
+  nombre y además el número de historia (PA-019) o el prefijo del documento
+  (PA-018)—, el sistema DEBERÁ resolver cada camino por su propio índice y unir
+  sus fichas sin repetir ninguna, y DEBERÁ devolver la página y el total en la
+  misma consulta, con las mismas fichas, el mismo orden y el mismo alcance
+  (PA-009, PA-020, PA-055, PA-079) que PA-016 a PA-021 y PA-070.
   > Auditoría A7 / BT-05. El `OR` con `EXISTS` dejaba al planificador sin
   > forma de combinar el índice trigram con el de documentos: seguía el índice
   > del nombre en orden y filtraba fila por fila, así que una búsqueda con pocos
@@ -686,7 +686,11 @@ requisitos que cambian.
   > `clinica-docs/planes/perf-busqueda-pacientes.md`. **El total se queda**
   > porque la pantalla pagina con él; el listado sin texto conserva su recuento
   > aparte, porque allí el recuento en la misma consulta obligaría a ordenar la
-  > tabla entera antes de dar la primera fila.
+  > tabla entera antes de dar la primera fila; y por lo mismo la búsqueda que
+  > sólo abre el camino del nombre (una o dos letras, o varias palabras) sigue
+  > siendo una sola condición sobre `patient`: con una letra no hay trigrama
+  > que buscar, y reunirlo todo para contarlo en la misma consulta era 2,5 veces
+  > más lento.
 
 ## 4. Lectura de la ficha y bitácora (REQ-110, REQ-111, REQ-116)
 
@@ -2642,7 +2646,7 @@ prueba cite un ID inexistente; el día que este `SPEC.md` pase a `vigente`,
 | PA-079                         | Integración contra PostgreSQL real del repositorio: `ids` de dos fichas devuelve exactamente esas dos con lo que les falta (control positivo: sin `ids` sale el registro entero) y la absorbida no sale aunque se pida; contrato del DTO: 50 se aceptan, 51 o uno mal formado se rechazan; y unitaria del servicio: el listado por `ids` no escribe bitácora (la ruta del listado no llama al registrador, PA-023) |
 | PA-080, PA-081                 | Componente en el arnés de la web y recorrido F-02 en pantalla: la marca, el panel con sólo lo que falta, la marca que cambia al guardar; la banda de la ficha con sus chips y sin avisos debajo |
 | PA-084 | Unitario de la regla y del error; integración HTTP contra PostgreSQL real: enfermería (`agenda:arrival`) abre la ficha mínima y llega sin cita, con el teléfono recibe 403 y no se crea ficha (control positivo: recepción con `patient:write` la abre con el teléfono); y el recorrido F-02 en pantalla |
-| PA-086 | Integración contra PostgreSQL real: la consulta anterior (copiada en la prueba como referencia) y la nueva dan las mismas filas, orden y total para cada forma de buscar y cada alcance, con control positivo de que cada caso encuentra fichas; y con `enable_seqscan=off` el plan de la nueva usa `patient_search_name_trgm` y el de la anterior no |
+| PA-086 | Integración contra PostgreSQL real: la consulta anterior (copiada en la prueba como referencia) y la nueva dan las mismas filas, orden y total para cada forma de buscar y cada alcance, con control positivo de que cada caso encuentra fichas, fichas que salen por dos caminos a la vez (nombre y documento, dos documentos) una sola vez, y la ficha absorbida por su historia y su cédula; y con `enable_seqscan` y `enable_indexscan` apagados, para un prefijo de cédula y un apellido, el plan de la nueva usa `patient_search_name_trgm` sin `SubPlan` y el de la anterior filtra con `SubPlan` y sin el trigram |
 
 ## Preguntas abiertas
 

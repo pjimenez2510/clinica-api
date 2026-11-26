@@ -104,16 +104,13 @@ async function legacySearch(
 }
 
 /**
- * Every index the planner chose for `sql`. Sequential and plain index scans
+ * The plan the planner chose for `sql`, as JSON. Sequential and plain index scans
  * are off because on a few hundred rows a full walk of any B-tree is cheaper
  * than the GIN index, and the plan would say nothing about 60 000 charts; with
  * only bitmap scans left, a branch can use the trigram index only if the
  * statement lets it.
  */
-async function indexesOf(
-  prisma: PrismaClient,
-  sql: Prisma.Sql,
-): Promise<string[]> {
+async function planOf(prisma: PrismaClient, sql: Prisma.Sql): Promise<string> {
   await prisma.$executeRawUnsafe('ANALYZE patient, patient_identifier');
   return prisma.$transaction(async (tx) => {
     await tx.$executeRawUnsafe('SET LOCAL enable_seqscan = off');
@@ -121,9 +118,7 @@ async function indexesOf(
     const [row] = await tx.$queryRaw<[{ 'QUERY PLAN': unknown }]>(
       Prisma.sql`EXPLAIN (FORMAT JSON) ${sql}`,
     );
-    return [
-      ...JSON.stringify(row['QUERY PLAN']).matchAll(/"Index Name":"([^"]+)"/g),
-    ].map((m) => m[1]!);
+    return JSON.stringify(row['QUERY PLAN']);
   });
 }
 
@@ -133,6 +128,8 @@ describe('PA-086 la búsqueda de pacientes por sus índices', () => {
   /** A seeded cedula, searched for by its first digits. */
   let cedula: string;
   let absorbedId: string;
+  /** Two charts each found by TWO paths at once (see `beforeEach`). */
+  let twoPathIds: string[];
   let survivorId: string;
   let babyIds: string[];
 
@@ -203,6 +200,42 @@ describe('PA-086 la búsqueda de pacientes por sus índices', () => {
       where: { id: absorbedId },
       data: { mergedIntoId: survivorId, mergedAt: new Date() },
     });
+
+    /**
+     * A chart found by TWO paths must come out once: the only structural
+     * difference between the `UNION` and the old `OR`. One chart matches by
+     * its name AND a document (`alva` hits «Álvarez» and `ALVA…`), another by
+     * two documents with the same prefix (its cedula and a passport).
+     */
+    const alvarez = await prisma.patient.findUniqueOrThrow({
+      where: { mrn: formatMrn(2) },
+      select: { id: true, familyName: true },
+    });
+    expect(alvarez.familyName).toBe('Álvarez');
+    const twoDocuments = await prisma.patient.findUniqueOrThrow({
+      where: { mrn: formatMrn(3) },
+      select: {
+        id: true,
+        identifiers: { where: { type: 'CEDULA' }, select: { value: true } },
+      },
+    });
+    await prisma.patientIdentifier.createMany({
+      data: [
+        {
+          patientId: alvarez.id,
+          type: 'PASSPORT',
+          issuingCountry: 'ESP',
+          value: 'ALVA1234',
+        },
+        {
+          patientId: twoDocuments.id,
+          type: 'PASSPORT',
+          issuingCountry: 'COL',
+          value: `${twoDocuments.identifiers[0]!.value.slice(0, 6)}XYZ`,
+        },
+      ],
+    });
+    twoPathIds = [alvarez.id, twoDocuments.id];
   });
 
   const base: PatientSearchCriteria = {
@@ -219,6 +252,20 @@ describe('PA-086 la búsqueda de pacientes por sus índices', () => {
       where: { id: survivorId },
       select: { familyName: true, givenName: true },
     });
+    const absorbed = await prisma.patient.findUniqueOrThrow({
+      where: { id: absorbedId },
+      select: {
+        mrn: true,
+        identifiers: { where: { type: 'CEDULA' }, select: { value: true } },
+      },
+    });
+    const absorbedCedula = absorbed.identifiers[0]!.value;
+    const twoDocumentsCedula = (
+      await prisma.patientIdentifier.findFirstOrThrow({
+        where: { patientId: twoPathIds[1], type: 'CEDULA' },
+        select: { value: true },
+      })
+    ).value;
     const twoIds = (
       await prisma.patient.findMany({
         where: { mrn: { in: [formatMrn(1), formatMrn(5)] } },
@@ -250,6 +297,29 @@ describe('PA-086 la búsqueda de pacientes por sus índices', () => {
       ['por ids', { ids: twoIds }],
       ['por ids con texto', { ids: twoIds, query: 'a' }],
       ['sin texto', {}],
+      ['sólo espacios', { query: '   ' }],
+      ['sin texto, con las fusionadas', { includeMerged: true }],
+      ['nombre y documento a la vez', { query: 'alva' }],
+      [
+        'dos documentos con el mismo prefijo',
+        { query: twoDocumentsCedula.slice(0, 6) },
+      ],
+      [
+        'la absorbida por su historia',
+        { query: absorbed.mrn, expectEmpty: true },
+      ],
+      [
+        'la absorbida por su historia, con las fusionadas',
+        { query: absorbed.mrn, includeMerged: true },
+      ],
+      [
+        'la absorbida por su cédula',
+        { query: absorbedCedula.slice(0, 6), expectEmpty: true },
+      ],
+      [
+        'la absorbida por su cédula, con las fusionadas',
+        { query: absorbedCedula.slice(0, 6), includeMerged: true },
+      ],
       ['sin texto, página 3', { page: 3 }],
       [
         'por historia descendente',
@@ -292,6 +362,32 @@ describe('PA-086 la búsqueda de pacientes por sus índices', () => {
         { ids: after.items.map((p) => p.id), total: after.total },
         label,
       ).toEqual(before);
+      // Never the same chart twice on a page.
+      expect(new Set(before.ids).size, label).toBe(before.ids.length);
+    }
+
+    // The cases above really reach the charts they are about.
+    const once = async (query: string, id: string): Promise<void> => {
+      const found = (await repository.search({ ...base, query })).items.map(
+        (p) => p.id,
+      );
+      expect(
+        found.filter((x) => x === id),
+        query,
+      ).toEqual([id]);
+    };
+    await once('alva', twoPathIds[0]!);
+    await once(twoDocumentsCedula.slice(0, 6), twoPathIds[1]!);
+    for (const query of [absorbed.mrn, absorbedCedula.slice(0, 6)]) {
+      const withMerged = await repository.search({
+        ...base,
+        query,
+        includeMerged: true,
+      });
+      expect(
+        withMerged.items.map((p) => p.id),
+        query,
+      ).toContain(absorbedId);
     }
 
     // And the newborns themselves, which the reference also returns.
@@ -301,15 +397,21 @@ describe('PA-086 la búsqueda de pacientes por sus índices', () => {
 
   it('PA-086 la búsqueda con texto pasa por el índice trigram, y la anterior no', async () => {
     const prisma = db();
-    const criteria = { ...base, query: cedula.slice(0, 6) };
+    // A cedula prefix, and a surname long enough to search documents too: the
+    // ~100 ms cases of the measurements.
+    for (const query of [cedula.slice(0, 6), 'Pacheco']) {
+      const criteria = { ...base, query };
+      const legacy = await planOf(prisma, legacySql(criteria).page);
+      const current = await planOf(prisma, patientSearchSql(criteria).page);
 
-    const legacy = await indexesOf(prisma, legacySql(criteria).page);
-    const current = await indexesOf(prisma, patientSearchSql(criteria).page);
-
-    // Control: the old statement cannot combine the trigram index with the
-    // document lookup even when nothing else is left (audit A7, Q2e).
-    expect(legacy).not.toContain('patient_search_name_trgm');
-    expect(current).toContain('patient_search_name_trgm');
-    expect(current).toContain('patient_identifier_value_btree');
+      // Control: the old statement filters row by row with the document
+      // lookup as a correlated subplan, and cannot use the trigram index even
+      // when nothing else is left (audit A7, Q2e).
+      expect(legacy, query).toMatch(/SubPlan/);
+      expect(legacy, query).not.toContain('patient_search_name_trgm');
+      expect(current, query).not.toMatch(/SubPlan/);
+      expect(current, query).toContain('patient_search_name_trgm');
+      expect(current, query).toContain('patient_identifier_value_btree');
+    }
   });
 });
