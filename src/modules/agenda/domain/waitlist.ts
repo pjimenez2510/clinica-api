@@ -162,6 +162,16 @@ export interface WaitlistCandidate {
 }
 
 /**
+ * AG-065, AG-066, AG-224. What deciding whether an entry has lapsed reads, and
+ * nothing else: the sweep decides again on exactly this, read with the entry
+ * locked, where neither the chart nor the ranking is needed.
+ */
+export type LapseFacts = Pick<
+  WaitlistCandidate,
+  'id' | 'status' | 'preferredTo' | 'contactAttempts' | 'lastOutcome'
+>;
+
+/**
  * The slot that just came free (AG-061).
  *
  * A CLINICAL DATE AND NOT AN INSTANT, because that is what the entry states:
@@ -308,7 +318,7 @@ export function hasExhaustedContactAttempts(
  * be MARKED, so this one writes.
  */
 export function entriesToExpire(
-  open: readonly WaitlistCandidate[],
+  open: readonly LapseFacts[],
   today: ClinicalDate,
   parameters: WaitlistSiteParameters,
 ): readonly string[] {

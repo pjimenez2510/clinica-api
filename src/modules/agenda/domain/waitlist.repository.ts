@@ -1,6 +1,7 @@
 import type { ClinicalDate } from '../../../shared/domain/clinic-time';
 
 import type {
+  LapseFacts,
   StoredWaitlistParameters,
   WaitlistCandidate,
   WaitlistContactOutcome,
@@ -29,6 +30,7 @@ import type {
 // domain types: an adapter or a double should not have to know which file the
 // waiting list's shapes happen to live in.
 export type {
+  LapseFacts,
   StoredWaitlistParameters,
   WaitlistCandidate,
   WaitlistContactOutcome,
@@ -126,6 +128,25 @@ export interface LockedWaitlistEntry {
   contactAttempts: number;
 }
 
+/**
+ * AG-224. A sweep of one site: the entries a first, unlocked reading found
+ * lapsed, and the rule to decide them again.
+ *
+ * THE DECISION TRAVELS AS A FUNCTION, as in `NewContactAttempt`: between the
+ * first reading and the write an acceptance may have been recorded or
+ * corrected (AG-165 spares it from the cap), and only a decision taken on the
+ * locked rows sees it. The adapter SKIPS an entry somebody else holds: that
+ * operation decides it (AG-066 in the act) and the next reading sweeps the rest.
+ */
+export interface WaitlistSweep {
+  /** AU-071. An entry of another site is never closed, whatever its id. */
+  siteId: string;
+  /** What the first reading found lapsed; the only rows that get locked. */
+  entryIds: readonly string[];
+  /** `entriesToExpire` with the site's date and cap, on the locked rows. */
+  decide: (locked: readonly LapseFacts[]) => readonly string[];
+}
+
 /** AG-064, AG-165. The correction of the outcome of the LAST attempt. */
 export interface ContactAttemptEdit {
   entryId: string;
@@ -197,13 +218,14 @@ export interface WaitlistRepository {
    */
   openWaitlistEntriesFor(siteId: string): Promise<readonly WaitlistCandidate[]>;
   /**
-   * AG-065, AG-066. Closes the entries the domain decided have lapsed.
+   * AG-065, AG-066, AG-224. Closes the entries the domain decides have lapsed,
+   * deciding AGAIN on what it reads with them locked.
    *
-   * Idempotent by construction: it only touches rows still open, so a second
-   * call over the same ids writes nothing — and `trg_waitlist_entry_closure_final`
-   * would refuse it anyway.
+   * Idempotent by construction: it only touches rows of the site still open,
+   * so a second call over the same ids writes nothing — and
+   * `trg_waitlist_entry_closure_final` would refuse it anyway.
    */
-  expireWaitlistEntries(entryIds: readonly string[]): Promise<number>;
+  expireWaitlistEntries(sweep: WaitlistSweep): Promise<number>;
   /** AG-071. One entry of one site, or `null` for anything else. */
   findWaitlistEntry(query: WaitlistEntryQuery): Promise<WaitlistEntryView | null>; // prettier-ignore
   /**

@@ -499,14 +499,18 @@ export class WaitlistService {
       this.waitlist.waitlistParametersFor(siteId),
     ]);
 
-    const lapsed = entriesToExpire(
-      open,
-      today,
-      resolveWaitlistParameters(stored),
-    );
+    const parameters = resolveWaitlistParameters(stored);
+    const lapsed = entriesToExpire(open, today, parameters);
+    // The usual answer: nothing lapsed, and no lock is ever taken.
     if (lapsed.length === 0) return;
 
-    const closed = await this.waitlist.expireWaitlistEntries(lapsed);
+    // AG-224. Decided again on the rows as the lock reads them: an acceptance
+    // recorded since the reading above is spared from the cap (AG-165).
+    const closed = await this.waitlist.expireWaitlistEntries({
+      siteId,
+      entryIds: lapsed,
+      decide: (locked) => entriesToExpire(locked, today, parameters),
+    });
 
     // AG-074. How many, never who.
     this.logger.info(

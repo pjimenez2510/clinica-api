@@ -35,6 +35,7 @@ import type {
   WaitlistEntryQuery,
   WaitlistEntryView,
   WaitlistRepository,
+  WaitlistSweep,
 } from '../domain/waitlist.repository';
 
 /**
@@ -232,24 +233,48 @@ export class PrismaWaitlistRepository implements WaitlistRepository {
   }
 
   /**
-   * AG-065, AG-066. Closes what the domain decided has lapsed.
+   * AG-065, AG-066, AG-224. Closes what the domain decides has lapsed, on the
+   * rows as the lock reads them.
    *
-   * THE `status` FILTER IS NOT REDUNDANT: it makes the write idempotent — a
-   * second sweep over the same identifiers matches nothing — and it keeps
-   * `trg_waitlist_entry_closure_final` from aborting the whole statement over
-   * a row somebody closed in between.
+   * ONLY WHAT THE FIRST READING FOUND LAPSED IS LOCKED, so listing the waiting
+   * list takes no lock at all on an ordinary day. `SKIP LOCKED`: an entry held
+   * by a call or a correction is decided by that operation (AG-066 in the act),
+   * and the next reading sweeps whatever is left; waiting for it would make a
+   * GET queue behind a write.
+   *
+   * THE `status` FILTER IS NOT REDUNDANT: it makes the write idempotent and
+   * keeps `trg_waitlist_entry_closure_final` from aborting the whole statement.
+   * And `site_id` in both statements: an id of another site closes nothing.
    */
-  async expireWaitlistEntries(entryIds: readonly string[]): Promise<number> {
-    if (entryIds.length === 0) return 0;
+  async expireWaitlistEntries(sweep: WaitlistSweep): Promise<number> {
+    if (sweep.entryIds.length === 0) return 0;
+    const ids = [...sweep.entryIds];
 
-    const { count } = await this.prisma.waitlistEntry.updateMany({
-      where: {
-        id: { in: [...entryIds] },
-        status: { in: [...OPEN_WAITLIST_STATUSES] },
-      },
-      data: { status: 'EXPIRED' },
-    });
-    return count;
+    return this.prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id FROM waitlist_entry
+         WHERE id = ANY(${ids}::uuid[]) AND site_id = ${sweep.siteId}::uuid
+         FOR UPDATE SKIP LOCKED`;
+      if (locked.length === 0) return 0;
+
+      const rows = await tx.waitlistEntry.findMany({
+        where: { id: { in: locked.map((row) => row.id) } },
+        select: ENTRY_SELECT,
+      });
+      // Closed meanwhile is not open any more, and `decide` drops it.
+      const lapsed = sweep.decide(rows.map(toEntryView));
+      if (lapsed.length === 0) return 0;
+
+      const { count } = await tx.waitlistEntry.updateMany({
+        where: {
+          id: { in: [...lapsed] },
+          siteId: sweep.siteId,
+          status: { in: [...OPEN_WAITLIST_STATUSES] },
+        },
+        data: { status: 'EXPIRED' },
+      });
+      return count;
+    }, READ_COMMITTED);
   }
 
   /** AG-071. One entry of one site, or `null` for anything else. */
@@ -480,7 +505,9 @@ const SLOT_CLAIM_INDEX = /waitlist_entry_one_per_converted_entry/;
  *     a block has no patient at all, so «is it the same chart?» answers no.
  *   * `WAITLIST_ACCEPTANCE_REQUIRED` — record the acceptance first (AG-064).
  *   * `WAITLIST_ENTRY_CLOSED` — the entry moved on and does not reopen
- *     (AG-067); enrol the patient again if they are still waiting.
+ *     (AG-067), or takes no further call (AG-225,
+ *     `trg_waitlist_contact_attempt_on_open_entry`); enrol the patient again
+ *     if they are still waiting.
  *   * `WAITLIST_SLOT_ALREADY_CLAIMED` — another entry took that appointment
  *     first. It is the race this feature exists to arbitrate: two receptionists
  *     handing one freed slot to two people. Prisma resolves the unique
@@ -497,7 +524,7 @@ export function translateWaitlistRejection(error: unknown): unknown {
   if (/no recorded acceptance/.test(message)) {
     return new WaitlistAcceptanceRequiredError();
   }
-  if (/cannot be reopened/.test(message)) {
+  if (/cannot be reopened|takes no contact attempt/.test(message)) {
     return new WaitlistEntryClosedError();
   }
   if (SLOT_CLAIM_INDEX.test(message)) {

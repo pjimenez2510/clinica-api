@@ -270,6 +270,10 @@ campos de grupo prioritario que la ficha no tenía (D-003), y los tiene desde el
 > desde el principio— dejó de ser imposible de cumplir. Ver la nota junto a
 > AG-060.
 
+**El barrido y la base, bajo bloqueo (26-11-2026, `fix/lista-espera-barrido`).**
+**Cubre:** AG-224, AG-225, AG-226. **Solo servidor:** AG-224, AG-225.
+**Solo interfaz:** AG-226.
+
 ### E6 — Métrica de inasistencia _(P5)_
 
 **Por qué es P5:** es explotación de datos que ya existen. **Cubre:** AG-080, AG-081.
@@ -2972,6 +2976,38 @@ decide un agente, en D-307.
   > ('WAITING','CONTACTED')` desde `20260819125906`, que sustituyó a propósito al
   > completo `(site_id, status, priority, created_at)`. La prueba lo comprueba con
   > `EXPLAIN`; no hace falta migración.
+- **AG-224** — CUANDO el barrido de AG-065 y AG-066 cierre entradas de una sede,
+  el sistema DEBERÁ bloquear cada entrada que va a cerrar por su identificador y
+  su sede, saltando la que otra operación tenga bloqueada, DEBERÁ volver a decidir
+  sobre el estado y el rastro leídos con la entrada bloqueada, y DEBERÁ escribir
+  `EXPIRED` condicionado a esa sede y a un estado abierto; y SI entre la lectura
+  y el bloqueo se registró o corrigió una aceptación (AG-165), ENTONCES NO DEBERÁ
+  caducarla.
+  > **Añadido el 26-11-2026 (`fix/lista-espera-barrido`, seguimiento de AG-223).**
+  > El barrido decidía sobre una lectura sin bloquear y escribía por `id` sin
+  > `site_id`: si la sede bajaba el tope, una entrada que acababa de recibir una
+  > aceptación —que AG-165 exime del tope— se caducaba con la cuenta vieja. Sólo
+  > se bloquea lo que la primera lectura ya da por caducado, así que la lectura
+  > normal de la lista no toma ningún bloqueo; y se salta lo bloqueado (`SKIP
+  > LOCKED`): la operación que lo tiene decide ella (AG-066 en el acto) y la
+  > próxima lectura barre lo que quede.
+- **AG-225** — SI se intenta registrar un intento de contacto sobre una entrada en
+  `SCHEDULED`, `EXPIRED` o `CANCELLED`, ENTONCES la base DEBERÁ rechazarlo, venga
+  de la aplicación, de una importación o de `psql`, y el sistema DEBERÁ responder
+  `WAITLIST_ENTRY_CLOSED`.
+  > **Añadido el 26-11-2026 (`fix/lista-espera-barrido`).** Desde AG-223 lo
+  > garantizaba el único camino de escritura, bajo bloqueo; ahora es
+  > `trg_waitlist_contact_attempt_on_open_entry`, que bloquea la entrada en modo
+  > compartido para que nadie la cierre entre su comprobación y el final de la
+  > transacción. Corregir el último intento de una caducada sigue permitido
+  > (AG-165): es un `UPDATE`, no un intento nuevo.
+- **AG-226** — CUANDO llamar, corregir la última llamada o convertir una entrada
+  desde los candidatos de un cupo liberado responda 409, el sistema DEBERÁ volver
+  a leer los candidatos, DEBERÁ dejar de usar lo que esa pantalla guardaba de esa
+  entrada y DEBERÁ mostrar el estado que devuelve el servidor.
+  > **Añadido el 26-11-2026 (`fix/lista-espera-barrido`).** Con AG-223 el 409
+  > llega más a menudo —otra recepcionista llamó o convirtió antes—, y la fila
+  > seguía ofreciendo lo que ya no se puede hacer.
 
 ## 8. Autorización y trazabilidad
 
@@ -3627,7 +3663,7 @@ Entran en `shared/domain/errors/error-catalogue.ts` (regla de ADR-008 §1):
 | `EMERGENCY_ALERT_NOT_FOUND`                      | 404    | AG-175                 |
 | `ACCESS_CONTEXT_NOT_FOUND`                       | 404    | AG-073                 |
 | `WAITLIST_ENTRY_NOT_FOUND`                       | 404    | AG-071                 |
-| `WAITLIST_ENTRY_CLOSED`                          | 409    | AG-067, AG-223         |
+| `WAITLIST_ENTRY_CLOSED`                          | 409    | AG-067, AG-223, AG-225 |
 | `WAITLIST_ACCEPTANCE_REQUIRED`                   | 422    | AG-064                 |
 | `WAITLIST_PATIENT_MISMATCH`                      | 422    | AG-063                 |
 | `WAITLIST_SLOT_ALREADY_CLAIMED`                  | 409    | AG-063                 |
@@ -3844,6 +3880,9 @@ falla si un requisito no tiene prueba o si una prueba cita un ID inexistente.
 | AG-001, AG-015, AG-017, AG-100                  | Unitario con huso alterado, como en `encounter_freeze_age`                                                                                                                                                                                                                                                                                                                                                       |
 | AG-018, AG-046, AG-066, AG-067                  | Integración contra PostgreSQL real                                                                                                                                                                                                                                                                                                                                                                               |
 | AG-223                                          | Integración contra PostgreSQL con dos transacciones concurrentes reales (`agenda-waitlist-race.spec.ts`: una barrera garantiza que ambas leyeron antes de escribir; cada caso con su gemelo en serie como control) + unitario del servicio (decide sobre lo bloqueado)                                                                                                                                           |
+| AG-224                                          | Integración contra PostgreSQL (`agenda-waitlist-race.spec.ts`: la aceptación se registra entre la lectura del barrido y su escritura, con barrera; control en serie; aislamiento por sede) + unitario del servicio |
+| AG-225                                          | Integración contra PostgreSQL (`agenda-waitlist.spec.ts`: INSERT directo sobre cada estado cerrado rechazado, control positivo sobre `WAITING` y `CONTACTED`, la corrección de AG-165 sigue pasando) |
+| AG-226                                          | Componente en clinica-web (`WaitlistCandidatesDialog.spec.ts`) + recorrido |
 | AG-060, AG-063, AG-064, AG-065                  | Integración contra PostgreSQL real + contrato HTTP: el rastro es append-only y los dos disparadores llegan por SQLSTATE, así que sólo la base demuestra que existen y sólo el contrato demuestra que se traducen                                                                                                                                                                                                 |
 | AG-061, AG-062                                  | Unitario de dominio (el orden y la compatibilidad) + integración: la prioridad se deriva de los periodos ALMACENADOS, incluidos los de las fichas absorbidas (PA-055), y eso no lo demuestra ningún doble                                                                                                                                                                                                        |
 | AG-012, AG-104, AG-105                          | Unitario de dominio + contrato HTTP                                                                                                                                                                                                                                                                                                                                                                              |
