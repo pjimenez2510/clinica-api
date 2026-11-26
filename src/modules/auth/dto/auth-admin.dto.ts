@@ -231,8 +231,9 @@ export const accountListSchema = z.object({
          */
         identityEditable: z.boolean(),
         /**
-         * AU-082 (D-380 §1). `identityEditable` also says whether the caller
-         * may deactivate it and re-send its invitation; this one, whether it
+         * AU-082, AU-084 (D-380 §1, D-381 §1). `identityEditable` also says
+         * whether the caller may deactivate it, reactivate it and re-send its
+         * invitation; this one, whether it
          * may reset its second factor (`user:reset-mfa`), at the same sites.
          */
         mfaResettable: z.boolean(),

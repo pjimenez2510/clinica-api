@@ -160,8 +160,8 @@ export class AuthAdminController {
       // AU-077: another site's staff is not listed to whoever reads only here.
       sites: scopeFor(caller, 'user:read'),
     });
-    // AU-081, AU-082: whether the caller may edit each one's name and cedula
-    // (and deactivate and re-invite it), and reset its second factor — and
+    // AU-081, AU-082, AU-084: whether the caller may edit each one's name and
+    // cedula (and deactivate, reactivate and re-invite it), and reset its second factor — and
     // not where its practitioner file attends.
     const items = rows.map(({ practitionerSiteIds, ...row }) => {
       const grantSites = row.grants.map((grant) => grant.siteId);
@@ -371,7 +371,10 @@ export class AuthAdminController {
     return this.mfaReset.reset(id, this.requester(req));
   }
 
-  /** AU-022. Restores access; it does not resurrect any session. */
+  /**
+   * AU-022. Restores access; it does not resurrect any session. AU-084
+   * (D-381 §1): like deactivating, also where its practitioner file attends.
+   */
   @Post('users/:id/activate')
   @RequirePermission('user:manage', 'global')
   @HttpCode(HttpStatus.OK)
@@ -381,7 +384,7 @@ export class AuthAdminController {
     @Param('id', ParseUUIDPipe) id: string,
     @Req() req: Request,
   ): Promise<AccountResponse> {
-    await this.assertMayManage(id);
+    await this.assertMayReachPractitioner(id, 'user:manage');
     return this.accounts.activate(id, this.requester(req));
   }
 
@@ -560,19 +563,7 @@ export class AuthAdminController {
     };
   }
 
-  /**
-   * AU-076 (D-375 §2). Every site of the account's live grants, before the use
-   * case and so before any write. From the session the guard resolved, never
-   * from the request.
-   */
-  private assertMayManage(userId: string): Promise<void> {
-    return this.scope.assertMayManage(
-      this.currentUser.requirePrincipal(),
-      userId,
-    );
-  }
-
-  /** AU-082 (D-380 §1). AU-076, and the sites where its practitioner file attends. */
+  /** AU-082, AU-084 (D-380, D-381). AU-076, and the sites where its practitioner file attends. */
   private assertMayReachPractitioner(
     userId: string,
     permission: 'user:manage' | 'user:reset-mfa',
