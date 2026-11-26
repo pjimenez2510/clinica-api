@@ -194,6 +194,15 @@ documentos ni su logo, y la base no cambia; la de toda la clínica sí.
 **Solo servidor:** ninguno. En pantalla, quien administra sólo algunas sedes
 ve el establecimiento y no se le ofrece editarlo.
 
+### O12 — Crear una sede es de toda la clínica (D-380) _(P1, 25-11-2026)_
+
+**Prueba independiente:** contra PostgreSQL real, una cuenta con `site:manage`
+sólo en Norte no crea una sede, y la base no cambia; la de toda la clínica sí.
+**Cubre:** OR-069.
+
+**Solo servidor:** ninguno. En pantalla, a quien administra sólo algunas sedes
+no se le ofrece «Nueva sede».
+
 ## Requisitos
 
 ### Establecimiento y sedes (REQ-042, REQ-020)
@@ -617,6 +626,11 @@ ve el establecimiento y no se le ofrece editarlo.
   > Origen: D-378 §3 (25-11-2026). El establecimiento es uno y su RUC y razón
   > social se imprimen en las recetas y los RIDE de todas las sedes, como el
   > sello y la firma (DOC-128).
+- **OR-069** — CUANDO una cuenta cree una sede, el sistema DEBERÁ exigirle
+  `site:manage` concedido en toda la clínica; SI no lo tiene, ENTONCES DEBERÁ
+  responder 403 `SITE_SCOPE_DENIED` sin crear nada.
+  > Origen: D-380 §2 (25-11-2026). La sede nace con el RUC y el código del
+  > establecimiento, que es uno (OR-068).
 
 ## Códigos de error
 

@@ -268,6 +268,23 @@ avisa de que la cuenta queda desactivada, quien administra sólo una sede de
 una cuenta compartida puede quitar los roles de su sede y no otros, y los
 datos de una cuenta cuya ficha atiende fuera de su alcance no se ofrecen.
 
+### A14 — La ficha que atiende en otra sede y el nombre de la sede de un rol (D-380) _(P1, 25-11-2026)_
+
+Lo que la entrega de D-378 dejó al autor, aprobado el 25-11-2026 como D-380 §1
+y §3.
+
+**Prueba independiente:** contra PostgreSQL real, una cuenta con `user:manage`
+y `user:reset-mfa` sólo en Norte no desactiva, no reinvita ni reinicia el
+segundo factor de una cuenta con roles sólo en Norte cuya ficha profesional
+atiende también en Sur, y la base no cambia; la de toda la clínica sí. Los
+roles de una cuenta traen el nombre de su sede aunque quien los lee no lea esa
+sede.
+**Cubre:** AU-082, AU-083.
+
+**Solo servidor:** ninguno. En pantalla, a quien administra sólo Norte no se le
+ofrece desactivar, reenviar la invitación ni reiniciar el segundo factor de esa
+cuenta, y el rol de Sur se lee «… · Sede Sur», no «Sede no listada».
+
 ---
 
 ## Requisitos
@@ -1467,6 +1484,22 @@ enlace que no sirve y con un correo que no sale.
   datos de cada una, sin decir en qué sedes atiende su ficha.
   > Origen: D-378 §5 (25-11-2026). El nombre y la cédula de la cuenta son los
   > del prescriptor en la receta (art. 5): no los cambia otra sede.
+- **AU-082** — CUANDO se desactive una cuenta, se le reenvíe la invitación de
+  acceso o se le reinicie el segundo factor, y la cuenta tenga ficha
+  profesional, el sistema DEBERÁ exigir además el permiso de la ruta
+  (`user:manage`, o `user:reset-mfa` para el segundo factor) en todas las sedes
+  donde atiende esa ficha (`practitioner_site`), como AU-081; SI no lo tiene,
+  ENTONCES DEBERÁ responder 403 `SITE_SCOPE_DENIED` sin cambiar nada. La lista
+  de cuentas DEBERÁ decir si quien la pide puede reiniciar el segundo factor de
+  cada una (y la de AU-081 vale también para desactivar y reinvitar), sin decir
+  en qué sedes atiende su ficha.
+  > Origen: D-380 §1 (25-11-2026). Desde Norte no se deja sin acceso a quien
+  > atiende en Sur, ni sus citas de Sur sin quien las atienda.
+- **AU-083** — CUANDO se lean los roles de una cuenta (su lista o la de
+  cuentas), el sistema DEBERÁ traer con cada concesión de una sede el nombre de
+  esa sede, aunque quien los lee no tenga `site:read` en ella.
+  > Origen: D-380 §3 (25-11-2026). Quien sólo lee Norte veía «Sede no listada»
+  > en el rol de Sur de una cuenta compartida.
 
 ## Códigos de error
 
