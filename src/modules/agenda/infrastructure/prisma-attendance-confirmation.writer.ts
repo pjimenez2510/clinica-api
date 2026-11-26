@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 
+import { recordInTransaction } from '../../../shared/infrastructure/audit/access-audit-in-transaction';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import type { AttendanceConfirmationWriterPort } from '../application/unattended-appointments.types';
 
@@ -56,19 +57,10 @@ export class PrismaAttendanceConfirmationWriter implements AttendanceConfirmatio
       });
 
       if (updated.count === 1) {
-        // Who confirmed or took it back, and when. Same transaction: a
-        // confirmation that cannot be traced is not written.
-        await tx.accessAudit.create({
-          data: {
-            occurredAt: input.at,
-            userId: input.actorId,
-            resourceType: 'agenda_entry_attendance_confirmation',
-            resourceId: input.entryId,
-            action: confirm ? 'UPDATE' : 'DELETE',
-            ip: input.ip,
-            userAgent: input.userAgent?.slice(0, 512),
-          },
-        });
+        // Who confirmed or took it back, and when. Same transaction, through
+        // the one shared writer of the trail (ADR-011): a confirmation that
+        // cannot be traced is not written.
+        await recordInTransaction(tx, input.audit, input.entryId);
         if (!confirm) {
           return { kind: 'WRITTEN' as const, attendanceConfirmed: null };
         }

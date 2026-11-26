@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 
+import { writeAudit } from '../../../shared/audit/access-audit.port';
 import {
   addDays,
   clinicalDateOf,
@@ -131,10 +132,14 @@ export class UnattendedAppointmentsService {
       entryId: request.entryId,
       confirm: request.confirm,
       actorId: actor.userId,
+      audit: writeAudit(
+        actor,
+        'agenda_entry_attendance_confirmation',
+        request.confirm ? 'UPDATE' : 'DELETE',
+        request.entryId,
+      ),
       at: now,
       todayStartsAt: clinicalDayBounds(clinicalDateOf(now)).startsAt,
-      ip: actor.ip,
-      userAgent: actor.userAgent,
     });
     if (outcome.kind === 'NOT_FOUND') throw new AgendaEntryNotFoundError();
     if (outcome.kind === 'NOT_OPEN') {

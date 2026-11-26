@@ -1,3 +1,4 @@
+import type { WriteAudit } from '../../../shared/audit/access-audit.port';
 import type { ClinicalDate } from '../../../shared/domain/clinic-time';
 import type { Holiday } from '../domain/holiday-calendar';
 import type { AgendaDayRule } from '../domain/next-agenda-day';
@@ -75,10 +76,10 @@ export interface AttendanceConfirmationWriterPort {
     entryId: string;
     confirm: { startsAt: Date; practitionerId: string } | null;
     actorId: string;
+    /** The trail row: who, from where, and whether it confirms or withdraws. */
+    audit: WriteAudit;
     at: Date;
     todayStartsAt: Date;
-    ip?: string;
-    userAgent?: string;
   }): Promise<
     | {
         kind: 'WRITTEN';
