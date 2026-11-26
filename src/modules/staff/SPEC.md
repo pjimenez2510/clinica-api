@@ -259,33 +259,45 @@ la clínica, sí.
   `GET /practitioners/:id/sites` DEBERÁ seguir siendo de toda la red.
   > Origen: D-380 §3 (25-11-2026).
 - **ST-061** — CUANDO quien tiene `staff:manage` en todas las sedes donde
-  atiende un profesional y en todas las sedes de sus citas marcadas pida que no
-  atenderá sus citas (`DELETE /staff/practitioners/:id/attendance-confirmations`),
-  el sistema DEBERÁ borrar, en una transacción, la marca «confirmado que la
-  atiende» (AG-221) de sus citas pendientes —`BOOKED` o `CONFIRMED`, sin
-  liberar, desde el inicio del día clínico (America/Guayaquil) del reloj de la
-  aplicación—, dejar por cada cita una fila de bitácora
+  atiende un profesional pida que no atenderá sus citas
+  (`DELETE /staff/practitioners/:id/attendance-confirmations`), el sistema
+  DEBERÁ borrar, en una transacción, la marca «confirmado que la atiende»
+  (AG-221) de sus citas pendientes —`BOOKED` o `CONFIRMED`, sin liberar,
+  desde el inicio del día clínico (America/Guayaquil) del reloj de la
+  aplicación— **en las sedes donde quien lo pide tiene `staff:manage`**, dejar
+  por cada cita una fila de bitácora
   (`agenda_entry_attendance_confirmation`, `DELETE`) y una en la ficha
-  (`staff`, `UPDATE`), devolver cuántas y por
-  sede (con su nombre y si está en el alcance de `staff:read` de quien llama,
-  ST-060), y, tras confirmar la escritura, publicar el aviso en vivo `agenda`
-  de cada sede con alguna borrada; y NO DEBERÁ cambiar «Toma citas» ni ninguna
-  otra columna de la cita. Sin marcas que borrar DEBERÁ responder 0, sin
-  bitácora ni aviso. SI el profesional no existe, ENTONCES
-  `PRACTITIONER_NOT_FOUND` (404); SI falta el permiso en alguna de esas sedes,
-  ENTONCES `SITE_SCOPE_DENIED` (403), sin nombrar la sede y sin escribir nada.
+  (`staff`, `UPDATE`), devolver cuántas y por sede (`bySite`) y las que
+  quedan confirmadas en las demás sedes, por sede (`remaining`), ambas con el
+  nombre de la sede y si está en el alcance de `staff:read` de quien llama
+  (ST-060), y, tras confirmar la escritura, publicar el aviso en vivo `agenda`
+  de cada sede con alguna borrada; y NO DEBERÁ borrar ninguna marca de una
+  sede donde no tiene `staff:manage`, ni cambiar «Toma citas» ni ninguna otra
+  columna de la cita. Sin marcas que borrar en sus sedes DEBERÁ responder 0,
+  sin bitácora ni aviso, con lo que queda. SI el profesional no existe,
+  ENTONCES `PRACTITIONER_NOT_FOUND` (404); SI falta el permiso en alguna sede
+  donde atiende (ST-057), ENTONCES `SITE_SCOPE_DENIED` (403), sin nombrar la
+  sede y sin escribir nada.
   Las citas por venir (ST-055) DEBERÁN decir, por sede, cuántas están
   confirmadas, contando sólo las sedes donde el profesional aún puede atender
-  (donde no, AG-220 ya las cuenta con marca o sin ella); y la ficha, con «Toma citas» apagado y alguna confirmada, DEBERÁ
-  ofrecer «No atenderá sus citas» a quien puede administrarla, y el diálogo,
-  hecho, DEBERÁ decir cuántas vuelven a «para mover» con el listado de AG-220
-  de cada sede de su alcance, nombrando las demás.
+  (donde no, AG-220 ya las cuenta con marca o sin ella); y la ficha, con
+  «Toma citas» apagado y alguna confirmada, DEBERÁ ofrecer «No atenderá sus
+  citas» a quien puede administrarla y tiene `staff:manage` en alguna sede con
+  confirmadas, nombrando en el aviso y en el diálogo las sedes que no
+  administra («lo indica quien administra {sedes}»); y el diálogo, hecho,
+  DEBERÁ decir cuántas vuelven a «para mover» con el listado de AG-220 de cada
+  sede de su alcance, y cuántas quedan en cada una de las demás («quedan 1 en
+  Sur: lo indica quien administra Sur»).
   > Origen: D-382 §2 (26-11-2026). Las confirmadas no encienden el botón de
   > recepción (AG-221); si quien las iba a atender se da de baja de urgencia,
   > la salida era encender y volver a apagar «Toma citas», y nada lo decía.
   > Es el mismo borrado que hace el disparador al cambiar «Toma citas», sin
   > cambiarlo. El borrado lo hace `agenda`, dueña de la cita (ADR-011), por
   > `ATTENDANCE_WITHDRAWAL`; `staff` juzga quién puede pedirlo.
+  > Afinado el 26-11-2026 (D-385 §1): ya no es todo o nada. Con una cita
+  > confirmada en Norte y otra en Sur, quien administra sólo Norte no podía
+  > devolver la de Norte, que es la urgencia de su sede; ahora la devuelve y
+  > se le dice quién debe indicar la de Sur.
 - **ST-047** — CUANDO se fijen las sedes donde atiende un profesional, el sistema
   NO DEBERÁ admitir ninguna sede fuera del alcance de quien llama, y DEBERÁ
   rechazarlo sin escribir nada.

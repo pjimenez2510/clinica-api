@@ -986,7 +986,11 @@ blocks_calendar`, intervalo `[)`); y la lista de lo ocupado que acompaña a los
   «Toma citas» en cualquier sentido, ENTONCES la base DEBERÁ borrar la
   confirmación (`trg_agenda_entry_attendance_confirmation_reset`,
   `trg_practitioner_schedulable_clears_attendance_confirmation`), venga de
-  donde venga el cambio. SI la cita no existe en la sede, ENTONCES
+  donde venga el cambio; y la que borre el cambio de «Toma citas» DEBERÁ
+  dejar, en la misma transacción, una fila de bitácora por cita
+  (`agenda_entry_attendance_confirmation`, `DELETE`) con la cuenta, la
+  dirección y el instante que la aplicación declaró en esa transacción
+  —sin cuenta, y con la hora de la base, si el cambio no vino de ella—. SI la cita no existe en la sede, ENTONCES
   `AGENDA_ENTRY_NOT_FOUND` (404); SI está cerrada, liberada, es un bloqueo, es
   de un día ya pasado, no está a la hora o con el profesional que se vio, o su
   profesional toma citas, ENTONCES `ATTENDANCE_CONFIRMATION_NOT_OPEN` (422),
@@ -1001,6 +1005,10 @@ blocks_calendar`, intervalo `[)`); y la lista de lo ocupado que acompaña a los
   > Afinado en la revisión clínica de la rama (26-11-2026, G1–G2): sin borrar
   > la marca al volver a apagar «Toma citas», la baja urgente de D-377 §1 no
   > encendía el botón para una cita confirmada semanas antes.
+  > Afinado el 26-11-2026 (D-385 §2): apagar y encender «Toma citas» borraba
+  > todas las marcas, también las de sedes que quien lo hacía no administra,
+  > sin que la historia de cada cita dijera quién. Quién puede tocarlo no
+  > cambia (D-382 §1); ahora cada cita lo cuenta.
 - **AG-222** — El horizonte en que las `NOT_BOOKING` sin confirmar suman en
   `toMove` (AG-220) DEBERÁ ir desde el inicio del día clínico de hoy
   (America/Guayaquil, reloj de la aplicación) hasta el fin del siguiente día
