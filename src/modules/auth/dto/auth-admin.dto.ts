@@ -195,8 +195,18 @@ export class GrantDto extends createZodDto(grantSchema) {}
 export const grantListSchema = z.object({
   items: z.array(grantSchema).readonly(),
 });
-/** Response of reading and replacing an account's roles. */
+/** Response of reading an account's roles. */
 export class GrantListDto extends createZodDto(grantListSchema) {}
+
+export const replacedGrantsSchema = grantListSchema.extend({
+  /**
+   * AU-078 (D-378 §1). `true` when this change took away the account's last
+   * live grant and deactivated it in the same gesture: the screen says so.
+   */
+  accountDeactivated: z.boolean(),
+});
+/** Response of replacing an account's roles. */
+export class ReplacedGrantsDto extends createZodDto(replacedGrantsSchema) {}
 
 export const accountListSchema = z.object({
   /**
@@ -208,6 +218,13 @@ export const accountListSchema = z.object({
     .array(
       accountSchema.extend({
         grants: z.array(grantSchema).readonly(),
+        /**
+         * AU-081 (D-378 §5). Whether whoever asks may edit this account's
+         * name and cedula: `user:manage` at the sites of its grants AND where
+         * its practitioner file attends. A yes or no and not those sites, so
+         * the list does not tell one site where somebody works at another.
+         */
+        identityEditable: z.boolean(),
       }),
     )
     .readonly(),
@@ -465,6 +482,7 @@ export type AccountListResponse = z.infer<typeof accountListSchema>;
 export type CreatedAccountResponse = z.infer<typeof createdAccountSchema>;
 export type InvitationOutcomeResponse = z.infer<typeof invitationOutcomeSchema>;
 export type GrantListResponse = z.infer<typeof grantListSchema>;
+export type ReplacedGrantsResponse = z.infer<typeof replacedGrantsSchema>;
 export type RoleResponse = z.infer<typeof roleSchema>;
 export type RoleListResponse = z.infer<typeof roleListSchema>;
 export type RolePermissionsResponse = z.infer<typeof rolePermissionsSchema>;

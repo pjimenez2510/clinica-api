@@ -28,8 +28,8 @@ function reader(
       ]),
     currentGrants: () =>
       Promise.resolve([
-        { siteId: NORTE, attends: true },
-        { siteId: SUR, attends: true },
+        { roleId: MEDICO, siteId: NORTE, attends: true },
+        { roleId: MEDICO, siteId: SUR, attends: true },
       ]),
     attendingRoleIds: (roleIds) =>
       Promise.resolve(new Set(roleIds.filter((id) => id === MEDICO))),
@@ -129,7 +129,7 @@ describe('AU-068 — what a change of grants takes from someone who attends', ()
     expect(lost).toEqual([]);
   });
 
-  it('AU-068 refuses, before reading, a site outside the caller scope (AU-038)', async () => {
+  it('AU-068 refuses, before counting, an addition at a site outside the caller scope (AU-038)', async () => {
     const scoped = new Principal('admin', [
       { roleCode: 'ADMIN', siteId: NORTE, permissions: ['user:manage'] },
     ]);
@@ -137,7 +137,11 @@ describe('AU-068 — what a change of grants takes from someone who attends', ()
     await expect(
       new AttendanceImpactService(port).preview(
         'user',
-        [{ roleId: MEDICO, siteId: SUR }],
+        [
+          { roleId: MEDICO, siteId: NORTE },
+          { roleId: MEDICO, siteId: SUR },
+          { roleId: RECEPCION, siteId: SUR },
+        ],
         NOW,
         scoped,
       ),
@@ -150,12 +154,26 @@ describe('AU-068 — what a change of grants takes from someone who attends', ()
       { roleCode: 'ADMIN', siteId: NORTE, permissions: ['user:manage'] },
     ]);
     const port = reader({
-      currentGrants: () => Promise.resolve([{ siteId: SUR, attends: true }]),
+      currentGrants: () =>
+        Promise.resolve([{ roleId: MEDICO, siteId: SUR, attends: true }]),
     });
     await expect(
       new AttendanceImpactService(port).preview('user', [], NOW, scoped),
     ).rejects.toMatchObject({ code: 'SITE_SCOPE_DENIED' });
     expect(port.askedFor).toEqual([]);
+  });
+
+  it('AU-079 previews, for a one-site administrator, taking away the role of its own site from a shared account', async () => {
+    const scoped = new Principal('admin', [
+      { roleCode: 'ADMIN', siteId: NORTE, permissions: ['user:manage'] },
+    ]);
+    const lost = await new AttendanceImpactService(reader()).preview(
+      'user',
+      [{ roleId: MEDICO, siteId: SUR }],
+      NOW,
+      scoped,
+    );
+    expect(lost?.map((loss) => loss.siteId)).toEqual([NORTE]);
   });
 
   it('AU-068 answers null for an account that does not exist', async () => {

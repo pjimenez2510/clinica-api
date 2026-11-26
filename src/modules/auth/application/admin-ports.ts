@@ -41,6 +41,8 @@ export interface AccountView {
  */
 export interface AccountListItem extends AccountView {
   grants: readonly GrantView[];
+  /** AU-081. Where its practitioner file attends; `null` without one. */
+  practitionerSiteIds: readonly string[] | null;
 }
 
 /**
@@ -195,6 +197,11 @@ export interface AccountAdminRepositoryPort {
 
   listGrants(userId: string): Promise<readonly GrantView[]>;
   /**
+   * AU-081 (D-378 §5). The sites where the account's practitioner file
+   * attends; empty when it has no file or the file attends nowhere.
+   */
+  listPractitionerSites(userId: string): Promise<readonly string[]>;
+  /**
    * Makes the account's live grants EXACTLY the ones given (AU-032).
    *
    * Expressed as a replacement rather than grant/revoke pairs because that is
@@ -209,6 +216,19 @@ export interface AccountAdminRepositoryPort {
     userId: string,
     desired: readonly GrantInput[],
     grantedById: string,
+    /**
+     * AU-078 (D-378 §1). Also switch the account off, in the SAME
+     * transaction: an account left without roles and still active is
+     * nobody's, and any site could re-invite it.
+     */
+    options?: {
+      deactivate?: boolean;
+      /**
+       * AU-079. The grants the change was authorised against: only the
+       * difference between them and `desired` is applied.
+       */
+      judged?: readonly GrantInput[];
+    },
   ): Promise<readonly GrantView[]>;
 }
 

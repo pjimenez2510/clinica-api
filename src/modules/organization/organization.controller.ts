@@ -1,4 +1,7 @@
-import { toSiteScope } from '../../shared/authorisation/site-scope';
+import {
+  assertClinicWideScope,
+  toSiteScope,
+} from '../../shared/authorisation/site-scope';
 import {
   Body,
   Controller,
@@ -112,6 +115,8 @@ export class OrganizationController {
     @Body() dto: SaveEstablishmentDto,
     @Req() req: Request,
   ): Promise<EstablishmentResponse> {
+    // OR-068 (D-378 §3): one establishment, printed by every site.
+    assertClinicWideScope(this.currentUser.requirePrincipal(), 'site:manage');
     return this.visibleEstablishment(
       await this.organization.saveEstablishment(
         {
@@ -146,6 +151,8 @@ export class OrganizationController {
     @Body() dto: SaveDocumentIdentityDto,
     @Req() req: Request,
   ): Promise<EstablishmentResponse> {
+    // OR-068 (D-378 §3): one establishment, printed by every site.
+    assertClinicWideScope(this.currentUser.requirePrincipal(), 'site:manage');
     return this.visibleEstablishment(
       await this.organization.saveDocumentIdentity(
         {

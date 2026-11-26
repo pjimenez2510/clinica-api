@@ -107,6 +107,19 @@ profesional que atiende también en Sur, y la base no cambia; sí las de uno que
 atiende sólo en Norte, y la de toda la clínica las de los dos.
 **Cubre:** ST-057.
 
+### S5 — El profesional que se queda sin sedes y la ficha de otra sede (D-378) _(P1, 25-11-2026)_
+
+**Prueba independiente:** contra PostgreSQL real, quitarle a un profesional su
+última sede lo deja desactivado; una cuenta con `staff:manage` sólo en Norte
+no da ficha profesional a una cuenta con roles en Sur, y la base no cambia;
+sí a una sin roles o con roles sólo en Norte, y la de toda la clínica a
+cualquiera.
+**Cubre:** ST-058, ST-059.
+
+**Solo servidor:** ST-059. En pantalla, el diálogo de sedes avisa antes de
+quitar la última que el profesional queda desactivado, y «Dar ficha
+profesional» no ofrece cuentas fuera del alcance.
+
 ---
 
 ## Requisitos
@@ -198,6 +211,19 @@ atiende sólo en Norte, y la de toda la clínica las de los dos.
   > Origen: D-375 §1 (25-11-2026). Un profesional sin sede la administra
   > quien tenga `staff:manage` en alguna; darle la ficha a una cuenta sigue
   > igual.
+- **ST-058** — CUANDO se fijen las sedes de un profesional y el resultado no
+  deje ninguna habiendo alguna antes, el sistema DEBERÁ desactivar al
+  profesional en la misma transacción y dejarlo en la bitácora.
+  > Origen: D-378 §1 (25-11-2026). Un profesional sin sede lo administra
+  > cualquiera con `staff:manage` (ST-057); desactivado, no reaparece
+  > reservable si otra sede lo recoge sin querer.
+- **ST-059** — CUANDO se dé ficha profesional a una cuenta, el sistema DEBERÁ
+  exigir `staff:manage` en todas las sedes donde esa cuenta tiene concesiones
+  vivas (en toda la clínica SI alguna es de toda la clínica), como AU-076; SI
+  no lo tiene, ENTONCES DEBERÁ responder 403 `SITE_SCOPE_DENIED` sin crear
+  nada. Una cuenta sin concesiones vivas la recibe de cualquiera con el
+  permiso.
+  > Origen: D-378 §4 (25-11-2026).
 - **ST-047** — CUANDO se fijen las sedes donde atiende un profesional, el sistema
   NO DEBERÁ admitir ninguna sede fuera del alcance de quien llama, y DEBERÁ
   rechazarlo sin escribir nada.

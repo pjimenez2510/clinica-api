@@ -35,6 +35,7 @@ import {
   type IssuedInvitation,
 } from './credential-invitations.service';
 import { AttendanceChangeAnnouncer } from './attendance-change.announcer';
+import { scopesToJudge } from './grant-scope';
 import { REFRESH_TOKENS, type RefreshTokenPort } from './ports';
 import type { Requester } from '../../../shared/kernel/requester';
 
@@ -349,7 +350,7 @@ export class AccountsService {
     desired: readonly GrantInput[],
     requester: Requester,
     caller: Principal,
-  ): Promise<readonly GrantView[]> {
+  ): Promise<{ items: readonly GrantView[]; accountDeactivated: boolean }> {
     const account = await this.accounts.findById(userId);
     if (!account) throw new UserNotFoundError();
 
@@ -357,10 +358,7 @@ export class AccountsService {
     // refusal names the permission and never a site.
     // AU-052: kept, because it is also what the trail says was replaced.
     const current = await this.accounts.listGrants(userId);
-    assertScopesInScope(caller, 'user:manage', [
-      ...desired.map((grant) => grant.siteId),
-      ...current.map((grant) => grant.siteId),
-    ]);
+    assertScopesInScope(caller, 'user:manage', scopesToJudge(current, desired));
 
     // Every role has to exist before anything is written. Doing it inside the
     // replacement would leave the account with the roles that happened to be
@@ -379,11 +377,27 @@ export class AccountsService {
       await this.assertGrantsNothingToSelf(userId, desired);
     }
 
+    // AU-078 (D-378 §1). The last live grant taken away switches the account
+    // off in the same transaction. Never one's own: AU-024 above already
+    // refuses an empty set for the caller.
+    const deactivating =
+      account.active && desired.length === 0 && current.length > 0;
     const grants = await this.accounts.replaceGrants(
       userId,
       desired,
       requester.userId,
+      { deactivate: deactivating, judged: current },
     );
+    // Not if a grant added since the read kept it alive (the adapter decides).
+    const deactivate = deactivating && grants.length === 0;
+    if (deactivate) {
+      // AU-023, as `deactivate`: right after the flag, the open sessions —
+      // before anything else can fail and leave them open.
+      await this.refreshTokens.revokeAllForUser(
+        userId,
+        RevocationReason.ACCOUNT_DEACTIVATED,
+      );
+    }
 
     // AU-012, AU-032: the change has to be in force NOW, not in thirty
     // seconds. The token carries the role IDS, so a grant added here reaches
@@ -395,11 +409,17 @@ export class AccountsService {
       before: grantsSnapshot(current),
       after: grantsSnapshot(grants),
     });
+    if (deactivate) {
+      await this.trail.record('UPDATE', userId, requester, {
+        before: accountSnapshot(account),
+        after: accountSnapshot({ ...account, active: false }),
+      });
+    }
     // AU-068 (D-376 §1). Taking «Médico» away at Norte leaves its
     // appointments there without anybody to attend them: the agenda open at
     // each site a changed grant reaches reads «N sin quien atienda» again now.
     await this.attendance.grants(userId, changedGrants(current, grants));
-    return grants;
+    return { items: grants, accountDeactivated: deactivate };
   }
 
   /**

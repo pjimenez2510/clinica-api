@@ -170,6 +170,11 @@ export class StaffController {
     @Body() dto: CreatePractitionerDto,
     @Req() req: Request,
   ): Promise<PractitionerResponse> {
+    // ST-059 (D-378 §4): by the sites of the account's grants.
+    await this.manageScope.assertMayCreateFor(
+      this.currentUser.requirePrincipal(),
+      dto.userId,
+    );
     return this.practitioners.create(
       {
         userId: dto.userId,
@@ -190,7 +195,14 @@ export class StaffController {
     @Body() dto: UpdatePractitionerDto,
     @Req() req: Request,
   ): Promise<PractitionerResponse> {
-    await this.assertMayManage(practitionerId);
+    if (dto.cedula === undefined) await this.assertMayManage(practitionerId);
+    // ST-057, AU-081 (D-378 §5): the cedula is the account's, printed on
+    // the prescriptions; the sites of its grants too.
+    else
+      await this.manageScope.assertMayEditIdentity(
+        this.currentUser.requirePrincipal(),
+        practitionerId,
+      );
     return this.practitioners.update(
       practitionerId,
       {

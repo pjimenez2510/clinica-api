@@ -184,6 +184,16 @@ nombra su error por `aria-describedby`; recargar y ver la pantalla de carga.
 
 ---
 
+### O11 — El establecimiento es de toda la clínica (D-378) _(P1, 25-11-2026)_
+
+**Prueba independiente:** contra PostgreSQL real, una cuenta con `site:manage`
+sólo en Norte no cambia los datos del establecimiento, su identidad en los
+documentos ni su logo, y la base no cambia; la de toda la clínica sí.
+**Cubre:** OR-068.
+
+**Solo servidor:** ninguno. En pantalla, quien administra sólo algunas sedes
+ve el establecimiento y no se le ofrece editarlo.
+
 ## Requisitos
 
 ### Establecimiento y sedes (REQ-042, REQ-020)
@@ -597,6 +607,16 @@ nombra su error por `aria-describedby`; recargar y ver la pantalla de carga.
 - **OR-067** — Los controles nativos del navegador (barras de desplazamiento,
   autorrelleno, selectores de fecha) DEBERÁN seguir el modo claro u oscuro que
   esté en uso.
+
+### El establecimiento es de toda la clínica (D-378)
+
+- **OR-068** — CUANDO una cuenta registre o edite el establecimiento, su
+  identidad en los documentos (OR-010 a OR-012) o su logo (DOC-057), el
+  sistema DEBERÁ exigirle `site:manage` concedido en toda la clínica; SI no lo
+  tiene, ENTONCES DEBERÁ responder 403 `SITE_SCOPE_DENIED` sin cambiar nada.
+  > Origen: D-378 §3 (25-11-2026). El establecimiento es uno y su RUC y razón
+  > social se imprimen en las recetas y los RIDE de todas las sedes, como el
+  > sello y la firma (DOC-128).
 
 ## Códigos de error
 

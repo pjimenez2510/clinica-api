@@ -170,6 +170,10 @@ export class PrismaAccountAdminRepository implements AccountAdminRepositoryPort 
           select: GRANT_SELECT,
           orderBy: { grantedAt: 'asc' },
         },
+        // AU-081. Where the practitioner file attends, if there is one.
+        practitioner: {
+          select: { sites: { select: { siteId: true } } },
+        },
       },
       orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
     });
@@ -177,7 +181,18 @@ export class PrismaAccountAdminRepository implements AccountAdminRepositoryPort 
     return rows.map((row) => ({
       ...toView(row),
       grants: row.roleGrants.map(toGrantView),
+      practitionerSiteIds: row.practitioner
+        ? row.practitioner.sites.map((site) => site.siteId)
+        : null,
     }));
+  }
+
+  async listPractitionerSites(userId: string): Promise<readonly string[]> {
+    const rows = await this.prisma.practitionerSite.findMany({
+      where: { practitioner: { userId } },
+      select: { siteId: true },
+    });
+    return rows.map((row) => row.siteId);
   }
 
   /** `null` for an unknown id; the service decides the refusal. */
@@ -373,6 +388,7 @@ export class PrismaAccountAdminRepository implements AccountAdminRepositoryPort 
     userId: string,
     desired: readonly GrantInput[],
     grantedById: string,
+    options: { deactivate?: boolean; judged?: readonly GrantInput[] } = {},
   ): Promise<readonly GrantView[]> {
     const key = (grant: { roleId: string; siteId: string | null }): string =>
       `${grant.roleId}@${grant.siteId ?? 'ALL'}`;
@@ -386,11 +402,17 @@ export class PrismaAccountAdminRepository implements AccountAdminRepositoryPort 
         select: { id: true, roleId: true, siteId: true },
       });
 
+      // AU-079. With `judged`, only the change that was authorised is
+      // applied: a grant somebody added since that read is not revoked, and
+      // one somebody revoked since is not created again. Without it, the
+      // whole set as before.
+      const judged = options.judged && new Set(options.judged.map(key));
       const keep = new Set<string>();
       const revoke: string[] = [];
       for (const grant of current) {
         if (wanted.has(key(grant))) keep.add(key(grant));
-        else revoke.push(grant.id);
+        else if (!judged || judged.has(key(grant))) revoke.push(grant.id);
+        else keep.add(key(grant));
       }
 
       if (revoke.length > 0) {
@@ -401,7 +423,10 @@ export class PrismaAccountAdminRepository implements AccountAdminRepositoryPort 
       }
 
       const missing = [...wanted.entries()]
-        .filter(([identity]) => !keep.has(identity))
+        .filter(
+          ([identity]) =>
+            !keep.has(identity) && (!judged || !judged.has(identity)),
+        )
         .map(([, grant]) => grant);
 
       if (missing.length > 0) {
@@ -412,6 +437,16 @@ export class PrismaAccountAdminRepository implements AccountAdminRepositoryPort 
             siteId: grant.siteId,
             grantedById,
           })),
+        });
+      }
+
+      // AU-078. With the last grant, in the same transaction — and only if
+      // none is left: one added since the read keeps the account alive.
+      const left = current.length - revoke.length + missing.length;
+      if (options.deactivate && left === 0) {
+        await tx.user.update({
+          where: { id: userId },
+          data: { active: false },
         });
       }
     });

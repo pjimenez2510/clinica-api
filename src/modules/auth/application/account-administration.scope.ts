@@ -4,9 +4,11 @@ import {
   ALL_SITES,
   type Principal,
 } from '../../../shared/authorisation/principal';
+import type { Permission } from '../../../shared/authorisation/permission.catalogue';
 import {
   assertClinicWideScope,
   assertScopesInScope,
+  SiteScopeDeniedError,
 } from '../../../shared/authorisation/site-scope';
 import { UserNotFoundError } from '../domain/auth.errors';
 import {
@@ -47,14 +49,62 @@ export class AccountAdministrationScope {
    * clinic-wide for a clinic-wide grant. `SITE_SCOPE_DENIED` never names which
    * site was missing. An unknown id has no grants and passes: the use case
    * answers its 404.
+   *
+   * AU-080 (D-378 §4): the same scope for `user:reset-mfa`, which is why the
+   * permission is a parameter.
    */
-  async assertMayManage(caller: Principal, userId: string): Promise<void> {
+  async assertMayManage(
+    caller: Principal,
+    userId: string,
+    permission: Permission = 'user:manage',
+  ): Promise<void> {
     const grants = await this.accounts.listGrants(userId);
     assertScopesInScope(
       caller,
-      'user:manage',
+      permission,
       grants.map((grant) => grant.siteId),
     );
+  }
+
+  /**
+   * AU-081 (D-378 §5). Editing the name and cedula of an account: AU-076, and
+   * also `user:manage` at every site where its practitioner file attends —
+   * that name and cedula are the prescriber's on the prescriptions of those
+   * sites, whoever holds the account's grants.
+   */
+  async assertMayEditIdentity(
+    caller: Principal,
+    userId: string,
+  ): Promise<void> {
+    const [grants, attends] = await Promise.all([
+      this.accounts.listGrants(userId),
+      this.accounts.listPractitionerSites(userId),
+    ]);
+    assertScopesInScope(caller, 'user:manage', [
+      ...grants.map((grant) => grant.siteId),
+      ...attends,
+    ]);
+  }
+
+  /**
+   * AU-081, as a yes or no for a row of the list already read: the same two
+   * ends `assertMayEditIdentity` judges, without a query per row.
+   */
+  mayEditIdentity(
+    caller: Principal,
+    grantSites: readonly (string | null)[],
+    attends: readonly string[] | null,
+  ): boolean {
+    try {
+      assertScopesInScope(caller, 'user:manage', [
+        ...grantSites,
+        ...(attends ?? []),
+      ]);
+      return true;
+    } catch (error) {
+      if (error instanceof SiteScopeDeniedError) return false;
+      throw error;
+    }
   }
 
   /** AU-076. A role is the clinic's: creating or changing one is clinic-wide. */

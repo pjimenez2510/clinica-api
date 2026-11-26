@@ -48,6 +48,7 @@ import {
   PermissionListDto,
   ReplaceGrantsDto,
   ReplacePermissionsDto,
+  ReplacedGrantsDto,
   RoleDto,
   RoleListDto,
   RolePermissionsDto,
@@ -58,6 +59,7 @@ import {
   type CreatedAccountResponse,
   type GrantListResponse,
   type InvitationOutcomeResponse,
+  type ReplacedGrantsResponse,
   type PermissionListResponse,
   type RoleListResponse,
   type RolePermissionsResponse,
@@ -151,12 +153,23 @@ export class AuthAdminController {
   async listUsers(
     @Query() query: ListAccountsQueryDto,
   ): Promise<AccountListResponse> {
-    const items = await this.accounts.list({
+    const caller = this.currentUser.requirePrincipal();
+    const rows = await this.accounts.list({
       includeInactive: query.includeInactive,
       search: query.search,
       // AU-077: another site's staff is not listed to whoever reads only here.
-      sites: scopeFor(this.currentUser.requirePrincipal(), 'user:read'),
+      sites: scopeFor(caller, 'user:read'),
     });
+    // AU-081: whether the caller may edit each one's name and cedula, and not
+    // where its practitioner file attends.
+    const items = rows.map(({ practitionerSiteIds, ...row }) => ({
+      ...row,
+      identityEditable: this.scope.mayEditIdentity(
+        caller,
+        row.grants.map((grant) => grant.siteId),
+        practitionerSiteIds,
+      ),
+    }));
     return { items };
   }
 
@@ -264,7 +277,11 @@ export class AuthAdminController {
     @Body() dto: UpdateAccountDto,
     @Req() req: Request,
   ): Promise<AccountResponse> {
-    await this.assertMayManage(id);
+    // AU-081 (D-378 §5): also where its practitioner file attends.
+    await this.scope.assertMayEditIdentity(
+      this.currentUser.requirePrincipal(),
+      id,
+    );
     return this.accounts.update(
       id,
       {
@@ -335,6 +352,12 @@ export class AuthAdminController {
     @Param('id', ParseUUIDPipe) id: string,
     @Req() req: Request,
   ): Promise<AccountResponse> {
+    // AU-080 (D-378 §4): the sites of the account's grants, as AU-076.
+    await this.scope.assertMayManage(
+      this.currentUser.requirePrincipal(),
+      id,
+      'user:reset-mfa',
+    );
     return this.mfaReset.reset(id, this.requester(req));
   }
 
@@ -375,13 +398,13 @@ export class AuthAdminController {
   @Put('users/:id/roles')
   @RequirePermission('user:manage', 'query')
   @ApiOperation({ summary: 'Fijar los roles de una cuenta, con su sede' })
-  @ApiOkResponse({ type: GrantListDto })
+  @ApiOkResponse({ type: ReplacedGrantsDto })
   async replaceUserRoles(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ReplaceGrantsDto,
     @Req() req: Request,
-  ): Promise<GrantListResponse> {
-    const items = await this.accounts.replaceGrants(
+  ): Promise<ReplacedGrantsResponse> {
+    return this.accounts.replaceGrants(
       id,
       dto.grants.map((grant) => ({
         roleId: grant.roleId,
@@ -392,7 +415,6 @@ export class AuthAdminController {
       // from the request — a body that could widen it would be no check.
       this.currentUser.requirePrincipal(),
     );
-    return { items };
   }
 
   // --- Roles ------------------------------------------------------------------

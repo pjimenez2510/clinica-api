@@ -79,6 +79,8 @@ export class DocumentIdentityController {
     @Param('establishmentId', ParseUUIDPipe) establishmentId: string,
     @Req() req: Request,
   ): Promise<DocumentImageResponse> {
+    // OR-068 (D-378 §3): the establishment's logo heads every site's papers.
+    assertClinicWideScope(this.currentUser.requirePrincipal(), 'site:manage');
     const stored = await this.identity.setEstablishmentLogo(
       establishmentId,
       rawBodyOf(req, () => new DocumentImageFormatNotAllowedError('logo')),

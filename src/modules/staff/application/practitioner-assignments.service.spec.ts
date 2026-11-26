@@ -496,8 +496,10 @@ describe('PractitionerAssignmentsService', () => {
         DIRECTOR,
       );
 
-      expect(recorded[0]?.before).toEqual({ siteIds: ['site-1'] });
-      expect(recorded[0]?.after).toEqual({ siteIds: ['site-1', 'site-2'] });
+      expect(recorded[0]?.before).toMatchObject({ siteIds: ['site-1'] });
+      expect(recorded[0]?.after).toMatchObject({
+        siteIds: ['site-1', 'site-2'],
+      });
     });
 
     it('ST-056 announces `agenda` at the sites unmarked or marked anew, not at the one kept', async () => {

@@ -89,6 +89,9 @@ class AccountsDouble implements AccountAdminRepositoryPort {
   listGrants(): Promise<readonly GrantView[]> {
     throw new Error('not used');
   }
+  listPractitionerSites(): Promise<readonly string[]> {
+    throw new Error('not used');
+  }
   replaceGrants(): Promise<readonly GrantView[]> {
     throw new Error('not used');
   }
