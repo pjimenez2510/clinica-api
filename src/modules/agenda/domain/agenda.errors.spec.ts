@@ -609,6 +609,20 @@ describe('the booking window errors (AG-031 to AG-033)', () => {
     );
   });
 
+  it('AG-223 answers WAITLIST_ENTRY_CLOSED on an entry already converted without asking to enrol the patient again', () => {
+    const error = new WaitlistEntryClosedError('SCHEDULED');
+
+    expect(error.code).toBe('WAITLIST_ENTRY_CLOSED');
+    expect(error).toBeInstanceOf(ConflictError); // 409
+    expect(error.userTitle).toBe(
+      'Esa inscripción ya se convirtió en cita. Actualice la lista: el paciente ya está agendado y no hace falta inscribirlo de nuevo',
+    );
+    // Any other closure keeps the sentence that sends them to enrol again.
+    expect(new WaitlistEntryClosedError('EXPIRED').userTitle).toBe(
+      new WaitlistEntryClosedError().userTitle,
+    );
+  });
+
   it('AG-064 answers WAITLIST_ACCEPTANCE_REQUIRED naming what has to be recorded first', () => {
     const error = new WaitlistAcceptanceRequiredError();
 

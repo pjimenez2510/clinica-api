@@ -97,14 +97,33 @@ export interface NewContactAttempt {
   /** From the session, never from the body: a trail nobody answers for is useless. */
   recordedById: string;
   /**
-   * AG-064, AG-066. What the entry becomes, decided by `statusAfterContact` in
-   * the domain and applied in the SAME transaction as the attempt.
+   * AG-064, AG-066, AG-223. What the entry becomes, decided by
+   * `statusAfterContact` in the domain and applied in the SAME transaction as
+   * the attempt.
    *
    * THE DECISION TRAVELS, THE ADAPTER DOES NOT TAKE IT. Counting the rows in
    * SQL and comparing them there would put AG-066 — and with it the site's cap,
    * which D-040 may still change — in a place no unit test can reach.
+   *
+   * AND IT TRAVELS AS A FUNCTION, NOT AS A VALUE (AG-223, audit BA-5): the
+   * adapter calls it on the entry as it stands INSIDE the transaction, after
+   * locking the row, so two calls at once are each decided on what the other
+   * wrote. A status decided on a read taken before the lock let two calls
+   * count the same «2 of 3» and leave the entry open at the cap. The same
+   * pattern as `transition` (AG-025).
    */
-  status: Extract<WaitlistStatus, 'CONTACTED' | 'EXPIRED'>;
+  decide: (entry: LockedWaitlistEntry) => Extract<WaitlistStatus, 'CONTACTED' | 'EXPIRED'>; // prettier-ignore
+}
+
+/**
+ * AG-223. The entry as the adapter read it with the row locked: the only
+ * reading a decision about it may be taken on.
+ */
+export interface LockedWaitlistEntry {
+  /** Always open: a closed entry is refused before anything is decided. */
+  status: WaitlistStatus;
+  /** The calls on the trail BEFORE the one being recorded. */
+  contactAttempts: number;
 }
 
 /** AG-064, AG-165. The correction of the outcome of the LAST attempt. */
@@ -124,6 +143,14 @@ export interface ContactAttemptEdit {
    * and refuses it if the last call is somebody else's.
    */
   expectedAttempts: number;
+  /**
+   * AG-223. The status the decision was taken on. The sweep of AG-065 can
+   * close the entry between the read and the write, and a correction decided
+   * on the open entry would then reopen one whose range has passed
+   * (`EXPIRED → CONTACTED` is the exit AG-165 allows). Refused as
+   * `WAITLIST_CONTACT_CHANGED`.
+   */
+  expectedStatus: WaitlistStatus;
 }
 
 /** AG-063. The link that closes an entry, and the appointment it closes on. */
@@ -187,6 +214,10 @@ export interface WaitlistRepository {
    * follows from it leaves an entry that has used up its calls still competing
    * for slots (AG-066), and the trail is append-only, so the write cannot be
    * taken back.
+   *
+   * AG-223. The row is locked by `id` AND `site_id` first; an entry that is
+   * closed by then is refused with `WAITLIST_ENTRY_CLOSED` and no attempt is
+   * written; otherwise `decide` runs on what the lock read.
    */
   recordWaitlistContact(attempt: NewContactAttempt): Promise<WaitlistEntryView>;
   /**
@@ -203,6 +234,10 @@ export interface WaitlistRepository {
    * The adapter translates what the database refuses: an appointment of
    * another chart, a conversion with no recorded acceptance (AG-064), an entry
    * already closed (AG-067), and a slot another entry already claimed.
+   *
+   * AG-223. An entry found closed once its row is locked — the second of two
+   * conversions at once — is refused with `WAITLIST_ENTRY_CLOSED`, whichever
+   * appointment it names.
    */
   convertWaitlistEntry(conversion: WaitlistConversion): Promise<WaitlistEntryView>; // prettier-ignore
 }

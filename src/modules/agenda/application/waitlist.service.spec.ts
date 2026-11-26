@@ -82,10 +82,15 @@ const PREFERRED_TO = clinicalDateOf(inDays(30), CLINIC_TIME_ZONE);
  * they live, against a real PostgreSQL (`test/integration/agenda-waitlist.spec.ts`).
  */
 
+type DecidedContactAttempt = Omit<NewContactAttempt, 'decide'> & {
+  status: ReturnType<NewContactAttempt['decide']>;
+};
+
 interface Recorded {
   enrolled: NewWaitlistEntry[];
   expired: string[][];
-  attempts: NewContactAttempt[];
+  /** What reached the adapter, with `decide` applied to the locked entry. */
+  attempts: DecidedContactAttempt[];
   edits: ContactAttemptEdit[];
   conversions: WaitlistConversion[];
   entryQueries: EntryQuery[];
@@ -186,6 +191,8 @@ function build(
     parameters?: StoredWaitlistParameters | null;
     agenda?: AgendaEntryView | null;
     patient?: PatientBookingStatus | null;
+    /** AG-223. The entry as the adapter finds it once the row is locked. */
+    locked?: WaitlistEntryView;
   } = {},
 ) {
   const recorded: Recorded = {
@@ -226,9 +233,16 @@ function build(
           ? entryView({ id: query.entryId, siteId: query.siteId })
           : overrides.entry,
       ),
-    recordWaitlistContact: (attempt: NewContactAttempt) => {
-      recorded.attempts.push(attempt);
-      return Promise.resolve(entryView({ status: attempt.status }));
+    // AG-223. Like the adapter: the decision is taken on the entry as the
+    // lock reads it — here `locked`, or the entry the service read.
+    recordWaitlistContact: ({ decide, ...attempt }: NewContactAttempt) => {
+      const stored = overrides.locked ?? overrides.entry ?? entryView();
+      const status = decide({
+        status: stored.status,
+        contactAttempts: stored.contactAttempts,
+      });
+      recorded.attempts.push({ ...attempt, status });
+      return Promise.resolve(entryView({ status }));
     },
     editLastWaitlistContact: (edit: ContactAttemptEdit) => {
       recorded.edits.push(edit);
@@ -608,6 +622,24 @@ describe('WaitlistService', () => {
       expect(recorded.attempts[0]?.status).toBe('EXPIRED');
     });
 
+    it('AG-223 decides on the calls counted with the row locked, not on the ones read before', async () => {
+      // The service read 1 call; by the time the adapter locked the row a
+      // colleague had recorded the 2nd. This call is the 3rd and reaches the
+      // cap: deciding on the earlier read would leave the entry open.
+      const { service, recorded } = build({
+        entry: entryView({ contactAttempts: 1 }),
+        locked: entryView({ status: 'CONTACTED', contactAttempts: 2 }),
+        parameters: { maxContactAttempts: 3 },
+      });
+
+      await service.recordContact(
+        { siteId: SITE, entryId: 'entry-001', outcome: 'NO_ANSWER' },
+        { userId: RECEPTIONIST },
+      );
+
+      expect(recorded.attempts[0]?.status).toBe('EXPIRED');
+    });
+
     it('AG-064 leaves the entry open when the patient accepts: the acceptance authorises, it does not schedule', async () => {
       // The entry becomes SCHEDULED when the appointment exists and is linked
       // (AG-063). Closing it here would leave the patient off the list holding
@@ -663,6 +695,8 @@ describe('WaitlistService', () => {
         editedById: RECEPTIONIST,
         status: 'CONTACTED',
         expectedAttempts: 1,
+        // AG-223: the status the decision was taken on travels with it.
+        expectedStatus: 'CONTACTED',
       });
     });
 
