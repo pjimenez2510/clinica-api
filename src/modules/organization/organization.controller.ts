@@ -27,6 +27,7 @@ import {
 import type { Request } from 'express';
 
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
+import { ALL_SITES } from '../../shared/authorisation/principal';
 import {
   OwnAccount,
   RequirePermission,
@@ -256,7 +257,11 @@ export class OrganizationController {
     );
   }
 
-  /** OR-005, OR-007 (deactivate), OR-008, OR-034 (MSP code while unused). */
+  /**
+   * OR-005, OR-007 (deactivate), OR-008, OR-034 (MSP code while unused).
+   * OR-070 (D-381 §2): the rest with the site's scope, a changed RUC
+   * clinic-wide.
+   */
   @Patch('sites/:id')
   @RequirePermission('site:manage', 'param:id')
   @ApiOperation({ summary: 'Editar o desactivar una sede' })
@@ -266,6 +271,7 @@ export class OrganizationController {
     @Body() dto: UpdateSiteDto,
     @Req() req: Request,
   ): Promise<SiteResponse> {
+    await this.assertMayChangeRuc(id, dto.ruc);
     return this.visibleSite(
       await this.organization.updateSite(
         id,
@@ -313,6 +319,27 @@ export class OrganizationController {
    * out of every route, including the ones behind `site:manage`, so there is
    * one place to read rather than a rule each handler remembers.
    */
+  /**
+   * OR-070 (D-381 §2). A site's RUC is the establishment's, printed on the
+   * invoices of every site (OR-068): changing or clearing it asks `site:manage`
+   * clinic-wide. SENDING THE SAME ONE IS NOT CHANGING IT — the screen sends
+   * the whole form — so it is compared as the site stores it (trimmed, blank
+   * is none, OR-008). Read before the write, and only for a caller that is not
+   * clinic-wide.
+   */
+  private async assertMayChangeRuc(
+    id: string,
+    ruc: string | null | undefined,
+  ): Promise<void> {
+    if (ruc === undefined) return;
+    const principal = this.currentUser.requirePrincipal();
+    if (principal.sitesFor('site:manage') === ALL_SITES) return;
+    const current = await this.organization.getSite(id);
+    if ((ruc?.trim() || null) !== current.ruc) {
+      assertClinicWideScope(principal, 'site:manage');
+    }
+  }
+
   private visibleSite(site: SiteView): SiteResponse {
     const { ruc, ...rest } = site;
     return this.administersSites() ? { ...rest, ruc } : rest;
