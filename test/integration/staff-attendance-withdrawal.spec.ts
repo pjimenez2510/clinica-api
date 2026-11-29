@@ -522,6 +522,95 @@ describe('ST-061 · «No atenderá sus citas»', () => {
     });
   });
 
+  describe('ST-056 D-386 §2: quitar una sede borra sus marcas', () => {
+    const putSites = (id: string, siteIds: string[]) =>
+      request(app.getHttpServer())
+        .put(`/api/v1/staff/practitioners/${id}/sites`)
+        .set('Authorization', `Bearer ${clinicToken}`)
+        .send({ siteIds });
+
+    it('ST-056 guardar sin Norte borra sus marcas pendientes con una fila por cita y la cuenta de la sesión, y el botón vuelve a contarlas; la de Sur se queda (control: guardar las mismas sedes no borra nada)', async () => {
+      const id = await notBookingAt(norte, sur);
+      const atNorte = await appointment(id, 12);
+      const atSur = await appointment(id, 13, { siteId: sur });
+
+      // Control: the same sites, nothing cleared, no row.
+      await putSites(id, [norte, sur]).expect(200);
+      expect(await trail()).toEqual([]);
+      await expect(toMove(norte)).resolves.toBe(0);
+
+      await putSites(id, [sur]).expect(200);
+
+      expect(await marks(id)).toEqual([
+        { id: atNorte.id, attendanceConfirmedAt: null },
+        { id: atSur.id, attendanceConfirmedAt: expect.any(Date) },
+      ]);
+      expect(await trail()).toEqual([
+        { resourceId: atNorte.id, action: 'DELETE', userId: clinicUserId },
+      ]);
+      expect(published).toContainEqual({ kind: 'agenda', siteId: norte });
+
+      // Linked again: the mark does not come back, and the appointment counts.
+      await putSites(id, [sur, norte]).expect(200);
+      await expect(toMove(norte)).resolves.toBe(1);
+    });
+
+    it('AG-221 sin la sede ya no se puede confirmar allí: 422 sin escribir, y volver a vincularla no trae marca (control: vinculada, 200)', async () => {
+      const id = await notBookingAt(norte, sur);
+      const entry = await appointment(id, 12, { confirmed: false });
+      const confirm = () =>
+        request(app.getHttpServer())
+          .put(
+            `/api/v1/agenda/sites/${norte}/entries/${entry.id}/attendance-confirmation`,
+          )
+          .set('Authorization', `Bearer ${clinicToken}`)
+          .send({
+            startsAt: entry.startsAt.toISOString(),
+            practitionerId: id,
+          });
+
+      await putSites(id, [sur]).expect(200);
+      const refused = await confirm().expect(422);
+      expect((refused.body as { code: string }).code).toBe(
+        'ATTENDANCE_CONFIRMATION_NOT_OPEN',
+      );
+      expect(await trail()).toEqual([]);
+
+      await putSites(id, [sur, norte]).expect(200);
+      await expect(toMove(norte)).resolves.toBe(1);
+      // Control: linked, the same request confirms.
+      await confirm().expect(200);
+      await expect(toMove(norte)).resolves.toBe(0);
+    });
+
+    it('ST-007 una sede que no existe da SITE_NOT_FOUND sin quitar ninguna ni borrar marcas (control: la lista existente, 200)', async () => {
+      const id = await notBookingAt(norte, sur);
+      const atNorte = await appointment(id, 12);
+      const missing = unknownId(norte);
+
+      const refused = await putSites(id, [sur, missing]);
+      expect(refused.status).toBeGreaterThanOrEqual(400);
+      expect(refused.status).toBeLessThan(500);
+      expect(refused.body).toMatchObject({
+        code: 'SITE_NOT_FOUND',
+        errors: [expect.objectContaining({ field: 'siteIds' })],
+      });
+      const linked = await prisma.practitionerSite.findMany({
+        where: { practitionerId: id },
+        select: { siteId: true },
+      });
+      expect(linked.map((row) => row.siteId).sort()).toEqual(
+        [norte, sur].sort(),
+      );
+      expect(await marks(id)).toEqual([
+        { id: atNorte.id, attendanceConfirmedAt: expect.any(Date) },
+      ]);
+      expect(await trail()).toEqual([]);
+
+      await putSites(id, [sur, norte]).expect(200);
+    });
+  });
+
   it('ST-061 un profesional que no existe da 404 PRACTITIONER_NOT_FOUND (control: uno sin marcas responde 0)', async () => {
     const id = await notBookingAt(norte);
     await withdraw(id).expect(200, { cleared: 0, bySite: [] });

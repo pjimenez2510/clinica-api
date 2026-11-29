@@ -10,7 +10,10 @@ import {
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
-import { siteWhere } from '../../../shared/authorisation/site-scope';
+import {
+  siteWhere,
+  siteWhereOutside,
+} from '../../../shared/authorisation/site-scope';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import { declareAuditActorInTransaction } from '../../../shared/infrastructure/audit/access-audit-in-transaction';
 import type {
@@ -596,23 +599,36 @@ export class PrismaStaffRepository implements StaffRepository {
   async replacePractitionerSites(
     practitionerId: string,
     siteIds: readonly string[],
-    options: { deactivate?: boolean } = {},
+    options: {
+      deactivate?: boolean;
+      actor: { requester: Requester; at: Date };
+    },
   ): Promise<void> {
-    await this.prisma.$transaction([
-      this.prisma.practitionerSite.deleteMany({ where: { practitionerId } }),
-      this.prisma.practitionerSite.createMany({
+    await this.prisma.$transaction(async (tx) => {
+      // AG-221 (D-386 §2): the trigger on `practitioner_site` stamps the
+      // marks it clears with this account and judges «today» by `at`.
+      await declareAuditActorInTransaction(
+        tx,
+        options.actor.requester,
+        options.actor.at,
+      );
+      // Only the sites unmarked: deleting every row and creating them again
+      // would clear the marks at the sites that stay too.
+      await tx.practitionerSite.deleteMany({
+        where: { practitionerId, ...siteWhereOutside(siteIds) },
+      });
+      await tx.practitionerSite.createMany({
         data: siteIds.map((siteId) => ({ practitionerId, siteId })),
-      }),
+        skipDuplicates: true,
+      });
       // ST-058. With the last site, in the same transaction.
-      ...(options.deactivate
-        ? [
-            this.prisma.practitioner.update({
-              where: { id: practitionerId },
-              data: { active: false },
-            }),
-          ]
-        : []),
-    ]);
+      if (options.deactivate) {
+        await tx.practitioner.update({
+          where: { id: practitionerId },
+          data: { active: false },
+        });
+      }
+    });
   }
 
   async listAccountGrantSites(
