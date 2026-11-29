@@ -362,7 +362,10 @@ describe('AG-221 · las marcas que borra la base (D-386)', () => {
       const id = await notBookingAt(norte);
       const entry = await marked(id, 9, { status: 'NO_SHOW' });
 
-      await undo(entry.id)(prisma as unknown as PrismaTx);
+      await prisma.agendaEntry.update({
+        where: { id: entry.id },
+        data: { status: 'BOOKED', noShowAt: null },
+      });
 
       await expect(stillMarked(id)).resolves.toEqual([]);
       expect(await trail()).toEqual([

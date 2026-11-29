@@ -2308,6 +2308,29 @@ describe('undoing a no-show (AG-163)', () => {
     });
   });
 
+  it('AG-163 AG-221 declares who undoes it, from where and when, so the base traces the mark it clears (D-387 §1)', async () => {
+    const now = new Date();
+    const { service, recorded } = serviceWith({
+      transitionRead: aTransitionRead({
+        status: 'NO_SHOW',
+        noShowAt: now,
+        statusBeforeNoShow: 'BOOKED',
+      }),
+    });
+
+    await service.undoNoShow({ siteId: SITE, entryId: 'entry-1' }, REQUESTER, {
+      ip: '10.0.0.7',
+      userAgent: 'prueba-d387',
+    });
+
+    const command = recorded.transitions[0]?.command;
+    expect(command).toMatchObject({
+      changedById: REQUESTER.userId,
+      actor: { ip: '10.0.0.7', userAgent: 'prueba-d387' },
+    });
+    expect(command?.actor?.at.getTime()).toBeGreaterThanOrEqual(now.getTime());
+  });
+
   it('AG-163 refuses it on a later day', async () => {
     const yesterday = new Date(Date.now() - 36 * 60 * 60 * 1000);
     const { service } = serviceWith({

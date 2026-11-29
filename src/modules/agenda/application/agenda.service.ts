@@ -1387,11 +1387,15 @@ export class AgendaService {
 
   /**
    * AG-163. Undoes a no-show marked by mistake, the same day, through the
-   * transition port: the history row says who undid it and when.
+   * transition port: the history row says who undid it and when. The mark
+   * «confirmed that they attend it» goes with it (AG-221, D-387 §1), cleared
+   * by the base with a trail row of the account, address and instant
+   * declared here.
    */
   async undoNoShow(
     request: { siteId: string; entryId: string },
     requester: Requester,
+    client: { ip?: string; userAgent?: string } = {},
   ): Promise<AgendaEntryView> {
     const now = new Date();
     const entry = await this.agenda.transition(
@@ -1399,6 +1403,7 @@ export class AgendaService {
         siteId: request.siteId,
         entryId: request.entryId,
         changedById: requester.userId,
+        actor: { ip: client.ip, userAgent: client.userAgent, at: now },
       },
       (read) => planNoShowUndo(read, now),
     );
