@@ -981,12 +981,17 @@ blocks_calendar`, intervalo `[)`); y la lista de lo ocupado que acompaña a los
   devolver el sello que había, y deshacer lo no confirmado, nada; ninguno de
   los dos escribe bitácora. Una cita `NOT_BOOKING` confirmada DEBERÁ seguir en
   el listado de AG-220, con quién y cuándo, y NO DEBERÁ sumar en `toMove`; las
-  de los demás motivos suman y se listan sin la marca. SI la cita cambia de
-  profesional, de hora de inicio o de paciente, o su profesional cambia
-  «Toma citas» en cualquier sentido, ENTONCES la base DEBERÁ borrar la
-  confirmación (`trg_agenda_entry_attendance_confirmation_reset`,
-  `trg_practitioner_schedulable_clears_attendance_confirmation`), venga de
-  donde venga el cambio; y la que borre el cambio de «Toma citas» DEBERÁ
+  de los demás motivos suman y se listan sin la marca. SI la cita cambia de profesional, de hora de inicio o de paciente,
+  ENTONCES la base DEBERÁ borrar la confirmación
+  (`trg_agenda_entry_attendance_confirmation_reset`); SI su profesional
+  cambia «Toma citas» en cualquier sentido, o deja de atender en la sede de
+  la cita (ST-007), ENTONCES la base DEBERÁ borrar la de sus citas
+  pendientes —`BOOKED` o `CONFIRMED`, sin liberar y desde el inicio del día
+  clínico (America/Guayaquil) del instante que la aplicación declaró, como
+  ST-061— y NO DEBERÁ tocar la de las pasadas, atendidas o liberadas
+  (`trg_practitioner_schedulable_clears_attendance_confirmation`, y
+  `trg_practitioner_site_clears_attendance_confirmation` sólo en esa sede),
+  venga de donde venga el cambio; y cada una que borren estos dos DEBERÁ
   dejar, en la misma transacción, una fila de bitácora por cita
   (`agenda_entry_attendance_confirmation`, `DELETE`) con la cuenta, la
   dirección y el instante que la aplicación declaró en esa transacción
@@ -1009,6 +1014,10 @@ blocks_calendar`, intervalo `[)`); y la lista de lo ocupado que acompaña a los
   > todas las marcas, también las de sedes que quien lo hacía no administra,
   > sin que la historia de cada cita dijera quién. Quién puede tocarlo no
   > cambia (D-382 §1); ahora cada cita lo cuenta.
+  > Afinado el 29-11-2026 (D-386 §2–§3): quitar la sede dejaba la marca, que
+  > revivía al volver a vincularla y la cita dejaba de sumar en `toMove`
+  > aunque se hubiera dicho que no la atendería; y el cambio de «Toma
+  > citas» borraba también la de citas ya atendidas, que es historia.
 - **AG-222** — El horizonte en que las `NOT_BOOKING` sin confirmar suman en
   `toMove` (AG-220) DEBERÁ ir desde el inicio del día clínico de hoy
   (America/Guayaquil, reloj de la aplicación) hasta el fin del siguiente día
@@ -3924,7 +3933,7 @@ falla si un requisito no tiene prueba o si una prueba cita un ID inexistente.
 | AG-215                                          | Unitario de dominio (las dos tablas y el plan de cada hecho) + integración contra PostgreSQL real con control positivo: un salto prohibido escrito en SQL crudo falla y uno permitido pasa; la atención anulada vuelve a la sala con su fila de historial                                                                                                                                                        |
 | AG-218                                          | Unitario de dominio (rol en otra sede, en esta, en toda la clínica; con sobrecupo) + integración contra PostgreSQL por HTTP (rol sólo en Norte: Sur rechazada; control positivo: con la concesión en Sur, admitida) + recorrido                                                                                                                                                                                  |
 | AG-219                                          | Integración contra PostgreSQL por HTTP (con «Toma citas» encendido no sale; apagado, sale; otro día, nadie) + unitario de la pantalla + recorrido                                                                                                                                                                                                                                                                |
-| AG-221                                          | Integración contra PostgreSQL (los disparadores borran la marca al cambiar profesional, hora, paciente o «Toma citas»; control: otra columna la conserva) y por HTTP (poner y deshacer con bitácora e idempotentes; 403 fuera del alcance y sin `agenda:write`; 422 cerrada, liberada, bloqueo, de ayer, otra hora u otro profesional, «Toma citas» encendido; toMove) + unitario de la pantalla + recorrido con capturas (`recorrido.mjs` de la evidencia; `e2e/flujos/` pendiente de la batería, D-306 §9) |
+| AG-221                                          | Integración contra PostgreSQL (los disparadores borran la marca al cambiar profesional, hora, paciente o «Toma citas», y al quitar la sede sólo en ella; «Toma citas» y la sede sólo de las pendientes desde hoy; control: otra columna, la cita de ayer, la atendida, la liberada y la de otra sede la conservan) y por HTTP (poner y deshacer con bitácora e idempotentes; 403 fuera del alcance y sin `agenda:write`; 422 cerrada, liberada, bloqueo, de ayer, otra hora u otro profesional, «Toma citas» encendido; toMove) + unitario de la pantalla + recorrido con capturas (`recorrido.mjs` de la evidencia; `e2e/flujos/` pendiente de la batería, D-306 §9) |
 | AG-222                                          | Unitario de dominio con reloj fijo (víspera, viernes → lunes, feriado, sede que lo trabaja, sin reglas, año sin calendario) + integración por HTTP (el siguiente día con agenda suma; el de después no) |
 | AG-150                                          | Contrato HTTP + prueba de interfaz: el menú de una cita con atención viva no ofrece lo que AG-045 rechaza                                                                                                                                                                                                                                                                                                        |
 | AG-151                                          | Integración contra PostgreSQL real: los cuatro casos rechazados y, como control positivo, el sobrecupo encima de una cita de la misma sede admitido                                                                                                                                                                                                                                                              |
