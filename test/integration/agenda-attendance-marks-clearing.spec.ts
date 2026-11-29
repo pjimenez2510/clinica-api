@@ -17,11 +17,13 @@ import {
 } from './setup/fixtures';
 
 /**
- * AG-221 (D-386 §2–§3). What the base clears when a practitioner switches
+ * AG-221 (D-386 §2–§3, D-387 §1). What the base clears when a practitioner switches
  * «Toma citas» or stops attending at a site: only the marks of PENDING
  * appointments —booked or confirmed, unreleased— from the start of the
  * clinical day of the instant the application declared, as ST-061. A past,
  * attended, cancelled or released appointment keeps its mark: it is history.
+ * And a no-show that is undone loses its mark (D-387 §1): what was confirmed
+ * was another situation.
  *
  * Every instant derives from today's clinical day in Guayaquil, in hours
  * (Guayaquil has no daylight saving); the instant the triggers judge by is
@@ -284,6 +286,101 @@ describe('AG-221 · las marcas que borra la base (D-386)', () => {
       await expect(stillMarked(id)).resolves.toEqual([]);
       await expect(stillMarked(kept)).resolves.toEqual(ids(keptEntry));
       expect((await trail()).map((row) => row.resourceId)).toEqual([entry.id]);
+    });
+  });
+
+  describe('D-387 §1: deshacer la inasistencia', () => {
+    /** What `planNoShowUndo` writes: back to `to`, no-show cleared. */
+    const undo =
+      (entryId: string, to: 'BOOKED' | 'CONFIRMED' = 'BOOKED') =>
+      (tx: PrismaTx) =>
+        tx.agendaEntry.update({
+          where: { id: entryId },
+          data: { status: to, noShowAt: null },
+        });
+
+    it('AG-221 deshacer una inasistencia borra su marca con una fila DELETE y la cuenta declarada; la inasistencia que no se deshace y la otra cita del profesional la conservan', async () => {
+      const id = await notBookingAt(norte);
+      const undone = await marked(id, 9, { status: 'NO_SHOW' });
+      const undoneToConfirmed = await marked(id, 10, { status: 'NO_SHOW' });
+      const stillNoShow = await marked(id, 11, { status: 'NO_SHOW' });
+      const pending = await marked(id, 12);
+      const at = new Date(today.getTime() + 13 * HOUR);
+
+      await asApp(at, undo(undone.id));
+      await asApp(at, undo(undoneToConfirmed.id, 'CONFIRMED'));
+
+      await expect(stillMarked(id)).resolves.toEqual(ids(stillNoShow, pending));
+      const rows = await trail();
+      expect(rows.map((row) => row.resourceId).sort()).toEqual(
+        ids(undone, undoneToConfirmed),
+      );
+      for (const row of rows) {
+        expect(row).toMatchObject({
+          action: 'DELETE',
+          userId: actorId,
+          occurredAt: at,
+        });
+      }
+    });
+
+    it('AG-221 una inasistencia sin marca, o un cambio que no sale de NO_SHOW, no deja fila (control: la marca de la que sí se deshace se borra)', async () => {
+      const id = await notBookingAt(norte);
+      const entry = await prisma.agendaEntry.create({
+        data: {
+          kind: 'APPOINTMENT',
+          status: 'NO_SHOW',
+          siteId: norte,
+          practitionerId: id,
+          patientId,
+          bookingChannel: 'PHONE',
+          startsAt: new Date(today.getTime() + 9 * HOUR),
+          endsAt: new Date(today.getTime() + 9 * HOUR + HOUR / 3),
+        },
+        select: { id: true },
+      });
+      const booked = await marked(id, 10);
+      const control = await marked(id, 11, { status: 'NO_SHOW' });
+      const at = new Date(today.getTime() + 12 * HOUR);
+
+      await asApp(at, undo(entry.id));
+      await asApp(at, (tx) =>
+        tx.agendaEntry.update({
+          where: { id: booked.id },
+          data: { status: 'CONFIRMED' },
+        }),
+      );
+      await asApp(at, undo(control.id));
+
+      await expect(stillMarked(id)).resolves.toEqual(ids(booked));
+      expect((await trail()).map((row) => row.resourceId)).toEqual([
+        control.id,
+      ]);
+    });
+
+    it('AG-221 sin declaración (psql) la fila queda sin cuenta y con la hora de la base', async () => {
+      const id = await notBookingAt(norte);
+      const entry = await marked(id, 9, { status: 'NO_SHOW' });
+      const before = new Date();
+
+      await prisma.agendaEntry.update({
+        where: { id: entry.id },
+        data: { status: 'BOOKED', noShowAt: null },
+      });
+
+      await expect(stillMarked(id)).resolves.toEqual([]);
+      expect(await trail()).toEqual([
+        expect.objectContaining({
+          resourceId: entry.id,
+          action: 'DELETE',
+          userId: null,
+        }),
+      ]);
+      const [row] = await trail();
+      expect(row!.occurredAt.getTime()).toBeGreaterThanOrEqual(
+        before.getTime() - 1000,
+      );
+      expect(row!.occurredAt.getTime()).toBeLessThanOrEqual(Date.now() + 1000);
     });
   });
 });

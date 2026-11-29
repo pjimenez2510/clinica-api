@@ -709,6 +709,13 @@ export interface TransitionCommand {
   siteId: string;
   entryId: string;
   changedById: string;
+  /**
+   * AG-221 (D-387 §1). Where from and when, declared to the base for this
+   * transaction, so the trail row a trigger writes —the mark an undone no-show
+   * loses— carries the same account, address and instant. Absent: the base
+   * writes it without account and with its own time.
+   */
+  actor?: { ip?: string; userAgent?: string; at: Date };
 }
 
 /**

@@ -10,6 +10,7 @@ import {
   Patch,
   Post,
   Query,
+  Req,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
@@ -17,6 +18,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import type { Request } from 'express';
 
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import type { Permission } from '../../shared/authorisation/permission.catalogue';
@@ -596,10 +598,12 @@ export class AgendaController {
   async undoNoShow(
     @Param('siteId', ParseUUIDPipe) siteId: string,
     @Param('entryId', ParseUUIDPipe) entryId: string,
+    @Req() req: Request,
   ): Promise<AgendaEntryResponse> {
     const entry = await this.agenda.undoNoShow(
       { siteId, entryId },
       { userId: this.currentUser.requireUserId() },
+      { ip: req.ip, userAgent: req.get('user-agent') },
     );
     return toEntryResponse(entry);
   }

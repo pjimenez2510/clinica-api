@@ -15,6 +15,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PinoLogger } from 'nestjs-pino';
 
+import { declareAuditActorInTransaction } from '../../../shared/infrastructure/audit/access-audit-in-transaction';
 import { hasClinicalAct } from '../../../shared/infrastructure/prisma/clinical-acts';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import { chartScope } from '../../../shared/infrastructure/prisma/patient-chart-scope';
@@ -1388,6 +1389,17 @@ export class PrismaAgendaRepository implements AgendaRepository {
     decide: (entry: TransitionRead) => StatusChange,
   ): Promise<AgendaEntryView> {
     return this.prisma.$transaction(async (tx) => {
+      if (command.actor) {
+        await declareAuditActorInTransaction(
+          tx,
+          {
+            userId: command.changedById,
+            ip: command.actor.ip,
+            userAgent: command.actor.userAgent,
+          },
+          command.actor.at,
+        );
+      }
       await applyStatusChange(tx, command, decide);
 
       const entry = await tx.agendaEntry.findUniqueOrThrow({
