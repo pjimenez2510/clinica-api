@@ -10,7 +10,10 @@ import {
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
-import { siteWhere } from '../../../shared/authorisation/site-scope';
+import {
+  siteWhere,
+  siteWhereOutside,
+} from '../../../shared/authorisation/site-scope';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import { declareAuditActorInTransaction } from '../../../shared/infrastructure/audit/access-audit-in-transaction';
 import type {
@@ -612,7 +615,7 @@ export class PrismaStaffRepository implements StaffRepository {
       // Only the sites unmarked: deleting every row and creating them again
       // would clear the marks at the sites that stay too.
       await tx.practitionerSite.deleteMany({
-        where: { practitionerId, siteId: { notIn: [...siteIds] } },
+        where: { practitionerId, ...siteWhereOutside(siteIds) },
       });
       await tx.practitionerSite.createMany({
         data: siteIds.map((siteId) => ({ practitionerId, siteId })),
