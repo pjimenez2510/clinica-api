@@ -126,7 +126,7 @@ describe('AG-221 · las marcas que borra la base (D-386)', () => {
   const ids = (...rows: { id: string }[]) => rows.map((row) => row.id).sort();
 
   describe('D-386 §3: el cambio de «Toma citas»', () => {
-    it('AG-221 borra sólo las marcas de las citas pendientes desde hoy; la de ayer, la atendida, la cancelada y la liberada se quedan, sin fila', async () => {
+    it('AG-221 borra sólo las marcas de las citas pendientes desde hoy; la de ayer, la atendida, la cancelada, la liberada, la del paciente que llegó o está en consulta y la de quien no vino se quedan, sin fila', async () => {
       const id = await notBookingAt(norte, sur);
       const pending = await marked(id, 10);
       const confirmedStatus = await marked(id, 11, { status: 'CONFIRMED' });
@@ -135,6 +135,10 @@ describe('AG-221 · las marcas que borra la base (D-386)', () => {
       const fulfilled = await marked(id, 7, { status: 'FULFILLED' });
       const cancelled = await marked(id, 12, { status: 'CANCELLED' });
       const released = await marked(id, 13, { released: true });
+      // Today, but no longer pending: the patient is here or was seen.
+      const checkedIn = await marked(id, 14, { status: 'CHECKED_IN' });
+      const inProgress = await marked(id, 15, { status: 'IN_PROGRESS' });
+      const noShow = await marked(id, 16, { status: 'NO_SHOW' });
       const at = new Date(today.getTime() + 8 * HOUR);
 
       await asApp(at, (tx) =>
@@ -142,7 +146,15 @@ describe('AG-221 · las marcas que borra la base (D-386)', () => {
       );
 
       await expect(stillMarked(id)).resolves.toEqual(
-        ids(yesterday, fulfilled, cancelled, released),
+        ids(
+          yesterday,
+          fulfilled,
+          cancelled,
+          released,
+          checkedIn,
+          inProgress,
+          noShow,
+        ),
       );
       const rows = await trail();
       expect(rows.map((row) => row.resourceId).sort()).toEqual(
