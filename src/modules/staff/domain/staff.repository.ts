@@ -270,12 +270,17 @@ export interface StaffRepository {
 
   /**
    * ST-007, replace-set in one transaction. ST-058 (D-378 §1): `deactivate`
-   * switches the practitioner off in that same transaction.
+   * switches the practitioner off in that same transaction. ST-056 (D-386
+   * §2): only the sites unmarked are removed, with `actor` declared to the
+   * base, whose trigger clears the marks of AG-221 there with its trail.
    */
   replacePractitionerSites(
     practitionerId: string,
     siteIds: readonly string[],
-    options?: { deactivate?: boolean },
+    options: {
+      deactivate?: boolean;
+      actor: { requester: Requester; at: Date };
+    },
   ): Promise<void>;
 
   /**

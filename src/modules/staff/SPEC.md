@@ -228,9 +228,15 @@ la clínica, sí.
   respuesta, y NO DEBERÁ impedirlo. CUANDO se guarden las sedes de un
   profesional, el sistema DEBERÁ publicar, después de confirmar la escritura,
   el aviso en vivo `agenda` de cada sede desmarcada o marcada de nuevo, y NO
-  DEBERÁ publicarlo en las que siguen igual.
+  DEBERÁ publicarlo en las que siguen igual. Y en la misma transacción DEBERÁ
+  quitar sólo las sedes desmarcadas, con la cuenta de quien guarda declarada
+  a la base, para que la de cada una borre las marcas AG-221 de sus citas
+  pendientes allí, con su fila de bitácora por cita.
   > Origen: D-368 §4 (24-11-2026). Mismo cálculo que ST-055, sin ruta nueva.
   > Afinado el 25-11-2026 (D-374 §4): la agenda abierta se entera al momento.
+  > Afinado el 29-11-2026 (D-386 §2): la marca dice «atiende aquí»; quitada
+  > la sede, revivía al volver a vincularla. Borrar todas las filas y
+  > crearlas de nuevo habría borrado también las de las sedes que siguen.
 - **ST-057** — CUANDO se edite la ficha de un profesional (incluido
   desactivarlo o borrarlo), sus especialidades o sus excepciones de duración,
   el sistema DEBERÁ exigir `staff:manage` en **todas** las sedes donde atiende

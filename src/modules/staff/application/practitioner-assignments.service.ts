@@ -140,6 +140,7 @@ export class PractitionerAssignmentsService {
     const deactivate = wasActive && siteIds.length === 0 && current.length > 0;
     await this.repository.replacePractitionerSites(practitionerId, siteIds, {
       deactivate,
+      actor: { requester, at: new Date() },
     });
     const after = await this.repository.listPractitionerSites(practitionerId);
     // ST-052. The list of sites before and after the replacement, and ST-058

@@ -204,6 +204,60 @@ describe('AG-221 · las marcas que borra la base (D-386)', () => {
     });
   });
 
+  describe('D-386 §2: quitar la sede', () => {
+    const unlink = (practitionerId: string, siteId: string) => (tx: PrismaTx) =>
+      tx.practitionerSite.delete({
+        where: { practitionerId_siteId: { practitionerId, siteId } },
+      });
+
+    it('AG-221 borra las marcas pendientes del profesional en esa sede con una fila por cita y la cuenta declarada; las de otra sede, de ayer o de otro profesional se quedan', async () => {
+      const id = await notBookingAt(norte, sur);
+      const atNorte = await marked(id, 10);
+      const tomorrowAtNorte = await marked(id, DAY / HOUR + 10);
+      const atSur = await marked(id, 11, { siteId: sur });
+      const yesterdayAtNorte = await marked(id, -14);
+      const colleague = await notBookingAt(norte);
+      const colleagues = await marked(colleague, 9);
+      const at = new Date(today.getTime() + 8 * HOUR);
+
+      await asApp(at, unlink(id, norte));
+
+      await expect(stillMarked(id)).resolves.toEqual(
+        ids(atSur, yesterdayAtNorte),
+      );
+      await expect(stillMarked(colleague)).resolves.toEqual(ids(colleagues));
+      const rows = await trail();
+      expect(rows.map((row) => row.resourceId).sort()).toEqual(
+        ids(atNorte, tomorrowAtNorte),
+      );
+      for (const row of rows) {
+        expect(row).toMatchObject({
+          action: 'DELETE',
+          userId: actorId,
+          occurredAt: at,
+        });
+      }
+    });
+
+    it('AG-221 volver a vincular la sede no revive la marca (control: sin quitarla, la marca sigue)', async () => {
+      const id = await notBookingAt(norte);
+      const entry = await marked(id, 10);
+      const kept = await notBookingAt(norte);
+      const keptEntry = await marked(kept, 12);
+      const at = new Date(today.getTime() + 8 * HOUR);
+
+      await asApp(at, unlink(id, norte));
+      await asApp(at, (tx) =>
+        tx.practitionerSite.create({
+          data: { practitionerId: id, siteId: norte },
+        }),
+      );
+
+      await expect(stillMarked(id)).resolves.toEqual([]);
+      await expect(stillMarked(kept)).resolves.toEqual(ids(keptEntry));
+      expect((await trail()).map((row) => row.resourceId)).toEqual([entry.id]);
+    });
+  });
 });
 
 type PrismaTx = Parameters<Parameters<PrismaClient['$transaction']>[0]>[0];
