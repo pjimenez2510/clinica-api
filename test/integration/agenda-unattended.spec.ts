@@ -486,13 +486,23 @@ describe('AG-220 · las citas que ya no tienen quien las atienda', () => {
       return id;
     }
 
-    /** The app's clock at `hours` past the start of today in Guayaquil. */
+    /**
+     * The app's clock at `hours` past the start of today in Guayaquil. The
+     * session account's grants were given at the real hour; they are given
+     * again at the app's clock, so a revocation stamped by that clock never
+     * precedes them (`user_role_grant_revocation_order`), whatever the hour of
+     * the machine.
+     */
     async function clockAt(hours: number, date = clinicalDateOf(new Date())) {
       vi.useFakeTimers({
         toFake: ['Date'],
         now: new Date(
           clinicalDayBounds(date).startsAt.getTime() + hours * HOUR,
         ),
+      });
+      await prisma.userRoleGrant.updateMany({
+        where: { user: { email: EMAIL }, revokedAt: null },
+        data: { grantedAt: new Date() },
       });
       token = await logIn();
     }
