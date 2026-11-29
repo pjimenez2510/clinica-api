@@ -358,9 +358,10 @@ describe('AG-221 · las marcas que borra la base (D-386)', () => {
       ]);
     });
 
-    it('AG-221 sin declaración (psql) la fila queda sin cuenta', async () => {
+    it('AG-221 sin declaración (psql) la fila queda sin cuenta y con la hora de la base', async () => {
       const id = await notBookingAt(norte);
       const entry = await marked(id, 9, { status: 'NO_SHOW' });
+      const before = new Date();
 
       await prisma.agendaEntry.update({
         where: { id: entry.id },
@@ -375,6 +376,11 @@ describe('AG-221 · las marcas que borra la base (D-386)', () => {
           userId: null,
         }),
       ]);
+      const [row] = await trail();
+      expect(row!.occurredAt.getTime()).toBeGreaterThanOrEqual(
+        before.getTime() - 1000,
+      );
+      expect(row!.occurredAt.getTime()).toBeLessThanOrEqual(Date.now() + 1000);
     });
   });
 });

@@ -663,6 +663,64 @@ describe('AG-220 · las citas que ya no tienen quien las atienda', () => {
       ]);
     });
 
+    it('AG-221 AG-163 deshacer la inasistencia de una «No toma citas» confirmada la devuelve al listado sin la marca y suma en toMove (control: con la inasistencia puesta no se lista)', async () => {
+      const id = await notBookingAtNorte();
+      const today = clinicalDateOf(new Date());
+      const { startsAt } = clinicalDayBounds(today);
+      const entry = await appointment(
+        id,
+        new Date(startsAt.getTime() + 10 * HOUR),
+      );
+      await clockAt(8, today);
+      await confirm(entry).expect(200);
+      await expect(list().expect(200)).resolves.toMatchObject({
+        body: { total: 1, toMove: 0 },
+      });
+
+      // AG-043: «No asistió» once it has started.
+      await clockAt(10.5, today);
+      const entryPath = `/api/v1/agenda/sites/${norte}/entries/${entry.id}`;
+      await request(app.getHttpServer())
+        .post(`${entryPath}/status`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ to: 'NO_SHOW' })
+        .expect(200);
+      await expect(list().expect(200)).resolves.toMatchObject({
+        body: { total: 0, toMove: 0 },
+      });
+
+      await request(app.getHttpServer())
+        .post(`${entryPath}/no-show/undo`)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+
+      const back = (await list().expect(200)) as { body: Page };
+      expect(back.body).toMatchObject({ total: 1, toMove: 1 });
+      expect(back.body.items[0]).toMatchObject({
+        entryId: entry.id,
+        reason: 'NOT_BOOKING',
+        attendanceConfirmed: null,
+      });
+      await expect(trailOf(entry.id)).resolves.toEqual([
+        { action: 'UPDATE' },
+        { action: 'DELETE' },
+      ]);
+      // Who undid it and when: the app's clock (10:30), not the base's.
+      const me = await prisma.user.findFirstOrThrow({
+        where: { email: EMAIL },
+      });
+      await expect(
+        prisma.accessAudit.findFirst({
+          where: {
+            resourceType: 'agenda_entry_attendance_confirmation',
+            resourceId: entry.id,
+            action: 'DELETE',
+          },
+          select: { userId: true, occurredAt: true },
+        }),
+      ).resolves.toEqual({ userId: me.id, occurredAt: new Date() });
+    });
+
     it('AG-221 la confirmada vuelve a sumar cuando cambia de hora', async () => {
       const id = await notBookingAtNorte();
       const today = clinicalDateOf(new Date());

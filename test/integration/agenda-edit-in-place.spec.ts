@@ -686,10 +686,8 @@ describe('editar en el sitio la cita y el bloqueo (D-127)', () => {
       await book({ patientId: otherPatientId }).expect(409);
     });
 
-    it('AG-163 AG-221 deshacerla borra la marca «confirmado que la atiende» con la fila DELETE de quien deshace (control: la inasistencia que no se deshace la conserva)', async () => {
-      const entryId = await bookedEntry();
-      await transition(entryId, { to: 'NO_SHOW' }).expect(200);
-      // D-387 §1. The mark a reception confirmed before the no-show.
+    /** D-387 §1. The mark a reception confirmed while it was pending. */
+    const markAttendance = async (entryId: string) => {
       const confirmedAt = new Date(Date.now() - 60 * 60 * 1000);
       await prisma.agendaEntry.update({
         where: { id: entryId },
@@ -698,42 +696,56 @@ describe('editar en el sitio la cita y el bloqueo (D-127)', () => {
           attendanceConfirmedAt: confirmedAt,
         },
       });
-      const before = new Date();
-      const marked = await prisma.agendaEntry.findUniqueOrThrow({
-        where: { id: entryId },
-        select: { attendanceConfirmedAt: true },
-      });
-      expect(marked.attendanceConfirmedAt).toEqual(confirmedAt);
-
-      await undo(entryId).set('User-Agent', 'prueba-d387').expect(200);
-
-      const stored = await prisma.agendaEntry.findUniqueOrThrow({
+      return confirmedAt;
+    };
+    const markOf = (entryId: string) =>
+      prisma.agendaEntry.findUniqueOrThrow({
         where: { id: entryId },
         select: { attendanceConfirmedAt: true, attendanceConfirmedById: true },
       });
-      expect(stored).toEqual({
-        attendanceConfirmedAt: null,
-        attendanceConfirmedById: null,
-      });
-      const trail = await prisma.accessAudit.findMany({
+    const markTrailOf = (entryId: string) =>
+      prisma.accessAudit.findMany({
         where: {
           resourceType: 'agenda_entry_attendance_confirmation',
           resourceId: entryId,
         },
       });
+
+    it('AG-163 AG-221 deshacerla borra la marca «confirmado que la atiende» con la fila DELETE de quien deshace (control: marcar «No asistió» la conserva)', async () => {
+      const entryId = await bookedEntry();
+      const confirmedAt = await markAttendance(entryId);
+
+      await transition(entryId, { to: 'NO_SHOW' }).expect(200);
+      await expect(markOf(entryId)).resolves.toEqual({
+        attendanceConfirmedAt: confirmedAt,
+        attendanceConfirmedById: userId,
+      });
+      await expect(markTrailOf(entryId)).resolves.toEqual([]);
+
+      const before = new Date();
+      await undo(entryId).set('User-Agent', 'prueba-d387').expect(200);
+
+      await expect(markOf(entryId)).resolves.toEqual({
+        attendanceConfirmedAt: null,
+        attendanceConfirmedById: null,
+      });
+      const trail = await markTrailOf(entryId);
       expect(trail).toHaveLength(1);
       expect(trail[0]).toMatchObject({
         action: 'DELETE',
         userId,
         userAgent: 'prueba-d387',
       });
+      // Where from: the controller's address reached the base's row.
+      expect(trail[0]!.ip).not.toBeNull();
       expect(trail[0]!.occurredAt.getTime()).toBeGreaterThanOrEqual(
         before.getTime(),
       );
     });
 
-    it('AG-163 si el cupo se reservó entretanto, la inasistencia se queda', async () => {
+    it('AG-163 AG-221 si el cupo se reservó entretanto, la inasistencia se queda, con su marca y sin fila', async () => {
       const entryId = await bookedEntry();
+      const confirmedAt = await markAttendance(entryId);
       await transition(entryId, { to: 'NO_SHOW' }).expect(200);
       await book({ patientId: otherPatientId }).expect(201);
 
@@ -743,6 +755,8 @@ describe('editar en el sitio la cita y el bloqueo (D-127)', () => {
         where: { id: entryId },
       });
       expect(stored.status).toBe('NO_SHOW');
+      expect(stored.attendanceConfirmedAt).toEqual(confirmedAt);
+      await expect(markTrailOf(entryId)).resolves.toEqual([]);
     });
 
     it('AG-163 rechaza deshacerla al día siguiente', async () => {
