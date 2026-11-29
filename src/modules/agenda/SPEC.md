@@ -981,8 +981,9 @@ blocks_calendar`, intervalo `[)`); y la lista de lo ocupado que acompaña a los
   devolver el sello que había, y deshacer lo no confirmado, nada; ninguno de
   los dos escribe bitácora. Una cita `NOT_BOOKING` confirmada DEBERÁ seguir en
   el listado de AG-220, con quién y cuándo, y NO DEBERÁ sumar en `toMove`; las
-  de los demás motivos suman y se listan sin la marca. SI la cita cambia de profesional, de hora de inicio o de paciente,
-  ENTONCES la base DEBERÁ borrar la confirmación
+  de los demás motivos suman y se listan sin la marca. SI la cita cambia de
+  profesional, de hora de inicio o de paciente, ENTONCES la base DEBERÁ
+  borrar la confirmación
   (`trg_agenda_entry_attendance_confirmation_reset`); SI su profesional
   cambia «Toma citas» en cualquier sentido, o deja de atender en la sede de
   la cita (ST-007), ENTONCES la base DEBERÁ borrar la de sus citas
@@ -995,9 +996,11 @@ blocks_calendar`, intervalo `[)`); y la lista de lo ocupado que acompaña a los
   dejar, en la misma transacción, una fila de bitácora por cita
   (`agenda_entry_attendance_confirmation`, `DELETE`) con la cuenta, la
   dirección y el instante que la aplicación declaró en esa transacción
-  —sin cuenta, y con la hora de la base, si el cambio no vino de ella—. SI la cita no existe en la sede, ENTONCES
-  `AGENDA_ENTRY_NOT_FOUND` (404); SI está cerrada, liberada, es un bloqueo, es
-  de un día ya pasado, no está a la hora o con el profesional que se vio, o su
+  —sin cuenta, y con la hora de la base, si el cambio no vino de ella—. SI
+  la cita no existe en la sede, ENTONCES `AGENDA_ENTRY_NOT_FOUND` (404); SI
+  está cerrada, liberada, es un bloqueo, es de un día ya pasado, no está a la
+  hora o con el profesional que se vio, su profesional ya no atiende en la
+  sede, o su
   profesional toma citas, ENTONCES `ATTENDANCE_CONFIRMATION_NOT_OPEN` (422),
   sin escribir nada. En el listado, la fila `NOT_BOOKING` DEBERÁ ofrecer
   «Confirmar que la atiende» a quien tiene `agenda:write` en la sede y,

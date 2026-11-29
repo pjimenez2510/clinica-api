@@ -195,6 +195,22 @@ describe('AG-221 · las marcas que borra la base (D-386)', () => {
       );
     });
 
+    it('AG-221 el día es el de Guayaquil y no el de UTC: a las 21:00 de hoy aún es hoy, y las 21:00 de ayer son ayer', async () => {
+      const id = await notBookingAt(norte);
+      // 21:00 of yesterday in Guayaquil: already today in UTC.
+      const lateYesterday = await marked(id, -3);
+      const todays = await marked(id, 10);
+      // 21:00 of today in Guayaquil: 02:00 of tomorrow in UTC.
+      const lateToday = new Date(today.getTime() + 21 * HOUR);
+
+      await asApp(lateToday, (tx) =>
+        tx.practitioner.update({ where: { id }, data: { schedulable: true } }),
+      );
+
+      await expect(stillMarked(id)).resolves.toEqual(ids(lateYesterday));
+      expect((await trail()).map((row) => row.resourceId)).toEqual([todays.id]);
+    });
+
     it('AG-221 sin declaración (psql, una semilla) juzga «hoy» con la hora de la base y deja sus filas sin cuenta', async () => {
       const id = await notBookingAt(norte);
       const todays = await marked(id, 23);

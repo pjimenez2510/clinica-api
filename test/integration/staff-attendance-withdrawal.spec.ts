@@ -554,6 +554,61 @@ describe('ST-061 · «No atenderá sus citas»', () => {
       await putSites(id, [sur, norte]).expect(200);
       await expect(toMove(norte)).resolves.toBe(1);
     });
+
+    it('AG-221 sin la sede ya no se puede confirmar allí: 422 sin escribir, y volver a vincularla no trae marca (control: vinculada, 200)', async () => {
+      const id = await notBookingAt(norte, sur);
+      const entry = await appointment(id, 12, { confirmed: false });
+      const confirm = () =>
+        request(app.getHttpServer())
+          .put(
+            `/api/v1/agenda/sites/${norte}/entries/${entry.id}/attendance-confirmation`,
+          )
+          .set('Authorization', `Bearer ${clinicToken}`)
+          .send({
+            startsAt: entry.startsAt.toISOString(),
+            practitionerId: id,
+          });
+
+      await putSites(id, [sur]).expect(200);
+      const refused = await confirm().expect(422);
+      expect((refused.body as { code: string }).code).toBe(
+        'ATTENDANCE_CONFIRMATION_NOT_OPEN',
+      );
+      expect(await trail()).toEqual([]);
+
+      await putSites(id, [sur, norte]).expect(200);
+      await expect(toMove(norte)).resolves.toBe(1);
+      // Control: linked, the same request confirms.
+      await confirm().expect(200);
+      await expect(toMove(norte)).resolves.toBe(0);
+    });
+
+    it('ST-007 una sede que no existe da SITE_NOT_FOUND sin quitar ninguna ni borrar marcas (control: la lista existente, 200)', async () => {
+      const id = await notBookingAt(norte, sur);
+      const atNorte = await appointment(id, 12);
+      const missing = unknownId(norte);
+
+      const refused = await putSites(id, [sur, missing]);
+      expect(refused.status).toBeGreaterThanOrEqual(400);
+      expect(refused.status).toBeLessThan(500);
+      expect(refused.body).toMatchObject({
+        code: 'SITE_NOT_FOUND',
+        errors: [expect.objectContaining({ field: 'siteIds' })],
+      });
+      const linked = await prisma.practitionerSite.findMany({
+        where: { practitionerId: id },
+        select: { siteId: true },
+      });
+      expect(linked.map((row) => row.siteId).sort()).toEqual(
+        [norte, sur].sort(),
+      );
+      expect(await marks(id)).toEqual([
+        { id: atNorte.id, attendanceConfirmedAt: expect.any(Date) },
+      ]);
+      expect(await trail()).toEqual([]);
+
+      await putSites(id, [sur, norte]).expect(200);
+    });
   });
 
   it('ST-061 un profesional que no existe da 404 PRACTITIONER_NOT_FOUND (control: uno sin marcas responde 0)', async () => {

@@ -16,8 +16,8 @@ const fullName = (user: { firstName: string; lastName: string }): string =>
  * in the trail, in one transaction.
  *
  * EVERY CONDITION IS IN THE WRITE, like the board note (AG-184): a
- * confirmation racing a cancellation, a move to another hour or «Toma citas»
- * switched back on loses instead of landing on a row nobody asked about
+ * confirmation racing a cancellation, a move to another hour, «Toma citas»
+ * switched back on or the site taken away (D-386 §2) loses instead of landing on a row nobody asked about
  * (clinical review G2). And the trail row is written only when the mark
  * changes: confirming twice or withdrawing nothing leaves no false entry (M3).
  */
@@ -38,13 +38,29 @@ export class PrismaAttendanceConfirmationWriter implements AttendanceConfirmatio
         startsAt: { gte: input.todayStartsAt },
       } satisfies Prisma.AgendaEntryWhereInput;
       const { confirm } = input;
+      if (confirm) {
+        // AG-221 (D-386 §2). The mark says «attends it HERE»: the link to the
+        // site is held until this commits, so unlinking it waits and its
+        // trigger then sees the mark and clears it. Without the lock, an
+        // unlink committing in between cleared nothing and left a mark that
+        // came back with the site.
+        await tx.$queryRaw`
+          SELECT 1 FROM practitioner_site
+           WHERE practitioner_id = ${confirm.practitionerId}::uuid
+             AND site_id = ${input.siteId}::uuid
+             FOR KEY SHARE`;
+      }
+      const attendsHere = {
+        schedulable: false,
+        sites: { some: { siteId: input.siteId } },
+      } satisfies Prisma.PractitionerWhereInput;
       const updated = await tx.agendaEntry.updateMany({
         where: confirm
           ? {
               ...pending,
               AND: [{ startsAt: confirm.startsAt }],
               practitionerId: confirm.practitionerId,
-              practitioner: { schedulable: false },
+              practitioner: attendsHere,
               attendanceConfirmedAt: null,
             }
           : { ...pending, attendanceConfirmedAt: { not: null } },
@@ -98,7 +114,7 @@ export class PrismaAttendanceConfirmationWriter implements AttendanceConfirmatio
           ...pending,
           AND: [{ startsAt: confirm.startsAt }],
           practitionerId: confirm.practitionerId,
-          practitioner: { schedulable: false },
+          practitioner: attendsHere,
         },
       });
       if (
