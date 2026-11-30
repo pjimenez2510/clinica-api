@@ -1507,9 +1507,12 @@ línea como `\n`.
   aceptar `<NOMBRE>_FILE` con la ruta de un archivo, leerlo una sola vez al
   arrancar y usar su contenido, sin el salto de línea final, como
   `<NOMBRE>`. Un archivo vacío DEBERÁ valer como la variable sin declarar
-  (`KEY=`). SI llegan `<NOMBRE>` y `<NOMBRE>_FILE` a la vez, o el archivo no
-  existe o no se puede leer, ENTONCES la API NO DEBERÁ arrancar, y el mensaje
-  DEBERÁ nombrar la variable y la ruta.
+  (`KEY=`). SI llegan `<NOMBRE>` y `<NOMBRE>_FILE` a la vez, o la ruta no es
+  un archivo regular de hasta 64 KiB (un directorio, un dispositivo, una
+  tubería), o no existe o no se puede leer, ENTONCES la API NO DEBERÁ
+  arrancar —sin abrir lo que no sea un archivo regular—, y el mensaje DEBERÁ
+  nombrar la variable y la ruta; la ruta, solo si parece una (AU-091: lo que
+  se pegó en su lugar puede ser el propio secreto).
 - **AU-090** — MIENTRAS `NODE_ENV` sea `production`, SI un secreto llega en
   línea (`<NOMBRE>` no vacío), ENTONCES la API NO DEBERÁ arrancar y el
   mensaje DEBERÁ decir que va por `<NOMBRE>_FILE`. En desarrollo y en

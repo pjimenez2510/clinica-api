@@ -103,6 +103,53 @@ describe('resolveSecretFiles', () => {
     expect(result.problems[0]).toContain('JWT_PRIVATE_KEY_FILE');
   });
 
+  it.each([
+    [
+      'a PEM',
+      '-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEI\n-----END PRIVATE KEY-----',
+    ],
+    [
+      'a hex key',
+      'a3f1c2d4e5b6a7980123456789abcdef0123456789abcdef0123456789abcd',
+    ],
+    [
+      'a base64 key with a slash',
+      'AbCd/EfGh+IjKlMnOpQrStUvWxYz0123456789abcd=',
+    ],
+  ])(
+    'AU-091 a value written in <NAME>_FILE by mistake (%s) is not echoed back',
+    (_, value) => {
+      const result = resolveSecretFiles({ JWT_PRIVATE_KEY_FILE: value });
+
+      expect(result.problems).toHaveLength(1);
+      expect(result.problems[0]).toContain('JWT_PRIVATE_KEY_FILE');
+      expect(result.problems[0]).not.toContain(value);
+      expect(result.problems[0]).not.toContain(value.slice(0, 12));
+    },
+  );
+
+  it('AU-089 refuses what is not a regular file before reading it (a device)', () => {
+    const result = resolveSecretFiles({ METRICS_TOKEN_FILE: '/dev/zero' });
+
+    expect(result.problems).toHaveLength(1);
+    expect(result.problems[0]).toContain('METRICS_TOKEN_FILE');
+    expect(result.problems[0]).toContain('/dev/zero');
+  });
+
+  it('AU-089 refuses a file too large to be a secret', () => {
+    const path = file('large', 'x'.repeat(64 * 1024 + 1));
+
+    const result = resolveSecretFiles({ METRICS_TOKEN_FILE: path });
+
+    expect(result.problems).toHaveLength(1);
+    expect(result.problems[0]).toContain('METRICS_TOKEN_FILE');
+    // Positive control: at the limit it is read.
+    const atLimit = file('at-limit', 'x'.repeat(64 * 1024));
+    expect(
+      resolveSecretFiles({ METRICS_TOKEN_FILE: atLimit }).problems,
+    ).toEqual([]);
+  });
+
   it('AU-089 an empty <NAME>_FILE is not declared either', () => {
     const result = resolveSecretFiles({
       JWT_PRIVATE_KEY: 'inline',

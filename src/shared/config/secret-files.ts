@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 
 /**
  * AU-089 to AU-091 (REQ-201, ADR-004 §Custodia rule 1). The secrets of the
@@ -33,6 +33,18 @@ export interface ResolvedSecrets {
   fromFile: string[];
   /** Why the process must not start. Names and paths, never a value. */
   problems: string[];
+}
+
+/** Far above any key or PEM; a larger file is a mistake, not a secret. */
+const MAX_SECRET_BYTES = 64 * 1024;
+
+/**
+ * AU-091. Whether `path` may be shown in an error. A value pasted where the
+ * path goes —a PEM, a hex or base64 key— must not be echoed into the logs:
+ * only plain paths with a slash and no character a key would carry.
+ */
+function printablePath(path: string): boolean {
+  return path.length <= 255 && path.includes('/') && /^[\w./-]+$/.test(path);
 }
 
 /** `KEY=` in a `.env` file means «not declared», not «declared empty». */
@@ -78,12 +90,24 @@ export function resolveSecretFiles(
       continue;
     }
 
+    const shown = printablePath(path)
+      ? `el archivo ${path}`
+      : 'el archivo que indica (lo que trae no parece una ruta: ¿puso el valor en lugar de la ruta?)';
     let content: string;
     try {
+      // Checked before reading: a FIFO would block the start for ever and
+      // a device or a dump would fill the memory before any message.
+      const stats = statSync(path);
+      if (!stats.isFile() || stats.size > MAX_SECRET_BYTES) {
+        problems.push(
+          `${fileVariable}: ${shown} no es un archivo de secreto (debe ser un archivo regular de hasta 64 KiB)`,
+        );
+        continue;
+      }
       content = readFileSync(path, 'utf8');
     } catch {
       problems.push(
-        `${fileVariable}: no se puede leer el archivo ${path}; compruebe que existe y que el proceso puede leerlo`,
+        `${fileVariable}: no se puede leer ${shown}; compruebe que existe y que el proceso puede leerlo`,
       );
       continue;
     }
