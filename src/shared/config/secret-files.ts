@@ -31,6 +31,11 @@ export interface ResolvedSecrets {
   env: Record<string, unknown>;
   /** The names whose value was read from a file. */
   fromFile: string[];
+  /**
+   * `<NAME>` → the `<NAME>_FILE` that was read EMPTY, so an error about a
+   * required secret can say where it looked.
+   */
+  emptyFiles: Map<string, string>;
   /** Why the process must not start. Names and paths, never a value. */
   problems: string[];
 }
@@ -54,15 +59,18 @@ function declared(value: unknown): value is string {
 
 /**
  * Resolves `<NAME>` or `<NAME>_FILE` for every name on the lists, reading
- * each file once. Only the final line break is dropped —the one `echo` and
- * editors add—; an empty file is the variable not declared, so a Compose
- * file can declare every secret and leave the unused ones empty.
+ * each file once. A leading byte-order mark and the trailing whitespace
+ * —the line breaks `echo` and editors add— are dropped: no key, token or PEM
+ * ends in a space, and one left there would make a token never match. An
+ * empty file is the variable not declared, so a Compose file can declare
+ * every secret and leave the unused ones empty.
  */
 export function resolveSecretFiles(
   raw: Record<string, unknown>,
 ): ResolvedSecrets {
   const env: Record<string, unknown> = { ...raw };
   const fromFile: string[] = [];
+  const emptyFiles = new Map<string, string>();
   const problems: string[] = [];
   const production = raw.NODE_ENV === 'production';
 
@@ -111,14 +119,15 @@ export function resolveSecretFiles(
       );
       continue;
     }
-    const value = content.replace(/\r?\n$/, '');
+    const value = content.replace(/^\uFEFF/, '').trimEnd();
     if (value === '') {
       delete env[name];
+      emptyFiles.set(name, fileVariable);
       continue;
     }
     env[name] = value;
     fromFile.push(name);
   }
 
-  return { env, fromFile, problems };
+  return { env, fromFile, emptyFiles, problems };
 }

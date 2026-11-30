@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { resolveSecretFiles } from './secret-files';
+import { SECRET_NAMES, resolveSecretFiles } from './secret-files';
 
 const dir = mkdtempSync(join(tmpdir(), 'secret-files-'));
 function file(name: string, content: string): string {
@@ -39,6 +39,35 @@ describe('resolveSecretFiles', () => {
     const result = resolveSecretFiles({ JWT_PRIVATE_KEY_FILE: path });
 
     expect(result.env.JWT_PRIVATE_KEY).toBe(pem);
+  });
+
+  it('AU-089 drops a byte-order mark and the trailing whitespace an editor leaves', () => {
+    const path = file('editor', '\uFEFFthe-token \n\n');
+
+    const result = resolveSecretFiles({ METRICS_TOKEN_FILE: path });
+
+    expect(result.env.METRICS_TOKEN).toBe('the-token');
+  });
+
+  it('AU-089 the list of secrets is the one AU-089 names, no more and no less', () => {
+    // Written out, not imported: dropping a name from SECRET_NAMES would make
+    // production accept that secret inline again, and every test that loops
+    // over the same list would stay green.
+    expect([...SECRET_NAMES].sort()).toEqual(
+      [
+        'JWT_PRIVATE_KEY',
+        'MFA_ENCRYPTION_KEY',
+        'METRICS_TOKEN',
+        'S3_SECRET_KEY',
+        'IDENTITY_LOOKUP_DIGEST_KEY',
+        'IDENTITY_PROVIDER_API_KEY',
+        'ASSISTANT_GEMINI_API_KEY',
+        'ASSISTANT_ANTHROPIC_API_KEY',
+        'ASSISTANT_OPENAI_API_KEY',
+        'ASSISTANT_AI_SERVICE_SECRET',
+        'ASSISTANT_AUDIO_KEY',
+      ].sort(),
+    );
   });
 
   it('AU-089 JWT_PUBLIC_KEY, which is not secret, may also come from a file', () => {
@@ -188,6 +217,17 @@ describe('resolveSecretFiles', () => {
       expect(result.problems[0]).toContain('JWT_PRIVATE_KEY_FILE');
       expect(result.problems[1]).toContain('MFA_ENCRYPTION_KEY_FILE');
       expect(result.problems.join('\n')).not.toMatch(/inline-/);
+    });
+
+    it.each(SECRET_NAMES)('refuses %s inline', (name) => {
+      const result = resolveSecretFiles({
+        NODE_ENV: 'production',
+        [name]: 'inline-value',
+      });
+
+      expect(result.problems).toHaveLength(1);
+      expect(result.problems[0]).toContain(`${name}_FILE`);
+      expect(result.problems[0]).not.toContain('inline-value');
     });
 
     it('accepts the same value through the file (positive control)', () => {

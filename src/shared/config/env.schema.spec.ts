@@ -9,7 +9,7 @@ import {
   databaseBudgetsOf,
 } from '../infrastructure/prisma/pg-adapter';
 
-import { validateEnv } from './env.schema';
+import { envSchema, validateEnv } from './env.schema';
 import { SECRET_NAMES } from './secret-files';
 
 const secretsDir = mkdtempSync(join(tmpdir(), 'env-schema-'));
@@ -817,6 +817,68 @@ describe('validateEnv', () => {
       expect(env.JWT_PRIVATE_KEY).toBe(base.JWT_PRIVATE_KEY);
       expect(env.MFA_ENCRYPTION_KEY).toBe(base.MFA_ENCRYPTION_KEY);
       expect(env.S3_SECRET_KEY).toBe(base.S3_SECRET_KEY);
+    });
+
+    it('AU-089 every variable of the schema named like a secret is on the list, or says why not', () => {
+      // A secret added tomorrow (an SMTP password) must not reach production
+      // inline because nobody remembered the list.
+      const notSecrets: Record<string, string> = {
+        S3_ACCESS_KEY: 'the account name, not its secret',
+        SRI_CERTIFICATE_MASTER_KEY_FILE: 'already a path to a file (SRI-024)',
+        JWT_PUBLIC_KEY: 'public; it may still come from a file',
+      };
+      const looksSecret = Object.keys(envSchema.shape).filter((name) =>
+        /(KEY|SECRET|TOKEN|PASSWORD)(_FILE)?$/.test(name),
+      );
+
+      expect(looksSecret.length).toBeGreaterThan(SECRET_NAMES.length);
+      for (const name of looksSecret) {
+        expect(
+          (SECRET_NAMES as readonly string[]).includes(name) ||
+            name in notSecrets,
+          name,
+        ).toBe(true);
+      }
+    });
+
+    it('AU-089 a required secret whose file is empty says which file', () => {
+      const path = join(secretsDir, 'empty-jwt');
+      writeFileSync(path, '\n', { mode: 0o600 });
+      const env: Record<string, string> = {
+        ...base,
+        JWT_PRIVATE_KEY_FILE: path,
+      };
+      delete env.JWT_PRIVATE_KEY;
+
+      expect(() => validateEnv(env)).toThrow(
+        /JWT_PRIVATE_KEY: .*\(JWT_PRIVATE_KEY_FILE está vacío\)/,
+      );
+    });
+
+    it('AU-091 no error carries the value of any secret, whatever rule it breaks', () => {
+      // A distinctive value for every secret, each invalid where a rule
+      // exists, inline outside production and by file in it.
+      const sentinels = Object.fromEntries(
+        SECRET_NAMES.map((name) => [name, `sentinel-${name.toLowerCase()}`]),
+      );
+      const audio = {
+        ASSISTANT_AUDIO_RETENTION: 'true',
+        ASSISTANT_AUDIO_BUCKET: 'audio',
+      };
+      for (const env of [
+        { ...base, ...audio, ...sentinels },
+        { ...production, ...audio, ...sentinels },
+        secretsAsFiles({ ...production, ...audio, ...sentinels }),
+      ]) {
+        let message = '';
+        try {
+          validateEnv(env);
+        } catch (error) {
+          message = (error as Error).message;
+        }
+        expect(message).toContain('Invalid environment configuration');
+        expect(message).not.toMatch(/sentinel-/);
+      }
     });
 
     it('AU-089 the value read from a file is judged by the same rules', () => {

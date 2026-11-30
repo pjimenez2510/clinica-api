@@ -1505,9 +1505,10 @@ línea como `\n`.
 
 - **AU-089** — Para cada secreto, y para `JWT_PUBLIC_KEY`, la API DEBERÁ
   aceptar `<NOMBRE>_FILE` con la ruta de un archivo, leerlo una sola vez al
-  arrancar y usar su contenido, sin el salto de línea final, como
-  `<NOMBRE>`. Un archivo vacío DEBERÁ valer como la variable sin declarar
-  (`KEY=`). SI llegan `<NOMBRE>` y `<NOMBRE>_FILE` a la vez, o la ruta no es
+  arrancar y usar su contenido, sin la marca BOM ni el espacio en blanco
+  final, como `<NOMBRE>`. Un archivo vacío DEBERÁ valer como la variable sin
+  declarar (`KEY=`), y el error de un secreto obligatorio así DEBERÁ nombrar
+  el `<NOMBRE>_FILE` vacío. SI llegan `<NOMBRE>` y `<NOMBRE>_FILE` a la vez, o la ruta no es
   un archivo regular de hasta 64 KiB (un directorio, un dispositivo, una
   tubería), o no existe o no se puede leer, ENTONCES la API NO DEBERÁ
   arrancar —sin abrir lo que no sea un archivo regular—, y el mensaje DEBERÁ

@@ -798,9 +798,13 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     // carry the value they judged.
     const detail = [
       ...secrets.problems.map((problem) => `  - ${problem}`),
-      ...(result.success ? [] : result.error.issues).map(
-        (i) => `  - ${i.path.join('.') || '(root)'}: ${i.message}`,
-      ),
+      ...(result.success ? [] : result.error.issues).map((i) => {
+        const key = i.path.join('.');
+        // AU-089. A required secret whose file was empty: say which file.
+        const empty = secrets.emptyFiles.get(key);
+        const where = empty === undefined ? '' : ` (${empty} está vacío)`;
+        return `  - ${key || '(root)'}: ${i.message}${where}`;
+      }),
     ].join('\n');
 
     throw new Error(
