@@ -43,7 +43,9 @@ export class MetricsController {
     private readonly metrics: ApiMetrics,
     config: ConfigService<Env, true>,
   ) {
-    this.token = config.get('METRICS_TOKEN', { infer: true });
+    // `||` and not `??`: a `METRICS_TOKEN=` left empty is «not configured»
+    // (404), as the schema reads it, not a token nobody can present.
+    this.token = config.get('METRICS_TOKEN', { infer: true }) || undefined;
   }
 
   @Get()

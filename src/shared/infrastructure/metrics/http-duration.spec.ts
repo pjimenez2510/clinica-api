@@ -9,6 +9,7 @@ import {
   httpDurationMiddleware,
   methodLabelOf,
   OTHER_METHOD,
+  PRE_ROUTE,
   routeLabelOf,
   statusClassOf,
   UNMATCHED_ROUTE,
@@ -75,13 +76,13 @@ describe('AU-085: la duración de cada petición, por plantilla de ruta', () => 
     });
   });
 
-  it('AU-085: sin ruta que case es `unmatched`; un método inventado, `OTHER`; el cliente que se va, `aborted`', () => {
+  it('AU-085: lo respondido antes del router es `pre_route`; un método inventado, `OTHER`; el cliente que se va, `aborted`', () => {
     const res = responseOf(200, false);
     const { observed } = run({ method: 'PROPFIND' }, res);
     res.emit('close');
     expect(observed[0]![0]).toEqual({
       method: OTHER_METHOD,
-      route: UNMATCHED_ROUTE,
+      route: PRE_ROUTE,
       status_class: ABORTED,
     });
   });
@@ -97,7 +98,7 @@ describe('AU-085: la duración de cada petición, por plantilla de ruta', () => 
   it('AU-085: las etiquetas salen de conjuntos cerrados', () => {
     expect(methodLabelOf(undefined)).toBe(OTHER_METHOD);
     expect(methodLabelOf('options')).toBe('OPTIONS');
-    expect(routeLabelOf({ route: undefined })).toBe(UNMATCHED_ROUTE);
+    expect(routeLabelOf({ route: undefined })).toBe(PRE_ROUTE);
     // Nest's 404 fallback for the global prefix is no route of the API.
     expect(
       routeLabelOf({ route: { path: '/api/{*path}' } as Request['route'] }),

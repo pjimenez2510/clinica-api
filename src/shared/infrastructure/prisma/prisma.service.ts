@@ -1,6 +1,7 @@
 import {
   Injectable,
   Logger,
+  type OnApplicationShutdown,
   type OnModuleDestroy,
   type OnModuleInit,
 } from '@nestjs/common';
@@ -41,7 +42,7 @@ interface QueryEvents {
 @Injectable()
 export class PrismaService
   extends PrismaClient
-  implements OnModuleInit, OnModuleDestroy
+  implements OnModuleInit, OnModuleDestroy, OnApplicationShutdown
 {
   private readonly logger = new Logger(PrismaService.name);
 
@@ -93,9 +94,20 @@ export class PrismaService
   /** Releases the connections when the application shuts down. */
   async onModuleDestroy(): Promise<void> {
     await this.$disconnect();
-    // The adapter does not end a pool it was handed (`disposeExternalPool`
-    // is off), so a later `$connect` still finds it open; this is the end.
-    await this.pool.end();
+  }
+
+  /**
+   * The pool ends LAST, after Nest has closed the HTTP server. Nest runs
+   * `onModuleDestroy`, then `beforeApplicationShutdown` (the listening
+   * pauses itself and keeps its audio there), then closes the server —
+   * requests still in flight finish — and only then `onApplicationShutdown`.
+   * Ending the pool in `onModuleDestroy` left all of those without a
+   * database: the adapter does not end a pool it was handed
+   * (`disposeExternalPool` is off), so after `$disconnect` the next query
+   * reconnects through this same pool, as long as it is open.
+   */
+  async onApplicationShutdown(): Promise<void> {
+    if (!this.pool.ended) await this.pool.end();
   }
 
   /** AU-086. How full the pool is, right now. */

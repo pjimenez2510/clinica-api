@@ -7,6 +7,11 @@ import { describe, expect, it } from 'vitest';
  * AU-087. The deployed proxy answers 404 to the measurement from outside,
  * before it reaches `reverse_proxy api`. Read from the file that is deployed,
  * the way `postgres-slow-log.spec.ts` reads the compose.
+ *
+ * LIMIT: Caddy sorts `handle` blocks by their matchers, not by their place in
+ * the file, so the text order below is a proxy. `caddy adapt` on this file
+ * (30-11-2026, code review) puts `@metrics` before `/api/*`; repeat it after
+ * touching the blocks, since the binary is not part of this suite.
  */
 function caddyfile(): string {
   return readFileSync(join(process.cwd(), 'deploy/Caddyfile'), 'utf8');

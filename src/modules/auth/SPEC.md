@@ -1441,8 +1441,10 @@ enlace que no sirve y con un correo que no sale.
   **plantilla** de la ruta (`/api/v1/patients/:id`, nunca la URL con sus
   valores) y la clase del estado (`2xx` a `5xx`, o `aborted`). Las rechazadas
   antes del controlador (401, 403, 429) también DEBERÁN contarse; una petición
-  que no case con ninguna ruta —también la que responde el comodín de 404 de
-  NestJS— DEBERÁ contarse como `unmatched`, y un método
+  que llegue al router y no case con ninguna ruta —la que responde el comodín
+  de 404 de NestJS— DEBERÁ contarse como `unmatched`, la que se responda
+  antes de elegir ruta (cuerpo demasiado grande o mal formado, un middleware
+  que responde, rutas fuera de `/api`) como `pre_route`, y un método
   fuera de los de HTTP como `OTHER`, para que nada que venga de fuera cree
   series nuevas. Ninguna etiqueta NO DEBERÁ llevar un valor de la petición
   (REQ-116). Los límites del histograma DEBERÁN incluir los de los SLO de
@@ -1460,9 +1462,11 @@ enlace que no sirve y con un correo que no sale.
   formato de texto de Prometheus SÓLO CUANDO esté configurado
   `METRICS_TOKEN` (32 caracteres o más) y la petición lo presente como
   `Authorization: Bearer`, comparado en tiempo constante. SI no está
-  configurado, DEBERÁ responder 404 a cualquiera; SI la credencial falta o no
+  configurado —o está vacío—, DEBERÁ responder 404 a cualquiera; SI la credencial falta o no
   coincide, 401. NO DEBERÁ aceptar en su lugar la sesión de un usuario, ni
-  contar para el límite de peticiones, ni aparecer en el OpenAPI. Caddy
+  contar para el límite de peticiones, ni aparecer en el OpenAPI, ni dejar
+  una línea de acceso en el log por cada lectura. Sin token, la API NO
+  DEBERÁ recoger las métricas del proceso ni del pool. Caddy
   DEBERÁ responder 404 a esa ruta desde fuera del servidor, como a
   `/health` (AU-067).
 - **AU-088** — Una migración DEBERÁ crear la extensión `pg_stat_statements`

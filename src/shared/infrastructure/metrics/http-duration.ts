@@ -26,8 +26,15 @@ export const HTTP_DURATION_LABELS = [
 ] as const;
 export type HttpDurationLabel = (typeof HTTP_DURATION_LABELS)[number];
 
-/** The route of a request that matched none. */
+/** The route of a request that reached the router and matched none. */
 export const UNMATCHED_ROUTE = 'unmatched';
+/**
+ * The route of a response produced before the router: a body too large or
+ * not JSON, a Nest middleware that answers itself (the assistant's switch to
+ * another instance), a CORS preflight, a path outside the API. Its own label
+ * and not `unmatched`, so a 503 there is not mistaken for «not the API».
+ */
+export const PRE_ROUTE = 'pre_route';
 /** The method of a request that is none of HTTP's. */
 export const OTHER_METHOD = 'OTHER';
 /** The status of a response the client did not wait for. */
@@ -57,12 +64,14 @@ export function methodLabelOf(method: string | undefined): string {
 /**
  * Express's matched route, as declared (`/api/v1/patients/:id`).
  *
- * A wildcard is `unmatched` too: no controller of this API declares one, and
- * the one Express does report is Nest's own fallback for the global prefix
+ * A wildcard is `unmatched`: no controller of this API declares one, and the
+ * one Express does report is Nest's own fallback for the global prefix
  * (`/api/{*path}`), which is how a path that matches no route answers 404.
+ * No route at all means the router never decided: `pre_route`.
  */
 export function routeLabelOf(req: Pick<Request, 'route'>): string {
   const path: unknown = (req.route as { path?: unknown } | undefined)?.path;
+  if (path === undefined) return PRE_ROUTE;
   if (typeof path !== 'string' || path.includes('{*')) return UNMATCHED_ROUTE;
   return path;
 }

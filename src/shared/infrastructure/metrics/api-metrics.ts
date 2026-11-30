@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   Gauge,
   Histogram,
@@ -6,6 +7,7 @@ import {
   collectDefaultMetrics,
 } from '@prometheus-io/client';
 
+import type { Env } from '../../config/env.schema';
 import type { PoolStats } from '../prisma/pg-adapter';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -73,7 +75,11 @@ export class ApiMetrics implements DurationObserver {
     registers: [this.registry],
   });
 
-  constructor(prisma: PrismaService) {
+  constructor(prisma: PrismaService, config: ConfigService<Env, true>) {
+    // Only when somebody can read them: the default collectors start a GC
+    // observer and an event-loop monitor that live as long as the process,
+    // one per application — and an integration run boots a hundred.
+    if (!config.get('METRICS_TOKEN', { infer: true })) return;
     collectDefaultMetrics({ register: this.registry });
     registerPoolGauges(this.registry, () => prisma.poolStats());
   }

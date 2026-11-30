@@ -1,5 +1,8 @@
 import { Registry } from '@prometheus-io/client';
+import type { ConfigService } from '@nestjs/config';
 import { describe, expect, it } from 'vitest';
+
+import type { Env } from '../../config/env.schema';
 
 import type { PrismaService } from '../prisma/prisma.service';
 
@@ -27,10 +30,13 @@ describe('AU-086: el pool y el proceso, leídos al pedirlos', () => {
     const prisma = {
       poolStats: () => ({ max: 15, total: 2, idle: 2, waiting: 0 }),
     } as unknown as PrismaService;
-    const metrics = new ApiMetrics(prisma);
+    const config = {
+      get: (key: string) => (key === 'METRICS_TOKEN' ? TOKEN : undefined),
+    } as unknown as ConfigService<Env, true>;
+    const metrics = new ApiMetrics(prisma, config);
     // A second application in the same process must not collide (the
     // library's global registry would throw «already registered»).
-    const other = new ApiMetrics(prisma);
+    const other = new ApiMetrics(prisma, config);
 
     metrics.observeHttp(
       { method: 'GET', route: '/api/v1/patients/:id', status_class: '2xx' },
@@ -49,6 +55,21 @@ describe('AU-086: el pool y el proceso, leídos al pedirlos', () => {
     expect(body).toContain('process_cpu_user_seconds_total');
     expect(body).toContain('nodejs_eventloop_lag_seconds');
     expect((await other.render()).body).not.toContain('patients/:id');
+  });
+});
+
+describe('AU-087: sin METRICS_TOKEN no se recoge lo del proceso ni del pool', () => {
+  it('AU-087: sin token sólo queda el histograma, que es barato; con token, todo', async () => {
+    const prisma = {
+      poolStats: () => ({ max: 15, total: 0, idle: 0, waiting: 0 }),
+    } as unknown as PrismaService;
+    const off = new ApiMetrics(prisma, {
+      get: () => undefined,
+    } as unknown as ConfigService<Env, true>);
+    const body = (await off.render()).body;
+    expect(body).toContain('http_server_request_duration_seconds');
+    expect(body).not.toContain('db_pool_connections');
+    expect(body).not.toContain('process_cpu_user_seconds_total');
   });
 });
 
