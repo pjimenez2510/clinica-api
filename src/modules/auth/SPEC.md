@@ -298,6 +298,23 @@ toda la clínica sí, y Norte sí reactiva la de ficha sólo en Norte.
 **Solo servidor:** ninguno. En pantalla, a quien administra sólo Norte no se le
 ofrece «Reactivar» en esa cuenta, y se le dice por qué sin decir dónde atiende.
 
+### A16 — La latencia se mide (auditoría A6) _(P1, 30-11-2026)_
+
+Auditoría de arquitectura del 22-11-2026 (A6; anexos BT-03 y BT-04): no había
+medición de latencia por ruta ni de la ocupación del pool, así que no se podía
+fijar ni vigilar un objetivo (SLO) ni ver qué empeora con los datos. Lo de las
+consultas lentas en el log ya estaba (AU-066).
+
+**Prueba independiente:** contra PostgreSQL real, tras pedir una ficha de
+paciente por su id, `GET /api/v1/metrics` con su credencial devuelve el
+histograma con la ruta como plantilla (`/api/v1/patients/:id`) y sin el id, la
+ruta inexistente como `unmatched`, y el pool de la API; sin la credencial
+responde 401, y sin `METRICS_TOKEN` configurado, 404. Una base que no carga
+`pg_stat_statements` al arrancar aplica igual la migración que crea la extensión.
+**Cubre:** AU-085 a AU-088.
+
+**Solo servidor:** AU-085 a AU-088. Nada cambia en pantalla.
+
 ---
 
 ## Requisitos
@@ -1415,6 +1432,48 @@ enlace que no sirve y con un correo que no sale.
   responder ni de limitar. `GET /health` NO DEBERÁ ser alcanzable desde
   fuera del servidor (Caddy responde 404); la sonda pública es `GET /ping`,
   sin E/S.
+
+### La latencia medida (REQ-200, auditoría A6)
+
+- **AU-085** — CUANDO la API termine de responder una petición, o el cliente
+  la abandone antes, el sistema DEBERÁ sumar su duración al histograma
+  `http_server_request_duration_seconds`, etiquetado con el método, la
+  **plantilla** de la ruta (`/api/v1/patients/:id`, nunca la URL con sus
+  valores) y la clase del estado (`2xx` a `5xx`, o `aborted`). Las rechazadas
+  antes del controlador (401, 403, 429) también DEBERÁN contarse; una petición
+  que llegue al router y no case con ninguna ruta —la que responde el comodín
+  de 404 de NestJS— DEBERÁ contarse como `unmatched`, la que se responda
+  antes de elegir ruta (cuerpo demasiado grande o mal formado, un middleware
+  que responde, rutas fuera de `/api`) como `pre_route`, y un método
+  fuera de los de HTTP como `OTHER`, para que nada que venga de fuera cree
+  series nuevas. Ninguna etiqueta NO DEBERÁ llevar un valor de la petición
+  (REQ-116). Los límites del histograma DEBERÁN incluir los de los SLO de
+  `DESPLIEGUE.md` §11 (0,3 · 0,5 · 0,8 · 1 · 1,5 · 2 s).
+  > Un middleware al cerrar la respuesta y no un interceptor: el interceptor
+  > corre después de los guards y no ve los 401, 404 ni 429, justo lo que
+  > delata un ataque o un pool atascado.
+- **AU-086** — La medición DEBERÁ incluir las métricas del proceso de Node
+  (memoria, CPU, retraso del event loop) y las del pool de la API a
+  PostgreSQL leídas en el momento de pedirlas: conexiones en uso y libres
+  (`db_pool_connections{state="used"|"idle"}`), su tamaño
+  (`db_pool_max_connections`) y consultas esperando una
+  (`db_pool_waiting_clients`).
+- **AU-087** — `GET /api/v1/metrics` DEBERÁ responder la medición en el
+  formato de texto de Prometheus SÓLO CUANDO esté configurado
+  `METRICS_TOKEN` (32 caracteres o más) y la petición lo presente como
+  `Authorization: Bearer`, comparado en tiempo constante. SI no está
+  configurado —o está vacío—, DEBERÁ responder 404 a cualquiera; SI la credencial falta o no
+  coincide, 401. NO DEBERÁ aceptar en su lugar la sesión de un usuario, ni
+  contar para el límite de peticiones, ni aparecer en el OpenAPI, ni dejar
+  una línea de acceso en el log por cada lectura. Sin token, la API NO
+  DEBERÁ recoger las métricas del proceso ni del pool. Caddy
+  DEBERÁ responder 404 a esa ruta desde fuera del servidor, como a
+  `/health` (AU-067).
+- **AU-088** — Una migración DEBERÁ crear la extensión `pg_stat_statements`
+  en la base, y DEBERÁ aplicarse también en un servidor que no la cargue al
+  arrancar (el de desarrollo compartido, hasta que el autor lo recree): la
+  extensión se crea igual y su vista responde en cuanto PostgreSQL arranque
+  con `shared_preload_libraries=pg_stat_statements`, sin otra migración.
 
 ### Una sede no ve lo de otra (ADR-007, D-361 §8)
 

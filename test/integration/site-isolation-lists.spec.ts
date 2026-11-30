@@ -81,6 +81,8 @@ const NOT_CALLABLE: Record<string, string> = {
     'sonda interna sin datos de ninguna sede (AU-067); con el cliente de prueba responde 503',
   'PublicTariffController.onTheWall':
     'tarifario público sin sede ni paciente: 404 mientras no haya publicación',
+  'MetricsController.scrape':
+    'AU-087: medición de Prometheus con su propio token, sin filas de ninguna sede; 404 sin METRICS_TOKEN',
 };
 
 /**

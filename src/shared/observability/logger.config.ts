@@ -233,7 +233,8 @@ export function buildLoggerConfig(env: {
 
       autoLogging: {
         ignore: (req: { url?: string }) =>
-          ['/api/v1/health', '/api/v1/ping'].includes(
+          // AU-087: Prometheus reads the measurement every few seconds.
+          ['/api/v1/health', '/api/v1/ping', '/api/v1/metrics'].includes(
             (req.url ?? '').split('?')[0] ?? '',
           ),
       },

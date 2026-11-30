@@ -570,6 +570,10 @@ describe('every route declares its protection', () => {
      * «exhibir en sitios visibles para el público las tarifas que se
      * cobran»). It takes no parameter, reads only the publication —never
      * `price`—, exposes no id, author or payer, and is capped at 30 a minute.
+     *
+     * AU-087: the scrape of Prometheus is public to the USER guards only — no
+     * session opens it — and closed by its own token: 404 without
+     * `METRICS_TOKEN`, 401 without it presented. It carries no data of anyone.
      */
     expect(publicRoutes).toEqual([
       'AuthController.checkCredential',
@@ -579,6 +583,7 @@ describe('every route declares its protection', () => {
       'DocumentVerificationController.verify',
       'HealthController.check',
       'LivenessController.ping',
+      'MetricsController.scrape',
       'PublicTariffController.onTheWall',
     ]);
   });

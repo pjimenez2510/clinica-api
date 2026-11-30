@@ -18,7 +18,8 @@ services:
     # este contenedor lo comparten la tesis y todas las sesiones, y cambiar su
     # `command` hace que el siguiente `docker compose up -d` lo recree y
     # reinicie PostgreSQL debajo de todos. Se descomenta cuando el autor decida
-    # recrearlo (y luego `CREATE EXTENSION pg_stat_statements` en cada base).
+    # recrearlo; la extensión ya la crea la migración `pg_stat_statements`
+    # (AU-088), que se aplica igual sin la librería cargada.
     environment:
       POSTGRES_USER: clinica
       POSTGRES_PASSWORD: clinica_dev

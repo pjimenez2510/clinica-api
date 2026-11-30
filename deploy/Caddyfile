@@ -27,6 +27,12 @@
 	handle @health {
 		respond 404
 	}
+	# AU-087. La medición la lee Prometheus por la red interna (api:3000),
+	# nunca desde fuera, aunque lleve su propia credencial.
+	@metrics path_regexp metrics (?i)^/api/v1/metrics
+	handle @metrics {
+		respond 404
+	}
 	handle /api/* {
 		reverse_proxy api:3000
 	}

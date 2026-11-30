@@ -1,15 +1,22 @@
 import {
   Injectable,
   Logger,
+  type OnApplicationShutdown,
   type OnModuleDestroy,
   type OnModuleInit,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
+import { Pool } from 'pg';
 
 import type { Env } from '../../config/env.schema';
 
-import { createPgAdapter, databaseBudgetsOf } from './pg-adapter';
+import {
+  databaseBudgetsOf,
+  pgPoolConfigOf,
+  type PoolStats,
+} from './pg-adapter';
 import { type QueryTiming, slowQueryOf } from './slow-query';
 
 /**
@@ -35,16 +42,23 @@ interface QueryEvents {
 @Injectable()
 export class PrismaService
   extends PrismaClient
-  implements OnModuleInit, OnModuleDestroy
+  implements OnModuleInit, OnModuleDestroy, OnApplicationShutdown
 {
   private readonly logger = new Logger(PrismaService.name);
 
+  /**
+   * AU-086. The pool is built here and handed to the adapter, rather than
+   * left for the adapter to build from a configuration, so its counters can
+   * be read; the configuration is the same one (`pgPoolConfigOf`).
+   */
+  private readonly pool: Pool;
+
   constructor(config: ConfigService<Env, true>) {
-    super({
-      // `createPgAdapter` and not `new PrismaPg` directly: it pins the
-      // session's time zone, without which every instant this system stores
-      // depends on how the server happens to be configured.
-      adapter: createPgAdapter(
+    // `pgPoolConfigOf` and not a bare URL: it pins the session's time zone,
+    // without which every instant this system stores depends on how the
+    // server happens to be configured, and the budgets of AU-062.
+    const pool = new Pool(
+      pgPoolConfigOf(
         config.get('DATABASE_URL', { infer: true }),
         databaseBudgetsOf({
           DB_STATEMENT_TIMEOUT_MS: config.get('DB_STATEMENT_TIMEOUT_MS', { infer: true }), // prettier-ignore
@@ -54,10 +68,16 @@ export class PrismaService
           DB_POOL_CONNECTION_TIMEOUT_MS: config.get('DB_POOL_CONNECTION_TIMEOUT_MS', { infer: true }), // prettier-ignore
         }),
       ),
+    );
+    super({
+      // The adapter attaches its own `error` listener to the pool on
+      // connect, as it does to a pool it builds itself.
+      adapter: new PrismaPg(pool),
       // AU-066. Emitted, not printed: the handler below keeps only the slow
       // ones, and only their literal-free text — `params` is never read.
       log: [{ emit: 'event', level: 'query' }],
     });
+    this.pool = pool;
     const thresholdMs = config.get('DB_SLOW_QUERY_MS', { infer: true });
     (this as unknown as QueryEvents).$on('query', (event) => {
       const slow = slowQueryOf(event, thresholdMs);
@@ -74,6 +94,30 @@ export class PrismaService
   /** Releases the connections when the application shuts down. */
   async onModuleDestroy(): Promise<void> {
     await this.$disconnect();
+  }
+
+  /**
+   * The pool ends LAST, after Nest has closed the HTTP server. Nest runs
+   * `onModuleDestroy`, then `beforeApplicationShutdown` (the listening
+   * pauses itself and keeps its audio there), then closes the server —
+   * requests still in flight finish — and only then `onApplicationShutdown`.
+   * Ending the pool in `onModuleDestroy` left all of those without a
+   * database: the adapter does not end a pool it was handed
+   * (`disposeExternalPool` is off), so after `$disconnect` the next query
+   * reconnects through this same pool, as long as it is open.
+   */
+  async onApplicationShutdown(): Promise<void> {
+    if (!this.pool.ended) await this.pool.end();
+  }
+
+  /** AU-086. How full the pool is, right now. */
+  poolStats(): PoolStats {
+    return {
+      max: this.pool.options.max,
+      total: this.pool.totalCount,
+      idle: this.pool.idleCount,
+      waiting: this.pool.waitingCount,
+    };
   }
 
   /** Comprobación de vida para el endpoint de salud. */

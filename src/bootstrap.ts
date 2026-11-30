@@ -9,6 +9,8 @@ import { z } from 'zod';
 
 import type { Env } from './shared/config/env.schema';
 import { LIVE_ANNOUNCES_HEADER } from './shared/events/announces-clinical-change';
+import { ApiMetrics } from './shared/infrastructure/metrics/api-metrics';
+import { httpDurationMiddleware } from './shared/infrastructure/metrics/http-duration';
 import { createOpenApiDocument } from './shared/openapi/openapi-document';
 
 /**
@@ -51,6 +53,11 @@ export function configureApp(app: NestExpressApplication): void {
    *
    * Everything below is platform level: it runs before all of that.
    */
+
+  // 0. AU-085. The clock of every request starts before anything else runs,
+  //    so the histogram counts what helmet, CORS, the body parser and the
+  //    guards cost too — and sees the responses they end early.
+  app.use(httpDurationMiddleware(app.get(ApiMetrics)));
 
   // 1. Security headers, first of all.
   app.use(

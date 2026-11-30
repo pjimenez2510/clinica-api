@@ -6,6 +6,8 @@ import { ClinicalChangeSites } from '../events/announces-clinical-change';
 import { PrismaClinicalChangeSites } from './clinical/prisma-clinical-change-sites';
 import { HealthController } from './health/health.controller';
 import { LivenessController } from './health/liveness.controller';
+import { ApiMetrics } from './metrics/api-metrics';
+import { MetricsController } from './metrics/metrics.controller';
 import { PrismaService } from './prisma/prisma.service';
 import { PgBossConnection } from './queue/pg-boss.connection';
 
@@ -19,13 +21,15 @@ import { PgBossConnection } from './queue/pg-boss.connection';
 @Global()
 @Module({
   imports: [TerminusModule],
-  controllers: [HealthController, LivenessController],
+  controllers: [HealthController, LivenessController, MetricsController],
   providers: [
     PrismaService,
     PgBossConnection,
+    // AU-085, AU-086. Read by the middleware `configureApp` mounts first.
+    ApiMetrics,
     // EN-285, EN-286. Where `@AnnouncesClinicalChange` says a change.
     { provide: ClinicalChangeSites, useClass: PrismaClinicalChangeSites },
   ],
-  exports: [PrismaService, PgBossConnection, ClinicalChangeSites],
+  exports: [PrismaService, PgBossConnection, ClinicalChangeSites, ApiMetrics],
 })
 export class SharedInfrastructureModule {}
