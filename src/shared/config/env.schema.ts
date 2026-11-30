@@ -70,6 +70,11 @@ export const envSchema = z.object({
   DB_QUEUE_POOL_MAX: z.coerce.number().int().min(1).max(20).default(4),
   /** AU-066. A query of the API slower than this leaves `slow query` in the log. */
   DB_SLOW_QUERY_MS: z.coerce.number().int().min(1).max(600_000).default(500),
+  /**
+   * AU-087. The bearer token Prometheus presents to `GET /api/v1/metrics`.
+   * Absent, the route answers 404: the measurement is off, not open.
+   */
+  METRICS_TOKEN: z.preprocess(emptyAsUndefined, z.string().min(32).optional()),
 
   // --- Authentication ---
   /**

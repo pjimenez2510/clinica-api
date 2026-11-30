@@ -1,4 +1,5 @@
 import { PrismaPg } from '@prisma/adapter-pg';
+import type { PoolConfig } from 'pg';
 
 /**
  * The one way this system opens a connection to PostgreSQL.
@@ -45,7 +46,18 @@ export function createPgAdapter(
   connectionString: string,
   budgets: DatabaseBudgets = DEFAULT_DATABASE_BUDGETS,
 ): PrismaPg {
-  return new PrismaPg({
+  return new PrismaPg(pgPoolConfigOf(connectionString, budgets));
+}
+
+/**
+ * The configuration of every pool of the API, the one `PrismaService` holds
+ * itself (AU-086: to read how full it is) included.
+ */
+export function pgPoolConfigOf(
+  connectionString: string,
+  budgets: DatabaseBudgets = DEFAULT_DATABASE_BUDGETS,
+): PoolConfig {
+  return {
     connectionString,
     // libpq start-up options. `-c` sets a GUC for the session, exactly as
     // `PGOPTIONS` would from the environment — and, like the time zone, for
@@ -60,7 +72,7 @@ export function createPgAdapter(
     // Waiting for a free connection is a wait like any other: without it a
     // request queued behind a full pool waits forever (BT-02).
     connectionTimeoutMillis: budgets.connectionTimeoutMs,
-  });
+  };
 }
 
 /**
@@ -106,4 +118,12 @@ export function databaseBudgetsOf(env: {
     poolMax: env.DB_POOL_MAX,
     connectionTimeoutMs: env.DB_POOL_CONNECTION_TIMEOUT_MS,
   };
+}
+
+/** What a pool says about itself at a given moment (AU-086). */
+export interface PoolStats {
+  max: number;
+  total: number;
+  idle: number;
+  waiting: number;
 }
