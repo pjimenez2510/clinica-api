@@ -315,6 +315,24 @@ responde 401, y sin `METRICS_TOKEN` configurado, 404. Una base que no carga
 
 **Solo servidor:** AU-085 a AU-088. Nada cambia en pantalla.
 
+### A17 — Los secretos de la instalación, leídos de archivo (auditoría M11) _(P1, 30-11-2026)_
+
+Auditoría de arquitectura del 22-11-2026 (M11; anexo BC-11): la clave privada
+de las sesiones y la que cifra el segundo factor llegaban por variable de
+entorno, en contra de ADR-004 §Custodia regla 1. Quien lea `docker inspect`, un
+volcado de caída o un reporte de error se lleva la firma de cualquier sesión o
+los secretos TOTP de todas las cuentas. La frase del certificado del SRI ya iba
+por archivo (SRI-024).
+
+**Prueba independiente:** la API arranca su `AppModule` contra PostgreSQL real
+con la clave privada, la de MFA y las demás leídas de archivos `*_FILE`, firma
+un token y lo verifica, y ninguno de esos valores queda en `process.env`; con
+`NODE_ENV=production` y la clave en línea no arranca, y con la misma clave por
+archivo sí.
+**Cubre:** AU-089 a AU-092.
+
+**Solo servidor:** AU-089 a AU-092. Nada cambia en pantalla.
+
 ---
 
 ## Requisitos
@@ -1474,6 +1492,36 @@ enlace que no sirve y con un correo que no sale.
   arrancar (el de desarrollo compartido, hasta que el autor lo recree): la
   extensión se crea igual y su vista responde en cuanto PostgreSQL arranque
   con `shared_preload_libraries=pg_stat_statements`, sin otra migración.
+
+### Los secretos de la instalación (REQ-201, ADR-004 §Custodia)
+
+Los secretos son `JWT_PRIVATE_KEY`, `MFA_ENCRYPTION_KEY`, `METRICS_TOKEN`,
+`S3_SECRET_KEY`, `IDENTITY_LOOKUP_DIGEST_KEY`, `IDENTITY_PROVIDER_API_KEY`,
+`ASSISTANT_GEMINI_API_KEY`, `ASSISTANT_ANTHROPIC_API_KEY`,
+`ASSISTANT_OPENAI_API_KEY`, `ASSISTANT_AI_SERVICE_SECRET` y
+`ASSISTANT_AUDIO_KEY`. `JWT_PUBLIC_KEY` no es secreta, pero también puede
+llegar por archivo: un PEM en una variable obliga a escribir los saltos de
+línea como `\n`.
+
+- **AU-089** — Para cada secreto, y para `JWT_PUBLIC_KEY`, la API DEBERÁ
+  aceptar `<NOMBRE>_FILE` con la ruta de un archivo, leerlo una sola vez al
+  arrancar y usar su contenido, sin el salto de línea final, como
+  `<NOMBRE>`. Un archivo vacío DEBERÁ valer como la variable sin declarar
+  (`KEY=`). SI llegan `<NOMBRE>` y `<NOMBRE>_FILE` a la vez, o el archivo no
+  existe o no se puede leer, ENTONCES la API NO DEBERÁ arrancar, y el mensaje
+  DEBERÁ nombrar la variable y la ruta.
+- **AU-090** — MIENTRAS `NODE_ENV` sea `production`, SI un secreto llega en
+  línea (`<NOMBRE>` no vacío), ENTONCES la API NO DEBERÁ arrancar y el
+  mensaje DEBERÁ decir que va por `<NOMBRE>_FILE`. En desarrollo y en
+  pruebas el valor en línea DEBERÁ seguir valiendo: ningún `.env` de hoy deja
+  de arrancar.
+- **AU-091** — Ningún mensaje de configuración inválida NI línea de log
+  DEBERÁ llevar el valor de un secreto ni el contenido de su archivo. El
+  valor leído de un archivo NO DEBERÁ copiarse a `process.env`, de donde lo
+  heredarían los procesos hijos y lo volcarían los reportes de error.
+- **AU-092** — `deploy/docker-compose.prod.yml` DEBERÁ entregar a la API cada
+  secreto como secreto de Docker, montado en `/run/secrets/` y nombrado por
+  `<NOMBRE>_FILE`, y NO DEBERÁ declarar ninguno en línea en su `environment`.
 
 ### Una sede no ve lo de otra (ADR-007, D-361 §8)
 
