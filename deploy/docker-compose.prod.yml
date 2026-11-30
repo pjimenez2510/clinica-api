@@ -100,11 +100,44 @@ services:
       WEB_BASE_URL: ${PUBLIC_URL:?falta PUBLIC_URL}
       CORS_ORIGINS: ${PUBLIC_URL}
       SRI_CERTIFICATE_MASTER_KEY_FILE: /run/secrets/sri_master_key
+      # AU-089 a AU-092 (ADR-004 §Custodia): los secretos llegan como archivos
+      # en /run/secrets, nunca en este bloque ni en .env: lo que va en una
+      # variable sale en `docker inspect`, en un volcado o en un reporte de
+      # error. En producción la API no arranca con uno en línea. Un archivo
+      # vacío es «sin declarar» (lo opcional que no se usa). DESPLIEGUE.md §6.
+      JWT_PRIVATE_KEY_FILE: /run/secrets/jwt_private_key
+      JWT_PUBLIC_KEY_FILE: /run/secrets/jwt_public_key
+      MFA_ENCRYPTION_KEY_FILE: /run/secrets/mfa_encryption_key
+      METRICS_TOKEN_FILE: /run/secrets/metrics_token
+      S3_SECRET_KEY_FILE: /run/secrets/s3_secret_key
+      IDENTITY_LOOKUP_DIGEST_KEY_FILE: /run/secrets/identity_lookup_digest_key
+      IDENTITY_PROVIDER_API_KEY_FILE: /run/secrets/identity_provider_api_key
+      ASSISTANT_GEMINI_API_KEY_FILE: /run/secrets/assistant_gemini_api_key
+      ASSISTANT_ANTHROPIC_API_KEY_FILE: /run/secrets/assistant_anthropic_api_key
+      ASSISTANT_OPENAI_API_KEY_FILE: /run/secrets/assistant_openai_api_key
+      ASSISTANT_AUDIO_KEY_FILE: /run/secrets/assistant_audio_key
+      ASSISTANT_AI_SERVICE_SECRET_FILE: /run/secrets/clinica_ai_shared_secret
+      # Los de clinica-ai están en .env (aún no los lee de archivo) y env_file
+      # los traería aquí también: en blanco, fuera del `docker inspect` de la API.
+      CLINICA_AI_SHARED_SECRET: ''
+      CLINICA_AI_DATE_SHIFT_SECRET: ''
       ASSISTANT_AI_SERVICE_URL: http://127.0.0.1:8100
       ASSISTANT_AI_SERVICE_ALLOW_REMOTE: 'false'
-      ASSISTANT_AI_SERVICE_SECRET: ${CLINICA_AI_SHARED_SECRET:?falta CLINICA_AI_SHARED_SECRET}
       ASSISTANT_FAKE_PROVIDER: 'false'
-    secrets: [sri_master_key]
+    secrets:
+      - sri_master_key
+      - jwt_private_key
+      - jwt_public_key
+      - mfa_encryption_key
+      - metrics_token
+      - s3_secret_key
+      - identity_lookup_digest_key
+      - identity_provider_api_key
+      - assistant_gemini_api_key
+      - assistant_anthropic_api_key
+      - assistant_openai_api_key
+      - assistant_audio_key
+      - clinica_ai_shared_secret
     network_mode: service:pod
     depends_on:
       pod: { condition: service_started }
@@ -126,7 +159,7 @@ services:
       CLINICA_AI_HOST: 127.0.0.1
       CLINICA_AI_PORT: '8100'
       CLINICA_AI_ALLOW_REMOTE: 'false'
-      CLINICA_AI_SHARED_SECRET: ${CLINICA_AI_SHARED_SECRET}
+      CLINICA_AI_SHARED_SECRET: ${CLINICA_AI_SHARED_SECRET:?falta CLINICA_AI_SHARED_SECRET}
       CLINICA_AI_DATE_SHIFT_SECRET: ${CLINICA_AI_DATE_SHIFT_SECRET:?falta CLINICA_AI_DATE_SHIFT_SECRET}
       CLINICA_AI_SPEECH_CONCURRENCY: ${CLINICA_AI_SPEECH_CONCURRENCY:-1}
     volumes:
@@ -196,6 +229,32 @@ services:
 secrets:
   sri_master_key:
     file: ${SRI_MASTER_KEY_FILE:-./secrets/sri-master-key}
+  jwt_private_key:
+    file: ./secrets/jwt-private-key
+  jwt_public_key:
+    file: ./secrets/jwt-public-key
+  mfa_encryption_key:
+    file: ./secrets/mfa-encryption-key
+  metrics_token:
+    file: ./secrets/metrics-token
+  s3_secret_key:
+    file: ./secrets/s3-secret-key
+  identity_lookup_digest_key:
+    file: ./secrets/identity-lookup-digest-key
+  identity_provider_api_key:
+    file: ./secrets/identity-provider-api-key
+  assistant_gemini_api_key:
+    file: ./secrets/assistant-gemini-api-key
+  assistant_anthropic_api_key:
+    file: ./secrets/assistant-anthropic-api-key
+  assistant_openai_api_key:
+    file: ./secrets/assistant-openai-api-key
+  assistant_audio_key:
+    file: ./secrets/assistant-audio-key
+  # El mismo valor que lee clinica-ai, tomado de .env y montado como archivo:
+  # no pasa por el entorno del contenedor de la API.
+  clinica_ai_shared_secret:
+    environment: CLINICA_AI_SHARED_SECRET
 
 networks:
   interna:
