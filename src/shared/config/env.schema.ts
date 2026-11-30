@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { resolveSecretFiles } from './secret-files';
+
 /**
  * Environment variable schema.
  *
@@ -533,6 +535,8 @@ function isAudioKey(key: string | undefined): boolean {
 }
 
 export function validateEnv(raw: Record<string, unknown>): Env {
+  // AU-089, AU-090. `<NAME>_FILE` becomes `<NAME>` before anything reads it.
+  const secrets = resolveSecretFiles(raw);
   const result = envSchema
     /**
      * `TRUST_PROXY_HOPS` must be DECLARED in production.
@@ -787,12 +791,17 @@ export function validateEnv(raw: Record<string, unknown>): Env {
         });
       }
     })
-    .safeParse(raw);
+    .safeParse(secrets.env);
 
-  if (!result.success) {
-    const detail = result.error.issues
-      .map((i) => `  - ${i.path.join('.') || '(root)'}: ${i.message}`)
-      .join('\n');
+  if (!result.success || secrets.problems.length > 0) {
+    // AU-091. Names, paths and rules only: neither Zod's messages nor ours
+    // carry the value they judged.
+    const detail = [
+      ...secrets.problems.map((problem) => `  - ${problem}`),
+      ...(result.success ? [] : result.error.issues).map(
+        (i) => `  - ${i.path.join('.') || '(root)'}: ${i.message}`,
+      ),
+    ].join('\n');
 
     throw new Error(
       `Invalid environment configuration. The process will not start:\n${detail}\n\n` +
@@ -800,5 +809,22 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     );
   }
 
-  return result.data;
+  return keepOutOfProcessEnv(result.data, secrets.fromFile);
+}
+
+/**
+ * AU-091. `@nestjs/config` copies every ENUMERABLE key of what `validate`
+ * returns into `process.env`, where child processes would inherit it and an
+ * error report would dump it. A secret read from a file stays a property of
+ * the validated configuration —`ConfigService.get` reads that first— but not
+ * an enumerable one, so it is never copied.
+ */
+function keepOutOfProcessEnv(env: Env, fromFile: readonly string[]): Env {
+  for (const name of fromFile) {
+    Object.defineProperty(env, name, {
+      value: (env as Record<string, unknown>)[name],
+      enumerable: false,
+    });
+  }
+  return env;
 }

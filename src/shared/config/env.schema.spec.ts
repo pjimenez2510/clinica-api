@@ -1,3 +1,7 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -6,6 +10,28 @@ import {
 } from '../infrastructure/prisma/pg-adapter';
 
 import { validateEnv } from './env.schema';
+import { SECRET_NAMES } from './secret-files';
+
+const secretsDir = mkdtempSync(join(tmpdir(), 'env-schema-'));
+
+/**
+ * AU-090. In production a secret arrives only as `<NAME>_FILE`: the cases
+ * that test something else in production move theirs to files.
+ */
+function secretsAsFiles(
+  env: Record<string, string | undefined>,
+): Record<string, string | undefined> {
+  const out = { ...env };
+  for (const name of SECRET_NAMES) {
+    const value = out[name];
+    if (value === undefined || value === '') continue;
+    const path = join(secretsDir, name);
+    writeFileSync(path, `${value}\n`, { mode: 0o600 });
+    delete out[name];
+    out[`${name}_FILE`] = path;
+  }
+  return out;
+}
 
 /** Minimal valid configuration. Every test starts here and changes one thing. */
 const base = {
@@ -408,12 +434,12 @@ describe('validateEnv', () => {
     });
 
     it('AS-580 in production the store is reached over https', () => {
-      const production = {
+      const production = secretsAsFiles({
         ...on,
         NODE_ENV: 'production',
         TRUST_PROXY_HOPS: '1',
         WEB_BASE_URL: 'https://clinica.example.ec',
-      };
+      });
       expect(() =>
         validateEnv({
           ...production,
@@ -430,12 +456,12 @@ describe('validateEnv', () => {
     });
 
     describe('AS-580 in production a store on this machine may be reached over http', () => {
-      const production = {
+      const production = secretsAsFiles({
         ...on,
         NODE_ENV: 'production',
         TRUST_PROXY_HOPS: '1',
         WEB_BASE_URL: 'https://clinica.example.ec',
-      };
+      });
 
       it.each([
         'http://localhost:9000',
@@ -687,12 +713,14 @@ describe('validateEnv', () => {
     );
 
     expect(
-      validateEnv({
-        ...base,
-        NODE_ENV: 'production',
-        TRUST_PROXY_HOPS: '1',
-        WEB_BASE_URL: 'https://clinica.example',
-      }).TRUST_PROXY_HOPS,
+      validateEnv(
+        secretsAsFiles({
+          ...base,
+          NODE_ENV: 'production',
+          TRUST_PROXY_HOPS: '1',
+          WEB_BASE_URL: 'https://clinica.example',
+        }),
+      ).TRUST_PROXY_HOPS,
     ).toBe(1);
   });
 
@@ -707,12 +735,12 @@ describe('validateEnv', () => {
       /RATE_LIMIT_SCALE/,
     );
 
-    const production = {
+    const production = secretsAsFiles({
       ...base,
       NODE_ENV: 'production',
       TRUST_PROXY_HOPS: '1',
       WEB_BASE_URL: 'https://clinica.example',
-    };
+    });
     expect(() =>
       validateEnv({ ...production, RATE_LIMIT_SCALE: '10' }),
     ).toThrow(/RATE_LIMIT_SCALE/);
@@ -722,12 +750,12 @@ describe('validateEnv', () => {
   });
 
   it('DOC-083 en producción exige WEB_BASE_URL con https: va impresa en el QR de documentos inmutables', () => {
-    const production = {
+    const production = secretsAsFiles({
       ...base,
       NODE_ENV: 'production',
       TRUST_PROXY_HOPS: '1',
-    };
-    const withoutWeb: Record<string, string> = { ...production };
+    });
+    const withoutWeb = { ...production };
     delete withoutWeb.WEB_BASE_URL;
 
     expect(() => validateEnv(withoutWeb)).toThrow(/WEB_BASE_URL/);
@@ -773,5 +801,75 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...base, DB_STATEMENT_TIMEOUT_MS: '0' })).toThrow(); // prettier-ignore
     expect(() => validateEnv({ ...base, DB_LOCK_TIMEOUT_MS: '0' })).toThrow();
     expect(() => validateEnv({ ...base, DB_POOL_MAX: '0' })).toThrow();
+  });
+
+  describe('AU-089 AU-090 AU-091 the secrets of the installation', () => {
+    const production = {
+      ...base,
+      NODE_ENV: 'production',
+      TRUST_PROXY_HOPS: '1',
+      WEB_BASE_URL: 'https://clinica.example',
+    };
+
+    it('AU-089 a secret read from <NAME>_FILE reaches the configuration', () => {
+      const env = validateEnv(secretsAsFiles(base));
+
+      expect(env.JWT_PRIVATE_KEY).toBe(base.JWT_PRIVATE_KEY);
+      expect(env.MFA_ENCRYPTION_KEY).toBe(base.MFA_ENCRYPTION_KEY);
+      expect(env.S3_SECRET_KEY).toBe(base.S3_SECRET_KEY);
+    });
+
+    it('AU-089 the value read from a file is judged by the same rules', () => {
+      // MFA must decode to 32 bytes, whether inline or from a file.
+      expect(() =>
+        validateEnv(secretsAsFiles({ ...base, MFA_ENCRYPTION_KEY: 'short' })),
+      ).toThrow(/MFA_ENCRYPTION_KEY: debe decodificar/);
+    });
+
+    it('AU-090 production refuses a secret inline, and starts with the same one by file', () => {
+      expect(() => validateEnv(production)).toThrow(
+        /JWT_PRIVATE_KEY: en producción un secreto no va en una variable de entorno; declare JWT_PRIVATE_KEY_FILE/,
+      );
+      // Positive control: the same values, through files.
+      expect(validateEnv(secretsAsFiles(production)).JWT_PRIVATE_KEY).toBe(
+        base.JWT_PRIVATE_KEY,
+      );
+    });
+
+    it('AU-090 outside production the .env of today still starts', () => {
+      expect(validateEnv({ ...base, NODE_ENV: 'test' }).JWT_PRIVATE_KEY).toBe(
+        base.JWT_PRIVATE_KEY,
+      );
+    });
+
+    it('AU-091 no error carries the value of a secret, inline or from its file', () => {
+      const tooShort = 'metrics-token-too-short';
+      for (const env of [
+        { ...base, METRICS_TOKEN: tooShort },
+        secretsAsFiles({ ...base, METRICS_TOKEN: tooShort }),
+        { ...production, METRICS_TOKEN: tooShort },
+      ]) {
+        let message = '';
+        try {
+          validateEnv(env);
+        } catch (error) {
+          message = (error as Error).message;
+        }
+        expect(message).toContain('METRICS_TOKEN');
+        expect(message).not.toContain(tooShort);
+        expect(message).not.toContain(base.MFA_ENCRYPTION_KEY);
+        expect(message).not.toContain('BEGIN PRIVATE KEY');
+      }
+    });
+
+    it('AU-091 a secret read from a file is readable but not enumerable, so it is never copied to process.env', () => {
+      const env = validateEnv(secretsAsFiles(base));
+
+      expect(env.JWT_PRIVATE_KEY).toBe(base.JWT_PRIVATE_KEY);
+      expect(Object.keys(env)).not.toContain('JWT_PRIVATE_KEY');
+      expect(Object.keys(env)).not.toContain('JWT_PRIVATE_KEY_FILE');
+      // Positive control: an inline value stays as before.
+      expect(Object.keys(validateEnv(base))).toContain('JWT_PRIVATE_KEY');
+    });
   });
 });
