@@ -1,0 +1,176 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { describe, expect, it } from 'vitest';
+
+import { resolveSecretFiles } from './secret-files';
+
+const dir = mkdtempSync(join(tmpdir(), 'secret-files-'));
+function file(name: string, content: string): string {
+  const path = join(dir, name);
+  writeFileSync(path, content, { mode: 0o600 });
+  return path;
+}
+
+describe('resolveSecretFiles', () => {
+  it('AU-089 leaves an inline value as it is, outside production', () => {
+    const result = resolveSecretFiles({ JWT_PRIVATE_KEY: 'inline' });
+
+    expect(result.problems).toEqual([]);
+    expect(result.env.JWT_PRIVATE_KEY).toBe('inline');
+    expect(result.fromFile).toEqual([]);
+  });
+
+  it('AU-089 reads <NAME>_FILE once and drops the final line break', () => {
+    const path = file('mfa', 'the-key\n');
+    const result = resolveSecretFiles({ MFA_ENCRYPTION_KEY_FILE: path });
+
+    expect(result.problems).toEqual([]);
+    expect(result.env.MFA_ENCRYPTION_KEY).toBe('the-key');
+    expect(result.env).not.toHaveProperty('MFA_ENCRYPTION_KEY_FILE');
+    expect(result.fromFile).toEqual(['MFA_ENCRYPTION_KEY']);
+  });
+
+  it('AU-089 drops a Windows line break too, and keeps the inner ones of a PEM', () => {
+    const pem = '-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----';
+    const path = file('pem', `${pem}\r\n`);
+
+    const result = resolveSecretFiles({ JWT_PRIVATE_KEY_FILE: path });
+
+    expect(result.env.JWT_PRIVATE_KEY).toBe(pem);
+  });
+
+  it('AU-089 JWT_PUBLIC_KEY, which is not secret, may also come from a file', () => {
+    const path = file('public', 'public-pem\n');
+
+    const result = resolveSecretFiles({ JWT_PUBLIC_KEY_FILE: path });
+
+    expect(result.env.JWT_PUBLIC_KEY).toBe('public-pem');
+  });
+
+  it('AU-089 an empty file is the variable not declared, like KEY= in a .env', () => {
+    const path = file('empty', '\n');
+
+    const result = resolveSecretFiles({ METRICS_TOKEN_FILE: path });
+
+    expect(result.problems).toEqual([]);
+    expect(result.env.METRICS_TOKEN).toBeUndefined();
+    expect(result.fromFile).toEqual([]);
+  });
+
+  it('AU-089 refuses the value and the file at once, naming both', () => {
+    const path = file('both', 'from-file');
+
+    const result = resolveSecretFiles({
+      S3_SECRET_KEY: 'inline-secret-value',
+      S3_SECRET_KEY_FILE: path,
+    });
+
+    expect(result.problems).toHaveLength(1);
+    expect(result.problems[0]).toContain('S3_SECRET_KEY');
+    expect(result.problems[0]).toContain('S3_SECRET_KEY_FILE');
+    expect(result.problems[0]).not.toContain('inline-secret-value');
+    expect(result.problems[0]).not.toContain('from-file');
+  });
+
+  it('AU-089 an empty inline value beside the file is not «both»: KEY= means not declared', () => {
+    const path = file('blank-inline', 'from-file');
+
+    const result = resolveSecretFiles({
+      ASSISTANT_AI_SERVICE_SECRET: '',
+      ASSISTANT_AI_SERVICE_SECRET_FILE: path,
+    });
+
+    expect(result.problems).toEqual([]);
+    expect(result.env.ASSISTANT_AI_SERVICE_SECRET).toBe('from-file');
+  });
+
+  it('AU-089 refuses a file that does not exist, naming the variable and the path', () => {
+    const path = join(dir, 'missing');
+
+    const result = resolveSecretFiles({ JWT_PRIVATE_KEY_FILE: path });
+
+    expect(result.problems).toHaveLength(1);
+    expect(result.problems[0]).toContain('JWT_PRIVATE_KEY_FILE');
+    expect(result.problems[0]).toContain(path);
+  });
+
+  it('AU-089 refuses a path that cannot be read as a file (a directory)', () => {
+    const result = resolveSecretFiles({ JWT_PRIVATE_KEY_FILE: dir });
+
+    expect(result.problems).toHaveLength(1);
+    expect(result.problems[0]).toContain('JWT_PRIVATE_KEY_FILE');
+  });
+
+  it('AU-089 an empty <NAME>_FILE is not declared either', () => {
+    const result = resolveSecretFiles({
+      JWT_PRIVATE_KEY: 'inline',
+      JWT_PRIVATE_KEY_FILE: '',
+    });
+
+    expect(result.problems).toEqual([]);
+    expect(result.env.JWT_PRIVATE_KEY).toBe('inline');
+  });
+
+  it('AU-089 ignores <NAME>_FILE for a variable that is not on the list', () => {
+    const result = resolveSecretFiles({ LOG_LEVEL_FILE: join(dir, 'missing') });
+
+    expect(result.problems).toEqual([]);
+    expect(result.env).not.toHaveProperty('LOG_LEVEL');
+  });
+
+  it('does not change the object it was given', () => {
+    const path = file('immutable', 'x');
+    const raw = { METRICS_TOKEN_FILE: path };
+
+    resolveSecretFiles(raw);
+
+    expect(raw).toEqual({ METRICS_TOKEN_FILE: path });
+  });
+
+  describe('AU-090 in production', () => {
+    it('refuses every secret written inline, without its value', () => {
+      const result = resolveSecretFiles({
+        NODE_ENV: 'production',
+        JWT_PRIVATE_KEY: 'inline-private-key',
+        MFA_ENCRYPTION_KEY: 'inline-mfa-key',
+      });
+
+      expect(result.problems).toHaveLength(2);
+      expect(result.problems[0]).toContain('JWT_PRIVATE_KEY_FILE');
+      expect(result.problems[1]).toContain('MFA_ENCRYPTION_KEY_FILE');
+      expect(result.problems.join('\n')).not.toMatch(/inline-/);
+    });
+
+    it('accepts the same value through the file (positive control)', () => {
+      const path = file('production', 'inline-private-key\n');
+
+      const result = resolveSecretFiles({
+        NODE_ENV: 'production',
+        JWT_PRIVATE_KEY_FILE: path,
+      });
+
+      expect(result.problems).toEqual([]);
+      expect(result.env.JWT_PRIVATE_KEY).toBe('inline-private-key');
+    });
+
+    it('accepts JWT_PUBLIC_KEY inline: it is not a secret', () => {
+      const result = resolveSecretFiles({
+        NODE_ENV: 'production',
+        JWT_PUBLIC_KEY: 'public-pem',
+      });
+
+      expect(result.problems).toEqual([]);
+    });
+
+    it('an empty inline value is not declared, so it is not refused', () => {
+      const result = resolveSecretFiles({
+        NODE_ENV: 'production',
+        ASSISTANT_OPENAI_API_KEY: '',
+      });
+
+      expect(result.problems).toEqual([]);
+    });
+  });
+});
