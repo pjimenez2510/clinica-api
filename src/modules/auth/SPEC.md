@@ -1525,7 +1525,11 @@ línea como `\n`.
   heredarían los procesos hijos y lo volcarían los reportes de error.
 - **AU-092** — `deploy/docker-compose.prod.yml` DEBERÁ entregar a la API cada
   secreto como secreto de Docker, montado en `/run/secrets/` y nombrado por
-  `<NOMBRE>_FILE`, y NO DEBERÁ declarar ninguno en línea en su `environment`.
+  `<NOMBRE>_FILE`, y NO DEBERÁ declarar ninguno en línea en su `environment`:
+  cada secreto, los de `clinica-ai` y las contraseñas de PostgreSQL y Redis
+  DEBERÁN quedar ahí en blanco, para que `env_file` no los meta en el
+  contenedor de la API aunque sigan en `.env`. `.env.production.example` NO
+  DEBERÁ declarar ningún secreto de la API.
 
 ### Una sede no ve lo de otra (ADR-007, D-361 §8)
 

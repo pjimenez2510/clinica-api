@@ -37,6 +37,10 @@ function topLevelSecrets(): Map<string, string> {
   return secrets;
 }
 
+const example = readFileSync(
+  join(process.cwd(), 'deploy/.env.production.example'),
+  'utf8',
+);
 const api = serviceBlock('api');
 const declared = topLevelSecrets();
 
@@ -56,10 +60,24 @@ describe('AU-092: el compose de producción entrega los secretos como archivos',
     },
   );
 
-  it.each(SECRET_NAMES)(
-    'AU-092: %s no está en línea en el environment de la API',
+  it.each([
+    ...SECRET_NAMES,
+    'CLINICA_AI_SHARED_SECRET',
+    'CLINICA_AI_DATE_SHIFT_SECRET',
+    'POSTGRES_PASSWORD',
+    'REDIS_PASSWORD',
+  ])(
+    'AU-092: %s queda en blanco en el environment de la API, aunque .env lo traiga por env_file',
     (name) => {
-      expect(api).not.toMatch(new RegExp(`^ {6}${name}:`, 'm'));
+      const lines = api.match(new RegExp(`^ {6}${name}:.*$`, 'gm')) ?? [];
+      expect(lines).toEqual([`      ${name}: ''`]);
+    },
+  );
+
+  it.each(SECRET_NAMES)(
+    'AU-092: .env.production.example no declara %s',
+    (name) => {
+      expect(example).not.toMatch(new RegExp(`^\\s*#?\\s*${name}=`, 'm'));
     },
   );
 
