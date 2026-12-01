@@ -28,7 +28,7 @@ import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.ser
 import { useDatabase } from './setup/database';
 import { createPatient, createSite } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
-import { insertVoucher } from './setup/sri-fixtures';
+import { authoriseVoucher, insertVoucher } from './setup/sri-fixtures';
 
 /**
  * ═══════════════════════════════════════════════════════════════════════════
@@ -160,24 +160,28 @@ describe('SRI-117 SRI-118 el monitor del SRI paginado y en lote', () => {
   }
 
   /** An issued invoice of one consultation, through the API. */
-  async function issue(): Promise<string> {
+  async function issue(
+    where: { site?: string; point?: string; token?: string } = {},
+  ): Promise<string> {
+    const site = where.site ?? siteId;
+    const token = where.token ?? cashierToken;
     const account = await api()
-      .post(`/api/v1/billing/sites/${siteId}/accounts`)
-      .set('Authorization', `Bearer ${cashierToken}`)
+      .post(`/api/v1/billing/sites/${site}/accounts`)
+      .set('Authorization', `Bearer ${token}`)
       .send({ patientId: maria, payerId })
       .expect(201);
     const accountId = (account.body as { id: string }).id;
     await api()
-      .post(`/api/v1/billing/sites/${siteId}/accounts/${accountId}/charges`)
-      .set('Authorization', `Bearer ${cashierToken}`)
+      .post(`/api/v1/billing/sites/${site}/accounts/${accountId}/charges`)
+      .set('Authorization', `Bearer ${token}`)
       .send({ serviceId, serviceDate: clinicalDateOf(new Date()) })
       .expect(201);
     const invoice = await api()
-      .post(`/api/v1/billing/sites/${siteId}/invoices`)
-      .set('Authorization', `Bearer ${cashierToken}`)
+      .post(`/api/v1/billing/sites/${site}/invoices`)
+      .set('Authorization', `Bearer ${token}`)
       .send({
         accountId,
-        emissionPointId,
+        emissionPointId: where.point ?? emissionPointId,
         paymentMethod: '20',
         receiver: {
           identificationType: '05',
@@ -187,6 +191,30 @@ describe('SRI-117 SRI-118 el monitor del SRI paginado y en lote', () => {
       })
       .expect(201);
     return (invoice.body as { id: string }).id;
+  }
+
+  /**
+   * BI-091. A credit note of a whole invoice the SRI authorised; the site has
+   * no issuer data, so the note waits without a voucher.
+   */
+  async function creditNote(
+    where: { site?: string; point?: string; token?: string } = {},
+  ): Promise<{ id: string; issuedAt: Date }> {
+    const invoiceId = await issue(where);
+    await authoriseVoucher(prisma, invoiceId);
+    const issued = await api()
+      .post(
+        `/api/v1/billing/sites/${where.site ?? siteId}/invoices/${invoiceId}/credit-notes`,
+      )
+      .set('Authorization', `Bearer ${where.token ?? cashierToken}`)
+      .send({ reasonCode: 'AMOUNT' })
+      .expect(201);
+    const { id } = (issued.body as { creditNote: { id: string } }).creditNote;
+    const { issuedAt } = await prisma.creditNote.findUniqueOrThrow({
+      where: { id },
+      select: { issuedAt: true },
+    });
+    return { id, issuedAt: issuedAt! };
   }
 
   /**
@@ -312,6 +340,10 @@ describe('SRI-117 SRI-118 el monitor del SRI paginado y en lote', () => {
     expect(asked.rows.map((row) => row.invoiceId).sort()).toEqual(
       [template, elsewhere].sort(),
     );
+    // The repeated parameter as the web sends it, past the 20 a query
+    // parser might fold into an object: still a list.
+    const repeated = Array.from({ length: 30 }, () => `documentIds=${template}`).join('&'); // prettier-ignore
+    expect((await page(`?${repeated}`)).rows.map((row) => row.invoiceId)).toEqual([template]); // prettier-ignore
     // Comma-separated is the same question.
     expect((await page(`?documentIds=${template},${elsewhere}`, adminToken)).total).toBe(2); // prettier-ignore
     // Out of the cashier's sites it is not there, even asked by id.
@@ -327,6 +359,59 @@ describe('SRI-117 SRI-118 el monitor del SRI paginado y en lote', () => {
     await monitor('?documentIds=no-es-un-id').expect(422);
     const tooMany = Array.from({ length: 101 }, () => template).join(',');
     await monitor(`?documentIds=${tooMany}`).expect(422);
+  });
+
+  it('SRI-117 facturas y notas de crédito en las mismas páginas, sin huecos ni repetidos, la nota de otra sede fuera', async () => {
+    const template = await issue();
+    await cloneInvoices(template, MANY - 1);
+    const notes = [];
+    for (let k = 0; k < 5; k += 1) notes.push(await creditNote());
+    // A tie in the instant between the two kinds: the invoice goes first,
+    // on every read, so no page boundary can move it.
+    const tied = await prisma.invoice.findMany({
+      where: { id: { not: template }, electronicVoucher: null },
+      select: { id: true },
+      take: notes.length,
+    });
+    for (const [k, note] of notes.entries()) {
+      await prisma.$executeRaw`UPDATE invoice SET issued_at = ${note.issuedAt} WHERE id = ${tied[k]!.id}::uuid`; // prettier-ignore
+    }
+    // Control: a note of a site the cashier does not work at.
+    const otherPoint = (await prisma.emissionPoint.create({ data: { siteId: otherSiteId, code: '002' } })).id; // prettier-ignore
+    const elsewhere = await creditNote({
+      site: otherSiteId,
+      point: otherPoint,
+      token: await signIn('caja.sur@clinica.ec', 'CAJA', otherSiteId, '0912345675'), // prettier-ignore
+    });
+
+    const rows: MonitorRow[] = [];
+    let total = 0;
+    for (let next = 1; next < 50; next += 1) {
+      const chunk = await page(`?page=${next}&pageSize=20`);
+      total = chunk.total;
+      rows.push(...chunk.rows);
+      if (chunk.rows.length < 20) break;
+    }
+    const key = (row: MonitorRow) => row.creditNoteId ?? row.invoiceId;
+    expect(total).toBe(MANY + notes.length);
+    expect(rows).toHaveLength(total);
+    expect(new Set(rows.map(key)).size).toBe(total);
+    expect(rows.map(key)).not.toContain(elsewhere.id);
+    expect((await page('', adminToken)).total).toBe(total + 1);
+
+    const noteRows = rows.filter((row) => row.document === 'CREDIT_NOTE');
+    expect(noteRows.map(key).sort()).toEqual(
+      notes.map((note) => note.id).sort(),
+    );
+    // SRI-008: the note's issuer, read with the page, lacks its RUC too.
+    for (const row of noteRows) {
+      expect(row).toMatchObject({ status: 'NO_VOUCHER', needsAPerson: true });
+      expect(row.missingData).toContain('ISSUER_RUC');
+    }
+    for (const [k, note] of notes.entries()) {
+      const at = rows.findIndex((row) => key(row) === note.id);
+      expect(key(rows[at - 1]!)).toBe(tied[k]!.id);
+    }
   });
 
   it('SRI-118 una carga hace las mismas consultas con 10 filas que con 100; el contador sí ve la lectura por fila', async () => {

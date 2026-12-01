@@ -1081,11 +1081,20 @@ export class PrismaElectronicVoucherRepository implements ElectronicVoucherRepos
     if (invoiceIds.length + creditNoteIds.length === 0) {
       return { rows: [], total };
     }
+    const stillMonitored = {
+      status: { in: ['ISSUED', 'REJECTED'] },
+      OR: [
+        { electronicVoucher: null },
+        { electronicVoucher: { status: { not: 'AUTHORISED' } } },
+      ],
+    };
     const [invoices, creditNotes] = await Promise.all([
       invoiceIds.length === 0
         ? []
         : this.prisma.invoice.findMany({
-            where: { id: { in: invoiceIds } },
+            // What the page query checked, again: a document authorised
+            // in between is no longer the monitor's.
+            where: { id: { in: invoiceIds }, ...stillMonitored },
             select: {
               id: true,
               siteId: true,
@@ -1103,7 +1112,7 @@ export class PrismaElectronicVoucherRepository implements ElectronicVoucherRepos
       creditNoteIds.length === 0
         ? []
         : this.prisma.creditNote.findMany({
-            where: { id: { in: creditNoteIds } },
+            where: { id: { in: creditNoteIds }, ...stillMonitored },
             select: {
               id: true,
               siteId: true,
@@ -1248,17 +1257,11 @@ export class PrismaElectronicVoucherRepository implements ElectronicVoucherRepos
     total: number;
   }> {
     const inSites = (column: Prisma.Sql) =>
-      sites === 'all'
-        ? Prisma.empty
-        : sites.length === 0
-          ? Prisma.sql`AND false`
-          : Prisma.sql`AND ${column} IN (${Prisma.join(sites.map((id) => Prisma.sql`${id}::uuid`))})`;
+      sites === 'all' ? Prisma.empty : uuidIn(column, sites);
     const onlyThese = (column: Prisma.Sql) =>
       query.documentIds === null
         ? Prisma.empty
-        : query.documentIds.length === 0
-          ? Prisma.sql`AND false`
-          : Prisma.sql`AND ${column} IN (${Prisma.join(query.documentIds.map((id) => Prisma.sql`${id}::uuid`))})`;
+        : uuidIn(column, query.documentIds);
     const notAuthorised = (column: Prisma.Sql) => Prisma.sql`
       AND NOT EXISTS (SELECT 1 FROM electronic_voucher av
                        WHERE ${column} AND av.status = 'AUTHORISED')`;
@@ -1543,4 +1546,11 @@ export class PrismaElectronicVoucherRepository implements ElectronicVoucherRepos
       ? { ...common, document: 'INVOICE', invoiceId: row.invoice.id }
       : { ...common, document: 'CREDIT_NOTE', creditNoteId: document.id };
   }
+}
+
+/** `AND column IN (…)` over uuids; an empty list matches nothing. */
+function uuidIn(column: Prisma.Sql, ids: readonly string[]): Prisma.Sql {
+  return ids.length === 0
+    ? Prisma.sql`AND false`
+    : Prisma.sql`AND ${column} IN (${Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`))})`;
 }
