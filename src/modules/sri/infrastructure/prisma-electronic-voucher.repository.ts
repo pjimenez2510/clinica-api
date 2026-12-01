@@ -8,6 +8,7 @@ import {
   type ElectronicVoucherAttention,
 } from '../../../shared/infrastructure/prisma/electronic-voucher-attention';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
+import { siteSql } from '../../../shared/infrastructure/prisma/site-sql';
 import type { SriEnvironment } from '../domain/access-key';
 import {
   documentTypeOf,
@@ -1256,8 +1257,9 @@ export class PrismaElectronicVoucherRepository implements ElectronicVoucherRepos
     order: string[];
     total: number;
   }> {
+    // AU-069. The one site filter for raw SQL.
     const inSites = (column: Prisma.Sql) =>
-      sites === 'all' ? Prisma.empty : uuidIn(column, sites);
+      Prisma.sql`AND ${siteSql(column, sites)}`;
     const onlyThese = (column: Prisma.Sql) =>
       query.documentIds === null
         ? Prisma.empty
