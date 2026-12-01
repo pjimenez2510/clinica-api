@@ -8,6 +8,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   Req,
   Res,
 } from '@nestjs/common';
@@ -39,6 +40,7 @@ import {
   RenumberedDto,
   ResendVoucherDto,
   SriMonitorDto,
+  SriMonitorQueryDto,
   SriTransportFailureDto,
   UploadCertificateDto,
   type CertificateResponse,
@@ -86,9 +88,17 @@ export class SriVouchersController {
     summary: 'Comprobantes electrónicos no autorizados, con su motivo',
   })
   @ApiOkResponse({ type: SriMonitorDto })
-  async monitor(@Req() req: Request): Promise<SriMonitorResponse> {
+  async monitor(
+    @Req() req: Request,
+    @Query() query: SriMonitorQueryDto,
+  ): Promise<SriMonitorResponse> {
     const view = await this.monitorService.monitor(
       this.requester(req, 'billing:read').sites,
+      {
+        page: query.page,
+        pageSize: query.pageSize,
+        documentIds: query.documentIds ?? null,
+      },
     );
     return {
       rows: view.rows.map((row) => ({
@@ -120,6 +130,9 @@ export class SriVouchersController {
           : null,
       },
       webServiceConfigured: view.webServiceConfigured,
+      total: view.total,
+      page: query.page,
+      pageSize: query.pageSize,
       deliveryStalled: {
         count: view.deliveryStalled.count,
         oldestAuthorisedAt:

@@ -1,9 +1,14 @@
 import { siteWhere } from '../../../shared/authorisation/site-scope';
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
 import { invoiceDocumentNumber } from '../../../shared/billing/document-number';
+import {
+  ELECTRONIC_VOUCHER_ATTENTION,
+  type ElectronicVoucherAttention,
+} from '../../../shared/infrastructure/prisma/electronic-voucher-attention';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
+import { siteSql } from '../../../shared/infrastructure/prisma/site-sql';
 import type { SriEnvironment } from '../domain/access-key';
 import {
   documentTypeOf,
@@ -14,6 +19,8 @@ import {
   type DeliveryStatus,
   type ElectronicVoucherRepository,
   type LastTransportFailure,
+  type MonitorPage,
+  type MonitorPageQuery,
   type MonitorRow,
   type NewVoucher,
   type PreparationSource,
@@ -266,7 +273,12 @@ const IN_FLIGHT: VoucherStatus[] = ['SIGNED', 'RECEIVED'];
  */
 @Injectable()
 export class PrismaElectronicVoucherRepository implements ElectronicVoucherRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    /** SRI-062, SRI-117. The monitor's order, the rule `billing` filters by. */
+    @Inject(ELECTRONIC_VOUCHER_ATTENTION)
+    private readonly attention: ElectronicVoucherAttention,
+  ) {}
 
   async preparationSource(
     invoiceId: string,
@@ -1049,67 +1061,81 @@ export class PrismaElectronicVoucherRepository implements ElectronicVoucherRepos
    * a voucher in any status but AUTHORISED, or issued and still without one.
    * Voided invoices are out of it — B3 will decide what a void is to the SRI.
    *
+   * SRI-117. Paged in the database: one query orders every such document by
+   * SRI-062 (the predicate `billing` filters with, SRI-116), then by issuance,
+   * and picks the page; only that page is read in full. No cap: what does not
+   * fit is on the next page, and `total` says how many there are.
+   *
+   * SRI-118. A constant number of queries whatever the page holds: the
+   * issuer's data each row needs (SRI-008) comes with it.
+   *
    * SRI-067. The select names no clinical column: an invoice, a buyer, a key.
    */
-  async monitor(sites: readonly string[] | 'all'): Promise<MonitorRow[]> {
-    const inSites = siteWhere(sites);
-    const notAuthorised = {
+  async monitor(
+    sites: readonly string[] | 'all',
+    query: MonitorPageQuery,
+  ): Promise<MonitorPage> {
+    const { invoiceIds, creditNoteIds, order, total } = await this.monitorPage(
+      sites,
+      query,
+    );
+    if (invoiceIds.length + creditNoteIds.length === 0) {
+      return { rows: [], total };
+    }
+    const stillMonitored = {
+      status: { in: ['ISSUED', 'REJECTED'] },
       OR: [
         { electronicVoucher: null },
         { electronicVoucher: { status: { not: 'AUTHORISED' } } },
       ],
     };
     const [invoices, creditNotes] = await Promise.all([
-      this.prisma.invoice.findMany({
-        where: {
-          ...inSites,
-          status: { in: ['ISSUED', 'REJECTED'] },
-          ...notAuthorised,
-        },
-        orderBy: { issuedAt: 'desc' },
-        take: 500,
-        select: {
-          id: true,
-          siteId: true,
-          sequential: true,
-          buyerName: true,
-          buyerIdentification: true,
-          issuedAt: true,
-          total: true,
-          emissionPoint: { select: MONITOR_POINT_SELECT },
-          electronicVoucher: { select: MONITOR_VOUCHER_SELECT },
-        },
-      }),
-      // SRI-088. The credit notes the SRI has not authorised, the same way.
-      this.prisma.creditNote.findMany({
-        where: {
-          ...inSites,
-          status: { in: ['ISSUED', 'REJECTED'] },
-          ...notAuthorised,
-        },
-        orderBy: { issuedAt: 'desc' },
-        take: 500,
-        select: {
-          id: true,
-          siteId: true,
-          sequential: true,
-          buyerName: true,
-          buyerIdentification: true,
-          issuedAt: true,
-          amount: true,
-          reasonCode: true,
-          emissionPoint: { select: MONITOR_POINT_SELECT },
-          electronicVoucher: { select: MONITOR_VOUCHER_SELECT },
-          invoice: {
+      invoiceIds.length === 0
+        ? []
+        : this.prisma.invoice.findMany({
+            // What the page query checked, again: a document authorised
+            // in between is no longer the monitor's.
+            where: { id: { in: invoiceIds }, ...stillMonitored },
             select: {
               id: true,
-              accessKey: true,
+              siteId: true,
               sequential: true,
+              buyerName: true,
+              buyerIdentification: true,
+              issuedAt: true,
+              total: true,
               emissionPoint: { select: MONITOR_POINT_SELECT },
+              electronicVoucher: { select: MONITOR_VOUCHER_SELECT },
+              site: { select: ISSUER_SITE_SELECT },
             },
-          },
-        },
-      }),
+          }),
+      // SRI-088. The credit notes the SRI has not authorised, the same way.
+      creditNoteIds.length === 0
+        ? []
+        : this.prisma.creditNote.findMany({
+            where: { id: { in: creditNoteIds }, ...stillMonitored },
+            select: {
+              id: true,
+              siteId: true,
+              sequential: true,
+              buyerName: true,
+              buyerIdentification: true,
+              issuedAt: true,
+              amount: true,
+              reasonCode: true,
+              emissionPoint: { select: MONITOR_POINT_SELECT },
+              electronicVoucher: { select: MONITOR_VOUCHER_SELECT },
+              site: { select: ISSUER_SITE_SELECT },
+              invoice: {
+                select: {
+                  id: true,
+                  accessKey: true,
+                  sequential: true,
+                  emissionPoint: { select: MONITOR_POINT_SELECT },
+                },
+              },
+            },
+          }),
     ]);
 
     const failures = await this.lastTransportFailures(
@@ -1147,7 +1173,7 @@ export class PrismaElectronicVoucherRepository implements ElectronicVoucherRepos
       everAuthorised: (voucher?._count.attempts ?? 0) > 0,
     });
 
-    return [
+    const rows = [
       ...invoices.map((row): MonitorRow => ({
         document: 'INVOICE',
         invoiceId: row.id,
@@ -1166,6 +1192,13 @@ export class PrismaElectronicVoucherRepository implements ElectronicVoucherRepos
         issuedAt: row.issuedAt ?? new Date(0),
         total: row.total.toFixed(2),
         ...voucherPart(row.electronicVoucher),
+        // SRI-008. What `preparationSource` would check, without reading it.
+        issuerCheck: row.issuedAt
+          ? {
+              issuer: issuerOf(row.site),
+              establishmentCode: row.site.sriEstablishmentCode,
+            }
+          : null,
       })),
       ...creditNotes.map((row): MonitorRow => ({
         document: 'CREDIT_NOTE',
@@ -1191,8 +1224,109 @@ export class PrismaElectronicVoucherRepository implements ElectronicVoucherRepos
         issuedAt: row.issuedAt ?? new Date(0),
         total: row.amount.toFixed(2),
         ...voucherPart(row.electronicVoucher),
+        // SRI-085. `creditNotePreparationSource` finds nothing without these.
+        issuerCheck:
+          row.issuedAt && row.invoice.accessKey
+            ? {
+                issuer: issuerOf(row.site),
+                establishmentCode: row.site.sriEstablishmentCode,
+              }
+            : null,
       })),
     ];
+    // The page's order, which the database decided.
+    const position = new Map(order.map((id, index) => [id, index]));
+    rows.sort(
+      (a, b) =>
+        position.get(a.creditNoteId ?? a.invoiceId)! -
+        position.get(b.creditNoteId ?? b.invoiceId)!,
+    );
+    return { rows, total };
+  }
+
+  /**
+   * SRI-062, SRI-117. Which documents are on the page, in order, and how many
+   * there are. The predicate is SRI-116's, with `sri`'s clock and environment.
+   */
+  private async monitorPage(
+    sites: readonly string[] | 'all',
+    query: MonitorPageQuery,
+  ): Promise<{
+    invoiceIds: string[];
+    creditNoteIds: string[];
+    order: string[];
+    total: number;
+  }> {
+    // AU-069. The one site filter for raw SQL.
+    const inSites = (column: Prisma.Sql) =>
+      Prisma.sql`AND ${siteSql(column, sites)}`;
+    const onlyThese = (column: Prisma.Sql) =>
+      query.documentIds === null
+        ? Prisma.empty
+        : uuidIn(column, query.documentIds);
+    const notAuthorised = (column: Prisma.Sql) => Prisma.sql`
+      AND NOT EXISTS (SELECT 1 FROM electronic_voucher av
+                       WHERE ${column} AND av.status = 'AUTHORISED')`;
+    // One row even past the last page: the count, with no document.
+    const rows = await this.prisma.$queryRaw<
+      {
+        kind: 'INVOICE' | 'CREDIT_NOTE' | null;
+        id: string | null;
+        total: bigint;
+      }[]
+    >`
+      WITH monitored AS (
+        SELECT 'INVOICE' AS kind, i.id, i.issued_at,
+               ${this.attention.needsAPerson({
+                 kind: 'INVOICE',
+                 id: Prisma.sql`i.id`,
+                 status: Prisma.sql`i.status`,
+                 issuedAt: Prisma.sql`i.issued_at`,
+               })} AS needs_a_person
+          FROM invoice i
+         WHERE i.status IN ('ISSUED', 'REJECTED')
+           ${inSites(Prisma.sql`i.site_id`)}
+           ${onlyThese(Prisma.sql`i.id`)}
+           ${notAuthorised(Prisma.sql`av.invoice_id = i.id`)}
+        UNION ALL
+        SELECT 'CREDIT_NOTE', c.id, c.issued_at,
+               ${this.attention.needsAPerson({
+                 kind: 'CREDIT_NOTE',
+                 id: Prisma.sql`c.id`,
+                 status: Prisma.sql`c.status`,
+                 issuedAt: Prisma.sql`c.issued_at`,
+               })}
+          FROM credit_note c
+         WHERE c.status IN ('ISSUED', 'REJECTED')
+           ${inSites(Prisma.sql`c.site_id`)}
+           ${onlyThese(Prisma.sql`c.id`)}
+           ${notAuthorised(Prisma.sql`av.credit_note_id = c.id`)}
+      )
+      SELECT page.kind, page.id, counted.total
+        FROM (SELECT count(*) AS total FROM monitored) counted
+        LEFT JOIN LATERAL (
+          SELECT kind, id, needs_a_person, issued_at
+            FROM monitored
+           -- SRI-062: people first, then the newest; kind and id only so
+           -- that a tie never moves a document from one page to another.
+           ORDER BY needs_a_person DESC, issued_at DESC NULLS LAST, kind DESC, id
+           LIMIT ${query.pageSize} OFFSET ${(query.page - 1) * query.pageSize}
+        ) page ON true
+       ORDER BY page.needs_a_person DESC, page.issued_at DESC NULLS LAST,
+                page.kind DESC, page.id`;
+    const listed = rows.flatMap((row) =>
+      row.kind && row.id ? [{ kind: row.kind, id: row.id }] : [],
+    );
+    return {
+      invoiceIds: listed.flatMap((row) =>
+        row.kind === 'INVOICE' ? [row.id] : [],
+      ),
+      creditNoteIds: listed.flatMap((row) =>
+        row.kind === 'CREDIT_NOTE' ? [row.id] : [],
+      ),
+      order: listed.map((row) => row.id),
+      total: Number(rows[0]?.total ?? 0),
+    };
   }
 
   /**
@@ -1414,4 +1548,11 @@ export class PrismaElectronicVoucherRepository implements ElectronicVoucherRepos
       ? { ...common, document: 'INVOICE', invoiceId: row.invoice.id }
       : { ...common, document: 'CREDIT_NOTE', creditNoteId: document.id };
   }
+}
+
+/** `AND column IN (…)` over uuids; an empty list matches nothing. */
+function uuidIn(column: Prisma.Sql, ids: readonly string[]): Prisma.Sql {
+  return ids.length === 0
+    ? Prisma.sql`AND false`
+    : Prisma.sql`AND ${column} IN (${Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`))})`;
 }

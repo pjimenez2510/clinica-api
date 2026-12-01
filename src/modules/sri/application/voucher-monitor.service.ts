@@ -12,6 +12,7 @@ import type {
 import {
   ELECTRONIC_VOUCHER_REPOSITORY,
   type ElectronicVoucherRepository,
+  type MonitorPageQuery,
   type MonitorRow,
   type RenumberingView,
   type StalledDeliveries,
@@ -56,7 +57,7 @@ const STALLED_DELIVERY_MS = 72 * 3600 * 1000;
 
 /** SRI-061 to SRI-063. The monitor, with what it says about the installation. */
 export interface MonitorView {
-  rows: (MonitorRow & {
+  rows: (Omit<MonitorRow, 'issuerCheck'> & {
     needsAPerson: boolean;
     missingData: string[];
     /** SRI-055, D-102. Its key is of the environment not configured. */
@@ -66,6 +67,8 @@ export interface MonitorView {
     /** SRI-109. The numbers the SRI already held, oldest first. */
     renumberedFrom: RenumberingView[];
   })[];
+  /** SRI-117. How many documents the monitor holds, on every page. */
+  total: number;
   certificate: CertificateHealth;
   /** SRI-054. The web service is not declared: vouchers wait signed. */
   webServiceConfigured: boolean;
@@ -93,52 +96,60 @@ export class VoucherMonitorService
     private readonly dispatch: VoucherDispatchService,
   ) {}
 
-  /** SRI-061, SRI-062. People first, the queue's own work after. */
-  async monitor(sites: ScopedRequester['sites']): Promise<MonitorView> {
+  /**
+   * SRI-061, SRI-062, SRI-117. People first, the queue's own work after; one
+   * page of it, ordered in the database.
+   *
+   * SRI-118. Whatever the page holds, the same handful of queries: the
+   * missing data come with the rows and the renumberings in one read.
+   */
+  async monitor(
+    sites: ScopedRequester['sites'],
+    query: MonitorPageQuery = { page: 1, pageSize: 100, documentIds: null },
+  ): Promise<MonitorView> {
     const now = this.clock();
-    const listed = await this.vouchers.monitor(sites);
-    const renumberings = await this.vouchers.renumberingsOf({
-      invoiceIds: listed.flatMap((row) =>
-        row.creditNoteId === null ? [row.invoiceId] : [],
-      ),
-      creditNoteIds: listed.flatMap((row) =>
-        row.creditNoteId === null ? [] : [row.creditNoteId],
-      ),
-    });
-    const rows = await Promise.all(
-      listed.map(async (row) => {
-        // The 24th digit of the key is its environment (SRI-070).
-        const environmentMismatch =
-          row.accessKey !== null &&
-          row.accessKey.charAt(23) !== this.settings.environment;
-        return {
-          ...row,
-          environmentMismatch,
-          needsAPerson:
-            environmentMismatch ||
-            needsAPerson(row.status, row.receivedAt ?? row.issuedAt, now),
-          // SRI-008. An invoice without a voucher says which datum it lacks.
-          missingData:
-            row.status === 'NO_VOUCHER' ? await this.missingDataOf(row) : [],
-          renumberable:
-            row.status !== 'NO_VOUCHER' &&
-            isRenumberable({ ...row, status: row.status }),
-          renumberedFrom: renumberings.filter(
-            (renumbering) =>
-              renumbering.documentId === (row.creditNoteId ?? row.invoiceId),
-          ),
-        };
+    const { rows: listed, total } = await this.vouchers.monitor(sites, query);
+    const renumberings = byDocument(
+      await this.vouchers.renumberingsOf({
+        invoiceIds: listed.flatMap((row) =>
+          row.creditNoteId === null ? [row.invoiceId] : [],
+        ),
+        creditNoteIds: listed.flatMap((row) =>
+          row.creditNoteId === null ? [] : [row.creditNoteId],
+        ),
       }),
     );
+    const rows = listed.map(({ issuerCheck, ...row }) => {
+      // The 24th digit of the key is its environment (SRI-070).
+      const environmentMismatch =
+        row.accessKey !== null &&
+        row.accessKey.charAt(23) !== this.settings.environment;
+      return {
+        ...row,
+        environmentMismatch,
+        needsAPerson:
+          environmentMismatch ||
+          needsAPerson(row.status, row.receivedAt ?? row.issuedAt, now),
+        // SRI-008. An invoice without a voucher says which datum it lacks.
+        missingData:
+          row.status === 'NO_VOUCHER' && issuerCheck
+            ? missingIssuerData(issuerCheck)
+            : [],
+        renumberable:
+          row.status !== 'NO_VOUCHER' &&
+          isRenumberable({ ...row, status: row.status }),
+        renumberedFrom:
+          renumberings.get(row.creditNoteId ?? row.invoiceId) ?? [],
+      };
+    });
+    // The database ordered the page (SRI-117); the same rule, read again here
+    // with this instant, keeps a row that crossed the 24 h in its group.
     rows.sort((a, b) =>
-      a.needsAPerson === b.needsAPerson
-        ? b.issuedAt.getTime() - a.issuedAt.getTime()
-        : a.needsAPerson
-          ? -1
-          : 1,
+      a.needsAPerson === b.needsAPerson ? 0 : a.needsAPerson ? -1 : 1,
     );
     return {
       rows,
+      total,
       certificate: await this.certificates.health(),
       webServiceConfigured: this.sri.isConfigured(),
       deliveryStalled: await this.vouchers.stalledDeliveries(
@@ -146,14 +157,6 @@ export class VoucherMonitorService
         new Date(now.getTime() - STALLED_DELIVERY_MS),
       ),
     };
-  }
-
-  private async missingDataOf(row: MonitorRow): Promise<string[]> {
-    const source =
-      row.creditNoteId === null
-        ? await this.vouchers.preparationSource(row.invoiceId)
-        : await this.vouchers.creditNotePreparationSource(row.creditNoteId);
-    return source ? missingIssuerData(source) : [];
   }
 
   /** SRI-058, SRI-065, SRI-066. */
@@ -332,10 +335,24 @@ export class VoucherMonitorService
   }
 }
 
+/** SRI-109, SRI-118. The renumberings of each document, in their order. */
+function byDocument(
+  renumberings: readonly RenumberingView[],
+): Map<string, RenumberingView[]> {
+  const indexed = new Map<string, RenumberingView[]>();
+  for (const renumbering of renumberings) {
+    const own = indexed.get(renumbering.documentId);
+    if (own) own.push(renumbering);
+    else indexed.set(renumbering.documentId, [renumbering]);
+  }
+  return indexed;
+}
+
 function summaries(
   views: readonly VoucherStatusView[],
   renumberings: readonly RenumberingView[],
 ): Map<string, ElectronicVoucherSummary> {
+  const renumberingsOf = byDocument(renumberings);
   return new Map(
     views.map((view) => {
       const last = view.lastMessages.at(-1) ?? null;
@@ -354,14 +371,14 @@ function summaries(
           // SRI-110. The same rule the renumbering applies under lock.
           renumberable:
             view.documentStatus === 'REJECTED' && isRenumberable(view),
-          renumberedFrom: renumberings
-            .filter((renumbering) => renumbering.documentId === view.documentId)
-            .map((renumbering) => ({
+          renumberedFrom: (renumberingsOf.get(view.documentId) ?? []).map(
+            (renumbering) => ({
               documentNumber: renumbering.previousNumber,
               at: renumbering.renumberedAt,
               byName: renumbering.renumberedByName,
               sriMessage: renumbering.sriMessage,
-            })),
+            }),
+          ),
         },
       ];
     }),

@@ -221,6 +221,27 @@ export interface MonitorRow {
   /** SRI-108. Whether the SRI ever authorised it, by number or by attempt. */
   authorisationNumber: string | null;
   everAuthorised: boolean;
+  /**
+   * SRI-008, SRI-118. The issuer data its site would sign with, read with the
+   * page: what a document without a voucher lacks. `null` where preparing it
+   * would find nothing to prepare (no issuance; a note whose invoice has no
+   * key). Never leaves the server.
+   */
+  issuerCheck: Pick<PreparationSource, 'issuer' | 'establishmentCode'> | null;
+}
+
+/** SRI-117. Which page of the monitor, and optionally which documents. */
+export interface MonitorPageQuery {
+  page: number;
+  pageSize: number;
+  /** Invoice or credit note ids; `null` for all of them. */
+  documentIds: readonly string[] | null;
+}
+
+/** SRI-117. One page, in SRI-062's order, and how many there are. */
+export interface MonitorPage {
+  rows: MonitorRow[];
+  total: number;
 }
 
 /**
@@ -400,7 +421,11 @@ export interface ElectronicVoucherRepository {
     undelivered: VoucherRecord[];
   }>;
 
-  monitor(sites: readonly string[] | 'all'): Promise<MonitorRow[]>;
+  /** SRI-061, SRI-062, SRI-117. Paged in the database, in SRI-062's order. */
+  monitor(
+    sites: readonly string[] | 'all',
+    query: MonitorPageQuery,
+  ): Promise<MonitorPage>;
   /** SRI-069. The voucher's last attempt, if it was a transport failure. */
   lastTransportFailure(
     voucherId: string,

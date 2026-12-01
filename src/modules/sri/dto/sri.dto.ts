@@ -130,8 +130,49 @@ const monitorRowSchema = z.object({
     .nullable(),
 });
 
+/** SRI-117. The sizes a page of the monitor comes in. */
+export const MONITOR_PAGE_SIZES = [20, 50, 100] as const;
+
+/**
+ * SRI-117. Query of GET /sri/vouchers: a page of the monitor and, if asked,
+ * only these invoices or credit notes — the parameter repeated
+ * (`documentIds=a&documentIds=b`, what the web client sends) or one
+ * comma-separated value. Capped like the page: the list of issued documents
+ * asks for its own page, never the whole register.
+ */
+const monitorQuerySchema = z.object({
+  page: z.coerce
+    .number({ error: 'La página es un número' })
+    .int('La página es un número entero')
+    .min(1, 'La página empieza en 1')
+    // An OFFSET of millions is a scan of the whole table for nothing.
+    .max(10_000, 'Esa página no existe')
+    .default(1),
+  pageSize: z.coerce
+    .number()
+    .refine(
+      (size) => (MONITOR_PAGE_SIZES as readonly number[]).includes(size),
+      'Muestre 20, 50 o 100 por página',
+    )
+    .default(100),
+  documentIds: z
+    .preprocess(
+      (value) =>
+        typeof value === 'string'
+          ? value.split(',').map((id) => id.trim())
+          : value,
+      z.array(z.uuid()).min(1).max(100),
+    )
+    .optional(),
+});
+export class SriMonitorQueryDto extends createZodDto(monitorQuerySchema) {}
+
 const monitorSchema = z.object({
   rows: z.array(monitorRowSchema),
+  /** SRI-117. How many there are in all, beyond this page. */
+  total: z.number().int(),
+  page: z.number().int(),
+  pageSize: z.number().int(),
   // SRI-082, SRI-063. Caja learns WHETHER signing works and until when — not
   // whose certificate it is: the subject carries the signer's name and
   // cédula, and seeing certificates is `config:manage`.

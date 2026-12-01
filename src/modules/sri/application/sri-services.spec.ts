@@ -10,6 +10,8 @@ import {
 } from '../../../shared/mail/mail.errors';
 import { composeAccessKey } from '../domain/access-key';
 import type {
+  MonitorPage,
+  MonitorRow,
   PreparationSource,
   StoredCertificate,
   VoucherRecord,
@@ -179,7 +181,7 @@ function fakes() {
       inFlight: [],
       undelivered: [],
     }),
-    monitor: vi.fn().mockResolvedValue([]),
+    monitor: vi.fn().mockResolvedValue({ rows: [], total: 0 }),
     lastTransportFailure: vi.fn().mockResolvedValue(null),
     statusOfInvoices: vi.fn().mockResolvedValue([]),
     statusOfCreditNotes: vi.fn().mockResolvedValue([]),
@@ -1048,6 +1050,25 @@ describe('SRI-080 a SRI-083 la carga del certificado', () => {
   });
 });
 
+/** SRI-117. A page of the monitor as the repository returns it. */
+function page(rows: Partial<MonitorRow>[]): MonitorPage {
+  return {
+    rows: rows.map((row) => ({
+      document: 'INVOICE',
+      creditNoteId: null,
+      creditNoteReasonCode: null,
+      modifiedDocumentNumber: null,
+      receivedAt: null,
+      lastTransportFailure: null,
+      authorisationNumber: null,
+      everAuthorised: false,
+      issuerCheck: null,
+      ...row,
+    })) as MonitorRow[],
+    total: rows.length,
+  };
+}
+
 describe('SRI-058, SRI-062 el monitor', () => {
   function monitorWith(f: ReturnType<typeof fakes>) {
     const audit = { record: vi.fn().mockResolvedValue(undefined) };
@@ -1095,10 +1116,12 @@ describe('SRI-058, SRI-062 el monitor', () => {
       nextAttemptAt: null,
       receivedAt: issuedAt,
     });
-    f.vouchers.monitor.mockResolvedValue([
-      received('fresh', hoursBefore(23)),
-      received('stale', hoursBefore(24.1)),
-    ]);
+    f.vouchers.monitor.mockResolvedValue(
+      page([
+        received('fresh', hoursBefore(23)),
+        received('stale', hoursBefore(24.1)),
+      ]),
+    );
     const { rows } = await monitorWith(f).monitor.monitor('all');
     const byId = new Map(rows.map((row) => [row.invoiceId, row]));
     expect(byId.get('stale')?.needsAPerson).toBe(true);
@@ -1113,25 +1136,27 @@ describe('SRI-058, SRI-062 el monitor', () => {
   it('SRI-062 el día sin respuesta cuenta desde que el SRI lo recibió, no desde la emisión', async () => {
     const f = fakes();
     const hoursBefore = (h: number) => new Date(NOW.getTime() - h * 3600_000);
-    f.vouchers.monitor.mockResolvedValue([
-      {
-        invoiceId: 'after-outage',
-        voucherId: 'v-1',
-        siteId: 'site-1',
-        documentNumber: '001-001-000000001',
-        buyerName: 'Ana',
-        buyerIdentification: '1710034065',
-        issuedAt: hoursBefore(30),
-        total: '30.00',
-        status: 'RECEIVED' as const,
-        blockedReason: null,
-        accessKey: KEY,
-        lastMessages: [],
-        attemptCount: 9,
-        nextAttemptAt: null,
-        receivedAt: hoursBefore(1),
-      },
-    ]);
+    f.vouchers.monitor.mockResolvedValue(
+      page([
+        {
+          invoiceId: 'after-outage',
+          voucherId: 'v-1',
+          siteId: 'site-1',
+          documentNumber: '001-001-000000001',
+          buyerName: 'Ana',
+          buyerIdentification: '1710034065',
+          issuedAt: hoursBefore(30),
+          total: '30.00',
+          status: 'RECEIVED' as const,
+          blockedReason: null,
+          accessKey: KEY,
+          lastMessages: [],
+          attemptCount: 9,
+          nextAttemptAt: null,
+          receivedAt: hoursBefore(1),
+        },
+      ]),
+    );
     const { rows } = await monitorWith(f).monitor.monitor('all');
     expect(rows[0]?.needsAPerson).toBe(false);
   });
@@ -1140,25 +1165,27 @@ describe('SRI-058, SRI-062 el monitor', () => {
     const f = fakes();
     // KEY is of environment 1; the installation is now configured for 2.
     f.settings.environment = '2';
-    f.vouchers.monitor.mockResolvedValue([
-      {
-        invoiceId: 'testing',
-        voucherId: 'v-1',
-        siteId: 'site-1',
-        documentNumber: '001-001-000000001',
-        buyerName: 'Ana',
-        buyerIdentification: '1710034065',
-        issuedAt: NOW,
-        total: '30.00',
-        status: 'SIGNED' as const,
-        blockedReason: null,
-        accessKey: KEY,
-        lastMessages: [],
-        attemptCount: 0,
-        nextAttemptAt: null,
-        receivedAt: null,
-      },
-    ]);
+    f.vouchers.monitor.mockResolvedValue(
+      page([
+        {
+          invoiceId: 'testing',
+          voucherId: 'v-1',
+          siteId: 'site-1',
+          documentNumber: '001-001-000000001',
+          buyerName: 'Ana',
+          buyerIdentification: '1710034065',
+          issuedAt: NOW,
+          total: '30.00',
+          status: 'SIGNED' as const,
+          blockedReason: null,
+          accessKey: KEY,
+          lastMessages: [],
+          attemptCount: 0,
+          nextAttemptAt: null,
+          receivedAt: null,
+        },
+      ]),
+    );
     const { rows } = await monitorWith(f).monitor.monitor('all');
     expect(rows[0]).toMatchObject({
       environmentMismatch: true,
@@ -1217,25 +1244,127 @@ describe('SRI-058, SRI-062 el monitor', () => {
       attemptCount: 0,
       nextAttemptAt: null,
     };
-    f.vouchers.monitor.mockResolvedValue([
-      {
-        ...base,
-        invoiceId: 'a',
-        voucherId: 'va',
-        documentNumber: '1',
-        issuedAt: new Date(NOW.getTime() - 1000),
-        status: 'SIGNED',
-      },
-      {
-        ...base,
-        invoiceId: 'b',
-        voucherId: 'vb',
-        documentNumber: '2',
-        issuedAt: new Date(NOW.getTime() - 5000),
-        status: 'RETURNED',
-      },
-    ]);
+    f.vouchers.monitor.mockResolvedValue(
+      page([
+        {
+          ...base,
+          invoiceId: 'a',
+          voucherId: 'va',
+          documentNumber: '1',
+          issuedAt: new Date(NOW.getTime() - 1000),
+          status: 'SIGNED',
+        },
+        {
+          ...base,
+          invoiceId: 'b',
+          voucherId: 'vb',
+          documentNumber: '2',
+          issuedAt: new Date(NOW.getTime() - 5000),
+          status: 'RETURNED',
+        },
+      ]),
+    );
     const view = await monitorWith(f).monitor.monitor(['site-1']);
     expect(view.rows.map((row) => row.invoiceId)).toEqual(['b', 'a']);
+  });
+});
+
+describe('SRI-118 el monitor en lote', () => {
+  function monitorOf(f: ReturnType<typeof fakes>) {
+    return new VoucherMonitorService(
+      f.vouchers,
+      f.web,
+      { record: vi.fn() },
+      f.preparation,
+      {
+        health: vi.fn().mockResolvedValue({
+          active: null,
+          aboutToExpire: false,
+          expired: false,
+        }),
+      } as unknown as SigningCertificateService,
+      () => NOW,
+      f.settings,
+      {} as unknown as VoucherDispatchService,
+    );
+  }
+  const noVoucher = (id: string, check: MonitorRow['issuerCheck']) => ({
+    invoiceId: id,
+    voucherId: null,
+    siteId: 'site-1',
+    documentNumber: '001-001-000000001',
+    buyerName: 'Ana',
+    buyerIdentification: '1710034065',
+    issuedAt: NOW,
+    total: '30.00',
+    status: 'NO_VOUCHER' as const,
+    blockedReason: null,
+    accessKey: null,
+    lastMessages: [],
+    attemptCount: 0,
+    nextAttemptAt: null,
+    issuerCheck: check,
+  });
+
+  it('SRI-118 SRI-008 los datos que faltan salen de la página, sin leer cada factura', async () => {
+    const f = fakes();
+    const { issuer, establishmentCode } = source();
+    f.vouchers.monitor.mockResolvedValue(
+      page([
+        noVoucher('sin-ruc', {
+          issuer: { ...issuer, ruc: null },
+          establishmentCode,
+        }),
+        noVoucher('completa', { issuer, establishmentCode }),
+        // Nothing to prepare: no datum is said to be missing (as before).
+        noVoucher('sin-emision', null),
+      ]),
+    );
+    const view = await monitorOf(f).monitor('all');
+    const byId = new Map(view.rows.map((row) => [row.invoiceId, row]));
+    expect(byId.get('sin-ruc')?.missingData).toEqual(['ISSUER_RUC']);
+    expect(byId.get('completa')?.missingData).toEqual([]);
+    expect(byId.get('sin-emision')?.missingData).toEqual([]);
+    expect(f.vouchers.preparationSource).not.toHaveBeenCalled();
+    expect(f.vouchers.creditNotePreparationSource).not.toHaveBeenCalled();
+    // The issuer's data never leave the server.
+    expect(view.rows[0]).not.toHaveProperty('issuerCheck');
+    // SRI-117. The page and its total, as the repository gave them.
+    expect(view.total).toBe(3);
+    expect(f.vouchers.monitor).toHaveBeenCalledWith('all', {
+      page: 1,
+      pageSize: 100,
+      documentIds: null,
+    });
+  });
+
+  it('SRI-118 SRI-109 las renumeraciones se leen una vez y van a su documento', async () => {
+    const f = fakes();
+    f.vouchers.monitor.mockResolvedValue(
+      page([
+        { ...noVoucher('a', null), status: 'SIGNED', voucherId: 'va' },
+        { ...noVoucher('b', null), status: 'SIGNED', voucherId: 'vb' },
+      ]),
+    );
+    const renumbering = (documentId: string, previousNumber: string) => ({
+      documentId,
+      previousNumber,
+      newSequential: '000000009',
+      renumberedAt: NOW,
+      renumberedByName: 'Caja',
+      sriMessage: '45',
+    });
+    f.vouchers.renumberingsOf.mockResolvedValue([
+      renumbering('b', '001-001-000000001'),
+      renumbering('a', '001-001-000000002'),
+      renumbering('b', '001-001-000000003'),
+    ]);
+    const view = await monitorOf(f).monitor('all');
+    const byId = new Map(view.rows.map((row) => [row.invoiceId, row]));
+    expect(
+      byId.get('b')?.renumberedFrom.map((each) => each.previousNumber),
+    ).toEqual(['001-001-000000001', '001-001-000000003']);
+    expect(byId.get('a')?.renumberedFrom).toHaveLength(1);
+    expect(f.vouchers.renumberingsOf).toHaveBeenCalledTimes(1);
   });
 });
