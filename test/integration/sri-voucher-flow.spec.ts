@@ -47,6 +47,7 @@ import {
 import { PrismaElectronicVoucherRepository } from '../../src/modules/sri/infrastructure/prisma-electronic-voucher.repository';
 import { PrismaSigningCertificateRepository } from '../../src/modules/sri/infrastructure/prisma-signing-certificate.repository';
 import { FetchSriWebService } from '../../src/modules/sri/infrastructure/sri-web-service.client';
+import { SqlVoucherAttention } from '../../src/modules/sri/infrastructure/sql-voucher-attention';
 import type { Env } from '../../src/shared/config/env.schema';
 import { clinicalDateOf } from '../../src/shared/domain/clinic-time';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
@@ -112,6 +113,14 @@ let serviceId: string;
 
 const NOW = () => new Date();
 
+/** SRI-117. The repository orders the monitor with `sri`'s own rule. */
+function voucherRepository(service: PrismaService) {
+  return new PrismaElectronicVoucherRepository(
+    service,
+    new SqlVoucherAttention(NOW, settings),
+  );
+}
+
 beforeAll(async () => {
   double = await startSriDouble();
   const values: Record<string, unknown> = {
@@ -143,7 +152,7 @@ beforeEach(async () => {
   settings = { environment: '1', softwareProviderRuc: null };
 
   const service = prisma as unknown as PrismaService;
-  const vouchers = new PrismaElectronicVoucherRepository(service);
+  const vouchers = voucherRepository(service);
   const certificateRows = new PrismaSigningCertificateRepository(service);
   const cipher = new AesGcmCertificateCipher(config);
   const queue = new PgBossVoucherQueue(sriQueues, silentLogger);
@@ -507,9 +516,7 @@ describe('SRI-043 a SRI-052 cada respuesta del SRI, contra el doble', () => {
     expect((await voucherOf(invoice.id)).status).toBe('NOT_AUTHORISED');
 
     // A person re-sends it (SRI-058): same key, signed again.
-    const repository = new PrismaElectronicVoucherRepository(
-      prisma as unknown as PrismaService,
-    );
+    const repository = voucherRepository(prisma as unknown as PrismaService);
     const record = (await repository.findById(voucher.id))!;
     expect(
       await repository.reopen(
@@ -699,9 +706,7 @@ describe('SRI-043 a SRI-052 cada respuesta del SRI, contra el doble', () => {
     double.setScenario(voucher.accessKey, 'RETURNED_35');
     await dispatch.run('SEND', voucher.id);
 
-    const repository = new PrismaElectronicVoucherRepository(
-      prisma as unknown as PrismaService,
-    );
+    const repository = voucherRepository(prisma as unknown as PrismaService);
     const record = (await repository.findById(voucher.id))!;
     const xml = (await preparation.recompose(record))!;
     expect(await repository.reopen(voucher.id, xml)).toBe(true);
@@ -721,7 +726,7 @@ describe('SRI-043 a SRI-052 cada respuesta del SRI, contra el doble', () => {
 
 describe('SRI-056 lo que el barrido mira, contra la base', () => {
   const repository = () =>
-    new PrismaElectronicVoucherRepository(prisma as unknown as PrismaService);
+    voucherRepository(prisma as unknown as PrismaService);
 
   it('SRI-056 en vuelo: lo vencido sí, lo de un intento futuro no, y lo del otro ambiente tampoco', async () => {
     const due = (await aSignedVoucher()).voucher;
@@ -915,7 +920,7 @@ describe('SRI-072 a SRI-076 la entrega al cliente', () => {
     const sent = mailer.sent.length;
     await dispatchAt(at(80)).run('DELIVER', voucher.id);
     expect(mailer.sent).toHaveLength(sent);
-    const work = await new PrismaElectronicVoucherRepository(
+    const work = await voucherRepository(
       prisma as unknown as PrismaService,
     ).pendingWork(200, at(80)(), '1');
     expect(work.undelivered.map((one) => one.id)).not.toContain(voucher.id);
@@ -1124,9 +1129,10 @@ describe('SRI-085, SRI-087 la nota de crédito por el camino de la factura', () 
 
     const unsignedXml = await preparation.recompose(voucher);
     expect(unsignedXml).toContain('<notaCredito id="comprobante"');
-    await new PrismaElectronicVoucherRepository(
-      prisma as unknown as PrismaService,
-    ).reopen(voucher.id, unsignedXml!);
+    await voucherRepository(prisma as unknown as PrismaService).reopen(
+      voucher.id,
+      unsignedXml!,
+    );
 
     const reopened = await prisma.creditNote.findUniqueOrThrow({
       where: { id: creditNoteId },
@@ -1181,7 +1187,7 @@ describe('SRI-085, SRI-087 la nota de crédito por el camino de la factura', () 
     // has it as undelivered.
     await dispatch.run('DELIVER', voucher.id);
     expect(mailer.sent).toHaveLength(before + 1);
-    const work = await new PrismaElectronicVoucherRepository(
+    const work = await voucherRepository(
       prisma as unknown as PrismaService,
     ).pendingWork(200, NOW(), settings.environment);
     expect(work.undelivered.map((one) => one.id)).not.toContain(voucher.id);
@@ -1326,7 +1332,7 @@ describe('SRI-108 a SRI-114 renumerar lo devuelto con «secuencial registrado»'
   function renumbering() {
     const service = prisma as unknown as PrismaService;
     return new VoucherRenumberingService(
-      new PrismaElectronicVoucherRepository(service),
+      voucherRepository(service),
       { record: () => Promise.resolve() },
       preparation,
       NOW,
@@ -1336,7 +1342,7 @@ describe('SRI-108 a SRI-114 renumerar lo devuelto con «secuencial registrado»'
 
   function summaries() {
     const service = prisma as unknown as PrismaService;
-    const vouchers = new PrismaElectronicVoucherRepository(service);
+    const vouchers = voucherRepository(service);
     return new VoucherMonitorService(
       vouchers,
       new FetchSriWebService(config),
