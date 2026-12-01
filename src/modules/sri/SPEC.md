@@ -276,6 +276,19 @@ autorizado, devuelto, no autorizado, del otro ambiente): la lista de `billing`
 con `attention` da exactamente los que el monitor marca `needsAPerson`.
 **Cubre:** SRI-116. **Solo servidor:** SRI-116.
 
+### S14 — El monitor en lote y paginado _(P1, 30-11-2026)_
+
+Auditoría M12 (BC-07), ADR-015: el monitor ya no corta en 500 por tipo ni
+lanza una o dos consultas por cada factura sin comprobante. Pagina en la base
+con la regla de SRI-116 y lee en lote lo que sus filas necesitan. La pantalla
+de comprobantes de caja pide al monitor sólo los documentos de la página que
+muestra.
+**Prueba independiente:** contra PostgreSQL, más de 500 facturas sin
+comprobante y notas de crédito en varias páginas: ninguna se pierde, el orden
+es el de SRI-062, y el número de consultas de una carga es el mismo con 10
+filas que con 600.
+**Cubre:** SRI-117, SRI-118. **Solo servidor:** SRI-118.
+
 ---
 
 ## Criterios de éxito
@@ -674,6 +687,24 @@ con `attention` da exactamente los que el monitor marca `needsAPerson`.
   > comprobantes pagina y cuenta en la base, y no puede pedir al monitor sus
   > filas (con su tope de 500) para filtrar después. La regla sigue siendo de
   > `sri`; `billing` la aplica sin conocerla (ADR-015).
+
+- **SRI-117** — El monitor DEBERÁ paginarse en la base —página desde 1, de 20,
+  50 o 100 filas, 100 por omisión— con el orden de SRI-062 calculado por el
+  predicado de SRI-116 y, dentro de cada grupo, del más reciente al más
+  antiguo; DEBERÁ decir cuántos comprobantes hay en total, sin ningún tope que
+  deje alguno fuera en silencio; y CUANDO se le pidan documentos concretos
+  —hasta 100 identificadores de factura o de nota de crédito—, DEBERÁ
+  limitarse a ellos.
+  > La lista de comprobantes de caja pagina en `billing` (SRI-116) y pide al
+  > monitor sólo los de su página, para mostrar el motivo en más palabras y la
+  > respuesta del SRI (SRI-061, SRI-069): con el tope de 500, lo que caía
+  > fuera se mostraba sin su motivo y sin aviso.
+- **SRI-118** — Una carga del monitor DEBERÁ hacer un número de consultas que
+  no crece con sus filas: los datos del emisor que faltan (SRI-008) y las
+  renumeraciones (SRI-109) se leen de una vez para toda la página.
+  > Auditoría M12: en un día malo del SRI, cientos de facturas sin
+  > comprobante eran cientos de consultas simultáneas por carga, el pool
+  > agotado y la API entera degradada.
 
 ## 5 bis. El monitor al instante (D-187, paso 2)
 
@@ -1085,6 +1116,7 @@ el autor quiera hacerlo:
 | SRI-102                                                | Unitarias del inspector con un `.p12` que lleva la extensión; integración por HTTP de la carga y del estado               |
 | SRI-103, SRI-104                                       | Integración contra PostgreSQL y el doble del SRI                                                                            |
 | SRI-116 | Integración contra PostgreSQL real: un comprobante por estado y la lista de `billing` con `attention` contra `needsAPerson` del monitor, con el reloj movido 24 h |
+| SRI-117, SRI-118 | Integración contra PostgreSQL real con más de 500 documentos sin comprobante: páginas sin huecos ni repetidos, el orden de SRI-062 contra `needsAPerson`, el filtro por documentos, y las consultas de una carga contadas con 10 y con 600 filas (control positivo: el mismo contador ve crecer una lectura por fila) |
 | SRI-108 a SRI-115 | Unitarias de lo renumerable; integración contra PostgreSQL real y el doble del SRI respondiendo 45 (renumerar, autorizar, repetir el 45, dos pedidos a la vez); SRI-111 por SQL directo con control positivo; e2e del recorrido de caja |
 | SRI-085 a SRI-090                                      | Unitarias del XML contra el XSD oficial y de la firma; integración contra PostgreSQL (SRI-086 por SQL directo) y el doble del SRI; e2e del recorrido de caja                                                 |
 
