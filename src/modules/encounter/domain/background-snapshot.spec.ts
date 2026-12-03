@@ -138,6 +138,41 @@ describe('la foto de alergias y antecedentes al firmar', () => {
     );
   });
 
+  it('EN-333 guarda «sin confirmar» de la alergia y del «sin alergias» que lo estaban, y nada de lo confirmado', () => {
+    const unconfirmed = {
+      status: 'UNCONFIRMED',
+      informant: 'PATIENT',
+      confirmedBy: null,
+      confirmedAt: null,
+    } as const;
+    const sulfas: ActiveAllergy = {
+      ...PENICILLIN,
+      id: 'allergy-2',
+      substanceText: 'Sulfas',
+      verification: unconfirmed,
+    };
+
+    const withAllergies = snapshot({ allergies: [PENICILLIN, sulfas] });
+    expect(withAllergies.allergies[0]).not.toHaveProperty('unconfirmed');
+    expect(withAllergies.allergies[1]).toMatchObject({
+      substance: 'Sulfas',
+      unconfirmed: true,
+    });
+
+    expect(
+      snapshot({
+        noKnownAllergies: { ...NONE_KNOWN, verification: unconfirmed },
+      }).noKnownAllergies,
+    ).toEqual({
+      assertedByName: 'Dra. Villacís',
+      assertedAt: EARLIER.toISOString(),
+      unconfirmed: true,
+    });
+    expect(
+      snapshot({ noKnownAllergies: NONE_KNOWN }).noKnownAllergies,
+    ).not.toHaveProperty('unconfirmed');
+  });
+
   it('EN-206 sustituye la foto que mande la pantalla por la del servidor', () => {
     const forged = {
       ...COMPLETE_002,

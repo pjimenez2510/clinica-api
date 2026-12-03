@@ -21,7 +21,10 @@
  * hashes the same before and after.
  */
 
-import type { ActiveAllergy } from '../../../shared/clinical/patient-allergy.port';
+import type {
+  ActiveAllergy,
+  AllergyVerification,
+} from '../../../shared/clinical/patient-allergy.port';
 import type { AllergyAbsenceAssertion } from './patient-allergy.repository';
 import type { HistoryView } from './patient-history.repository';
 
@@ -48,8 +51,19 @@ export interface BackgroundSnapshot {
     reaction: string | null;
     criticality: string;
     recordedAt: string;
+    /**
+     * EN-333 (D-399). Nobody who prescribes stood behind it at the signature.
+     * Only present when true: a snapshot signed before it reads confirmed,
+     * as D-395 left what came before.
+     */
+    unconfirmed?: true;
   }[];
-  noKnownAllergies: { assertedByName: string; assertedAt: string } | null;
+  noKnownAllergies: {
+    assertedByName: string;
+    assertedAt: string;
+    /** EN-333. As on an allergy. */
+    unconfirmed?: true;
+  } | null;
   personalHistory: { description: string; recordedAt: string }[];
   familyHistory: {
     description: string;
@@ -80,11 +94,13 @@ export function backgroundSnapshotOf(input: {
       reaction: allergy.reaction,
       criticality: allergy.criticality,
       recordedAt: allergy.recordedAt.toISOString(),
+      ...unconfirmedMark(allergy.verification),
     })),
     noKnownAllergies: input.noKnownAllergies
       ? {
           assertedByName: input.noKnownAllergies.assertedByName,
           assertedAt: input.noKnownAllergies.assertedAt.toISOString(),
+          ...unconfirmedMark(input.noKnownAllergies.verification),
         }
       : null,
     personalHistory: input.history
@@ -102,6 +118,13 @@ export function backgroundSnapshotOf(input: {
       })),
     historyDenied: false,
   };
+}
+
+/** EN-333. The key only when unconfirmed, so a confirmed one hashes as before. */
+function unconfirmedMark(verification: AllergyVerification): {
+  unconfirmed?: true;
+} {
+  return verification.status === 'UNCONFIRMED' ? { unconfirmed: true } : {};
 }
 
 /**
