@@ -201,6 +201,13 @@ export interface ReactivateAllergy {
   patientId: string;
   allergyId: string;
   reactivatedById: string;
+  /**
+   * EN-330 (D-397). The session holds `record:write`: the allergy comes back
+   * as it was. Without it, a confirmed one comes back unconfirmed.
+   */
+  prescribes: boolean;
+  /** EN-330. Who said it now; the allergy's own when not sent. */
+  informant?: AllergyInformant;
   now: Date;
   /** EN-319. The trail row, written in the same transaction. */
   audit: WriteAudit;

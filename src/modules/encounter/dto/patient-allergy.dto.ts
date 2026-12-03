@@ -288,6 +288,16 @@ export class AssertNoKnownAllergiesDto extends createZodDto(
   // it always did; nursing then hears ALLERGY_INFORMANT_REQUIRED (EN-323).
   z.preprocess((body) => body ?? {}, assertNoKnownAllergiesSchema),
 ) {}
+/**
+ * EN-330. Body of POST …/allergies/:id/reactivate: who said it, when someone
+ * without `record:write` brings back a confirmed one. No body is `{}`.
+ */
+export class ReactivateAllergyDto extends createZodDto(
+  z.preprocess(
+    (body) => body ?? {},
+    z.object({ informant: ALLERGY_INFORMANT.optional() }).strict(),
+  ),
+) {}
 /** The band's view of the assertion: GET of the list and of the summary. */
 export class NoKnownAllergiesDto extends createZodDto(noKnownAllergiesSchema) {}
 

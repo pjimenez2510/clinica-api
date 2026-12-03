@@ -26,6 +26,18 @@ import { CLINIC_TIME_ZONE, clinicalDateOf } from '../domain/clinic-time';
 /** D-157.1. The words for a chart nobody has asked about. */
 export const ALLERGIES_NOT_RECORDED = 'No registradas: pregunte al paciente';
 
+/**
+ * PR-133 (D-395). An active allergy as the receta names it: unconfirmed ones
+ * carry «(sin confirmar)», like the unconfirmed «sin alergias conocidas».
+ */
+export interface AllergyOnReceta {
+  substanceText: string;
+  unconfirmed: boolean;
+}
+
+/** PR-133. The words after an allergy nobody who prescribes confirmed. */
+export const UNCONFIRMED_MARK = ' (sin confirmar)';
+
 /** EN-087. A standing «sin alergias conocidas»: who asserted it and when. */
 export interface StandingAllergyAbsence {
   assertedByName: string;
@@ -47,11 +59,18 @@ export interface StandingAllergyAbsence {
  * a caller ever passes both.
  */
 export function allergyHistoryOf(
-  allergies: readonly string[],
+  allergies: readonly AllergyOnReceta[],
   absence: StandingAllergyAbsence | null,
   timeZone: string = CLINIC_TIME_ZONE,
 ): string {
-  if (allergies.length > 0) return allergies.join(', ');
+  if (allergies.length > 0) {
+    return allergies
+      .map(
+        (allergy) =>
+          allergy.substanceText + (allergy.unconfirmed ? UNCONFIRMED_MARK : ''),
+      ) // prettier-ignore
+      .join(', ');
+  }
   // PR-117: never «sin alergias» without WHO said it. A nameless account
   // falls to the safe sentence.
   if (absence === null || absence.assertedByName.trim() === '') {

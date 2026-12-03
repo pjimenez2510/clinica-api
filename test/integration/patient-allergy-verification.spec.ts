@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   AllergyAlreadyConfirmedError,
+  AllergyInformantRequiredError,
   AllergyInquiryAlreadyRecordedError,
 } from '../../src/modules/encounter/domain/encounter.errors';
 import { PrismaAllergyInquiryRepository } from '../../src/modules/encounter/infrastructure/prisma-allergy-inquiry.repository';
@@ -331,5 +332,146 @@ describe('EN-326 «no se pudo preguntar», una vez por atención', () => {
       minutesFromNow(0),
     );
     expect(await prisma.encounterAllergyInquiry.count()).toBe(2);
+  });
+});
+
+describe('EN-330 reactivar una confirmada, sin record:write, la deja sin confirmar', () => {
+  /** A confirmed allergy (by a prescriber, no informant), then ruled out. */
+  async function aRefutedConfirmed(prisma: PrismaClient, patientId: string) {
+    const doctor = await createUser(prisma);
+    const repository = allergiesOf(prisma);
+    const allergy = await repository.record({
+      patientId,
+      substanceText: 'Sulfas',
+      criticality: 'LOW',
+      recordedById: doctor.id,
+      verification: { status: 'CONFIRMED', informant: null },
+      audit: auditBy(doctor.id, 'patient_allergy', 'CREATE'),
+    });
+    await repository.refute({
+      patientId,
+      allergyId: allergy.id,
+      refutedById: doctor.id,
+      notes: null,
+      now: minutesFromNow(1),
+      audit: auditBy(doctor.id, 'patient_allergy', 'UPDATE'),
+    });
+    return { doctor, allergy };
+  }
+
+  it('EN-330 la base admite volver sin confirmar SÓLO al reactivar, con informante y sin confirmador', async () => {
+    const prisma = db();
+    const patient = await createPatient(prisma);
+    const { doctor, allergy } = await aRefutedConfirmed(prisma, patient.id);
+    const nurse = await createUser(prisma);
+    const update = (sql: string, minutes: number) =>
+      prisma.$executeRawUnsafe(
+        `UPDATE patient_allergy SET ${sql}, changed_by = $2::uuid, changed_at = $3 WHERE id = $1::uuid`,
+        allergy.id,
+        nurse.id,
+        minutesFromNow(minutes),
+      ); // prettier-ignore
+
+    // Sin confirmar sin reactivar (sigue descartada): no.
+    await expect(
+      update(`verification_status = 'UNCONFIRMED', informant = 'PATIENT'`, 2),
+    ).rejects.toThrow(/cannot be modified this way/);
+    // Reactivar sin confirmar sin informante: la guarda (BEFORE, antes que el CHECK) lo rechaza.
+    await expect(
+      update(
+        `refuted_at = NULL, refuted_by = NULL, refuted_notes = NULL, verification_status = 'UNCONFIRMED'`,
+        3,
+      ),
+    ).rejects.toThrow(/cannot be modified this way/);
+    // Control positivo: reactivar Y volver sin confirmar con informante, a la vez.
+    await update(
+      `refuted_at = NULL, refuted_by = NULL, refuted_notes = NULL, verification_status = 'UNCONFIRMED', informant = 'COMPANION'`,
+      4,
+    );
+    const row = await prisma.patientAllergy.findUniqueOrThrow({
+      where: { id: allergy.id },
+    });
+    expect(row).toMatchObject({
+      refutedAt: null,
+      verificationStatus: 'UNCONFIRMED',
+      informant: 'COMPANION',
+      confirmedById: null,
+    });
+    // Vigente: ni cambiar quién lo dijo, ni volver a confirmada sin confirmador.
+    await expect(update(`informant = 'PATIENT'`, 5)).rejects.toThrow(
+      /cannot be modified this way/,
+    );
+    // El médico la confirma (EN-325) y, vigente, ya no vuelve atrás.
+    await allergiesOf(prisma).confirm({
+      patientId: patient.id,
+      allergyId: allergy.id,
+      now: minutesFromNow(6),
+      confirmedById: doctor.id,
+      audit: auditBy(doctor.id, 'patient_allergy', 'UPDATE'),
+    });
+    await expect(
+      update(
+        `verification_status = 'UNCONFIRMED', confirmed_by = NULL, confirmed_at = NULL`,
+        7,
+      ),
+    ).rejects.toThrow(/cannot be modified this way/);
+  });
+
+  it('EN-330 el repositorio: sin record:write vuelve sin confirmar con su informante y deja la versión; con record:write, confirmada (control)', async () => {
+    const prisma = db();
+    const patient = await createPatient(prisma);
+    const repository = allergiesOf(prisma);
+    const nurse = await createUser(prisma);
+
+    const byNurse = await aRefutedConfirmed(prisma, patient.id);
+    const reactivated = await repository.reactivate({
+      patientId: patient.id,
+      allergyId: byNurse.allergy.id,
+      reactivatedById: nurse.id,
+      prescribes: false,
+      informant: 'PATIENT',
+      now: minutesFromNow(2),
+      audit: auditBy(nurse.id, 'patient_allergy', 'UPDATE'),
+    });
+    expect(reactivated?.verification).toMatchObject({
+      status: 'UNCONFIRMED',
+      informant: 'PATIENT',
+      confirmedBy: null,
+    });
+    const versions = await prisma.recordVersion.findMany({
+      where: { resourceId: byNurse.allergy.id },
+      orderBy: { version: 'desc' },
+    });
+    expect(versions[0]?.data).toMatchObject({
+      verification_status: 'CONFIRMED',
+    });
+
+    const byDoctor = await aRefutedConfirmed(prisma, patient.id);
+    const kept = await repository.reactivate({
+      patientId: patient.id,
+      allergyId: byDoctor.allergy.id,
+      reactivatedById: byDoctor.doctor.id,
+      prescribes: true,
+      now: minutesFromNow(2),
+      audit: auditBy(byDoctor.doctor.id, 'patient_allergy', 'UPDATE'),
+    });
+    expect(kept?.verification.status).toBe('CONFIRMED');
+
+    // Sin informante, ni enviado ni guardado: ALLERGY_INFORMANT_REQUIRED, y sigue descartada.
+    const nobody = await aRefutedConfirmed(prisma, patient.id);
+    await expect(
+      repository.reactivate({
+        patientId: patient.id,
+        allergyId: nobody.allergy.id,
+        reactivatedById: nurse.id,
+        prescribes: false,
+        now: minutesFromNow(2),
+        audit: auditBy(nurse.id, 'patient_allergy', 'UPDATE'),
+      }),
+    ).rejects.toBeInstanceOf(AllergyInformantRequiredError);
+    const still = await prisma.patientAllergy.findUniqueOrThrow({
+      where: { id: nobody.allergy.id },
+    });
+    expect(still.refutedAt).not.toBeNull();
   });
 });

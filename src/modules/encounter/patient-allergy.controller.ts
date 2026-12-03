@@ -40,6 +40,7 @@ import {
   EditAllergyDto,
   NoKnownAllergiesAssertedDto,
   AssertNoKnownAllergiesDto,
+  ReactivateAllergyDto,
   RecordAllergyDto,
   RefuteAllergyDto,
   type AllergyListResponse,
@@ -320,7 +321,8 @@ export class PatientAllergyController {
   /**
    * EN-224. Brings back an allergy refuted by mistake. `background:write`,
    * like recording one: it makes the allergy count again, the safe direction,
-   * and nursing could record it anew anyway.
+   * and nursing could record it anew anyway. EN-330: without `record:write`
+   * a confirmed one comes back unconfirmed, with who said it.
    */
   @Post('allergies/:allergyId/reactivate')
   @RequirePermission('background:write', 'global')
@@ -330,11 +332,13 @@ export class PatientAllergyController {
   async reactivate(
     @Param('patientId', ParseUUIDPipe) patientId: string,
     @Param('allergyId', ParseUUIDPipe) allergyId: string,
+    @Body() dto: ReactivateAllergyDto,
     @Req() req: Request,
   ): Promise<AllergyResponse> {
     const reactivated = await this.allergies.reactivate(
       patientId,
       allergyId,
+      { prescribes: this.prescribes(), informant: dto.informant },
       this.requester(req, 'background:write'),
     );
     return toAllergyResponse(reactivated);

@@ -16,3 +16,20 @@ export function newVerification(
   if (informant === undefined) throw new AllergyInformantRequiredError();
   return { status: 'UNCONFIRMED', informant };
 }
+
+/**
+ * EN-330 (D-397 B). How a refuted allergy comes back. Whoever prescribes
+ * brings it back as it was; whoever does not brings back a CONFIRMED one as
+ * an assertion nobody confirmed again, with who said it now —the one sent or
+ * the one it had—. `null`: the verification does not change.
+ */
+export function reactivatedVerification(
+  current: { status: 'CONFIRMED' | 'UNCONFIRMED'; informant: AllergyInformant | null }, // prettier-ignore
+  prescribes: boolean,
+  informant: AllergyInformant | undefined,
+): { status: 'UNCONFIRMED'; informant: AllergyInformant } | null {
+  if (prescribes || current.status === 'UNCONFIRMED') return null;
+  const said = informant ?? current.informant;
+  if (said === null) throw new AllergyInformantRequiredError();
+  return { status: 'UNCONFIRMED', informant: said };
+}

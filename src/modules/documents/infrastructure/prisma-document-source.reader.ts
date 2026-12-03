@@ -224,7 +224,7 @@ function toPatient(
  * it prints at all.
  */
 const ALLERGY_SELECT = {
-  select: { substanceText: true, refutedAt: true },
+  select: { substanceText: true, refutedAt: true, verificationStatus: true },
 } satisfies Prisma.Patient$allergiesArgs;
 
 /**
@@ -237,6 +237,7 @@ const ALLERGY_SELECT = {
 interface StoredAllergy {
   substanceText: string;
   refutedAt: Date | null;
+  verificationStatus: 'CONFIRMED' | 'UNCONFIRMED';
 }
 
 /**
@@ -1149,7 +1150,11 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
       'allergies',
     )
       .filter((allergy) => allergy.refutedAt === null)
-      .map((allergy) => allergy.substanceText);
+      // PR-133. The paper marks what the screen marks.
+      .map((allergy) => ({
+        substanceText: allergy.substanceText,
+        unconfirmed: allergy.verificationStatus === 'UNCONFIRMED',
+      }));
     // DOC-116 (D-157.2). Asked only over an empty chart, through THE
     // statement the attention's band and the receta's screen read: a second
     // copy of «sigue en pie» is how the paper would say «sin alergias

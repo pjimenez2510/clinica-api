@@ -2,6 +2,7 @@ import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
 import { PrismaDocumentSourceReader } from '../../src/modules/documents/infrastructure/prisma-document-source.reader';
+import { allergyHistoryOf } from '../../src/shared/clinical/allergy-history';
 import { clinicalDateOf } from '../../src/shared/domain/clinic-time';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
@@ -212,7 +213,55 @@ describe('DOC-116 la receta impresa y el «sin alergias conocidas»', () => {
       data: { mergedIntoId: survivor.id, mergedAt: new Date() },
     });
     expect((await printed(prisma, prescription.id)).allergies).toEqual([
-      'Penicilina',
+      { substanceText: 'Penicilina', unconfirmed: false },
     ]);
+  });
+});
+
+describe('PR-133 la receta impresa marca lo sin confirmar', () => {
+  it('PR-133 una alergia sin confirmar llega al papel marcada y la confirmada sin marca (control); confirmada después, sin marca', async () => {
+    const prisma = db();
+    const { patient, prescription } = await aReceta(prisma);
+    const nurse = await createUser(prisma);
+    const doctor = await createUser(prisma);
+    const said = await prisma.patientAllergy.create({
+      data: {
+        patientId: patient.id,
+        recordedById: nurse.id,
+        substanceText: 'Sulfas',
+        verificationStatus: 'UNCONFIRMED',
+        informant: 'COMPANION',
+      },
+    });
+    await prisma.patientAllergy.create({
+      data: { patientId: patient.id, recordedById: doctor.id, substanceText: 'Látex' }, // prettier-ignore
+    });
+
+    const before = await printed(prisma, prescription.id);
+    expect(before.allergies).toEqual(
+      expect.arrayContaining([
+        { substanceText: 'Sulfas', unconfirmed: true },
+        { substanceText: 'Látex', unconfirmed: false },
+      ]),
+    );
+    expect(allergyHistoryOf(before.allergies, before.noKnownAllergies)).toMatch(
+      /Sulfas \(sin confirmar\)/,
+    );
+
+    const confirmedAt = new Date(said.recordedAt.getTime() + 1000);
+    await prisma.patientAllergy.update({
+      where: { id: said.id },
+      data: {
+        verificationStatus: 'CONFIRMED',
+        confirmedById: doctor.id,
+        confirmedAt,
+        changedById: doctor.id,
+        changedAt: confirmedAt,
+      },
+    });
+    const after = await printed(prisma, prescription.id);
+    expect(
+      allergyHistoryOf(after.allergies, after.noKnownAllergies),
+    ).not.toMatch(/sin confirmar/);
   });
 });

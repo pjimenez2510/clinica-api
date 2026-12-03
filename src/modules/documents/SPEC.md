@@ -922,6 +922,10 @@ la de toda la clínica hace las dos cosas.
   > sentencia, para que pantalla, banda y papel no puedan discrepar.
   > Coinciden en el instante en que se emite el PDF, que después no cambia
   > (DOC-006); lo que pasa si la ficha cambia después, en D-169.1.
+  >
+  > **Enmendado por PR-133 (D-395 A, 03-12-2026):** cada alergia sin confirmar
+  > lleva «(sin confirmar)», como el «sin alergias conocidas» sin confirmar;
+  > la frase sigue siendo la de la pantalla.
 
 - **DOC-073** — La receta DEBERÁ colocar las indicaciones al paciente en una
   **hoja propia**, que empieza **siempre en una página nueva** después de la

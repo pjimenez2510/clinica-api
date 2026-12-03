@@ -1249,6 +1249,19 @@ preparación»; la misma alergia dicha en la consulta se ve una vez.
 **Cubre:** AS-623 a AS-628.
 **Solo interfaz:** AS-627, AS-628.
 
+### E56 — Lo que la enfermera oyó y no tocó, donde receta el médico _(D-394, 03-12-2026)_
+
+D-394 B (autor, 03-12-2026): las propuestas de alergia de la preparación que
+nadie aceptó ni descartó salen en el aviso de Receta y en la cabecera, sin
+depender de `assistant:use`. `planes/fix-alergias-sin-confirmar-ajustes.md`.
+
+**Prueba independiente:** con una propuesta «Sulfas» de la preparación sin
+tocar, un médico sin `assistant:use` la ve en la Receta con su frase y quién
+la dijo, la acepta y queda registrada y enlazada; otra la descarta y deja de
+verse; una propuesta de antecedente no sale.
+**Cubre:** AS-629 a AS-631.
+**Solo interfaz:** AS-631.
+
 ## Criterios de éxito
 
 - **SC-089** — Con `ASSISTANT_ALLOW_REMOTE` distinto de `true`, el número de
@@ -7112,6 +7125,35 @@ firmar siguen sin leerla hasta la entrega de D-388 E, que exige medir de nuevo
 - **AS-628** _(solo interfaz)_ — En Antecedentes de la consulta, la propuesta de
   la preparación DEBERÁ llevar **«Dicho en la preparación»**.
 
+### 97. Lo que la enfermera oyó y no tocó, donde receta el médico (D-394, 03-12-2026)
+
+Una propuesta no es una alergia: no bloquea la receta (EN-324 sigue contando
+sólo lo registrado). Se ve donde se receta para que nadie recete sin haberla
+leído. Estas rutas piden `record:write` y no `assistant:use` ni
+`assistant:dictate-vitals`, ni el interruptor de la sede: lo leído en la
+preparación ya está guardado y lo que queda es decidirlo.
+
+- **AS-629** — `GET /v1/encounters/:id/assistant/preparation-allergies` DEBERÁ
+  responder, a quien tiene `record:write` con la atención en su sede, las
+  propuestas de **alergia y de «sin alergias»** de la última lectura de la
+  preparación sin decidir, como AS-624 —sin las descartadas ni las que la
+  ficha ya tiene, con su frase, su minuto y quién la dijo—, ninguna de
+  antecedentes, y dejar su `READ` en la bitácora. Una atención de otra sede
+  DEBERÁ responder `ASSISTANT_ENCOUNTER_NOT_FOUND`.
+- **AS-630** — CUANDO quien tiene `record:write` registre una de esas
+  propuestas por la ruta de siempre y pida
+  `POST …/preparation-allergies/:suggestionId/accept` con el id de lo
+  registrado, el sistema DEBERÁ enlazarla con las reglas de AS-625; y
+  `…/discard` DEBERÁ descartarla en la preparación (AS-625). Las dos sólo con
+  la atención viva (`ASSISTANT_ENCOUNTER_CLOSED`), y una propuesta de
+  antecedente o de la consulta por estas rutas DEBERÁ responder
+  `SUGGESTION_NOT_FOUND`.
+- **AS-631** _(solo interfaz)_ — En la pestaña Receta, bajo el aviso de lo sin
+  confirmar (EN-329), quien tiene `record:write` DEBERÁ ver esas propuestas
+  como en AS-261 —«Dicho en la preparación», lo que se registraría, la frase
+  con su minuto y quién la dijo— con ✓ que la registra y la enlaza y ✕ que la
+  descarta; el aviso no bloquea emitir.
+
 ## Códigos de error nuevos
 
 | Código                                  | Clase base             | HTTP      | Cuándo                                                                                                                                        |
@@ -7172,6 +7214,8 @@ firmar siguen sin leerla hasta la entrega de D-388 E, que exige medir de nuevo
 | AS-020 a AS-024 (la base)                                      | Integración contra PostgreSQL, con control positivo                                                         |
 | AS-022 (el cálculo)                                            | Unitario del dominio                                                                                        |
 | AS-623, AS-624, AS-625, AS-626 | Unitario del servicio (lee sólo la preparación, una lectura sustituye a la de su ámbito, el hablante de la línea, lo repetido una vez, enfermería acepta sin ser la profesional) + **integración contra PostgreSQL por HTTP** con control positivo: enfermería lee, acepta y descarta las de la preparación; una de la consulta por sus rutas da `SUGGESTION_NOT_FOUND`; sin `assistant:dictate-vitals`, 403 |
+| AS-629, AS-630 | Unitario del servicio (sólo alergias de la preparación, sin dueño de la atención) + **integración contra PostgreSQL por HTTP** con control positivo: un médico sin `assistant:use` lee, acepta y descarta; una de antecedentes da `SUGGESTION_NOT_FOUND`; otra sede, `ASSISTANT_ENCOUNTER_NOT_FOUND`; enfermería sin `record:write`, 403 |
+| AS-631 | Unitario en `clinica-web` de las propuestas en la Receta + recorrido F-04 |
 | AS-627, AS-628 | Unitario en `clinica-web` de las propuestas en Signos y de la etiqueta + recorrido F-03 con el proveedor falso |
 | AS-013, AS-016, AS-018, AS-019                                 | Unitario (AS-018 sobre `pruneToAllowlist`)                                                                  |
 | AS-025, AS-028, AS-035, AS-036, AS-039, AS-040, AS-041         | Unitario con seudonimizador y proveedor falsos                                                              |

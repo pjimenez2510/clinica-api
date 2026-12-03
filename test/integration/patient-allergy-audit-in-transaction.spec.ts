@@ -84,7 +84,7 @@ describe('EN-319 la fila de bitácora de una alergia va en su transacción', () 
     const refute = () =>
       repository.refute({ patientId: chart.patientId, allergyId: allergy.id, notes: null, now: new Date(), refutedById: chart.userId, audit: update }); // prettier-ignore
     const reactivate = () =>
-      repository.reactivate({ patientId: chart.patientId, allergyId: allergy.id, reactivatedById: chart.userId, now: new Date(), audit: update }); // prettier-ignore
+      repository.reactivate({ patientId: chart.patientId, allergyId: allergy.id, reactivatedById: chart.userId, prescribes: true, now: new Date(), audit: update }); // prettier-ignore
     const stored = () =>
       prisma.patientAllergy.findUniqueOrThrow({ where: { id: allergy.id }, select: { reaction: true, refutedAt: true } }); // prettier-ignore
 

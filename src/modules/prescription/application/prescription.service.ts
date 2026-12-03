@@ -696,7 +696,15 @@ export class PrescriptionService {
      * findable.
      */
     return composeDocument(
-      { ...source, allergies, noKnownAllergies },
+      {
+        ...source,
+        // PR-133. What nobody who prescribes confirmed says so on the receta.
+        allergies: allergies.map((allergy) => ({
+          substanceText: allergy.substanceText,
+          unconfirmed: allergy.verification.status === 'UNCONFIRMED',
+        })),
+        noKnownAllergies,
+      },
       { context: 'AMBULATORY' },
     );
   }

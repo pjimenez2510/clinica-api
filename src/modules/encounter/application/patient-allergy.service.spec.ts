@@ -598,7 +598,7 @@ describe('las alergias del paciente', () => {
       ),
     ).rejects.toBeInstanceOf(PatientAllergyNotFoundError);
     await expect(
-      service.reactivate(PATIENT, 'otra', requester),
+      service.reactivate(PATIENT, 'otra', { prescribes: true }, requester),
     ).rejects.toBeInstanceOf(PatientAllergyNotFoundError);
     await expect(
       service.versionsOf(PATIENT, 'otra', requester),
@@ -610,12 +610,19 @@ describe('las alergias del paciente', () => {
     // Corrige algo que ya está en la ficha: alcanzable desde la superviviente.
     encounters.chart = null;
 
-    const back = await service.reactivate(PATIENT, 'allergy-1', requester);
+    const back = await service.reactivate(
+      PATIENT,
+      'allergy-1',
+      { prescribes: false, informant: 'PATIENT' },
+      requester,
+    );
 
     expect(allergies.reactivations[0]).toMatchObject({
       patientId: PATIENT,
       allergyId: 'allergy-1',
       reactivatedById: USER,
+      prescribes: false,
+      informant: 'PATIENT',
       audit: { resourceType: 'patient_allergy', action: 'UPDATE' },
     });
     expect(back.refutedAt).toBeNull();
