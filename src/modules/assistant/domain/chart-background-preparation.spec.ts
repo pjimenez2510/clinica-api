@@ -149,3 +149,16 @@ describe('AS-626 Antecedentes con lo dicho en la preparación', () => {
     ).toEqual(['c1', 'p1']);
   });
 });
+
+describe('AS-650 quién dijo la línea, con los bordes que mueve C6', () => {
+  it('AS-650 es el de la línea que más se solapa, no el de la que contiene el inicio', () => {
+    // C6 movió el inicio de la respuesta de 37 560 a 38 440 ms.
+    const afterC6 = [
+      { startMs: 15_970, endMs: 38_440, speaker: 'PROFESSIONAL' as const },
+      { startMs: 38_440, endMs: 44_800, speaker: 'PATIENT' as const },
+    ];
+    expect(speakerAt({ fromMs: 37_560, toMs: 45_000 }, afterC6)).toBe(
+      'PATIENT',
+    );
+  });
+});
