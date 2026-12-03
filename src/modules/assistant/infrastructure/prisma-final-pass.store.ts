@@ -11,6 +11,7 @@ import type {
   FinalPassVoices,
   ListeningRef,
   StoredWord,
+  WholePassStore,
 } from '../application/final-pass.port';
 import type {
   FinalPassMissing,
@@ -24,6 +25,12 @@ import type {
   Speaker,
   SpeakerSource,
 } from '../domain/listening';
+
+import {
+  tooThin,
+  type WholeReason,
+  type WholeState,
+} from '../domain/whole-pass';
 
 import { turnsOf, voiceByHand } from '../domain/conversation';
 
@@ -72,7 +79,7 @@ const BY_HAND = Prisma.sql`CASE
  * (`20261101220533_listening_final_pass`).
  */
 @Injectable()
-export class PrismaFinalPassStore implements FinalPassStore {
+export class PrismaFinalPassStore implements FinalPassStore, WholePassStore {
   constructor(private readonly prisma: PrismaService) {}
 
   async progress(listening: ListeningRef): Promise<FinalPassProgress | null> {
@@ -91,6 +98,16 @@ export class PrismaFinalPassStore implements FinalPassStore {
       voicesAvailable: row.voicesAvailable,
       voiceCuts: row.voiceCuts,
       unheard: pairsOf(row.unheardMs),
+      runFromMs: row.runFromMs,
+      whole:
+        row.wholeState === null
+          ? null
+          : {
+              state: row.wholeState as WholeState,
+              reason: row.wholeReason as WholeReason | null,
+              fromMs: row.wholeFromMs!,
+              untilMs: row.wholeUntilMs!,
+            },
     };
   }
 
@@ -112,6 +129,8 @@ export class PrismaFinalPassStore implements FinalPassStore {
           WHEN p."phase" = 'DONE' AND p."heard_until_ms" > 0
            AND NOT (p."heard_until_ms" = ANY(p."voice_cuts"))
           THEN array_append(p."voice_cuts", p."heard_until_ms") ELSE p."voice_cuts" END,
+        -- AS-634. The run begins where the completed one ended.
+        "run_from_ms" = CASE WHEN p."phase" = 'DONE' THEN p."heard_until_ms" ELSE p."run_from_ms" END,
         "heard_until_ms" = GREATEST(p."heard_until_ms", EXCLUDED."heard_until_ms"),
         "updated_at" = EXCLUDED."updated_at"`;
   }
@@ -148,6 +167,7 @@ export class PrismaFinalPassStore implements FinalPassStore {
     step: FinalPassStep,
     at: Date,
     voices?: FinalPassVoices,
+    whole = false,
   ): Promise<boolean> {
     // AS-590. DONE only once the voices are changed: after it, the table
     // refuses the model's (`transcript_word_is_kept_as_heard`).
@@ -232,8 +252,17 @@ export class PrismaFinalPassStore implements FinalPassStore {
             AND (w."start_ms" + w."end_ms") / 2 < s."end_ms"`;
       }
       if (done) {
+        // AS-634. A run completed without a reason waits for its whole pass;
+        // one with a reason is not asked, and says nothing of an earlier run.
         await tx.$executeRaw`
-          UPDATE "listening_final_pass" SET "phase" = 'DONE'
+          UPDATE "listening_final_pass" SET "phase" = 'DONE',
+            "whole_state" = CASE WHEN NOT ${whole} THEN "whole_state"
+              WHEN "missing_reason" IS NULL THEN 'PREPARING' END,
+            "whole_reason" = CASE WHEN NOT ${whole} THEN "whole_reason" END,
+            "whole_from_ms" = CASE WHEN NOT ${whole} THEN "whole_from_ms"
+              WHEN "missing_reason" IS NULL THEN "run_from_ms" END,
+            "whole_until_ms" = CASE WHEN NOT ${whole} THEN "whole_until_ms"
+              WHEN "missing_reason" IS NULL THEN "confirmed_until_ms" END
           WHERE "encounter_id" = ${listening.encounterId}::uuid
             AND "scope" = ${listening.scope}`;
       }
@@ -417,11 +446,137 @@ export class PrismaFinalPassStore implements FinalPassStore {
         ON s."encounter_id" = p."encounter_id" AND s."scope" = p."scope"
       WHERE p."phase" = 'CLOSING'
          OR (p."phase" = 'OPEN' AND s."state" = 'STOPPED')
-         OR (p."phase" = 'DONE' AND EXISTS (
+         -- AS-637. A run waiting for its whole pass keeps its audio for it.
+         OR (p."phase" = 'DONE' AND p."whole_state" IS DISTINCT FROM 'PREPARING' AND EXISTS (
               SELECT 1 FROM "listening_audio_chunk" AS c
               WHERE c."encounter_id" = p."encounter_id" AND c."scope" = p."scope"
                 AND c."end_ms" <= p."confirmed_until_ms"
                 AND c."erase_reason" IS NULL))`;
+  }
+
+  /**
+   * AS-635. The run replaced in one transaction, under the progress's lock
+   * (no correction by hand interleaves, AS-594), only while it is still the
+   * one asked for and its attention takes content and its 002 is unsigned.
+   * The attention is locked first, as its other writers do: a signature or a
+   * closing in course (AS-639) is waited for, never slipped past.
+   */
+  replaceRun(
+    listening: ListeningRef,
+    run: { fromMs: number; untilMs: number },
+    words: readonly VoicedWord[],
+    at: Date,
+  ): Promise<'replaced' | 'moved' | 'thin'> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`
+        SELECT 1 FROM "encounter" WHERE "id" = ${listening.encounterId}::uuid
+        FOR SHARE`;
+      const [row] = await tx.$queryRaw<{ still: boolean }[]>`
+        SELECT (p."phase" = 'DONE' AND p."whole_state" = 'PREPARING'
+                AND p."whole_from_ms" = ${run.fromMs}
+                AND p."whole_until_ms" = ${run.untilMs}
+                AND p."heard_until_ms" = ${run.untilMs}) AS "still"
+        FROM "listening_final_pass" AS p
+        WHERE p."encounter_id" = ${listening.encounterId}::uuid
+          AND p."scope" = ${listening.scope}
+        FOR UPDATE`;
+      if (!row?.still) return 'moved';
+      const encounter = await tx.encounter.findUnique({
+        where: { id: listening.encounterId },
+        select: { status: true, notes: { where: SIGNED_002, select: { id: true } } }, // prettier-ignore
+      });
+      if (!encounter || !acceptsNewContent(encounter.status) || encounter.notes.length > 0) return 'moved'; // prettier-ignore
+      // AS-635. An answer that lost most of what was heard replaces nothing.
+      const heard = await tx.transcriptWord.count({
+        where: { ...listening, startMs: { gte: run.fromMs } },
+      });
+      if (tooThin(words.length, heard)) return 'thin';
+      // AS-635, AS-594. What the professional said by hand stays theirs.
+      const byHand = await tx.transcriptWord.findMany({
+        where: { ...listening, startMs: { gte: run.fromMs }, speakerSource: 'PROFESSIONAL' }, // prettier-ignore
+        select: { startMs: true, endMs: true, speaker: true },
+      });
+      await tx.transcriptWord.deleteMany({
+        where: { ...listening, startMs: { gte: run.fromMs } },
+      });
+      const last = await tx.transcriptWord.aggregate({
+        where: listening,
+        _max: { seq: true },
+      });
+      const first = (last._max.seq ?? -1) + 1;
+      if (words.length > 0) {
+        await tx.transcriptWord.createMany({
+          data: words.map((word, i) => ({
+            ...listening,
+            seq: first + i,
+            startMs: word.startMs,
+            endMs: word.endMs,
+            text: word.text,
+            speaker: word.voice,
+            speakerSource: word.voice === null ? null : 'MODEL',
+            createdAt: at,
+          })),
+        });
+      }
+      const hand = byHand.filter((w) => w.speaker !== null);
+      if (hand.length > 0) {
+        await tx.$executeRaw`
+          UPDATE "transcript_word" AS w
+          SET "speaker" = h."speaker", "speaker_source" = 'PROFESSIONAL'
+          FROM unnest(
+            ${hand.map((h) => h.startMs)}::int[],
+            ${hand.map((h) => h.endMs)}::int[],
+            ${hand.map((h) => h.speaker)}::text[]
+          ) AS h("start_ms", "end_ms", "speaker")
+          WHERE w."encounter_id" = ${listening.encounterId}::uuid
+            AND w."scope" = ${listening.scope}
+            AND w."seq" >= ${first}
+            AND h."start_ms" <= (w."start_ms" + w."end_ms") / 2
+            AND (w."start_ms" + w."end_ms") / 2 < GREATEST(h."end_ms", h."start_ms" + 1)`;
+      }
+      await tx.$executeRaw`
+        UPDATE "transcript_word" AS w
+        SET "speaker" = ${BY_HAND}, "speaker_source" = 'PROFESSIONAL'
+        FROM "transcript_segment" AS s
+        WHERE w."encounter_id" = ${listening.encounterId}::uuid
+          AND w."scope" = ${listening.scope}
+          AND w."seq" >= ${first}
+          AND w."speaker_source" IS DISTINCT FROM 'PROFESSIONAL'
+          AND s."encounter_id" = w."encounter_id" AND s."scope" = w."scope"
+          AND s."speaker_source" = 'PROFESSIONAL' AND s."speaker" IS NOT NULL
+          AND s."start_ms" <= (w."start_ms" + w."end_ms") / 2
+          AND (w."start_ms" + w."end_ms") / 2 < s."end_ms"`;
+      await tx.$executeRaw`
+        UPDATE "listening_final_pass" SET "whole_state" = 'READY', "updated_at" = ${at}
+        WHERE "encounter_id" = ${listening.encounterId}::uuid
+          AND "scope" = ${listening.scope}`;
+      return 'replaced';
+    });
+  }
+
+  /** AS-636. Only the run it is about, and only while it waits. */
+  async wholeFailed(
+    listening: ListeningRef,
+    untilMs: number,
+    reason: WholeReason,
+    at: Date,
+  ): Promise<void> {
+    await this.prisma.$executeRaw`
+      UPDATE "listening_final_pass"
+      SET "whole_state" = 'FAILED', "whole_reason" = ${reason}, "updated_at" = ${at}
+      WHERE "encounter_id" = ${listening.encounterId}::uuid
+        AND "scope" = ${listening.scope}
+        AND "whole_state" = 'PREPARING'
+        AND "whole_until_ms" = ${untilMs}`;
+  }
+
+  async wholeOwed(): Promise<ListeningRef[]> {
+    const rows = await this.prisma.listeningFinalPass.findMany({
+      where: { wholeState: 'PREPARING' },
+      select: { encounterId: true, scope: true },
+      orderBy: { updatedAt: 'asc' },
+    });
+    return rows.map((row) => ({ encounterId: row.encounterId, scope: row.scope as ListeningScope })); // prettier-ignore
   }
 
   async subject(encounterId: string): Promise<FinalPassSubject | null> {

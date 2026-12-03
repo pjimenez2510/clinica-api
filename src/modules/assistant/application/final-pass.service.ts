@@ -36,8 +36,14 @@ import {
   type FinalPassStore,
   type ListeningFinalPass,
   type ListeningRef,
+  type WholeShown,
 } from './final-pass.port';
 import type { ListeningVoiceprints } from './voiceprint.port';
+import type {
+  HeardNoMore,
+  WholePass,
+  WholePassHost,
+} from './whole-pass.service';
 
 /**
  * AS-589, AS-595, AS-598. What the final pass uses when the module gives it:
@@ -49,6 +55,8 @@ export interface FinalPassExtras {
   voiceprints?: ListeningVoiceprints | null;
   sites?: AssistantSiteSwitch | null;
   events?: LiveEventBus | null;
+  /** AS-634. With it, a run completed is made again over its whole audio. */
+  whole?: WholePass | null;
 }
 
 /** AS-597. How often a signature asks again a closing pass that failed. */
@@ -103,6 +111,11 @@ export class FinalPassService {
   private readonly observers = new Map<string, FinalPassObserver>();
   /** The process is going down: no request starts any more. */
   private stopping = false;
+  /** AS-634. What the whole pass borrows from this one. */
+  private readonly host: WholePassHost = {
+    tell: (listening, before) => this.tell(listening, before),
+    missingOf: (listening) => this.missingOf(listening),
+  };
 
   constructor(
     @Inject(FINAL_PASS_RECOGNIZER)
@@ -193,7 +206,7 @@ export class FinalPassService {
   async shutdown(): Promise<void> {
     this.stopping = true;
     for (const request of this.requests.values()) request.abort();
-    await this.drain();
+    await Promise.all([this.drain(), this.extras.whole?.shutdown()]);
   }
 
   /** AS-582. Chunks heard while a turn waits go in that turn. */
@@ -275,6 +288,10 @@ export class FinalPassService {
         this.warn(listening, 'final-pass-retry', 'a closing pass could not be asked again'); // prettier-ignore
       });
     }
+    // AS-637. Queued, not awaited: they take their turn one by one.
+    if (this.extras.whole && !this.stopping) {
+      await this.extras.whole.retryOwed(this.host);
+    }
   }
 
   /**
@@ -293,6 +310,10 @@ export class FinalPassService {
       if (this.generation(lane) !== generation || this.stopping) return;
       const progress = await this.store.progress(listening);
       if (!progress || progress.phase === 'DONE') return;
+      // AS-637. Resumed while the last run waited for its whole pass.
+      if (progress.whole?.state === 'PREPARING') {
+        void this.extras.whole?.ask(listening, this.host);
+      }
       const closing = progress.phase === 'CLOSING';
       // Nothing new heard since the last request: it would answer the same.
       if (!closing && progress.heardUntilMs <= (this.asked.get(lane) ?? -1)) {
@@ -325,11 +346,19 @@ export class FinalPassService {
         step.next,
         this.now(),
         step.voices,
+        this.extras.whole?.asks ?? false,
       );
       if (!kept) return;
       // AS-595. The channel hears each one; the site, a change of state.
       await this.tell(listening, progress);
       if (step.next.phase === 'DONE') {
+        // AS-634. Its audio waits for the whole pass, which nobody awaits:
+        // neither «Detener» nor the signature (AS-639).
+        const after = await this.store.progress(listening);
+        if (this.extras.whole && after?.whole?.state === 'PREPARING') {
+          void this.extras.whole.ask(listening, this.host);
+          return;
+        }
         await this.audio.eraseFinal(
           listening.encounterId,
           listening.scope,
@@ -355,18 +384,7 @@ export class FinalPassService {
     listening: ListeningRef,
     progress: FinalPassProgress,
   ): Promise<boolean> {
-    const subject = await this.store.subject(listening.encounterId);
-    let missing: FinalPassMissing | null = null;
-    if (!subject?.admitsContent) missing = 'attention-closed';
-    else if (!(await this.authorization.isAuthorized(subject.patientId))) {
-      missing = 'authorization-revoked';
-    } else if (
-      this.extras.sites &&
-      !(await this.extras.sites.enabledSites()).includes(subject.siteId)
-    ) {
-      // AS-598. Switched off at its site: the retry asks nothing either.
-      missing = 'assistant-off';
-    }
+    const missing = await this.missingOf(listening);
     if (missing === null) return true;
     await this.store.end(
       listening,
@@ -382,6 +400,25 @@ export class FinalPassService {
       null,
     );
     return false;
+  }
+
+  /** AS-587, AS-635. Why the listening may no longer be heard, or `null`. */
+  private async missingOf(
+    listening: ListeningRef,
+  ): Promise<HeardNoMore | null> {
+    const subject = await this.store.subject(listening.encounterId);
+    if (!subject?.admitsContent) return 'attention-closed';
+    if (!(await this.authorization.isAuthorized(subject.patientId))) {
+      return 'authorization-revoked';
+    }
+    if (
+      this.extras.sites &&
+      !(await this.extras.sites.enabledSites()).includes(subject.siteId)
+    ) {
+      // AS-598. Switched off at its site: the retry asks nothing either.
+      return 'assistant-off';
+    }
+    return null;
   }
 
   /**
@@ -558,13 +595,19 @@ export class FinalPassService {
     try {
       const after = await this.store.progress(listening);
       if (!after) return;
+      const whole = wholeShownOf(after);
       const notice: FinalPassNotice = {
         confirmedUntilMs: after.confirmedUntilMs,
         state: finalStateOf(after),
+        ...(whole ? { whole } : {}),
       };
       const observer = this.observers.get(listening.scope);
       if (observer?.(listening.encounterId, notice)) return;
-      const changed = before === null || finalStateOf(before) !== notice.state;
+      // AS-638. A change of the whole pass is one too.
+      const changed =
+        before === null ||
+        finalStateOf(before) !== notice.state ||
+        wholeShownOf(before) !== whole;
       if (!changed) return;
       if (!this.extras.events) return;
       const subject = await this.store.subject(listening.encounterId);
@@ -653,6 +696,22 @@ export function finalStateOf(
 ): FinalState {
   if (progress.phase !== 'DONE') return 'pending';
   return progress.missing === null ? 'complete' : 'incomplete';
+}
+
+/** AS-638. The whole pass of the last run, as the screen is told. */
+export function wholeShownOf(
+  progress: Pick<FinalPassProgress, 'whole'>,
+): WholeShown | null {
+  switch (progress.whole?.state) {
+    case 'PREPARING':
+      return 'preparing';
+    case 'READY':
+      return 'ready';
+    case 'FAILED':
+      return 'failed';
+    default:
+      return null;
+  }
 }
 
 /**

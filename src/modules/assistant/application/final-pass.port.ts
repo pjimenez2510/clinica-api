@@ -14,6 +14,8 @@ import type {
   VoicesHeard,
 } from '../domain/final-pass';
 
+import type { WholeReason, WholeRun, WholeWord } from '../domain/whole-pass';
+
 import type { ListeningVoiceprint } from './speech-recognizer.port';
 
 /**
@@ -72,6 +74,24 @@ export interface FinalPassRecognizer {
   forget(sessionId: string): Promise<void>;
 }
 
+/** CAI-053, as `clinica-ai` names it. */
+export interface WholePassAsk {
+  /** PCM16 at 16 kHz: the whole run. */
+  audio: Buffer;
+  /** AS-589. The voiceprint of whoever opened the listening, while it is valid. */
+  voiceprint: ListeningVoiceprint | null;
+}
+
+/** AS-636. `failed`: no answer in time, an error, or an answer out of contract. */
+export type WholePassOutcome =
+  { kind: 'heard'; words: WholeWord[] } | { kind: 'failed' };
+
+/** AS-634 (CAI-053). `clinica-ai`'s whole pass. */
+export const WHOLE_PASS_RECOGNIZER = Symbol('WHOLE_PASS_RECOGNIZER');
+export interface WholePassRecognizer {
+  hear(ask: WholePassAsk, signal: AbortSignal): Promise<WholePassOutcome>;
+}
+
 /** One listening: an attention and its scope (AS-241). */
 export interface ListeningRef {
   encounterId: string;
@@ -91,6 +111,10 @@ export interface FinalPassProgress extends ListeningRef {
   voiceCuts?: number[];
   /** AS-587, AS-596. What the pass jumped: audio missing, refused. */
   unheard?: { fromMs: number; toMs: number }[];
+  /** AS-634. Where the last run began. */
+  runFromMs?: number;
+  /** AS-634 to AS-638. The whole pass of the last run; null: not asked. */
+  whole?: WholeRun | null;
 }
 
 /** AS-587. Whether the attention may still be heard. */
@@ -150,6 +174,11 @@ export interface FinalPassStore {
     step: FinalPassStep,
     at: Date,
     voices?: FinalPassVoices,
+    /**
+     * AS-634. With the step DONE and nothing missing, the run is marked
+     * PREPARING in the same transaction (its audio is kept for it).
+     */
+    whole?: boolean,
   ): Promise<boolean>;
   /** AS-589. Who opened the listening; null if it is not there. */
   starter(listening: ListeningRef): Promise<string | null>;
@@ -244,7 +273,12 @@ export const PREPARATION_LISTENING_FINAL_PASS = Symbol(
 export interface FinalPassNotice {
   confirmedUntilMs: number;
   state: FinalState;
+  /** AS-638. The whole pass of the last run; absent when it was not asked. */
+  whole?: WholeShown;
 }
+
+/** AS-638. The whole pass, as the screen is told. */
+export type WholeShown = 'preparing' | 'ready' | 'failed';
 
 /** AS-593. The definitive transcript, as the screen is told. */
 export type FinalState = 'pending' | 'complete' | 'incomplete';
@@ -277,4 +311,36 @@ export interface ListeningFinalPass {
       forgetFromMs?: number;
     },
   ): Promise<void>;
+}
+
+/**
+ * AS-634 to AS-637. What the whole pass reads and writes of the progress:
+ * the same table as the final pass, its own operations.
+ */
+export const WHOLE_PASS_STORE = Symbol('WHOLE_PASS_STORE');
+export interface WholePassStore {
+  progress(listening: ListeningRef): Promise<FinalPassProgress | null>;
+  subject(encounterId: string): Promise<FinalPassSubject | null>;
+  starter(listening: ListeningRef): Promise<string | null>;
+  /**
+   * AS-635. In one transaction, only while the run is still PREPARING with
+   * this end, not heard again, and its attention takes content: the words of
+   * the run replaced by `words`, what was said by hand carried over, READY.
+   * `moved`: it was not (the caller says why).
+   */
+  replaceRun(
+    listening: ListeningRef,
+    run: { fromMs: number; untilMs: number },
+    words: readonly VoicedWord[],
+    at: Date,
+  ): Promise<'replaced' | 'moved' | 'thin'>;
+  /** AS-636. FAILED with its reason, if it is still PREPARING with this end. */
+  wholeFailed(
+    listening: ListeningRef,
+    untilMs: number,
+    reason: WholeReason,
+    at: Date,
+  ): Promise<void>;
+  /** AS-637. What is PREPARING, for the retry. */
+  wholeOwed(): Promise<ListeningRef[]>;
 }

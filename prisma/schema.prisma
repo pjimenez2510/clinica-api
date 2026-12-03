@@ -6884,6 +6884,14 @@ model ListeningFinalPass {
   voiceCuts        Int[]     @default([]) @map("voice_cuts")
   /// AS-587, AS-596. What could not be heard again, as pairs [from, to).
   unheardMs        Int[]     @default([]) @map("unheard_ms")
+  /// AS-634. Where the last run began: the words the whole pass replaces.
+  runFromMs        Int       @default(0) @map("run_from_ms")
+  /// AS-634 to AS-638. `PREPARING`, `READY` or `FAILED`; null: not asked.
+  wholeState       String?   @map("whole_state") @db.VarChar(16)
+  /// AS-636. Why it failed; only when it did.
+  wholeReason      String?   @map("whole_reason") @db.VarChar(32)
+  wholeFromMs      Int?      @map("whole_from_ms")
+  wholeUntilMs     Int?      @map("whole_until_ms")
   /// The application's clock, never `now()`.
   updatedAt        DateTime  @map("updated_at") @db.Timestamptz(6)
 

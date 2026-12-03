@@ -438,6 +438,15 @@ export const envSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((value) => value === 'true'),
+  /**
+   * AS-633 (D-413). At «Detener», the transcript of the run is made again
+   * over its whole audio by `clinica-ai` (C6) and replaces the final pass's;
+   * off by default, and off nothing changes. Needs `ASSISTANT_FINAL_PASS`.
+   */
+  ASSISTANT_WHOLE_PASS: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((value) => value === 'true'),
   /** AS-575. Never the attachments' bucket (`S3_BUCKET`). */
   ASSISTANT_AUDIO_BUCKET: z.string().min(3).default('clinica-escucha-temporal'),
   /**
@@ -669,6 +678,14 @@ export function validateEnv(raw: Record<string, unknown>): Env {
         }
       }
       // AS-596. The turns are the final pass's words.
+      if (env.ASSISTANT_WHOLE_PASS && !env.ASSISTANT_FINAL_PASS) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['ASSISTANT_WHOLE_PASS'],
+          message:
+            'con ASSISTANT_WHOLE_PASS=true hace falta ASSISTANT_FINAL_PASS=true',
+        });
+      }
       if (env.ASSISTANT_FINAL_TURNS_READING && !env.ASSISTANT_FINAL_PASS) {
         ctx.addIssue({
           code: 'custom',

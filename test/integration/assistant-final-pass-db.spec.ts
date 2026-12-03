@@ -208,11 +208,12 @@ describe('transcript_word speaker (AS-589, AS-590, AS-594)', () => {
   it('AS-594: by hand at any time, and never back to the model', async () => {
     const prisma = db();
     const encounter = await anAttention(prisma);
-    await prisma.listeningFinalPass.create({
-      data: progress(encounter.id, { phase: 'DONE', confirmedUntilMs: 15_000, resumeFromMs: 15_000 }), // prettier-ignore
-    });
+    // The word before DONE: after it, none is added (AS-635).
     const kept = await prisma.transcriptWord.create({
       data: word(encounter.id, { speaker: 'unsure', speakerSource: 'MODEL' }),
+    });
+    await prisma.listeningFinalPass.create({
+      data: progress(encounter.id, { phase: 'DONE', confirmedUntilMs: 15_000, resumeFromMs: 15_000 }), // prettier-ignore
     });
 
     // Positive control: DONE, by hand it changes.

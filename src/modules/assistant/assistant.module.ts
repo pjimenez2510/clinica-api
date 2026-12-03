@@ -145,8 +145,11 @@ import {
   type FinalPassRecognizer,
   type FinalPassStore,
   type ListeningFinalPass,
+  type WholePassStore,
 } from './application/final-pass.port';
+import { WholePass } from './application/whole-pass.service';
 import { ClinicaAiFinalPass } from './infrastructure/clinica-ai.final-pass';
+import { ClinicaAiWholePass } from './infrastructure/clinica-ai.whole-pass';
 import { PrismaFinalPassStore } from './infrastructure/prisma-final-pass.store';
 import { AssistantHistoryController } from './assistant-history.controller';
 import {
@@ -368,17 +371,19 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
       useFactory: (
         config: Config,
         recognizer: FinalPassRecognizer | null,
-        store: FinalPassStore,
+        store: FinalPassStore & WholePassStore,
         audio: FinalPassAudio | null,
         clock: () => Date,
         authorization: RecordingAuthorization,
         voiceprints: ListeningVoiceprints,
         sites: AssistantSiteSwitch,
         events: LiveEventBus,
-      ) =>
-        config.get('ASSISTANT_FINAL_PASS', { infer: true }) && recognizer && audio // prettier-ignore
-          ? new FinalPassService(recognizer, store, audio, clock, authorization, { voiceprints, sites, events }) // prettier-ignore
-          : null,
+      ) => {
+        if (!config.get('ASSISTANT_FINAL_PASS', { infer: true }) || !recognizer || !audio) return null; // prettier-ignore
+        // AS-634. `ASSISTANT_WHOLE_PASS` needs the final pass (AS-633).
+        const whole = buildWholePass(config, store, audio, clock, voiceprints);
+        return new FinalPassService(recognizer, store, audio, clock, authorization, { voiceprints, sites, events, whole }); // prettier-ignore
+      },
     },
     {
       provide: LISTENING_FINAL_PASS,
@@ -931,6 +936,27 @@ export function buildFinalPassRecognizer(
     secret,
     FINAL_PASS_TIMEOUT_MS,
   );
+}
+
+/**
+ * AS-634 (CAI-053). `clinica-ai`'s whole pass over a run at «Detener»;
+ * asking nothing with `ASSISTANT_WHOLE_PASS` off or without the shared
+ * secret, but failing what a previous start left waiting (AS-637).
+ */
+export function buildWholePass(
+  config: Config,
+  store: WholePassStore,
+  audio: FinalPassAudio,
+  clock: () => Date,
+  voiceprints: ListeningVoiceprints | null,
+): WholePass {
+  const secret = config.get('ASSISTANT_AI_SERVICE_SECRET', { infer: true });
+  // AS-637. Off, it still fails what was left waiting, and erases its audio.
+  const recognizer =
+    config.get('ASSISTANT_WHOLE_PASS', { infer: true }) && secret
+      ? new ClinicaAiWholePass(config.get('ASSISTANT_AI_SERVICE_URL', { infer: true }), secret) // prettier-ignore
+      : null;
+  return new WholePass(recognizer, store, audio, clock, voiceprints);
 }
 
 /** AS-186. Long enough for two minutes of speech on this machine's recogniser. */
