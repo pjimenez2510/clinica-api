@@ -1823,6 +1823,26 @@ describe('la atención por HTTP', () => {
       expect(await summaryBackground(before.encounterId)).toContain(
         'Alergias: Sulfas (sin confirmar).',
       );
+      // EN-206. The amendment, written after confirming, keeps THAT act's copy.
+      const amended = await post(
+        `/encounters/${before.encounterId}/notes/${before.noteId}/amend`,
+        doctorToken,
+        {
+          content: {
+            ...COMPLETE_002,
+            planTratamiento: 'Control en una semana',
+          },
+          amendmentReason: 'Corrige el plan',
+        },
+      ).expect(201);
+      expect(await storedSnapshot((amended.body as NoteBody).id)).toMatchObject(
+        {
+          allergies: [{ substance: 'Sulfas', unconfirmed: true }],
+        },
+      );
+      expect(await summaryBackground(before.encounterId)).toContain(
+        'Alergias: Sulfas (sin confirmar).',
+      );
       const later = await storedSnapshot(after.noteId);
       expect(later.allergies).toEqual([
         expect.not.objectContaining({ unconfirmed: expect.anything() }),
