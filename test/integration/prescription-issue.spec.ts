@@ -1957,11 +1957,8 @@ describe('la receta contra PostgreSQL', () => {
       },
       requesterArgs,
     );
-    await service.issue(
-      composed.prescription.id,
-      await revisionNow(prisma, 'prescription', composed.prescription.id),
-      requesterArgs,
-    );
+    // PR-137. THE DRAFT, which reads the chart of today: an issued receta
+    // says what it kept at its issue (PR-136, below), not what follows.
     const history = async () =>
       (await service.document(composed.prescription.id, requesterArgs))
         .allergyHistory;
@@ -2019,6 +2016,170 @@ describe('la receta contra PostgreSQL', () => {
       },
     });
     expect(await history()).toBe('No registradas: pregunte al paciente');
+  });
+
+  describe('PR-136 PR-137 la receta emitida guarda lo que dijo de las alergias', () => {
+    /** A draft ready to issue, on a chart of its own. */
+    async function aDraft(prisma: PrismaClient) {
+      const scene = await anEncounter(prisma);
+      const medicine = await aCnmbConcept(prisma, {
+        code: 'J01CA04',
+        display: 'Amoxicilina',
+        validFrom: new Date('2019-01-01'), // fecha-fija: vigente desde siempre
+      });
+      const service = serviceOf(prisma);
+      const requesterArgs = { userId: scene.requester.userId, sites: [...scene.requester.sites] }; // prettier-ignore
+      const composed = await service.compose(
+        { encounterId: scene.encounter.id, ...INDICATIONS, items: [aLine(medicine.id)] }, // prettier-ignore
+        requesterArgs,
+      );
+      const issue = async () =>
+        service.issue(
+          composed.prescription.id,
+          await revisionNow(prisma, 'prescription', composed.prescription.id),
+          requesterArgs,
+        );
+      const history = async (id = composed.prescription.id) =>
+        (await service.document(id, requesterArgs)).allergyHistory;
+      return { ...scene, service, requesterArgs, id: composed.prescription.id, issue, history }; // prettier-ignore
+    }
+
+    it('PR-136 PR-137 emitida con «Sulfas (sin confirmar)», confirmarla y registrar otra no la cambian; una receta nueva sí las dice (control)', async () => {
+      const prisma = db();
+      const scene = await aDraft(prisma);
+      const nurse = await createUser(prisma);
+      const doctor = await createUser(prisma);
+      const sulfas = await prisma.patientAllergy.create({
+        data: {
+          patientId: scene.patient.id,
+          recordedById: nurse.id,
+          substanceText: 'Sulfas',
+          verificationStatus: 'UNCONFIRMED',
+          informant: 'PATIENT',
+        },
+      });
+
+      await scene.issue();
+      const stored = await prisma.prescription.findUniqueOrThrow({
+        where: { id: scene.id },
+        select: { allergiesAtIssue: true },
+      });
+      expect(stored.allergiesAtIssue).toEqual({
+        allergies: [{ substanceText: 'Sulfas', unconfirmed: true }],
+        noKnownAllergies: null,
+      });
+      expect(await scene.history()).toBe('Sulfas (sin confirmar)');
+
+      const confirmedAt = new Date(sulfas.recordedAt.getTime() + 1000);
+      await prisma.patientAllergy.update({
+        where: { id: sulfas.id },
+        data: {
+          verificationStatus: 'CONFIRMED',
+          confirmedById: doctor.id,
+          confirmedAt,
+          changedById: doctor.id,
+          changedAt: confirmedAt,
+        },
+      });
+      await prisma.patientAllergy.create({
+        data: { patientId: scene.patient.id, recordedById: doctor.id, substanceText: 'Látex' }, // prettier-ignore
+      });
+      expect(await scene.history()).toBe('Sulfas (sin confirmar)');
+
+      // Positive control: a new receta of the same attention reads today.
+      const medicine = await prisma.catalogConcept.findFirstOrThrow({
+        where: { code: 'J01CA04' },
+        select: { id: true },
+      });
+      const another = await scene.service.compose(
+        { encounterId: scene.encounter.id, ...INDICATIONS, items: [aLine(medicine.id)] }, // prettier-ignore
+        scene.requesterArgs,
+      );
+      expect(await scene.history(another.prescription.id)).toMatch(
+        /^(Sulfas, Látex|Látex, Sulfas)$/,
+      );
+    });
+
+    it('PR-136 emitida sobre un «sin alergias conocidas» sin confirmar lo guarda con quién y cuándo, y retirarlo después no la cambia', async () => {
+      const prisma = db();
+      const scene = await aDraft(prisma);
+      const nurse = await prisma.user.create({
+        data: {
+          email: `enfermera-${Date.now()}@clinica.ec`,
+          passwordHash: 'not-a-real-hash',
+          firstName: 'Rosa',
+          lastName: 'Quishpe',
+        },
+      });
+      const assertion = await prisma.patientAllergyAbsence.create({
+        data: {
+          patientId: scene.patient.id,
+          assertedById: nurse.id,
+          verificationStatus: 'UNCONFIRMED',
+          informant: 'PATIENT',
+        },
+      });
+      const day = clinicalDateOf(assertion.assertedAt).split('-').reverse().join('/'); // prettier-ignore
+      const said = `Sin alergias conocidas, sin confirmar (Rosa Quishpe, ${day})`;
+
+      await scene.issue();
+      expect(await scene.history()).toBe(said);
+
+      await prisma.patientAllergyAbsence.update({
+        where: { id: assertion.id },
+        data: {
+          retractedById: nurse.id,
+          retractedAt: new Date(assertion.assertedAt.getTime() + 1000),
+        },
+      });
+      expect(await scene.history()).toBe(said);
+    });
+
+    it('PR-136 la BASE no deja copia en un borrador, ni emitir sin ella, ni cambiarla en una emitida; emitir con ella pasa (control)', async () => {
+      const prisma = db();
+      const scene = await aDraft(prisma);
+      const copy = JSON.stringify({ allergies: [], noKnownAllergies: null });
+
+      // A draft carries no copy.
+      await expect(
+        prisma.$executeRawUnsafe(
+          'UPDATE prescription SET allergies_at_issue = $2::jsonb WHERE id = $1::uuid',
+          scene.id,
+          copy,
+        ),
+      ).rejects.toThrow(/prescription_allergies_only_when_issued/);
+
+      // Issued without the copy: refused by the trigger, whoever writes.
+      await expect(
+        prisma.$executeRawUnsafe(
+          `UPDATE prescription SET status = 'ACTIVE', issued_at = $2
+            WHERE id = $1::uuid`,
+          scene.id,
+          new Date(),
+        ),
+      ).rejects.toThrow(/prescription_allergies_required_at_issue/);
+
+      // Positive control: the same write WITH the copy issues it.
+      await expect(
+        prisma.$executeRawUnsafe(
+          `UPDATE prescription SET status = 'ACTIVE', issued_at = $2,
+                  allergies_at_issue = $3::jsonb
+            WHERE id = $1::uuid`,
+          scene.id,
+          new Date(),
+          copy,
+        ),
+      ).resolves.toBe(1);
+
+      // And once issued, it is frozen with the rest of the receta.
+      await expect(
+        prisma.$executeRawUnsafe(
+          'UPDATE prescription SET allergies_at_issue = $2::jsonb WHERE id = $1::uuid',
+          scene.id,
+          JSON.stringify({ allergies: [{ substanceText: 'Látex', unconfirmed: false }], noKnownAllergies: null }), // prettier-ignore
+        ),
+      ).rejects.toThrow(/prescription_frozen/);
+    });
   });
 
   it('PR-006 no sirve el documento de una receta de otra sede', async () => {

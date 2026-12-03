@@ -773,7 +773,8 @@ describe('los documentos por HTTP', () => {
         select: { encounterId: true, siteId: true, prescriberId: true, issuedAt: true }, // prettier-ignore
       });
       const bare = await prisma.prescription.create({
-        data: { ...seeded, status: 'ACTIVE' },
+        // PR-136. An issue keeps its allergy copy.
+        data: { ...seeded, status: 'ACTIVE', allergiesAtIssue: { allergies: [], noKnownAllergies: null } }, // prettier-ignore
       });
 
       const withoutData = await post('/documents/renders', doctorToken, {

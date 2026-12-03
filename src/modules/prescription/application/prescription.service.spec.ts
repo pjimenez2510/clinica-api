@@ -164,6 +164,7 @@ const aSnapshot = (overrides: Partial<IssueSnapshot> = {}): IssueSnapshot => ({
     offFormularyJustification: item.offFormularyJustification,
   })),
   allergies: [],
+  allergiesOnReceta: [],
   substanceKeys: new Map(),
   cityOfPrescription: 'Quito',
   diagnosisCount: 1,
@@ -212,6 +213,7 @@ class FakeRepository implements PrescriptionRepository {
   }
 
   rewritten: DraftRewrite | undefined;
+  issuePlan: IssuePlan | undefined;
 
   presentationsOf(): Promise<{ form: string; concentration: string }[]> {
     return Promise.resolve([]);
@@ -244,6 +246,7 @@ class FakeRepository implements PrescriptionRepository {
     decide: (snapshot: IssueSnapshot) => IssuePlan,
   ): Promise<PrescriptionView> {
     const plan = decide(this.snapshot);
+    this.issuePlan = plan;
     this.stamp(query.audit, query.prescriptionId);
     return Promise.resolve(
       aPrescription({
@@ -1090,6 +1093,7 @@ describe('el servicio de recetas', () => {
     repository.document = {
       prescription: aPrescription({ status: 'ACTIVE', issuedAt: new Date() }),
       chartId: 'patient-1',
+      allergiesAtIssue: null,
       site: { id: SITE, name: 'Sede', mspUnicode: 'U1', city: 'Quito' },
       patient: {
         familyName: 'Guamán',
@@ -1119,6 +1123,7 @@ describe('el servicio de recetas', () => {
     repository.document = {
       prescription: aPrescription({ status: 'ACTIVE', issuedAt: new Date() }),
       chartId: 'patient-1',
+      allergiesAtIssue: null,
       site: { id: SITE, name: 'Sede', mspUnicode: 'U1', city: 'Quito' },
       patient: {
         familyName: 'Guamán',
@@ -1152,6 +1157,88 @@ describe('el servicio de recetas', () => {
     absenceReader.standing = { assertedByName: 'Ana Villacís', assertedAt };
     allergyReader.allergies = [anAllergy(null, { substanceText: 'Látex' })];
     expect((await service.document(PRESCRIPTION, requester)).allergyHistory).toBe('Látex'); // prettier-ignore
+  });
+
+  it('PR-137 una receta emitida dice las alergias que guardó al emitirse, no las de la ficha de hoy', async () => {
+    const assertedAt = new Date();
+    repository.document = {
+      prescription: aPrescription({ status: 'ACTIVE', issuedAt: new Date() }),
+      chartId: 'patient-1',
+      allergiesAtIssue: {
+        allergies: [{ substanceText: 'Sulfas', unconfirmed: true }],
+        noKnownAllergies: null,
+      },
+      site: { id: SITE, name: 'Sede', mspUnicode: 'U1', city: 'Quito' },
+      patient: {
+        familyName: 'Guamán',
+        secondFamilyName: null,
+        givenName: 'María',
+        secondGivenName: null,
+        ageYears: 34,
+        ageMonths: 2,
+        ageDays: 1,
+      },
+      diagnoses: [],
+      prescriber: {
+        givenName: 'Ana',
+        familyName: 'Villacís',
+        acessRegistration: 'ACESS-11223',
+        contactPhone: '0991234567',
+      },
+    };
+    // Today the chart says otherwise: Sulfas confirmed, and Penicilina.
+    allergyReader.allergies = [
+      anAllergy(null, { substanceText: 'Sulfas' }),
+      anAllergy(null, { substanceText: 'Penicilina' }),
+    ];
+
+    const issued = await service.document(PRESCRIPTION, requester);
+    expect(issued.allergyHistory).toBe('Sulfas (sin confirmar)');
+    expect(issued.allergies).toEqual(['Sulfas']);
+
+    // The kept «sin alergias conocidas», with who and when.
+    repository.document = {
+      ...repository.document,
+      allergiesAtIssue: {
+        allergies: [],
+        noKnownAllergies: { assertedByName: 'Ana Villacís', assertedAt },
+      },
+    };
+    expect(
+      (await service.document(PRESCRIPTION, requester)).allergyHistory,
+    ).toBe(
+      `Sin alergias conocidas (Ana Villacís, ${clinicalDateOf(assertedAt).split('-').reverse().join('/')})`,
+    );
+
+    // Control: without the copy (a draft, or issued before PR-136), the chart.
+    repository.document = { ...repository.document, allergiesAtIssue: null };
+    expect((await service.document(PRESCRIPTION, requester)).allergyHistory).toBe('Sulfas, Penicilina'); // prettier-ignore
+  });
+
+  it('PR-136 al emitir guarda las alergias leídas con la emisión, y sobre una ficha vacía la afirmación en pie', async () => {
+    const assertedAt = new Date();
+    absenceReader.standing = { assertedByName: 'Ana Villacís', assertedAt, unconfirmed: true }; // prettier-ignore
+    repository.snapshot = {
+      ...aSnapshot(),
+      allergiesOnReceta: [{ substanceText: 'Sulfas', unconfirmed: true }],
+    };
+    await service.issue(PRESCRIPTION, 1, requester);
+    expect(repository.issuePlan?.allergiesAtIssue).toEqual({
+      allergies: [{ substanceText: 'Sulfas', unconfirmed: true }],
+      noKnownAllergies: null,
+    });
+
+    repository.snapshot = aSnapshot();
+    await service.issue(PRESCRIPTION, 1, requester);
+    expect(absenceReader.askedFor).toContain('patient-1');
+    expect(repository.issuePlan?.allergiesAtIssue).toEqual({
+      allergies: [],
+      noKnownAllergies: {
+        assertedByName: 'Ana Villacís',
+        assertedAt,
+        unconfirmed: true,
+      },
+    });
   });
 
   it('PR-006 responde 404 de dominio cuando el documento es de otra sede', async () => {

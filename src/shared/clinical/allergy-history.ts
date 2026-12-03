@@ -82,3 +82,82 @@ export function allergyHistoryOf(
   const said = absence.unconfirmed === true ? ', sin confirmar' : '';
   return `Sin alergias conocidas${said} (${absence.assertedByName}, ${day}/${month}/${year})`;
 }
+
+/**
+ * PR-136, PR-137, DOC-131 (D-412 B). What an issued receta said of the
+ * allergies, kept at the issue: the reprint is a faithful copy of what was
+ * issued, so confirming, recording or ruling out an allergy afterwards does
+ * not change it. Composed into the sentence by `allergyHistoryOf`, like the
+ * live chart.
+ */
+export interface AllergyRecordAtIssue {
+  allergies: readonly AllergyOnReceta[];
+  noKnownAllergies: StandingAllergyAbsence | null;
+}
+
+/** PR-136. The record as `prescription.allergies_at_issue` stores it. */
+export function allergyRecordToJson(record: AllergyRecordAtIssue): {
+  allergies: { substanceText: string; unconfirmed: boolean }[];
+  noKnownAllergies: {
+    assertedByName: string;
+    assertedAt: string;
+    unconfirmed: boolean;
+  } | null;
+} {
+  const absence = record.noKnownAllergies;
+  return {
+    allergies: record.allergies.map((allergy) => ({
+      substanceText: allergy.substanceText,
+      unconfirmed: allergy.unconfirmed,
+    })),
+    noKnownAllergies:
+      absence === null
+        ? null
+        : {
+            assertedByName: absence.assertedByName,
+            assertedAt: absence.assertedAt.toISOString(),
+            unconfirmed: absence.unconfirmed === true,
+          },
+  };
+}
+
+/**
+ * PR-137. The stored record, or `null` when there is none: a draft, or a
+ * receta issued before PR-136, which reads the chart of today.
+ *
+ * An entry that does not have the expected shape is dropped rather than
+ * guessed; the database already refuses a record without its list
+ * (`prescription_allergies_only_when_issued`).
+ */
+export function allergyRecordFromJson(
+  value: unknown,
+): AllergyRecordAtIssue | null {
+  if (!isObject(value) || !Array.isArray(value.allergies)) return null;
+  const allergies = value.allergies.flatMap((entry: unknown) =>
+    isObject(entry) && typeof entry.substanceText === 'string'
+      ? [
+          {
+            substanceText: entry.substanceText,
+            unconfirmed: entry.unconfirmed === true,
+          },
+        ]
+      : [],
+  );
+  const absence = value.noKnownAllergies;
+  const noKnownAllergies =
+    isObject(absence) &&
+    typeof absence.assertedByName === 'string' &&
+    typeof absence.assertedAt === 'string' &&
+    !Number.isNaN(Date.parse(absence.assertedAt))
+      ? {
+          assertedByName: absence.assertedByName,
+          assertedAt: new Date(absence.assertedAt),
+          ...(absence.unconfirmed === true ? { unconfirmed: true } : {}),
+        }
+      : null;
+  return { allergies, noKnownAllergies };
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}

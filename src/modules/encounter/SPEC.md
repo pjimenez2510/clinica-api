@@ -788,6 +788,16 @@ después no cambia lo firmado; una nota firmada tras confirmarla no lo dice.
 
 **Cubre:** EN-333, EN-334. **Solo interfaz:** EN-334.
 
+### H30 — El médico también pregunta antes de «Sin alergias conocidas» _(D-411, 03-12-2026)_
+
+D-411 B (autor, 03-12-2026). `planes/fix-alergias-dos-decisiones.md`.
+**Prueba independiente:** como médico, en la ficha sin alergias pulsar «Sin
+alergias conocidas»: sale «¿Preguntó al paciente?»; cancelar no registra nada;
+«Confirmar» lo registra. Lo mismo desde el menú de alergias de la cabecera de
+la atención. Como enfermera, el botón sigue preguntando quién lo dijo.
+
+**Cubre:** EN-335. **Solo interfaz:** EN-335.
+
 ### Fuera de las nueve
 
 **EN-150** —la emergencia que la atención conserva— tampoco pertenece a ninguna
@@ -5990,6 +6000,25 @@ dice «Alergias: Sulfas.» de lo que nadie que prescribe confirmó.
   «(sin confirmar)» la alergia y el «sin alergias conocidas» que su copia
   guardó sin confirmar, con las mismas palabras que el papel (DOC-130).
 
+## 42. La misma pregunta en los cuatro caminos (H30)
+
+D-411 B (03-12-2026). Con EN-331 y AS-632, confirmar un «sin alergias» de
+enfermería y aceptar uno oído preguntan; el botón del médico lo registraba
+confirmado de un toque, y un toque accidental en el teléfono no se nota.
+
+- **EN-335** _(solo interfaz)_ — CUANDO quien tiene `record:write` pulse
+  «Sin alergias conocidas» en la ficha (Alergias y antecedentes) sobre una
+  ficha sin alergias activas, o en el menú de alergias de la cabecera de la
+  atención, la interfaz DEBERÁ preguntar antes **«¿Preguntó al paciente?»**
+  con las palabras de EN-331, y registrarlo sólo con «Confirmar»: cerrar o
+  cancelar NO DEBERÁ registrar nada. Sin `record:write` (EN-323) no se
+  pregunta: se elige quién lo dijo y queda sin confirmar.
+  > NICE CG183 1.2.6: «ninguna» es lo que el que receta lee y deja de buscar;
+  > que unos caminos pregunten y otros no enseña a contestar sin leer. Sobre
+  > una ficha con alergias activas, el diálogo de EN-226 ya es el paso
+  > deliberado (las lista y pide «Descartar estas y afirmar»): no se le
+  > añade un segundo diálogo.
+
 ## Códigos de error nuevos
 
 Todos entran en `shared/domain/errors/error-catalogue.ts` con su prueba de
@@ -6410,6 +6439,7 @@ prueba o el CI falla**.
 | EN-323, EN-325, EN-326 | **Integración contra PostgreSQL real, con control positivo**: la base rechaza una alergia o un «sin alergias» sin confirmar sin `informant`, una confirmada sin confirmador, volver a «sin confirmar», confirmar dos veces y cambiar algo más al confirmar; confirmar una vez pasa y deja la versión anterior en `record_version`. Por HTTP: enfermería guarda sin confirmar y el médico confirmado; «no se pudo preguntar» una vez y nunca sobre una ficha con estado. Unitario de los servicios y del contrato de los errores |
 | EN-324 | Integración: una alergia sin confirmar bloquea la emisión de la receta (`ALLERGY_CONTRAINDICATION`) y el «sin alergias» (`CHART_HAS_ALLERGIES`), y se sirve con su estado en el resumen y en la apertura |
 | EN-330 | **Integración contra PostgreSQL real, con control positivo**: la base admite reactivar una confirmada dejándola sin confirmar con otro informante y vacía el confirmador; rechaza pasar una vigente de confirmada a sin confirmar, cambiar quién lo dijo fuera de esa vuelta y volver sin confirmar sin informante. Por HTTP: enfermería reactiva una confirmada → sin confirmar con su informante; el médico la reactiva → confirmada (control); enfermería sin informante sobre una sin él → `ALLERGY_INFORMANT_REQUIRED` |
+| EN-335 | Unitario en `clinica-web` del panel de la ficha (la pregunta sale con `record:write`; cancelar no llama a la API; Confirmar sí; enfermería no la ve) y de la regla compartida que usa la cabecera (`asksBeforeAssertingNoneKnown`) + recorrido F-04 (`f04-alergias-dos-decisiones.spec.ts`: ficha y cabecera, cancelar y confirmar, en el teléfono) |
 | EN-331, EN-332 | Unitario en `clinica-web` de la pregunta (cerrar no confirma; Confirmar sí) y de las propuestas en la cabecera + recorrido F-04 |
 | EN-333 | **Integración contra PostgreSQL real, con control positivo**: firmar con una alergia y con un «sin alergias» sin confirmar deja `unconfirmed` en el contenido guardado; confirmarlos después no cambia la nota firmada; firmar otra tras confirmar no lo lleva. Unitario de `backgroundSnapshotOf` |
 | EN-334 | Unitario en `clinica-web` de `BackgroundSnapshotList` (con y sin la marca; copia sin la clave, sin marca) + recorrido F-04 |

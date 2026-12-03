@@ -30,6 +30,7 @@ import type { ItemContent } from './prescription-content';
 import type { KnownAllergy, SubstanceKeys } from './allergy-check';
 import type {
   AllergyOnReceta,
+  AllergyRecordAtIssue,
   StandingAllergyAbsence,
 } from '../../../shared/clinical/allergy-history';
 import type { DeclaredPresentation } from './prescription-vocabulary';
@@ -274,6 +275,11 @@ export interface IssueSnapshot {
   items: readonly ItemContent[];
   /** PR-062. The chart's allergies AND those of every chart it absorbed. */
   allergies: readonly KnownAllergy[];
+  /**
+   * PR-136. The same allergies as the receta names them (PR-133), read in the
+   * same statement: what the receta keeps is what PR-060 just compared.
+   */
+  allergiesOnReceta: readonly AllergyOnReceta[];
   /** PR-114. The substance keys of every line's and every allergy's concept. */
   substanceKeys: SubstanceKeys;
   /** PR-021. The canton of the site's DPA parish; `null` when unconfigured. */
@@ -293,6 +299,8 @@ export interface IssueSnapshot {
 export interface IssuePlan {
   issuedAt: Date;
   verificationCode: string;
+  /** PR-136. What the receta says of the allergies, kept with the issue. */
+  allergiesAtIssue: AllergyRecordAtIssue;
 }
 
 /**
@@ -453,6 +461,11 @@ export interface PrescriptionRecordSource extends Omit<
 > {
   /** PR-027, PR-062. The chart whose allergies the shared reader is asked for. */
   chartId: string;
+  /**
+   * PR-136, PR-137. What the receta said of the allergies at its issue, or
+   * `null` on a draft and on one issued before PR-136: those read the chart.
+   */
+  allergiesAtIssue: AllergyRecordAtIssue | null;
 }
 
 /**

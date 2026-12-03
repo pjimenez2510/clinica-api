@@ -12,6 +12,7 @@ import {
   chartScope,
   chartScopeRows,
   chartScopeSelect,
+  type ChartScopeRow,
 } from '../../../shared/infrastructure/prisma/patient-chart-scope';
 import { actFormSections } from '../../../shared/clinical/act-forms';
 import { FORM_002_BUILT_IN_SECTIONS } from '../../../shared/clinical/form-002';
@@ -22,6 +23,10 @@ import {
 } from '../../../shared/domain/clinical-record-key';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import { clinicalDateOf } from '../../../shared/domain/clinic-time';
+import {
+  allergyRecordFromJson,
+  type AllergyRecordAtIssue,
+} from '../../../shared/clinical/allergy-history';
 import {
   findStandingAllergyAbsence,
   toStandingAllergyAbsence,
@@ -1045,6 +1050,8 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
         nonPharmacologicalAdvice: true,
         // PR-026, EN-182. What the receta said when it was issued.
         diagnoses: true,
+        // DOC-131, PR-136. And what it said of the allergies.
+        allergiesAtIssue: true,
         encounter: {
           select: {
             siteId: true,
@@ -1115,32 +1122,12 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
     });
     if (row === null) return null;
 
-    // Refuted ones are filtered HERE and not in the `where`, because
-    // `chartScopeSelect` applies one selection to both halves of the chart:
-    // knowing an allergy was ruled out is clinical information, and it is
-    // simply not something the receta prints.
-    const allergies = chartScopeRows<'allergies', StoredAllergy>(
-      row.encounter.patient.mergedInto ?? row.encounter.patient,
-      'allergies',
-    )
-      .filter((allergy) => allergy.refutedAt === null)
-      // PR-133. The paper marks what the screen marks.
-      .map((allergy) => ({
-        substanceText: allergy.substanceText,
-        unconfirmed: allergy.verificationStatus === 'UNCONFIRMED',
-      }));
-    // DOC-116 (D-157.2). Asked only over an empty chart, through THE
-    // statement the attention's band and the receta's screen read: a second
-    // copy of «sigue en pie» is how the paper would say «sin alergias
-    // conocidas» where the band says «no registradas». An ABSORBED chart
-    // answers `null` there (PR-118, D-169.2): «no registradas», never the
-    // survivor's assertion printed over the duplicate's attention.
-    const standing =
-      allergies.length === 0
-        ? await findStandingAllergyAbsence(this.prisma, row.encounter.patientId)
-        : null;
-    const noKnownAllergies =
-      standing === null ? null : toStandingAllergyAbsence(standing);
+    // DOC-131, PR-137 (D-412). Issued after PR-136, the paper prints what the
+    // receta said at its issue, also when generated again; a draft —and one
+    // issued before, which kept no copy— reads the chart of today.
+    const { allergies, noKnownAllergies } =
+      allergyRecordFromJson(row.allergiesAtIssue) ??
+      (await this.chartAllergyRecordOf(row.encounter));
 
     return {
       kind: 'PRESCRIPTION',
@@ -1196,6 +1183,49 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
           offFormularyJustification: item.offFormularyJustification,
         })),
       },
+    };
+  }
+
+  /**
+   * PR-137. What a receta with no copy —a draft, or one issued before PR-136—
+   * says of the allergies: the chart of today.
+   *
+   * Refuted ones are filtered HERE and not in the `where`, because
+   * `chartScopeSelect` applies one selection to both halves of the chart:
+   * knowing an allergy was ruled out is clinical information, and it is
+   * simply not something the receta prints.
+   */
+  private async chartAllergyRecordOf(encounter: {
+    patientId: string;
+    patient: ChartScopeRow<'allergies', StoredAllergy> & {
+      mergedInto: ChartScopeRow<'allergies', StoredAllergy> | null;
+    };
+  }): Promise<AllergyRecordAtIssue> {
+    const allergies = chartScopeRows<'allergies', StoredAllergy>(
+      encounter.patient.mergedInto ?? encounter.patient,
+      'allergies',
+    )
+      .filter((allergy) => allergy.refutedAt === null)
+      // PR-133. The paper marks what the screen marks.
+      .map((allergy) => ({
+        substanceText: allergy.substanceText,
+        unconfirmed: allergy.verificationStatus === 'UNCONFIRMED',
+      }));
+    // DOC-116 (D-157.2). Asked only over an empty chart, through THE
+    // statement the attention's band and the receta's screen read: a second
+    // copy of «sigue en pie» is how the paper would say «sin alergias
+    // conocidas» where the band says «no registradas». An ABSORBED chart
+    // answers `null` there (PR-118, D-169.2): «no registradas», never the
+    // survivor's assertion printed over the duplicate's attention.
+    if (allergies.length > 0) return { allergies, noKnownAllergies: null };
+    const standing = await findStandingAllergyAbsence(
+      this.prisma,
+      encounter.patientId,
+    );
+    return {
+      allergies,
+      noKnownAllergies:
+        standing === null ? null : toStandingAllergyAbsence(standing),
     };
   }
 

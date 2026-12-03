@@ -209,7 +209,9 @@ async function insertDraft(
 async function issueRaw(prisma: PrismaClient, id: string): Promise<number> {
   const [row] = await prisma.$queryRaw<{ sequence_number: number }[]>`
     UPDATE prescription
-       SET status = 'ACTIVE', issued_at = now(), verification_code = left(md5(id::text), 12)
+       SET status = 'ACTIVE', issued_at = now(), verification_code = left(md5(id::text), 12),
+           -- PR-136. An issue keeps what the receta said of the allergies.
+           allergies_at_issue = '{"allergies": [], "noKnownAllergies": null}'::jsonb
      WHERE id = ${id}::uuid
     RETURNING sequence_number
   `;

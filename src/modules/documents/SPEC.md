@@ -436,6 +436,14 @@ diciéndolo tras confirmarla; el de una firmada después de confirmar, no.
 **Cubre:** DOC-130.
 **Solo servidor:** DOC-130. La frase está en el PDF que compone el servidor.
 
+### H18 — La receta vuelta a generar dice lo que dijo al emitirse (D-412) _(03-12-2026)_
+
+**Prueba independiente:** contra PostgreSQL real, el PDF de una receta
+emitida con «Sulfas (sin confirmar)» y vuelto a generar tras confirmarla y
+registrar «Penicilina» sigue diciendo «Sulfas (sin confirmar)».
+**Cubre:** DOC-131.
+**Solo servidor:** DOC-131. La frase está en el PDF que compone el servidor.
+
 ---
 
 ## Criterios de éxito
@@ -1053,6 +1061,13 @@ diciéndolo tras confirmarla; el de una firmada después de confirmar, no.
   > D-399 B: quien recibe el papel lee la misma frase que el farmacéutico. La
   > referencia y la interconsulta (EN-243) imprimen sólo lo escrito en sus
   > secciones, y el certificado (117) no nombra alergias: no cambian.
+
+- **DOC-131** _(enmienda DOC-116)_ — El PDF de una receta **emitida**
+  DEBERÁ imprimir en «Antecedentes de alergias» lo que la receta guardó al
+  emitirse (PR-136), también al volver a generarse; el de una emitida antes
+  de PR-136, la ficha de hoy (PR-137).
+  > D-412 B: la reimpresión es copia fiel de lo emitido. Pantalla y papel
+  > componen la frase con la misma función y la misma copia.
 
 - **DOC-117** — MIENTRAS la ficha de la atención esté **unificada** con otra
   (`patient.merged_into_id`), la receta (DOC-072) y el resumen de la atención
@@ -1752,6 +1767,7 @@ Por qué no se construye hoy:
 | DOC-108, DOC-109 | **Integración por HTTP** (`documents-http.spec.ts`): corregir sin motivo y con él; anular una receta, un certificado y un examen, y corregir una receta, archivan el que sustituye al vigente con su marca y su motivo; sin PDF previo no se archiva nada (control positivo); un fallo forzado de la base al archivar no impide la anulación, y «Corregir…» lo archiva después; cada respuesta lleva `documentArchived` (`true`, `false` con el fallo forzado, `null` sin PDF). Unitario: el motivo de cada causa, el vigente que se sustituye, el puerto que nunca lanza y responde `true`, `false` o `null`, el registro del fallo que sobrevive a la poda sin el mensaje, y que cada servicio lo llama tras anular o corregir y propaga la respuesta |
 | DOC-020 a DOC-025, DOC-070 a DOC-085 | Unitarias sobre los bytes generados: el PDF se inspecciona, no se cree; y veraPDF (`pnpm pdfa:check`) al cerrar |
 | DOC-116 | Unitaria del layout (las tres frases, ninguna en rojo salvo las alergias) e **integración contra PostgreSQL real** del lector: la afirmación en pie, retirada, superada por una alergia posterior, hecha sobre una ficha absorbida, y la receta de una ficha que después se absorbió (no se imprime) |
+| DOC-131 | **Integración contra PostgreSQL real** del lector: la receta emitida con una alergia sin confirmar imprime «(sin confirmar)» tras confirmarla y tras registrar otra; control positivo: una emitida antes de PR-136 (sin copia) lee la ficha de hoy |
 | DOC-130 | **Integración contra PostgreSQL real** del lector: el resumen de una atención firmada con una alergia y con un «sin alergias» sin confirmar imprime «(sin confirmar)», y lo sigue imprimiendo tras confirmarlos y tras enmendar la nota; control positivo: el de una firmada tras confirmar no lo lleva (`encounter-http.spec.ts`, junto a EN-333, porque firma por HTTP). La copia firmada antes de EN-333 (sin la clave), unitaria de `background-lines` |
 | DOC-117 | **Integración contra PostgreSQL real con la fusión real** (`PatientMergeService`): el lector de la receta, el resumen y la orden emitida tras unificar, en la atención de una duplicada sin documento, da nombre, cédula y `mrn` de la vigente con la edad de la atención; control positivo: sin unificar, los de su ficha, y la orden de antes sigue con los suyos; deshecha la unificación, la receta y el resumen vuelven a los suyos |
 | DOC-124, DOC-126 | Unitaria del layout (cada bloque, la bandera en palabras, «Pendiente», «Otros resultados», la corrección, el aviso sin nombre, la leyenda, CONFIDENCIAL y sin firma ni código) y **integración contra PostgreSQL real** del lector: sólo el informe vigente, ni el anulado ni el sustituido, y los avisos dados y no los intentos |

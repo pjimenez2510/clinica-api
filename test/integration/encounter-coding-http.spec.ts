@@ -881,7 +881,8 @@ describe('el bloque K por HTTP', () => {
       });
       await prisma.prescription.update({
         where: { id: draft.id },
-        data: { status: 'ACTIVE', issuedAt: new Date() },
+        // PR-136. Issued with its allergy copy, as the issue writes it.
+        data: { status: 'ACTIVE', issuedAt: new Date(), allergiesAtIssue: { allergies: [], noKnownAllergies: null } }, // prettier-ignore
       });
 
       // EN-214: the receta printed it, so removing it states why.
@@ -1421,7 +1422,8 @@ describe('el bloque K por HTTP', () => {
       });
       await prisma.prescription.update({
         where: { id: draft.id },
-        data: { status: 'ACTIVE', issuedAt: new Date() },
+        // PR-136. Issued with its allergy copy, as the issue writes it.
+        data: { status: 'ACTIVE', issuedAt: new Date(), allergiesAtIssue: { allergies: [], noKnownAllergies: null } }, // prettier-ignore
       });
       const later = await record(encounterId, 'R509');
 

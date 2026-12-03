@@ -83,6 +83,8 @@ beforeEach(async () => {
       prescriberId: practitioner.id,
       status: 'ACTIVE',
       issuedAt: new Date('2026-08-21T01:00:00Z'),
+      // PR-136. An issued receta keeps what it said of the allergies.
+      allergiesAtIssue: { allergies: [], noKnownAllergies: null },
     },
   });
   const otherPrescription = await prisma.prescription.create({
@@ -92,6 +94,8 @@ beforeEach(async () => {
       prescriberId: practitioner.id,
       status: 'ACTIVE',
       issuedAt: new Date('2026-08-21T02:00:00Z'),
+      // PR-136. An issued receta keeps what it said of the allergies.
+      allergiesAtIssue: { allergies: [], noKnownAllergies: null },
     },
   });
 

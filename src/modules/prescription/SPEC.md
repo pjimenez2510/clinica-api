@@ -312,6 +312,16 @@ receta en pantalla y su PDF dicen «Sulfas (sin confirmar)»; el médico la
 confirma y la siguiente dice «Sulfas».
 **Cubre:** PR-133.
 
+### H12 — La receta emitida no cambia sus alergias _(D-412, 03-12-2026)_
+
+D-412 B (autor, 03-12-2026): la receta congela sus alergias al emitirse, como
+el diagnóstico (PR-026). `planes/fix-alergias-dos-decisiones.md`.
+**Prueba independiente:** emitir una receta con «Sulfas (sin confirmar)»;
+confirmar la alergia y registrar «Penicilina»; la receta en pantalla y su PDF
+vuelto a generar siguen diciendo «Sulfas (sin confirmar)», y una receta nueva
+dice «Sulfas, Penicilina».
+**Cubre:** PR-136, PR-137.
+
 ### Fuera de las cinco
 
 La **dispensación**, la **interacción medicamento–medicamento**, la **duplicidad
@@ -1653,6 +1663,39 @@ dispensar (para 30 o 90 días, por ejemplo)._
 > y la receta la imprime tal cual. Lo que diga un químico farmacéutico sobre
 > la regla queda en D-296.
 
+## 16. Lo que la receta dijo de las alergias al emitirse (D-412)
+
+_D-412 B, aprobada por el autor el 03-12-2026 («Apruebo las dos B»). La
+receta leía las alergias de la ficha al pedir el documento: reimpresa después
+de confirmar una alergia perdía «(sin confirmar)», y salía con una registrada
+después. Un documento emitido es el registro de un acto y no cambia._
+
+- **PR-136** — CUANDO se emita una receta (PR-005), el sistema DEBERÁ guardar,
+  en la misma transacción que la emite, lo que su frase de alergias (PR-117,
+  PR-133) dice en ese instante: las alergias activas con su «sin confirmar», o
+  el «sin alergias conocidas» en pie con quién lo afirmó, cuándo y si estaba
+  sin confirmar. Confirmar, registrar, descartar o retirar alergias después
+  NO DEBERÁ cambiar lo guardado.
+  > **Garantía de la base** (`prescription.allergies_at_issue`): la
+  > restricción `prescription_allergies_only_when_issued` no deja guardarlo en
+  > un borrador, el disparador `prescription_allergies_required_at_issue`
+  > rechaza una emisión que no lo trae, y `prescription_frozen` lo congela
+  > como al resto de la receta emitida. Lo compone la aplicación y no la base
+  > porque la regla de «en pie» (`standingAbsenceFor`) vive en una sola
+  > función (D-157.2); se lee dentro de la transacción de la emisión, sobre la
+  > misma lectura de alergias que PR-060.
+
+- **PR-137** _(enmienda PR-117)_ — El documento de una receta **emitida**
+  DEBERÁ componer `allergyHistory` y `allergies` con lo guardado al emitirse
+  (PR-136); el de un **borrador**, con la ficha de hoy, como hasta ahora. Una
+  receta emitida antes de PR-136, que no tiene la copia, DEBERÁ seguir
+  leyendo la ficha de hoy.
+  > Las emitidas antes del 03-12-2026 son datos de desarrollo (no hay
+  > producción): no se reconstruye lo que dijeron, que nadie guardó. Una
+  > alergia registrada después de emitir se ve en la ficha, en la cabecera de
+  > la atención y en una receta nueva; quien dispensa una receta vieja ya
+  > tiene la regla de preguntar (D-412).
+
 ---
 
 ## Códigos de error nuevos
@@ -1829,6 +1872,8 @@ prueba o el CI falla**.
 | PR-111 | Interfaz: elegir «Dosis única» vacía y oculta la duración; un borrador antiguo reabierto con «Dosis única» no la trae |
 | PR-112 | Interfaz (`clinica-web`): el rechazo por alergia ofrece «Descartar esta alergia» a quien tiene `record:write`; al descartarla **no** se vuelve a emitir y el aviso no trae «Deshacer»; el diálogo muestra criticidad y reacción, exige motivo con criticidad alta y guarda «Descartada al emitir una receta». Sin el permiso queda el enlace. La exigencia de motivo de la API, en la integración de EN-224 |
 | PR-113 | Interfaz (`clinica-web`): emitir con una línea del CNMB marcada pide la confirmación que nombra la línea y no emite hasta confirmarla; sin concepto o en una presentación declarada se emite sin preguntar |
+| PR-136 | **Integración contra PostgreSQL real**: emitir guarda la copia (con «sin confirmar» y con el «sin alergias» en pie); la base rechaza un borrador con copia, una emisión sin ella y cambiarla en una emitida, con control positivo (emitir con ella pasa) |
+| PR-137 | Unitaria del documento (emitida con copia, borrador, emitida sin copia) + **integración contra PostgreSQL** por el servicio: emitida con una alergia sin confirmar, confirmarla y registrar otra no cambian su `allergyHistory`; una receta nueva sí las dice (control) |
 | PR-133 | Unitaria de la frase (una sin confirmar marcada, una confirmada sin marca, las dos juntas) + **integración contra PostgreSQL** del documento: enfermería registra sin confirmar → «(sin confirmar)» en la receta y en el PDF; confirmada → sin marca (control) |
 | PR-117 | Unitaria de la frase (las tres ramas, la fecha en `America/Guayaquil` a las 21:00) y del documento; **integración contra PostgreSQL real** del documento por el servicio: sin nada, la afirmación hecha sobre una ficha absorbida (control positivo), superada por una alergia registrada después aunque se refute, y otra retirada. La receta de una ficha que después se absorbió, en la de DOC-116. Interfaz: la pantalla pinta `allergyHistory` tal cual |
 | PR-100, PR-104 | **Integración contra PostgreSQL real**, con control positivo: reescribir un borrador conserva su id y sustituye las líneas; las de una emitida no se tocan ni desde la base; otra presentación de un concepto que declara las suyas se compone sin justificación y sale marcada (PR-110) |
