@@ -16,6 +16,9 @@ import {
   VisitSequenceProposalController,
 } from './chart-summary.controller';
 import { ChartSummaryService } from './application/chart-summary.service';
+import { AllergyInquiryService } from './application/allergy-inquiry.service';
+import { ALLERGY_INQUIRY_REPOSITORY } from './domain/allergy-inquiry.repository';
+import { PrismaAllergyInquiryRepository } from './infrastructure/prisma-allergy-inquiry.repository';
 import { ClinicalCodingController } from './clinical-coding.controller';
 import { ProcedureConsentController } from './procedure-consent.controller';
 import { DentalIndexController } from './dental-index.controller';
@@ -151,6 +154,7 @@ import { PrismaViolenceScreeningRepository } from './infrastructure/prisma-viole
     NoKnownAllergiesService,
     PatientHistoryService,
     ChartSummaryService,
+    AllergyInquiryService,
     VitalsHistoryService,
     NoteTemplateService,
     BackgroundSnapshotReader,
@@ -189,6 +193,10 @@ import { PrismaViolenceScreeningRepository } from './infrastructure/prisma-viole
     {
       provide: PATIENT_ALLERGY_REPOSITORY,
       useClass: PrismaPatientAllergyRepository,
+    },
+    {
+      provide: ALLERGY_INQUIRY_REPOSITORY,
+      useClass: PrismaAllergyInquiryRepository,
     },
     {
       provide: PATIENT_HISTORY_REPOSITORY,

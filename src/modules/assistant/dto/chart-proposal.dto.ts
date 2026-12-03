@@ -38,6 +38,10 @@ const chartProposalSchema = z.object({
   registrable: z.boolean(),
   /** AS-029. Written by the demonstration script, not by a model. */
   demo: z.boolean(),
+  /** AS-626. Which listening heard it: «Dicho en la preparación» (AS-628). */
+  scope: z.enum(['CONSULTATION', 'PREPARATION']),
+  /** AS-624. Who said its line, as the listening heard it; null when unknown. */
+  speaker: z.enum(['PROFESSIONAL', 'PATIENT']).nullable(),
 });
 
 export const chartOverviewSchema = z.object({

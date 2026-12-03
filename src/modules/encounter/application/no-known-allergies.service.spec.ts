@@ -1,4 +1,8 @@
 import { PinoLogger } from 'nestjs-pino';
+import {
+  CONFIRMED_ON_RECORDING,
+  RECORDED_AND_CONFIRMED,
+} from '../../../shared/clinical/allergy-verification.fixtures';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type {
@@ -56,6 +60,7 @@ const anActiveAllergy = (
   reaction: null,
   criticality,
   recordedAt: new Date(),
+  ...RECORDED_AND_CONFIRMED,
 });
 
 const anAssertion = (): AllergyAbsenceAssertion => ({
@@ -64,6 +69,7 @@ const anAssertion = (): AllergyAbsenceAssertion => ({
   assertedById: USER,
   assertedByName: 'Ana Villacís',
   assertedAt: new Date(),
+  verification: CONFIRMED_ON_RECORDING,
 });
 
 class FakeEncounters {
@@ -151,7 +157,9 @@ describe('«sin alergias conocidas»', () => {
     // posición por defecto afirmada por un sistema informático».
     reader.rows = [];
 
-    const assertion = await service.assertNoKnownAllergies(PATIENT, requester);
+    const assertion = await service.assertNoKnownAllergies(PATIENT, requester, {
+      prescribes: true,
+    });
 
     expect(absences.absences).toEqual([
       expect.objectContaining({ patientId: PATIENT, assertedById: USER }),
@@ -162,7 +170,9 @@ describe('«sin alergias conocidas»', () => {
   it('EN-087 EN-319 audita la afirmación como una creación, en su transacción: es contenido clínico sobre una persona', async () => {
     reader.rows = [];
 
-    await service.assertNoKnownAllergies(PATIENT, requester);
+    await service.assertNoKnownAllergies(PATIENT, requester, {
+      prescribes: true,
+    });
 
     expect(absences.absences[0]?.audit).toEqual({
       userId: USER,
@@ -177,7 +187,7 @@ describe('«sin alergias conocidas»', () => {
     // La pregunta se hace por el lector COMPARTIDO: la misma «¿a qué es
     // alérgica esta persona?» que comprueba una receta.
     await expect(
-      service.assertNoKnownAllergies(PATIENT, requester),
+      service.assertNoKnownAllergies(PATIENT, requester, { prescribes: true }),
     ).rejects.toBeInstanceOf(ChartHasAllergiesError);
 
     expect(reader.asked).toEqual([PATIENT]);
@@ -189,7 +199,7 @@ describe('«sin alergias conocidas»', () => {
     encounters.chart = { id: PATIENT, mergedIntoId: 'ficha-superviviente' };
 
     await expect(
-      service.assertNoKnownAllergies(PATIENT, requester),
+      service.assertNoKnownAllergies(PATIENT, requester, { prescribes: true }),
     ).rejects.toBeInstanceOf(PatientChartNotOpenError);
     await expect(
       service.assertRefuting(PATIENT, ['allergy-1'], requester),

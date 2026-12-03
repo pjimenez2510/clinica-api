@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { VERIFICATION_SELECT } from '../../clinical/allergy-verification';
 import { Prisma } from '@prisma/client';
 
 import type { AllergyAbsenceReader } from '../../clinical/allergy-absence.port';
@@ -78,6 +79,10 @@ export async function findStandingAllergyAbsence(
     assertedById: assertion.assertedById,
     assertedAt: assertion.assertedAt,
     assertedBy: assertion.assertedBy,
+    verificationStatus: assertion.verificationStatus,
+    informant: assertion.informant,
+    confirmedAt: assertion.confirmedAt,
+    confirmedBy: assertion.confirmedBy,
   };
 }
 
@@ -88,6 +93,7 @@ export const STANDING_ABSENCE_SELECT = {
   assertedById: true,
   assertedAt: true,
   assertedBy: { select: { firstName: true, lastName: true } },
+  ...VERIFICATION_SELECT,
 } satisfies Prisma.PatientAllergyAbsenceSelect;
 
 /** The row `STANDING_ABSENCE_SELECT` yields. */
@@ -108,7 +114,11 @@ export function asserterNameOf(row: StandingAbsenceRow): string {
 export function toStandingAllergyAbsence(
   row: StandingAbsenceRow,
 ): StandingAllergyAbsence {
-  return { assertedByName: asserterNameOf(row), assertedAt: row.assertedAt };
+  return {
+    assertedByName: asserterNameOf(row),
+    assertedAt: row.assertedAt,
+    ...(row.verificationStatus === 'UNCONFIRMED' ? { unconfirmed: true } : {}),
+  };
 }
 
 /** EN-087, PR-117. `AllergyAbsenceReader` over PostgreSQL. */

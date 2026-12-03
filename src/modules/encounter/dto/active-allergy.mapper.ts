@@ -1,9 +1,13 @@
-import type { ActiveAllergy } from '../../../shared/clinical/patient-allergy.port';
+import type {
+  ActiveAllergy,
+  AllergyVerification,
+} from '../../../shared/clinical/patient-allergy.port';
 
 import type { AllergyAbsenceAssertion } from '../domain/patient-allergy.repository';
 
 import type {
   ActiveAllergyResponse,
+  AllergyVerificationResponse,
   NoKnownAllergiesResponse,
 } from './patient-allergy.dto';
 
@@ -37,6 +41,20 @@ export function toActiveAllergyResponse(
     reaction: allergy.reaction,
     criticality: allergy.criticality,
     recordedAt: allergy.recordedAt.toISOString(),
+    recordedBy: allergy.recordedBy,
+    verification: toVerificationResponse(allergy.verification),
+  };
+}
+
+/** EN-324. Instants leave as ISO 8601. */
+export function toVerificationResponse(
+  verification: AllergyVerification,
+): AllergyVerificationResponse {
+  return {
+    status: verification.status,
+    informant: verification.informant,
+    confirmedBy: verification.confirmedBy,
+    confirmedAt: verification.confirmedAt?.toISOString() ?? null,
   };
 }
 
@@ -62,5 +80,6 @@ export function toNoKnownAllergiesResponse(
     assertedById: assertion.assertedById,
     assertedByName: assertion.assertedByName,
     assertedAt: assertion.assertedAt.toISOString(),
+    verification: toVerificationResponse(assertion.verification),
   };
 }

@@ -37,6 +37,7 @@ function penicillin(chart: { patientId: string; userId: string }) {
     reaction: 'Urticaria',
     criticality: 'LOW' as const,
     recordedById: chart.userId,
+    verification: { status: 'CONFIRMED' as const, informant: null },
     audit: auditBy(chart.userId, TYPE, 'CREATE'),
   };
 }
@@ -123,6 +124,7 @@ describe('EN-319 la fila de bitácora de «sin alergias conocidas» va en su tra
     const assertion = {
       patientId: chart.patientId,
       assertedById: chart.userId,
+      verification: { status: 'CONFIRMED' as const, informant: null },
       audit: auditBy(chart.userId, TYPE, 'CREATE'),
     };
 
@@ -180,6 +182,7 @@ describe('EN-319 la fila de bitácora de «sin alergias conocidas» va en su tra
     const chart = await aChart(prisma);
     const repository = allergiesOf(prisma);
     const asserted = await repository.assertNoKnownAllergies({
+      verification: { status: 'CONFIRMED', informant: null },
       patientId: chart.patientId,
       assertedById: chart.userId,
       audit: auditBy(chart.userId, TYPE, 'CREATE'),

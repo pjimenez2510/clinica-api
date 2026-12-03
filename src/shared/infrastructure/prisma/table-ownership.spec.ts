@@ -124,6 +124,7 @@ const OWNERS: Readonly<Record<string, readonly string[]>> = {
   ],
   encounter: [
     'PatientAllergy',
+    'EncounterAllergyInquiry',
     'PatientHistory',
     'PatientAllergyAbsence',
     'Encounter',

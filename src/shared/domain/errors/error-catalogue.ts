@@ -1148,6 +1148,16 @@ export const DOMAIN_ERROR_CODES = [
   //     `trg_patient_allergy_absence_empty_chart`: el servicio no puede ver las
   //     dos peticiones simultáneas que registran una alergia y afirman que no
   //     hay ninguna.
+  // ── H27: alergias dichas en la preparación (D-388) ──────────────────────
+  //   * `ALLERGY_INFORMANT_REQUIRED` (422) — EN-323. Quien no prescribe
+  //     registra sin decir si lo dijo el paciente o un acompañante.
+  //   * `ALLERGY_ALREADY_CONFIRMED` (409) — EN-325. No es idempotente.
+  //   * `ALLERGY_INQUIRY_ALREADY_RECORDED` (409) — EN-326. Una vez por atención.
+  //   * `ALLERGY_STATUS_KNOWN` (409) — EN-326. La ficha ya dice sus alergias.
+  'ALLERGY_ALREADY_CONFIRMED',
+  'ALLERGY_INFORMANT_REQUIRED',
+  'ALLERGY_INQUIRY_ALREADY_RECORDED',
+  'ALLERGY_STATUS_KNOWN',
   'ALLERGY_ALREADY_REFUTED',
   'ALLERGY_NOT_REFUTED',
   'ALLERGY_REFUTED_ALONE',

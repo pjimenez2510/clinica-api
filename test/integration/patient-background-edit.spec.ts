@@ -72,6 +72,7 @@ async function aCnmbConcept(
 async function anAllergy(prisma: PrismaClient, patientId: string) {
   const author = await createUser(prisma);
   const allergy = await allergiesOf(prisma).record({
+    verification: { status: 'CONFIRMED', informant: null },
     patientId,
     substanceText: 'Penisilina',
     reaction: 'Urticaria',
@@ -101,6 +102,7 @@ describe('EN-224 descartar sin motivo y reactivar lo descartado por error', () =
     const doctor = await createUser(prisma);
     const { allergy } = await anAllergy(prisma, patient.id);
     const other = await allergiesOf(prisma).record({
+      verification: { status: 'CONFIRMED', informant: null },
       patientId: patient.id,
       substanceText: 'Látex',
       criticality: 'LOW',
@@ -366,6 +368,7 @@ describe('EN-225 editar en su fila, con la versión anterior guardada', () => {
     const amoxicillin = await aCnmbConcept(prisma, 'J01CA04', 'Amoxicilina');
     const cefalexin = await aCnmbConcept(prisma, 'J01DB01', 'Cefalexina');
     const allergy = await allergiesOf(prisma).record({
+      verification: { status: 'CONFIRMED', informant: null },
       patientId: patient.id,
       substanceConceptId: amoxicillin.id,
       substanceText: 'Amoxicilina',
@@ -653,6 +656,7 @@ describe('EN-226 «sin alergias conocidas» en un paso, y retirarlo', () => {
     const doctor = await createUser(prisma);
     const repository = allergiesOf(prisma);
     const assertion = await repository.assertNoKnownAllergies({
+      verification: { status: 'CONFIRMED', informant: null },
       patientId: patient.id,
       assertedById: practitioner.userId,
       audit: auditBy(practitioner.userId, 'patient_allergy', 'CREATE'),
@@ -757,6 +761,7 @@ describe('D-140 lo que una alergia de criticidad alta exige, y la sustancia que 
     const patient = await createPatient(prisma);
     const doctor = await createUser(prisma);
     const high = await allergiesOf(prisma).record({
+      verification: { status: 'CONFIRMED', informant: null },
       patientId: patient.id,
       substanceText: 'Penicilina',
       reaction: 'Anafilaxia',
@@ -806,6 +811,7 @@ describe('D-140 lo que una alergia de criticidad alta exige, y la sustancia que 
     const doctor = await createUser(prisma);
     const amoxicillin = await aCnmbConcept(prisma, 'J01CA04', 'Amoxicilina');
     const allergy = await allergiesOf(prisma).record({
+      verification: { status: 'CONFIRMED', informant: null },
       patientId: patient.id,
       substanceConceptId: amoxicillin.id,
       substanceText: 'Amoxicilna',
@@ -875,6 +881,7 @@ describe('D-140 lo que una alergia de criticidad alta exige, y la sustancia que 
     const practitioner = await createPractitioner(prisma);
     const { allergy } = await anAllergy(prisma, patient.id);
     const high = await allergiesOf(prisma).record({
+      verification: { status: 'CONFIRMED', informant: null },
       patientId: patient.id,
       substanceText: 'Penicilina',
       criticality: 'HIGH',

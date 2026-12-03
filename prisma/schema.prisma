@@ -155,6 +155,10 @@ model User {
   allergiesChanged         PatientAllergy[]               @relation("AllergyChanger")
   historyChanged           PatientHistory[]               @relation("HistoryChanger")
   allergyAbsencesRetracted PatientAllergyAbsence[]        @relation("AllergyAbsenceRetractor")
+  /// EN-325. Who confirmed what nursing recorded.
+  allergiesConfirmed       PatientAllergy[]               @relation("AllergyConfirmer")
+  allergyAbsencesConfirmed PatientAllergyAbsence[]        @relation("AllergyAbsenceConfirmer")
+  allergyInquiriesRecorded EncounterAllergyInquiry[]
 
   /// AG-064. The waiting-list calls this person made. `RESTRICT` on the way
   /// back: the trail names whoever called, and an account is deactivated, never
@@ -1026,6 +1030,24 @@ enum AllergyCriticality {
   UNABLE_TO_ASSESS
 
   @@map("allergy_criticality")
+}
+
+/// EN-323 (D-388 D). HL7 FHIR AllergyIntolerance `verificationStatus`: what
+/// someone who does not prescribe recorded stays UNCONFIRMED until whoever
+/// prescribes confirms it (`record:write`).
+enum AllergyVerificationStatus {
+  UNCONFIRMED
+  CONFIRMED
+
+  @@map("allergy_verification_status")
+}
+
+/// EN-323. Who said it (FHIR `asserter`), not who typed it (`recorded_by`).
+enum AllergyInformant {
+  PATIENT
+  COMPANION
+
+  @@map("allergy_informant")
 }
 
 /// AG-129, AG-175 (E8). The notice of an arrival called an emergency: one row
@@ -2199,6 +2221,15 @@ model PatientAllergy {
   changedBy   User?     @relation("AllergyChanger", fields: [changedById], references: [id], onDelete: Restrict)
   changedAt   DateTime? @map("changed_at") @db.Timestamptz(6)
 
+  /// EN-323, EN-325. Unconfirmed ⇔ who said it and no confirmer
+  /// (`patient_allergy_verification_is_whole`); confirmed once, never back.
+  /// Confirmed with no confirmer: confirmed by whoever recorded it, then.
+  verificationStatus AllergyVerificationStatus @default(CONFIRMED) @map("verification_status")
+  informant          AllergyInformant?
+  confirmedById      String?                   @map("confirmed_by") @db.Uuid
+  confirmedBy        User?                     @relation("AllergyConfirmer", fields: [confirmedById], references: [id], onDelete: Restrict)
+  confirmedAt        DateTime?                 @map("confirmed_at") @db.Timestamptz(6)
+
   /// AS-266. The assistant's proposals this record was accepted from.
   aiSuggestions AiSuggestion[]
 
@@ -2254,6 +2285,21 @@ model PatientHistory {
   @@map("patient_history")
 }
 
+/// EN-326, D-391. «No se pudo preguntar» por las alergias: a fact of this
+/// attention, not of the chart. One per attention, insert-only
+/// (`trg_encounter_allergy_inquiry_insert_only`).
+model EncounterAllergyInquiry {
+  encounterId  String    @id @map("encounter_id") @db.Uuid
+  encounter    Encounter @relation(fields: [encounterId], references: [id], onDelete: Restrict)
+  recordedById String    @map("recorded_by") @db.Uuid
+  recordedBy   User      @relation(fields: [recordedById], references: [id], onDelete: Restrict)
+  /// The application's clock, never `now()`.
+  recordedAt   DateTime  @map("recorded_at") @db.Timestamptz(6)
+  reason       String?   @db.VarChar(240)
+
+  @@map("encounter_allergy_inquiry")
+}
+
 /// EN-087, D-A-018. «Sin alergias conocidas», AFIRMADO POR UN CLÍNICO.
 ///
 /// The `nilknown` of HL7's International Patient Summary, whose definition is
@@ -2290,6 +2336,13 @@ model PatientAllergyAbsence {
   retractedById String?   @map("retracted_by") @db.Uuid
   retractedBy   User?     @relation("AllergyAbsenceRetractor", fields: [retractedById], references: [id], onDelete: Restrict)
   retractedAt   DateTime? @map("retracted_at") @db.Timestamptz(6)
+
+  /// EN-323, EN-325. As on `patient_allergy`.
+  verificationStatus AllergyVerificationStatus @default(CONFIRMED) @map("verification_status")
+  informant          AllergyInformant?
+  confirmedById      String?                   @map("confirmed_by") @db.Uuid
+  confirmedBy        User?                     @relation("AllergyAbsenceConfirmer", fields: [confirmedById], references: [id], onDelete: Restrict)
+  confirmedAt        DateTime?                 @map("confirmed_at") @db.Timestamptz(6)
 
   /// AS-266. The assistant's proposals this record was accepted from.
   aiSuggestions AiSuggestion[]
@@ -3027,6 +3080,10 @@ model Encounter {
   /// PARTIAL (`WHERE status IN ('OPEN','ON_HOLD')`), which is what keeps it
   /// small enough to be the working list of what nobody closed. Declared here
   /// it would index every encounter ever recorded. It lives in the migration.
+
+  /// EN-326. «No se pudo preguntar» por las alergias en esta atención.
+  allergyInquiry EncounterAllergyInquiry?
+
   @@index([patientId, startedAt(sort: Desc)])
   @@index([practitionerId, startedAt(sort: Desc)])
   @@index([siteId, startedAt])

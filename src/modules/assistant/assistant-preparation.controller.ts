@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Get,
   Header,
@@ -39,9 +40,22 @@ import {
   PREPARATION_LISTENING,
 } from './application/listening.service';
 import { PreparationReadingService } from './application/preparation-reading.service';
+import {
+  ChartProposalService,
+  type ChartRequester,
+} from './application/chart-proposal.service';
+import { toChartOverviewResponse } from './dto/chart-overview.mapper';
+import {
+  AcceptChartProposalDto,
+  ChartOverviewDto,
+} from './dto/chart-proposal.dto';
+import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
 import { withDictation } from './assistant-sites';
 import { ListeningDto, ListeningTicketDto } from './dto/listening.dto';
 import { PreparationReadingDto } from './dto/preparation.dto';
+
+/** AS-623. The chart's reading is awaited: the service's limit, and a margin. */
+const PREPARATION_CHART_ROUTE_MS = 95_000;
 
 /**
  * AS-240, AS-243 (B3). The preparation listened to: the ticket for the same
@@ -68,6 +82,7 @@ export class AssistantPreparationController {
     // AS-593. The definitive transcript, with the final pass on.
     @Inject(PREPARATION_LISTENING_CONVERSATION)
     private readonly conversation: ConversationService,
+    private readonly chart: ChartProposalService,
   ) {}
 
   /** AS-240. A single-use ticket for the channel, alive for 30 s. */
@@ -159,6 +174,94 @@ export class AssistantPreparationController {
       ip: requester.ip,
       userAgent: requester.userAgent,
     });
+  }
+
+  /**
+   * AS-623. The preparation's conversation read into the chart's proposals,
+   * replacing the preparation's last reading; answers what it now proposes.
+   */
+  @Post('preparation-chart/read')
+  // What nursing heard reaches the physician's open attention (D-388).
+  @AnnouncesClinicalChange('encounter', 'encounterId')
+  @Header('Cache-Control', 'no-store')
+  @RequirePermission('assistant:dictate-vitals', 'query')
+  @Throttle({ long: { ttl: 60_000, limit: 30 } })
+  // The chart's reading (`quality`) is waited for: above the global 15 s.
+  @Timeout(PREPARATION_CHART_ROUTE_MS)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Leer las alergias y antecedentes dichos en la preparación' }) // prettier-ignore
+  @ApiOkResponse({ type: ChartOverviewDto })
+  async readChart(
+    @Param('encounterId', ParseUUIDPipe) encounterId: string,
+    @Req() req: Request,
+  ): Promise<ChartOverviewDto> {
+    const requester = await this.chartRequester(req);
+    await this.chart.readPreparation(encounterId, requester);
+    return toChartOverviewResponse(await this.chart.preparationOverview(encounterId, requester)); // prettier-ignore
+  }
+
+  /** AS-624. What the preparation's reading proposes, with who said each line. */
+  @Get('preparation-chart')
+  @Header('Cache-Control', 'no-store')
+  @RequirePermission('assistant:dictate-vitals', 'query')
+  @ApiOperation({ summary: 'Alergias y antecedentes propuestos de la preparación' }) // prettier-ignore
+  @ApiOkResponse({ type: ChartOverviewDto })
+  async chartOverview(
+    @Param('encounterId', ParseUUIDPipe) encounterId: string,
+    @Req() req: Request,
+  ): Promise<ChartOverviewDto> {
+    return toChartOverviewResponse(
+      await this.chart.preparationOverview(encounterId, await this.chartRequester(req)), // prettier-ignore
+    );
+  }
+
+  /** AS-625. Links a proposal of the preparation to the record just made. */
+  @Post('preparation-chart/:suggestionId/accept')
+  @AnnouncesClinicalChange('encounter', 'encounterId')
+  @RequirePermission('assistant:dictate-vitals', 'query')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Enlazar una propuesta de la preparación con lo registrado' }) // prettier-ignore
+  @ApiOkResponse({ type: ChartOverviewDto })
+  async acceptChart(
+    @Param('encounterId', ParseUUIDPipe) encounterId: string,
+    @Param('suggestionId', ParseUUIDPipe) suggestionId: string,
+    @Body() dto: AcceptChartProposalDto,
+    @Req() req: Request,
+  ): Promise<ChartOverviewDto> {
+    return toChartOverviewResponse(
+      await this.chart.acceptPreparation(
+        { encounterId, suggestionId, recordId: dto.recordId, confirmed: dto.confirmed }, // prettier-ignore
+        await this.chartRequester(req),
+      ),
+    );
+  }
+
+  /** AS-625. Discards a proposal of the preparation. */
+  @Post('preparation-chart/:suggestionId/discard')
+  @RequirePermission('assistant:dictate-vitals', 'query')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Descartar una propuesta de la preparación' })
+  @ApiOkResponse({ type: ChartOverviewDto })
+  async discardChart(
+    @Param('encounterId', ParseUUIDPipe) encounterId: string,
+    @Param('suggestionId', ParseUUIDPipe) suggestionId: string,
+    @Req() req: Request,
+  ): Promise<ChartOverviewDto> {
+    return toChartOverviewResponse(
+      await this.chart.discardPreparation({ encounterId, suggestionId }, await this.chartRequester(req)), // prettier-ignore
+    );
+  }
+
+  /** AS-623. The sites where the caller prepares with the assistant on. */
+  private async chartRequester(req: Request): Promise<ChartRequester> {
+    const principal = this.currentUser.requirePrincipal();
+    const enabled = await this.siteSwitch.enabledSites();
+    return {
+      userId: this.currentUser.requireUserId(),
+      writeSites: withDictation(principal, enabled),
+      ip: req.ip,
+      userAgent: req.get('user-agent'),
+    };
   }
 
   private async requester(req: Request): Promise<ListeningRequester> {

@@ -42,13 +42,18 @@ import {
   SuggestionNotFoundError,
 } from '../domain/assistant.errors';
 import {
-  currentChartReading,
+  currentChartReadings,
   heldAlready,
+  scopeOf,
   shownChart,
+  speakerAt,
+  withPreparation,
   type ChartNow,
   type ChartProposal,
   type ChartProposalView,
+  type ChartScope,
 } from '../domain/chart-background';
+import type { Speaker } from '../domain/listening';
 import { foldText } from '../domain/problem-coding';
 import type { Lexicon } from '../domain/lexicon';
 import type { TranscriptLine } from '../domain/note-draft';
@@ -60,6 +65,7 @@ import { ASSISTANT_DEMO } from './diagnosis-proposal.service';
 import { recordExport } from './export-trail';
 import {
   LISTENING_CONVERSATION,
+  PREPARATION_LISTENING_CONVERSATION,
   type ListeningConversation,
 } from './conversation.service';
 import { LLM_CLIENT, type LlmClient } from './llm-client.port';
@@ -68,6 +74,9 @@ import {
   type SuggestionRequester,
   SuggestionService,
 } from './suggestion.service';
+
+/** AS-623. How long the preparation's chart reading is waited for. */
+export const PREPARATION_CHART_LIMIT_MS = 90_000;
 
 /** The trail's names (EN-122): the chart read with the proposals. */
 const RESOURCE_TYPE = 'assistant_chart';
@@ -94,8 +103,14 @@ export interface ChartRequester {
   userAgent?: string;
 }
 
+/** AS-624, AS-626. A proposal on screen: which listening heard it, and who said its line. */
+export type ChartProposalOnScreen = ChartProposalView & {
+  scope: ChartScope;
+  speaker: Speaker | null;
+};
+
 export interface ChartOverview {
-  proposals: ChartProposalView[];
+  proposals: ChartProposalOnScreen[];
   /** AS-029. The demonstration mode is on: nothing here came from a model. */
   demo: boolean;
 }
@@ -119,6 +134,9 @@ export class ChartProposalService {
     // AS-596. One conversation: the turns, with the switch on.
     @Inject(LISTENING_CONVERSATION)
     private readonly transcripts: ListeningConversation,
+    // AS-623. The preparation's, read apart and never mixed with the above.
+    @Inject(PREPARATION_LISTENING_CONVERSATION)
+    private readonly preparationTranscripts: ListeningConversation,
     @Inject(PSEUDONYMIZER) private readonly pseudonymizer: Pseudonymizer,
     @Inject(LLM_CLIENT) private readonly llm: LlmClient,
     private readonly suggestions: SuggestionService,
@@ -144,6 +162,42 @@ export class ChartProposalService {
     requestedBy: string;
     lexicon: Lexicon | null;
     signal?: AbortSignal;
+  }): Promise<number> {
+    return this.readInto({ ...input, scope: 'CONSULTATION' });
+  }
+
+  /**
+   * AS-623. The preparation's conversation —and only it— read into the
+   * chart's proposals, by whoever prepares at a site of theirs. Without
+   * lines, nothing leaves and the model is not called.
+   */
+  async readPreparation(
+    encounterId: string,
+    requester: ChartRequester,
+  ): Promise<number> {
+    const encounter = await this.liveEncounter(encounterId, requester);
+    const lines = (
+      await this.preparationTranscripts.transcript(encounter.id)
+    ).filter((line) => line.text.trim() !== '');
+    if (lines.length === 0) return 0;
+    return this.readInto({
+      encounter,
+      lines,
+      requestedBy: requester.userId,
+      // The physician's lexicon is the note's; the preparation has none.
+      lexicon: null,
+      scope: 'PREPARATION',
+      signal: AbortSignal.timeout(PREPARATION_CHART_LIMIT_MS),
+    });
+  }
+
+  private async readInto(input: {
+    encounter: CodingEncounter;
+    lines: readonly TranscriptLine[];
+    requestedBy: string;
+    lexicon: Lexicon | null;
+    signal?: AbortSignal;
+    scope: ChartScope;
   }): Promise<number> {
     const patientId = input.encounter.patientId;
     // AS-573 (AS-169). Read after the draft, up to a minute later: revoked
@@ -190,7 +244,7 @@ export class ChartProposalService {
         encounterId: input.encounter.id,
         aiRunId: runId,
         kind: proposal.kind,
-        proposal: { ...proposal, demo: this.demo, ...(held[at] ? { held: true } : {}) }, // prettier-ignore
+        proposal: { ...proposal, demo: this.demo, ...(held[at] ? { held: true } : {}), ...(input.scope === 'PREPARATION' ? { scope: 'PREPARATION' } : {}) }, // prettier-ignore
         sources: [{ kind: 'transcript' as const, fromMs: proposal.fromMs, toMs: proposal.toMs }], // prettier-ignore
       })),
       { userId: input.requestedBy, sites: 'all' },
@@ -204,6 +258,7 @@ export class ChartProposalService {
         assistant_chart_withdrawn: read.withdrawn.length,
         assistant_chart_dropped: read.dropped,
         assistant_chart_held_already: all.length - fresh,
+        assistant_chart_scope: input.scope,
       },
       'assistant chart read',
     );
@@ -265,9 +320,68 @@ export class ChartProposalService {
     requester: ChartRequester,
   ): Promise<ChartOverview> {
     const encounter = await this.ownLiveEncounter(input.encounterId, requester);
+    await this.link(encounter, input, requester, null);
+    return this.overviewOf(encounter, requester);
+  }
+
+  /**
+   * AS-625. AS-265 from the preparation: whoever prepares at a site of theirs,
+   * not only the attention's professional; only a proposal of the
+   * preparation's reading.
+   */
+  async acceptPreparation(
+    input: {
+      encounterId: string;
+      suggestionId: string;
+      recordId: string;
+      confirmed?: boolean;
+    },
+    requester: ChartRequester,
+  ): Promise<ChartOverview> {
+    const encounter = await this.liveEncounter(input.encounterId, requester);
+    await this.link(encounter, input, requester, 'PREPARATION');
+    return this.preparationOf(encounter, requester);
+  }
+
+  /** AS-625. Discards a proposal of the preparation's reading. */
+  async discardPreparation(
+    input: { encounterId: string; suggestionId: string },
+    requester: ChartRequester,
+  ): Promise<ChartOverview> {
+    const encounter = await this.liveEncounter(input.encounterId, requester);
+    const { preparation } = await this.shownBoth(encounter, requester);
+    const view = preparation.find((each) => each.id === input.suggestionId);
+    if (!view) throw new SuggestionNotFoundError();
+    await this.suggestions.discard(view.id, writer(requester));
+    await this.trail(encounter, requester);
+    return this.preparationOf(encounter, requester);
+  }
+
+  /** AS-624. What the preparation's reading proposes, with who said each line. */
+  async preparationOverview(
+    encounterId: string,
+    requester: ChartRequester,
+  ): Promise<ChartOverview> {
+    const encounter = await this.encounterAt(encounterId, requester);
+    const overview = await this.preparationOf(encounter, requester);
+    await this.trail(encounter, requester);
+    return overview;
+  }
+
+  /** AS-265, AS-625. The proposal linked to the record just made, or refused. */
+  private async link(
+    encounter: CodingEncounter,
+    input: {
+      suggestionId: string;
+      recordId: string;
+      confirmed?: boolean;
+    },
+    requester: ChartRequester,
+    only: ChartScope | null,
+  ): Promise<void> {
     // The record is made first, so the chart already has it: the proposal is
     // looked for among the undecided of the reading, not among those shown.
-    const suggestion = await this.pendingOf(encounter, input.suggestionId, requester); // prettier-ignore
+    const suggestion = await this.pendingOf(encounter, input.suggestionId, requester, only); // prettier-ignore
     const proposal = suggestion.proposal as Partial<Record<'withdrawn' | 'registrable' | 'doubt', unknown>>; // prettier-ignore
     if (proposal.withdrawn === true) throw new SuggestionInvalidError('withdrawn'); // prettier-ignore
     if (proposal.registrable === false) throw new SuggestionInvalidError('not-registrable'); // prettier-ignore
@@ -299,7 +413,6 @@ export class ChartProposalService {
       writer(requester),
     );
     await this.trail(encounter, requester);
-    return this.overviewOf(encounter, requester);
   }
 
   /** AS-265 (AS-038). The physician does not want this one. */
@@ -314,29 +427,64 @@ export class ChartProposalService {
     return this.overviewOf(encounter, requester);
   }
 
-  /** AS-263, AS-264. The current reading against the chart as it is now. */
+  /**
+   * AS-263, AS-264, AS-626. The current readings against the chart as it is
+   * now: the consultation's, and the preparation's not also proposed there.
+   */
   private async overviewOf(
     encounter: CodingEncounter,
     requester: ChartRequester,
   ): Promise<ChartOverview> {
-    const [stored, transcript] = await Promise.all([
+    const { consultation, preparation } = await this.shownBoth(encounter, requester); // prettier-ignore
+    return {
+      proposals: withPreparation(consultation, preparation),
+      demo: this.demo,
+    };
+  }
+
+  /** AS-624. The preparation's reading alone. */
+  private async preparationOf(
+    encounter: CodingEncounter,
+    requester: ChartRequester,
+  ): Promise<ChartOverview> {
+    const { preparation } = await this.shownBoth(encounter, requester);
+    return { proposals: preparation, demo: this.demo };
+  }
+
+  /** Each listening's current reading, as its own transcript backs it. */
+  private async shownBoth(
+    encounter: CodingEncounter,
+    requester: ChartRequester,
+  ): Promise<Record<'consultation' | 'preparation', ChartProposalOnScreen[]>> {
+    const [stored, transcript, preparation] = await Promise.all([
       this.chartSuggestions(encounter, requester),
       this.transcripts.transcript(encounter.id),
+      this.preparationTranscripts.transcript(encounter.id),
     ]);
     const now = await this.chartNow(encounter, stored);
     // AS-497. Setting aside a denied one says nothing of a later reading
     // that hears it affirmed: that one is still offered.
-    const discarded = stored.flatMap((each) =>
-      each.status === 'DISCARDED' &&
-      typeof each.proposal.text === 'string' &&
-      each.proposal.withdrawn !== true
-        ? [each.proposal.text]
-        : [],
-    );
-    const current = currentChartReading(stored);
+    // A ✕ in Signos sets aside the preparation's proposal only: whoever
+    // prepares does not silence what the consultation hears again.
+    const discardedIn = (scope: ChartScope) =>
+      stored.flatMap((each) =>
+        each.status === 'DISCARDED' &&
+        scopeOf(each) === scope &&
+        typeof each.proposal.text === 'string' &&
+        each.proposal.withdrawn !== true
+          ? [each.proposal.text]
+          : [],
+      );
+    const current = currentChartReadings(stored);
+    const shown = (
+      scope: ChartScope,
+      lines: readonly TranscriptLine[],
+    ): ChartProposalOnScreen[] =>
+      shownChart(current.filter((each) => scopeOf(each) === scope), discardedIn(scope), now, lines) // prettier-ignore
+        .map((view) => ({ ...view, scope, speaker: speakerAt<Speaker>(view, lines) })); // prettier-ignore
     return {
-      proposals: shownChart(current, discarded, now, transcript),
-      demo: this.demo,
+      consultation: shown('CONSULTATION', transcript),
+      preparation: shown('PREPARATION', preparation),
     };
   }
 
@@ -381,15 +529,21 @@ export class ChartProposalService {
     return { suggestion, view };
   }
 
-  /** AS-265. An undecided proposal of the current reading, by its id. */
+  /** AS-265, AS-625. An undecided proposal of a current reading, by its id. */
   private async pendingOf(
     encounter: CodingEncounter,
     suggestionId: string,
     requester: ChartRequester,
+    only: ChartScope | null,
   ): Promise<SuggestionView> {
     const stored = await this.chartSuggestions(encounter, requester);
-    const found = currentChartReading(stored).find((each) => each.id === suggestionId); // prettier-ignore
-    if (!found || found.status !== 'PROPOSED') {
+    const found = currentChartReadings(stored).find((each) => each.id === suggestionId); // prettier-ignore
+    if (
+      !found ||
+      found.status !== 'PROPOSED' ||
+      (only !== null && scopeOf(found) !== only)
+    ) {
+      // prettier-ignore
       throw new SuggestionNotFoundError();
     }
     return found;
@@ -426,6 +580,28 @@ export class ChartProposalService {
     if (!encounter) throw new AssistantEncounterNotFoundError();
     if (encounter.practitionerUserId !== requester.userId) {
       throw new AssistantNotEncounterOwnerError();
+    }
+    return encounter;
+  }
+
+  /** AS-623, AS-624. At a site of the requester's; whose it is does not matter. */
+  private async encounterAt(
+    encounterId: string,
+    requester: ChartRequester,
+  ): Promise<CodingEncounter> {
+    const encounter = await this.context.encounter(encounterId, requester.writeSites); // prettier-ignore
+    if (!encounter) throw new AssistantEncounterNotFoundError();
+    return encounter;
+  }
+
+  /** AS-623, AS-625. And still taking new clinical content. */
+  private async liveEncounter(
+    encounterId: string,
+    requester: ChartRequester,
+  ): Promise<CodingEncounter> {
+    const encounter = await this.encounterAt(encounterId, requester);
+    if (!acceptsNewContent(encounter.status)) {
+      throw new AssistantEncounterClosedError();
     }
     return encounter;
   }

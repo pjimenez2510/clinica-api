@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import {
+  CONFIRMED_ON_RECORDING,
+  RECORDED_AND_CONFIRMED,
+} from '../../../shared/clinical/allergy-verification.fixtures';
 import type {
   AccessAuditEntry,
   AccessAuditRecorder,
@@ -33,6 +37,7 @@ import type {
   PatientHistoryRepository,
 } from '../domain/patient-history.repository';
 
+import type { AllergyInquiryView } from '../domain/allergy-inquiry.repository';
 import { ChartSummaryService } from './chart-summary.service';
 import type { ScopedRequester } from '../../../shared/kernel/requester';
 
@@ -205,6 +210,7 @@ class FakeActiveReader
       reaction: 'Anafilaxia',
       criticality: 'HIGH',
       recordedAt: new Date('2026-05-11T14:20:00Z'),
+      ...RECORDED_AND_CONFIRMED,
     },
   ];
 
@@ -264,6 +270,27 @@ class FakeAllergyRecords {
   }
 }
 
+/** EN-326. The attention's «no se pudo preguntar», if any. */
+class FakeInquiries {
+  mark: AllergyInquiryView | null = null;
+  asked: string[] = [];
+
+  record(): Promise<AllergyInquiryView> {
+    throw new Error('the summary never writes');
+  }
+
+  findFor(encounterId: string): Promise<AllergyInquiryView | null> {
+    this.asked.push(encounterId);
+    return Promise.resolve(this.mark);
+  }
+}
+
+const anInquiry = (): AllergyInquiryView => ({
+  recordedBy: { id: 'user-nurse', name: 'Carmen Salazar' },
+  recordedAt: new Date(0),
+  reason: 'Paciente inconsciente',
+});
+
 const anAssertion = (
   overrides: Partial<AllergyAbsenceAssertion> = {},
 ): AllergyAbsenceAssertion => ({
@@ -272,6 +299,7 @@ const anAssertion = (
   assertedById: 'user-9',
   assertedByName: 'Ana Villacís',
   assertedAt: new Date('2026-03-14T15:00:00Z'),
+  verification: CONFIRMED_ON_RECORDING,
   ...overrides,
 });
 
@@ -283,8 +311,10 @@ describe('la historia a la vista durante la consulta', () => {
   let audit: AccessAuditRecorder & { entries: AccessAuditEntry[] };
   let service: ChartSummaryService;
   let history: FakeHistory;
+  let inquiries: FakeInquiries;
 
   beforeEach(() => {
+    inquiries = new FakeInquiries();
     encounters = new FakeEncounters();
     summaries = new FakeSummaries();
     reader = new FakeActiveReader();
@@ -306,6 +336,7 @@ describe('la historia a la vista durante la consulta', () => {
       history as unknown as PatientHistoryRepository,
       encounters as unknown as EncounterRepository,
       audit,
+      inquiries,
     );
   });
 
@@ -553,6 +584,7 @@ describe('la historia a la vista durante la consulta', () => {
     expect(summary.noKnownAllergies).toMatchObject({
       assertedByName: 'Ana Villacís',
       assertedAt: new Date('2026-03-14T15:00:00Z'),
+      verification: CONFIRMED_ON_RECORDING,
     });
     // Preguntado por la ficha de la ATENCIÓN, como todo lo demás de esta
     // respuesta, y nunca por un identificador que el llamante pudiera nombrar.
@@ -570,5 +602,30 @@ describe('la historia a la vista durante la consulta', () => {
 
     expect(summary.allergies).toHaveLength(0);
     expect(summary.noKnownAllergies).toBeNull();
+  });
+
+  it('EN-326 sirve «no se pudo preguntar» de ESTA atención mientras la ficha no dice nada', async () => {
+    reader.rows = [];
+    allergyRecords.standing = null;
+    inquiries.mark = anInquiry();
+
+    const summary = await service.forEncounter(ENCOUNTER, requester);
+
+    expect(summary.allergyInquiry).toEqual(anInquiry());
+    expect(inquiries.asked).toEqual([ENCOUNTER]);
+  });
+
+  it('EN-326 deja de servirlo cuando la ficha ya responde: una alergia o «sin alergias conocidas»', async () => {
+    inquiries.mark = anInquiry();
+
+    // Control: la ficha trae alergias.
+    const withAllergy = await service.forEncounter(ENCOUNTER, requester);
+    expect(withAllergy.allergies).not.toHaveLength(0);
+    expect(withAllergy.allergyInquiry).toBeNull();
+
+    reader.rows = [];
+    allergyRecords.standing = anAssertion();
+    const withAbsence = await service.forEncounter(ENCOUNTER, requester);
+    expect(withAbsence.allergyInquiry).toBeNull();
   });
 });

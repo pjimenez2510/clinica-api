@@ -13,7 +13,11 @@ import {
 import {
   ProgramBlockNotApplicableError,
   ProtectedSectionRequiredError,
+  AllergyAlreadyConfirmedError,
   AllergyAlreadyRefutedError,
+  AllergyInformantRequiredError,
+  AllergyInquiryAlreadyRecordedError,
+  AllergyStatusKnownError,
   AllergyNotRefutedError,
   AllergyRefutedAloneError,
   AmendmentReasonRequiredError,
@@ -155,6 +159,11 @@ const EVERY_ERROR: readonly DomainError[] = [
   new ConceptWrongCatalogueError('CNMB'),
   new PatientAllergyNotFoundError(),
   new AllergyAlreadyRefutedError(),
+  // EN-323, EN-325, EN-326. Lo dicho en la preparación.
+  new AllergyInformantRequiredError(),
+  new AllergyAlreadyConfirmedError(),
+  new AllergyInquiryAlreadyRecordedError(),
+  new AllergyStatusKnownError(),
   // EN-085. Los antecedentes, con el régimen de las alergias.
   new PatientHistoryNotFoundError(),
   new HistoryAlreadyRefutedError(),
@@ -251,6 +260,34 @@ describe('el contrato de errores de la atención', () => {
       expect(error.code).toBe(code);
       expect(error).toBeInstanceOf(ConflictError);
       expect(error.userTitle).toContain('Actualice la lista');
+    }
+  });
+
+  it('EN-323 sin decir quién lo dijo responde 422 con el campo informant', () => {
+    const error = new AllergyInformantRequiredError();
+    expect(error.code).toBe('ALLERGY_INFORMANT_REQUIRED');
+    expect(error).toBeInstanceOf(ValidationError);
+    expect(error.fieldErrors).toEqual([
+      expect.objectContaining({
+        field: 'informant',
+        code: 'ALLERGY_INFORMANT_REQUIRED',
+      }),
+    ]);
+    expect(error.userTitle).toContain('acompañante');
+  });
+
+  it('EN-325 EN-326 confirmar dos veces y «no se pudo preguntar» repetido o sobre una ficha con estado responden 409', () => {
+    for (const [error, code] of [
+      [new AllergyAlreadyConfirmedError(), 'ALLERGY_ALREADY_CONFIRMED'],
+      [
+        new AllergyInquiryAlreadyRecordedError(),
+        'ALLERGY_INQUIRY_ALREADY_RECORDED',
+      ],
+      [new AllergyStatusKnownError(), 'ALLERGY_STATUS_KNOWN'],
+    ] as const) {
+      expect(error.code).toBe(code);
+      expect(error).toBeInstanceOf(ConflictError);
+      expect(error.userTitle.length).toBeGreaterThan(10);
     }
   });
 

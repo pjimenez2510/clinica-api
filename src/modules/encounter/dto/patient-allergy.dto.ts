@@ -27,6 +27,25 @@ import { z } from 'zod';
  */
 const ALLERGY_CRITICALITY = z.enum(['LOW', 'HIGH', 'UNABLE_TO_ASSESS']);
 
+/** EN-323. Who said it: the patient or a companion (FHIR's *asserter*). */
+const ALLERGY_INFORMANT = z.enum(['PATIENT', 'COMPANION'], {
+  error: 'Elija si lo dijo el paciente o un acompañante',
+});
+
+const AUTHOR = z.object({ id: z.uuid(), name: z.string() });
+
+/**
+ * EN-323, EN-324. Whether whoever prescribes stands behind it. Unconfirmed
+ * still counts as active; confirmed on recording, `confirmedBy` is who
+ * recorded it.
+ */
+export const allergyVerificationSchema = z.object({
+  status: z.enum(['UNCONFIRMED', 'CONFIRMED']),
+  informant: ALLERGY_INFORMANT.nullable(),
+  confirmedBy: AUTHOR.nullable(),
+  confirmedAt: z.iso.datetime().nullable(),
+});
+
 /**
  * EN-080, EN-083. Recording one allergy.
  *
@@ -76,6 +95,8 @@ export const recordAllergySchema = z.object({
     .max(512, 'La descripción de la reacción no puede superar 512 caracteres')
     .optional(),
   criticality: ALLERGY_CRITICALITY,
+  /** EN-323. Required of whoever does not prescribe; optional otherwise. */
+  informant: ALLERGY_INFORMANT.optional(),
 });
 /** Body of POST /patients/:patientId/allergies. */
 export class RecordAllergyDto extends createZodDto(recordAllergySchema) {}
@@ -185,6 +206,10 @@ export const activeAllergySchema = z.object({
   reaction: z.string().nullable(),
   criticality: ALLERGY_CRITICALITY,
   recordedAt: z.iso.datetime(),
+  /** EN-086. Who recorded it; `null` for older rows. */
+  recordedBy: AUTHOR.nullable(),
+  /** EN-324. */
+  verification: allergyVerificationSchema,
 });
 /** No route returns it alone: it travels inside the attention detail and the chart summary. */
 export class ActiveAllergyDto extends createZodDto(activeAllergySchema) {}
@@ -194,8 +219,7 @@ export const allergySchema = activeAllergySchema.extend({
   /** EN-082. Present exactly when the allergy has been ruled out. */
   refutedAt: z.iso.datetime().nullable(),
   refutedNotes: z.string().nullable(),
-  /** EN-086. Who recorded it and who ruled it out; `null` for older rows. */
-  recordedBy: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+  /** EN-086. Who ruled it out; `null` for older rows. */
   refutedBy: z.object({ id: z.uuid(), name: z.string() }).nullable(),
   /**
    * EN-225. The last change —an edit, a refutation, a reactivation— or
@@ -251,7 +275,19 @@ export const noKnownAllergiesSchema = z.object({
   /** Y su nombre, que es lo que se lee en la banda. */
   assertedByName: z.string(),
   assertedAt: z.iso.datetime(),
+  /** EN-324. Asserted by someone who does not prescribe: unconfirmed. */
+  verification: allergyVerificationSchema,
 });
+
+/** EN-323. Body of POST …/allergies/none-known: who said it. */
+export const assertNoKnownAllergiesSchema = z
+  .object({ informant: ALLERGY_INFORMANT.optional() })
+  .strict();
+export class AssertNoKnownAllergiesDto extends createZodDto(
+  // No body at all is the same as `{}`: a prescriber asserts with none, as
+  // it always did; nursing then hears ALLERGY_INFORMANT_REQUIRED (EN-323).
+  z.preprocess((body) => body ?? {}, assertNoKnownAllergiesSchema),
+) {}
 /** The band's view of the assertion: GET of the list and of the summary. */
 export class NoKnownAllergiesDto extends createZodDto(noKnownAllergiesSchema) {}
 
@@ -316,6 +352,9 @@ export class AssertRefutingResponseDto extends createZodDto(
 
 /** Response types inferred from the schemas; `ActiveAllergyResponse` is what `active-allergy.mapper.ts` returns. */
 export type ActiveAllergyResponse = z.infer<typeof activeAllergySchema>;
+export type AllergyVerificationResponse = z.infer<
+  typeof allergyVerificationSchema
+>;
 export type NoKnownAllergiesResponse = z.infer<typeof noKnownAllergiesSchema>;
 export type NoKnownAllergiesAssertedResponse = z.infer<
   typeof noKnownAllergiesAssertedSchema

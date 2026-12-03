@@ -751,6 +751,21 @@ D-369 §1, §2 y §5 afinaron EN-318 y añadieron EN-320
 (`planes/fix-antecedentes-alcance-fino.md`); D-370 §2 y §4 añadieron EN-321 y
 EN-322 (`planes/fix-antecedentes-sin-ruido.md`).
 
+### H27 — Las alergias dichas en la preparación, sin confirmar hasta el médico _(D-388 bloque 2, 03-12-2026)_
+
+D-388, aprobada por el autor el 03-12-2026 (respuestas C y D). La enfermera
+registra en Signos una alergia, «sin alergias conocidas» o «no se pudo
+preguntar», con quién lo dijo; vale desde ese momento y sale «sin confirmar»
+hasta el ✓ del médico. `planes/feat-preparacion-alergias.md`. **Prueba
+independiente:** como enfermería, en la pestaña Signos registrar «Sulfas ·
+ronchas» dicha por el acompañante y ver en la cabecera «Sulfas · sin
+confirmar»; como médico, la receta la avisa y el ✓ la confirma; en otra
+atención, «No se pudo preguntar» sustituye a «Alergias sin registrar».
+
+**Cubre:** EN-323 a EN-329. **Solo servidor:** EN-324 (lo que cuenta como
+activa: se prueba por la receta y el freno de «sin alergias»). **Solo
+interfaz:** EN-327, EN-328, EN-329.
+
 ### Fuera de las nueve
 
 **EN-150** —la emergencia que la atención conserva— tampoco pertenece a ninguna
@@ -5825,6 +5840,85 @@ Lo que no decide la fuente queda en D-309.
   > la escucha (AS-620); el `EXPORT` a un proveedor de IA falla cerrado
   > (AS-621).
 
+## 39. Las alergias dichas en la preparación (H27)
+
+D-388 (autor, 03-12-2026): la preparación es un registro corto en cinco
+bloques; éste es el de alergias. Fuentes en D-388: NICE CG183 (1.2.1, 1.2.6:
+tres estados, y quien prescribe revisa el estado de alergias); HL7 FHIR
+AllergyIntolerance (`verificationStatus` _unconfirmed_ → _confirmed_; quien lo
+registra, _recorder_, no es quien lo dijo, _asserter_); y la escucha
+automática, donde casi uno de cada diez errores es de atribución (lo dijo el
+acompañante). Enmienda D-062 §2: la enfermera registra (opción A) y quien
+prescribe confirma, ahora con un estado en el dato.
+
+- **EN-323** — CUANDO quien no tiene `record:write` registre una alergia
+  (`POST /patients/:id/allergies`) o afirme «sin alergias conocidas»
+  (`…/allergies/none-known`) con `background:write` (EN-164), el sistema
+  DEBERÁ guardarla **sin confirmar** (`verificationStatus: 'UNCONFIRMED'`) y
+  con **quién lo dijo** (`informant`: `PATIENT` o `COMPANION`), que DEBERÁ
+  exigir (`ALLERGY_INFORMANT_REQUIRED`, 422, campo `informant`); y CUANDO lo
+  haga quien tiene `record:write`, DEBERÁ guardarla confirmada, con él como
+  quien confirma en el mismo instante, y `informant` opcional. La base DEBERÁ
+  garantizar que una sin confirmar tiene `informant` y no tiene confirmador, y
+  que una confirmada tiene su confirmador y su instante juntos o ninguno de los
+  dos: sin confirmador, la confirmó quien la registró al registrarla (y así
+  quedan las anteriores a esta entrega). Todo camino que registra DEBERÁ decir
+  su verificación: el puerto no tiene valor por defecto.
+  > **Quién confirma es quien prescribe** (NICE 1.2.6): `record:write`, el
+  > mismo permiso que descartar (EN-164). Las alergias y afirmaciones
+  > anteriores a esta entrega quedan confirmadas por quien las registró: hasta
+  > hoy no había otro estado y nadie las leyó como dudosas.
+- **EN-324** — Una alergia sin confirmar DEBERÁ contar como **activa** en todo
+  lo que hoy cuenta las activas —la cabecera y el resumen (EN-081, EN-237), la
+  comprobación de la receta (EN-084, PR-118) y el freno de «sin alergias»
+  (EN-087)—, y toda lectura de alergias y de «sin alergias conocidas» DEBERÁ
+  servir su `verificationStatus`, su `informant` y, confirmada, `confirmedBy`
+  y `confirmedAt`.
+  > D-388 D: «una alergia dicha por el paciente protege desde ese momento». Una
+  > alergia sin confirmar que no bloqueara la receta sería peor que no
+  > registrarla.
+- **EN-325** — CUANDO un clínico con `record:write` confirme una alergia sin
+  confirmar (`POST /patients/:id/allergies/:allergyId/confirm`) o el «sin
+  alergias conocidas» en pie sin confirmar (`…/allergies/none-known/confirm`),
+  el sistema DEBERÁ marcarla confirmada con él y el instante del reloj de la
+  aplicación, con el sello de cambio y la fila anterior en `record_version`, y
+  nada más. Confirmar lo ya confirmado DEBERÁ responder
+  `ALLERGY_ALREADY_CONFIRMED` (409); una alergia descartada,
+  `ALLERGY_ALREADY_REFUTED`; y sin «sin alergias» en pie,
+  `NO_KNOWN_ALLERGIES_NOT_STANDING`. La base DEBERÁ admitir confirmar una vez
+  y nunca volver a «sin confirmar».
+- **EN-326** — CUANDO quien tiene `background:write` marque en una atención
+  abierta que **no se pudo preguntar** por las alergias
+  (`POST /encounters/:id/allergy-inquiry/unascertained`, con un motivo
+  opcional de hasta 240 caracteres), el sistema DEBERÁ guardarlo con su autor y
+  su instante, una vez por atención (`ALLERGY_INQUIRY_ALREADY_RECORDED`, 409),
+  y rechazarlo si la ficha tiene una alergia activa o un «sin alergias» en pie
+  (`ALLERGY_STATUS_KNOWN`, 409). El resumen de la atención (EN-159)
+  DEBERÁ servirlo (`allergyInquiry`) mientras la ficha siga sin alergias
+  activas ni «sin alergias» en pie; no cambia la ficha.
+  > El tercer estado de NICE (_unable to ascertain_) es un hecho de esta
+  > preparación, no de la ficha: en la consulta siguiente vuelve a ser «no se
+  > preguntó». D-391 pregunta si debe ser de la ficha y si el motivo es
+  > obligatorio; esto es la recomendación.
+- **EN-327** _(solo interfaz)_ — En la pestaña Signos, quien tiene
+  `background:write` DEBERÁ ver un bloque **Alergias** con las de la ficha y
+  su marca, y poder, sin salir de la pestaña, **registrar una alergia**
+  (sustancia del cuadro o texto, reacción, criticidad y **Quién lo dijo:**
+  Paciente o Acompañante, con Paciente marcado), afirmar **Sin alergias
+  conocidas** (con quién lo dijo) o marcar **No se pudo preguntar**. Los
+  controles DEBERÁN medir 44 px y la pestaña no DEBERÁ desbordar.
+- **EN-328** _(solo interfaz)_ — La cabecera, la lista de alergias de la nota y
+  la de la ficha DEBERÁN marcar cada alergia sin confirmar **«Sin confirmar»**
+  con quién lo dijo y quién la registró, y «Sin alergias conocidas» sin
+  confirmar igual; a quien tiene `record:write` DEBERÁN ofrecerle **Confirmar**
+  (✓), que la confirma sin diálogo. Con «no se pudo preguntar», la cabecera
+  DEBERÁ decir **«No se pudo preguntar»** con quién y su motivo en lugar de
+  «Alergias sin registrar».
+- **EN-329** _(solo interfaz)_ — En la pestaña Receta, mientras la ficha tenga
+  alergias o un «sin alergias conocidas» sin confirmar, el médico DEBERÁ ver un
+  aviso que las nombra con **Confirmar** en cada una; el aviso no bloquea
+  emitir (D-392).
+
 ## Códigos de error nuevos
 
 Todos entran en `shared/domain/errors/error-catalogue.ts` con su prueba de
@@ -5908,6 +6002,10 @@ contrato —`code`, estado y mensaje—, salvo los que se indican.
 | `HISTORY_ALREADY_REFUTED`                    | 409       | Se refutó un antecedente ya refutado, o se editó uno descartado. Lo arbitra además `trg_patient_history_append_only`                                                                                                                                                                                                                                                                                                            | EN-085, EN-225                         |
 | `VITALS_HEIGHT_POSITION_REQUIRED`            | 422       | Talla sin posición, o posición sin talla. Del mapeo de constraints (`encounter_vitals_height_needs_position`), señala `heightPosition`                                                                                                                                                                                                                                                                                          | EN-064                                 |
 | `CHART_HAS_ALLERGIES`                        | 409       | Se afirmó «sin alergias conocidas» sobre una ficha con alergias sin descartar. Las dos no pueden ser ciertas a la vez, y quien lee la primera deja de mirar la lista. La salida es descartarlas —desde EN-226 en el mismo paso, nombrando cada una—, que es un juicio clínico por alergia y no el efecto colateral de marcar una casilla. Lo arbitra además `trg_patient_allergy_absence_empty_chart`                           | EN-087, EN-226                         |
+| `ALLERGY_INFORMANT_REQUIRED` | 422 | Quien no tiene `record:write` registró una alergia o «sin alergias conocidas» sin decir quién lo dijo. Campo `informant` | EN-323 |
+| `ALLERGY_ALREADY_CONFIRMED` | 409 | Se confirmó una alergia o un «sin alergias conocidas» ya confirmado | EN-325 |
+| `ALLERGY_INQUIRY_ALREADY_RECORDED` | 409 | «No se pudo preguntar» ya está marcado en esta atención | EN-326 |
+| `ALLERGY_STATUS_KNOWN` | 409 | «No se pudo preguntar» sobre una ficha con alergias activas o «sin alergias conocidas» en pie: el estado ya se sabe | EN-326 |
 | `DIAGNOSIS_NOT_FOUND`                        | 404       | El diagnóstico no es de esa atención, o ya se quitó. **El mismo para ambas**, por lo de `ENCOUNTER_NOT_FOUND`                                                                                                                                                                                                                                                                                                                   | EN-180, EN-183                         |
 | `DIAGNOSIS_RETRACTION_REASON_REQUIRED`       | 422       | Quitar un diagnóstico sin motivo cuando un certificado, una receta o una orden emitidos imprimieron su código. Se exige **en el servicio** y en la base. Desde EN-213, la nota firmada y el alta ya no lo piden                                                                                                                                                                                                                 | EN-189, EN-214                         |
 | `EDIT_NOT_STAMPED`                           | 422       | Una edición de algo versionado que no dice quién ni cuándo, o repite el sello anterior. La API siempre lo pone; solo lo ve un acceso directo a la base                                                                                                                                                                                                                                                                          | EN-210                                 |
@@ -6082,6 +6180,9 @@ que es global: una atención ocurre en un sitio.
 | `GET`      | `/patients/:id/allergies/:allergyId/versions`                    | `record:read`                                                                | **EN-225**                                                                                                                                                    |
 | `POST`     | `/patients/:id/allergies/none-known/refuting-active`             | `record:write`                                                               | **EN-226**                                                                                                                                                    |
 | `POST`     | `/patients/:id/allergies/none-known/retract`                     | `background:write`                                                           | **EN-226**                                                                                                                                                    |
+| `POST` | `/patients/:id/allergies/:allergyId/confirm` | `record:write` | **EN-325** |
+| `POST` | `/patients/:id/allergies/none-known/confirm` | `record:write` | **EN-325** |
+| `POST` | `/encounters/:id/allergy-inquiry/unascertained` | `background:write` | **EN-326** |
 | `GET`      | `/patients/:id/history`                                          | `record:read`                                                                | **EN-085**                                                                                                                                                    |
 | `GET`      | `/patients/:id/vitals`                                           | `record:read`                                                                | **EN-269** a **EN-272**                                                                                                                                       |
 | `POST`     | `/patients/:id/history`                                          | `background:write`                                                           | **EN-085**, EN-164                                                                                                                                            |
@@ -6235,6 +6336,9 @@ prueba o el CI falla**.
 | EN-310, EN-311                                                 | Unitario de `classifyVital` en `clinica-web` en cada borde (89/90 y 84/85 % con 2 500 m; 91/92 con 2 499 m; sin altitud y fuera de la sede = nivel del mar; sistólica 80/81 y 90/91; la nota de la sistólica baja sin ESH) + `VitalsCard` (nota con la altitud) + `evolution.spec.ts` (cada toma con su sede y su lugar)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | EN-312                                                         | Integración: `GET /encounters/:id` y la evolución de signos devuelven la altitud de la sede, y `null` sin ella                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | EN-300, EN-301, EN-302                                         | Unitario de `classifyVital` en `clinica-web` en cada borde de D-305 (24,99/25, 29,99/30, 139/140, 89/90, 179/180, 109/110, 90/91 sistólica, 91/92 saturación, 35,0/35,1 °C…), menor de 18 y edad desconocida sin etiqueta, rojo y ámbar de un signo nunca con las mismas palabras + componente `VitalsCard` (texto, tono y nota visible) + recorrido F-04: adulto con captura y menor de 17 con la edad de la atención, sin etiqueta                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| EN-323, EN-325, EN-326 | **Integración contra PostgreSQL real, con control positivo**: la base rechaza una alergia o un «sin alergias» sin confirmar sin `informant`, una confirmada sin confirmador, volver a «sin confirmar», confirmar dos veces y cambiar algo más al confirmar; confirmar una vez pasa y deja la versión anterior en `record_version`. Por HTTP: enfermería guarda sin confirmar y el médico confirmado; «no se pudo preguntar» una vez y nunca sobre una ficha con estado. Unitario de los servicios y del contrato de los errores |
+| EN-324 | Integración: una alergia sin confirmar bloquea la emisión de la receta (`ALLERGY_CONTRAINDICATION`) y el «sin alergias» (`CHART_HAS_ALLERGIES`), y se sirve con su estado en el resumen y en la apertura |
+| EN-327, EN-328, EN-329 | Unitario en `clinica-web` del bloque de alergias de Signos, de la marca y de Confirmar + **recorridos F-03 y F-04**: enfermería registra en Signos y el médico confirma desde la receta |
 
 **Ninguna prueba usa datos de una persona real.** Las cédulas llevan dígito
 verificador calculado, y los diagnósticos de prueba son códigos CIE-10 reales

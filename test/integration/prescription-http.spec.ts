@@ -1004,6 +1004,43 @@ describe('la receta por HTTP', () => {
     expect(JSON.stringify(problem)).not.toContain('Amoxicilina');
   });
 
+  it('EN-324 la alergia que enfermería registra sin confirmar ya interrumpe la emisión y el «sin alergias»', async () => {
+    // Control positivo: sin alergia, la misma receta no avisa nada.
+    expect((await composeAsDoctor()).allergyAlerts).toEqual([]);
+
+    const recorded = await post(
+      `/patients/${patientId}/allergies`,
+      nurseToken,
+      {
+        substanceText: 'Amoxicilina',
+        substanceConceptId: conceptId,
+        criticality: 'UNABLE_TO_ASSESS',
+        informant: 'COMPANION',
+      },
+    ).expect(201);
+    expect((recorded.body as { verification: { status: string } }).verification.status).toBe('UNCONFIRMED'); // prettier-ignore
+
+    const composed = await composeAsDoctor();
+    expect(composed.allergyAlerts).toEqual([
+      {
+        line: 1,
+        allergyId: (recorded.body as { id: string }).id,
+        match: 'EXACT',
+      },
+    ]);
+    const issued = await post(
+      `/prescriptions/${composed.prescription.id}/issue`,
+      doctorToken,
+    ).expect(409);
+    expect((issued.body as Problem).code).toBe('ALLERGY_CONTRAINDICATION');
+
+    const none = await post(
+      `/patients/${patientId}/allergies/none-known`,
+      doctorToken,
+    ).expect(409);
+    expect((none.body as Problem).code).toBe('CHART_HAS_ALLERGIES');
+  });
+
   it('PR-065 alérgico a la bencilpenicilina: la amoxicilina informa como CLASS y la receta se emite', async () => {
     const cnmb = await prisma.catalogSystem.findFirstOrThrow({
       where: { code: 'CNMB' },

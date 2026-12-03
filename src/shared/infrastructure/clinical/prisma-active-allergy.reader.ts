@@ -1,4 +1,9 @@
 import { Injectable } from '@nestjs/common';
+import {
+  authorOf,
+  VERIFICATION_SELECT,
+  verificationOf,
+} from '../../clinical/allergy-verification';
 import { Prisma } from '@prisma/client';
 
 import type {
@@ -126,6 +131,8 @@ const ALLERGY_SELECT = {
   reaction: true,
   criticality: true,
   recordedAt: true,
+  recordedBy: { select: { id: true, firstName: true, lastName: true } },
+  ...VERIFICATION_SELECT,
 } satisfies Prisma.PatientAllergySelect;
 
 /**
@@ -148,6 +155,11 @@ function toActiveAllergy(row: AllergyRow): ActiveAllergy {
     reaction: row.reaction,
     criticality: row.criticality,
     recordedAt: row.recordedAt,
+    recordedBy: authorOf(row.recordedBy),
+    verification: verificationOf(row, {
+      by: row.recordedBy,
+      at: row.recordedAt,
+    }),
   };
 }
 

@@ -22,7 +22,6 @@ import {
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
 import {
-  type ChartOverview,
   ChartProposalService,
   type ChartRequester,
 } from './application/chart-proposal.service';
@@ -32,6 +31,7 @@ import {
   AcceptChartProposalDto,
   ChartOverviewDto,
 } from './dto/chart-proposal.dto';
+import { toChartOverviewResponse } from './dto/chart-overview.mapper';
 import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
 
 /**
@@ -66,7 +66,7 @@ export class AssistantChartController {
     @Req() req: Request,
   ): Promise<ChartOverviewDto> {
     this.requireEnabled();
-    return toResponse(await this.chart.overview(encounterId, await this.requester(req))); // prettier-ignore
+    return toChartOverviewResponse(await this.chart.overview(encounterId, await this.requester(req))); // prettier-ignore
   }
 
   /** AS-265. Links a proposal to the record just made by the chart's route. */
@@ -84,7 +84,7 @@ export class AssistantChartController {
     @Req() req: Request,
   ): Promise<ChartOverviewDto> {
     this.requireEnabled();
-    return toResponse(
+    return toChartOverviewResponse(
       await this.chart.accept(
         { encounterId, suggestionId, recordId: dto.recordId, confirmed: dto.confirmed }, // prettier-ignore
         await this.requester(req),
@@ -104,7 +104,7 @@ export class AssistantChartController {
     @Req() req: Request,
   ): Promise<ChartOverviewDto> {
     this.requireEnabled();
-    return toResponse(
+    return toChartOverviewResponse(
       await this.chart.discard({ encounterId, suggestionId }, await this.requester(req)), // prettier-ignore
     );
   }
@@ -124,34 +124,4 @@ export class AssistantChartController {
       userAgent: req.get('user-agent'),
     };
   }
-}
-
-/** Every kind carries every field, null where it does not apply. */
-function toResponse(overview: ChartOverview): ChartOverviewDto {
-  return {
-    demo: overview.demo,
-    proposals: overview.proposals.map((each) => ({
-      id: each.id,
-      kind: each.kind,
-      text: each.text,
-      quote: each.quote,
-      fromMs: each.fromMs,
-      toMs: each.toMs,
-      substance: each.kind === 'chart-allergy' ? each.substance : null,
-      substanceConceptId:
-        each.kind === 'chart-allergy'
-          ? (each.substanceConceptId ?? null)
-          : null,
-      reaction: each.kind === 'chart-allergy' ? each.reaction : null,
-      history: each.kind === 'chart-history' ? each.history : null,
-      description: each.kind === 'chart-history' ? each.description : null,
-      relative: each.kind === 'chart-history' ? each.relative : null,
-      conflict: each.conflict,
-      alreadyAs: each.alreadyAs,
-      doubt: each.doubt,
-      withdrawn: each.withdrawn,
-      registrable: each.registrable,
-      demo: (each as { demo?: unknown }).demo === true,
-    })),
-  };
 }
