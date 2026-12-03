@@ -29,6 +29,8 @@ import type { TranscriptLine } from './listening.store';
  */
 export interface ListeningConversation {
   transcript(encounterId: string): Promise<TranscriptLine[]>;
+  /** AS-646. Which transcript its last run settled on; null until it settles. */
+  settled(encounterId: string): Promise<SettledSource | null>;
 }
 
 export const LISTENING_CONVERSATION = Symbol('LISTENING_CONVERSATION');
@@ -100,6 +102,13 @@ export class ConversationService implements ListeningConversation {
     const unheard = progress?.unheard ?? [];
     const cuts = progress?.voiceCuts;
     return readerTurnsOf(turnsOf(words, cuts), cuts, unheard).flatMap(linesOfTurn); // prettier-ignore
+  }
+
+  /** AS-646. Null with no run, or one not settled yet. */
+  async settled(encounterId: string): Promise<SettledSource | null> {
+    if (!this.store) return null;
+    const progress = await this.store.progress({ encounterId, scope: this.scope }); // prettier-ignore
+    return progress ? settledOf(progress) : null;
   }
 
   /** AS-593. `null` with the final pass off: the field does not exist. */

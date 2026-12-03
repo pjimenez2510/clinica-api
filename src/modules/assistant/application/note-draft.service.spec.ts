@@ -27,7 +27,9 @@ import {
   SuggestionNotFoundError,
   AssistantRecordingNotAuthorizedError,
 } from '../domain/assistant.errors';
+import { transcriptVersion } from '../domain/citation';
 import type { TranscriptLine } from '../domain/note-draft';
+import type { SettledSource } from '../domain/whole-pass';
 import {
   decisionOf,
   type SuggestionVerdict,
@@ -138,9 +140,12 @@ class World {
 
   /** Who opened the listening: the attention's professional unless a test says otherwise. */
   listenedBy = DOCTOR;
+  /** AS-646. Which transcript the listening settled on. */
+  settledOn: SettledSource | null = 'whole';
   startFails: Error | null = null;
   transcripts = {
     transcript: () => Promise.resolve(this.lines),
+    settled: () => Promise.resolve(this.settledOn),
     find: () => Promise.resolve({ startedBy: this.listenedBy }),
   } as unknown as ListeningConversation & Pick<ListeningStore, 'find'>;
 
@@ -152,16 +157,18 @@ class World {
   } as unknown as ListeningConversation;
 
   store: NoteDraftStore = {
-    ofStretch: (e, upToMs) => Promise.resolve(this.drafts.find((d) => d.encounterId === e && d.upToMs === upToMs) ?? null), // prettier-ignore
+    ofVersion: (e, version) => Promise.resolve(this.drafts.find((d) => d.encounterId === e && d.transcriptVersion === version) ?? null), // prettier-ignore
     latest: (e) => Promise.resolve(this.drafts.filter((d) => d.encounterId === e).at(-1) ?? null), // prettier-ignore
     latestDone: (e) => Promise.resolve(this.drafts.filter((d) => d.encounterId === e && d.status === 'DONE').at(-1) ?? null), // prettier-ignore
     inFlight: (e) => Promise.resolve(this.drafts.find((d) => d.encounterId === e && (d.status === 'QUEUED' || d.status === 'RUNNING')) ?? null), // prettier-ignore
     queue: (input) => {
-      if (this.drafts.some((d) => d.encounterId === input.encounterId && (d.upToMs === input.upToMs || d.status === 'QUEUED' || d.status === 'RUNNING'))) return Promise.resolve(null); // prettier-ignore
+      if (this.drafts.some((d) => d.encounterId === input.encounterId && (d.transcriptVersion === input.transcriptVersion || d.status === 'QUEUED' || d.status === 'RUNNING'))) return Promise.resolve(null); // prettier-ignore
       const draft: StoredNoteDraft = {
         id: `draft-${this.drafts.length + 1}`,
         encounterId: input.encounterId,
         upToMs: input.upToMs,
+        transcriptVersion: input.transcriptVersion,
+        source: input.source,
         status: 'QUEUED',
         failureCode: null,
         attempts: 1,
@@ -576,6 +583,8 @@ describe('NoteDraftService — stopping waiting for it (AS-143, AS-147)', () => 
       id: 'draft-queued',
       encounterId: ENCOUNTER,
       upToMs: 11_000,
+      transcriptVersion: transcriptVersion(SAID),
+      source: 'whole',
       status: 'QUEUED',
       failureCode: null,
       attempts: 1,
@@ -857,6 +866,8 @@ describe('NoteDraftService — writing it (AS-088 to AS-093, AS-097)', () => {
       id: 'old',
       encounterId: ENCOUNTER,
       upToMs: 5_000,
+      transcriptVersion: transcriptVersion([]),
+      source: 'whole',
       status: 'RUNNING',
       failureCode: null,
       attempts: 1,
@@ -878,6 +889,8 @@ describe('NoteDraftService — writing it (AS-088 to AS-093, AS-097)', () => {
       id: 'old',
       encounterId: ENCOUNTER,
       upToMs: 5_000,
+      transcriptVersion: transcriptVersion([]),
+      source: 'whole',
       status: 'RUNNING',
       failureCode: null,
       attempts: 1,
@@ -1462,5 +1475,49 @@ describe('NoteDraftService — what the chart records (AS-470 to AS-472)', () =>
     const written = lines.map((args) => pruneToAllowlist((args as unknown[])[0]) as Record<string, unknown>); // prettier-ignore
     expect(written).toContainEqual(expect.objectContaining({ assistant_draft_cited_chart: 2 })); // prettier-ignore
     expect(JSON.stringify(written)).not.toMatch(/112\/74|64 lpm|garganta/);
+  });
+});
+
+describe('NoteDraftService — one draft per transcript version (AS-649)', () => {
+  it('AS-649 the same transcript asked twice answers the same draft', async () => {
+    const world = new World();
+    const service = world.service();
+    await service.request(ENCOUNTER, doctor);
+    await service.settled();
+
+    await service.request(ENCOUNTER, doctor);
+    await service.settled();
+
+    expect(world.drafts).toHaveLength(1);
+    expect(world.drafts[0]!.transcriptVersion).toBe(transcriptVersion(SAID));
+  });
+
+  it('AS-649 C6 moved an edge and a word with the same end: another version, another draft', async () => {
+    const world = new World();
+    const service = world.service();
+    await service.request(ENCOUNTER, doctor);
+    await service.settled();
+    world.lines = [
+      { startMs: 0, endMs: 5_470, text: 'Me duele la garganta desde hace tres días.' }, // prettier-ignore
+      { startMs: 5_490, endMs: 11_000, text: 'Tengo fiebre en las noches.' },
+    ];
+
+    await service.request(ENCOUNTER, doctor);
+    await service.settled();
+
+    expect(world.drafts.map((d) => d.upToMs)).toEqual([11_000, 11_000]);
+    expect(new Set(world.drafts.map((d) => d.transcriptVersion)).size).toBe(2);
+  });
+
+  it('AS-649 AS-655 the draft keeps which transcript it read: C6, or the final pass when C6 could not be made', async () => {
+    const world = new World();
+    world.settledOn = 'listening';
+    const service = world.service();
+
+    const overview = await service.request(ENCOUNTER, doctor);
+    await service.settled();
+
+    expect(world.drafts[0]!.source).toBe('listening');
+    expect(overview.draft?.source).toBe('listening');
   });
 });

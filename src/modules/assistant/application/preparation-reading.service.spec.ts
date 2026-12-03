@@ -272,17 +272,17 @@ describe('PreparationReadingService, revisión', () => {
     expect(generate).toHaveBeenCalledTimes(2);
   });
 
-  it('AS-245 AS-596 the same lines, but the live one no longer a piece of the turn (the pass done): read again, not from memory', async () => {
-    const running = [
-      { startMs: 0, endMs: 3_000, text: 'temperatura', speaker: null, speakerSource: null, definitive: true as const, turnStartMs: 0 }, // prettier-ignore
-      { startMs: 2_000, endMs: 5_000, text: '36.5', speaker: 'PROFESSIONAL' as const, speakerSource: 'MODEL' as const, turnStartMs: 0 }, // prettier-ignore
+  it('AS-245 AS-649 C6 moved an edge and kept the end: another version, read again, not from memory', async () => {
+    const listening = [
+      { startMs: 0, endMs: 3_000, text: 'temperatura', speaker: 'PROFESSIONAL' as const }, // prettier-ignore
+      { startMs: 3_000, endMs: 5_000, text: '36.5', speaker: 'PROFESSIONAL' as const }, // prettier-ignore
     ];
-    const { service, generate, transcript } = scene({ lines: running });
+    const { service, generate, transcript } = scene({ lines: listening });
     await service.read(ENCOUNTER_ID, REQUESTER);
     await service.read(ENCOUNTER_ID, REQUESTER);
-    // Control: the very same lines again cost nothing.
+    // Control: the very same version again costs nothing.
     expect(generate).toHaveBeenCalledTimes(1);
-    transcript.mockResolvedValue([running[0]!, { ...running[1]!, turnStartMs: undefined }]); // prettier-ignore
+    transcript.mockResolvedValue([{ ...listening[0]!, endMs: 2_980 }, { ...listening[1]!, startMs: 2_990 }]); // prettier-ignore
     await service.read(ENCOUNTER_ID, REQUESTER);
     expect(generate).toHaveBeenCalledTimes(2);
   });

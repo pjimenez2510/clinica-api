@@ -1,10 +1,15 @@
 import type { NoteDraftStatus } from '../domain/note-draft';
+import type { SettledSource } from '../domain/whole-pass';
 
 /** AS-086. A draft asked for, as `note_draft` keeps it: no text (AS-095). */
 export interface StoredNoteDraft {
   id: string;
   encounterId: string;
   upToMs: number;
+  /** AS-649. The version of the transcript it read (`transcriptVersion`). */
+  transcriptVersion: string;
+  /** AS-649. Which transcript it read: C6's, or the final pass's. */
+  source: SettledSource;
   status: NoteDraftStatus;
   failureCode: string | null;
   /** AS-093. How many times this stretch was asked for. */
@@ -17,7 +22,8 @@ export interface StoredNoteDraft {
 }
 
 export interface NoteDraftStore {
-  ofStretch(encounterId: string, upToMs: number): Promise<StoredNoteDraft | null>; // prettier-ignore
+  /** AS-649. The draft of that version of the transcript, if asked for. */
+  ofVersion(encounterId: string, transcriptVersion: string): Promise<StoredNoteDraft | null>; // prettier-ignore
   /** The newest asked for, whatever its state. */
   latest(encounterId: string): Promise<StoredNoteDraft | null>;
   latestDone(encounterId: string): Promise<StoredNoteDraft | null>;
@@ -29,12 +35,14 @@ export interface NoteDraftStore {
   inFlight(encounterId: string): Promise<StoredNoteDraft | null>;
   /**
    * AS-086. Queues a new draft; null when the database refused it because
-   * another one is in flight or the stretch already has one — the caller
+   * another one is in flight or the version already has one — the caller
    * reads again and answers that one.
    */
   queue(input: {
     encounterId: string;
     upToMs: number;
+    transcriptVersion: string;
+    source: SettledSource;
     requestedBy: string;
     at: Date;
   }): Promise<StoredNoteDraft | null>;

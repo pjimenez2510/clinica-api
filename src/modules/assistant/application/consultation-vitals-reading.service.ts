@@ -23,6 +23,7 @@ import {
   AssistantRecordingNotAuthorizedError,
   AssistantTranscriptEmptyError,
 } from '../domain/assistant.errors';
+import { transcriptVersion } from '../domain/citation';
 import {
   heardSentencesOf,
   readConsultationByRules,
@@ -146,8 +147,9 @@ export class ConsultationVitalsReadingService {
 
     const sentences = heardSentencesOf(kept);
     const upToMs = kept.reduce((most, line) => Math.max(most, line.endMs), 0);
-    // AS-435. Nothing new said AND nobody relabelled a line (AS-317).
-    const heard = `${upToMs}|${kept.map((line) => `${line.startMs}:${line.speaker ?? ''}:${line.speakerSource ?? ''}`).join(',')}`; // prettier-ignore
+    // AS-435, AS-649. Answered from memory only for the same version of the
+    // transcript: nothing new said, nobody relabelled a turn, C6 moved nothing.
+    const heard = transcriptVersion(kept);
     const fromMemory = this.assistant
       ? this.keptFor(encounter.id, heard)
       : null;

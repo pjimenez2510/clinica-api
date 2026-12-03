@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
@@ -137,6 +137,9 @@ export async function assistantQualityScene(
       data: {
         encounterId: input.encounterId,
         upToMs: minutes * MINUTE,
+        // AS-649. A version of its own per draft: a seeded transcript has none.
+        transcriptVersion: createHash('sha256').update(`seed draft ${minutes}`).digest('hex'), // prettier-ignore
+        source: 'whole',
         status: 'DONE',
         requestedBy: input.deciderUserId,
         aiRunId,

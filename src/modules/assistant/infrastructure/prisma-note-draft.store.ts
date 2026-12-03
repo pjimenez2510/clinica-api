@@ -7,12 +7,13 @@ import type {
   StoredNoteDraft,
 } from '../application/note-draft.store';
 import type { NoteDraftStatus } from '../domain/note-draft';
+import type { SettledSource } from '../domain/whole-pass';
 
 const IN_FLIGHT: NoteDraftStatus[] = ['QUEUED', 'RUNNING'];
 
 /**
- * AS-086, AS-093 over PostgreSQL. One draft per stretch and one in flight per
- * attention are the table's (`note_draft_once_per_stretch`,
+ * AS-086, AS-093 over PostgreSQL. One draft per transcript version (AS-649)
+ * and one in flight per attention are the table's (`note_draft_once_per_version`,
  * `note_draft_one_in_flight`); this adapter turns their refusal into «read
  * again», and moves a draft from state to state only from the one before.
  */
@@ -20,9 +21,11 @@ const IN_FLIGHT: NoteDraftStatus[] = ['QUEUED', 'RUNNING'];
 export class PrismaNoteDraftStore implements NoteDraftStore {
   constructor(private readonly prisma: PrismaService) {}
 
-  async ofStretch(encounterId: string, upToMs: number) {
+  async ofVersion(encounterId: string, transcriptVersion: string) {
     const row = await this.prisma.noteDraft.findUnique({
-      where: { encounterId_upToMs: { encounterId, upToMs } },
+      where: {
+        encounterId_transcriptVersion: { encounterId, transcriptVersion },
+      },
     });
     return row ? toStored(row) : null;
   }
@@ -38,7 +41,8 @@ export class PrismaNoteDraftStore implements NoteDraftStore {
   async latestDone(encounterId: string) {
     const row = await this.prisma.noteDraft.findFirst({
       where: { encounterId, status: 'DONE' },
-      orderBy: [{ upToMs: 'desc' }],
+      // AS-649. Two versions may end at the same instant: the newest asked.
+      orderBy: [{ requestedAt: 'desc' }, { id: 'desc' }],
     });
     return row ? toStored(row) : null;
   }
@@ -62,6 +66,8 @@ export class PrismaNoteDraftStore implements NoteDraftStore {
   async queue(input: {
     encounterId: string;
     upToMs: number;
+    transcriptVersion: string;
+    source: SettledSource;
     requestedBy: string;
     at: Date;
   }) {
@@ -70,6 +76,8 @@ export class PrismaNoteDraftStore implements NoteDraftStore {
         data: {
           encounterId: input.encounterId,
           upToMs: input.upToMs,
+          transcriptVersion: input.transcriptVersion,
+          source: input.source,
           requestedBy: input.requestedBy,
           status: 'QUEUED',
           requestedAt: input.at,
@@ -165,6 +173,9 @@ function toStored(row: Prisma.NoteDraftGetPayload<object>): StoredNoteDraft {
     id: row.id,
     encounterId: row.encounterId,
     upToMs: row.upToMs,
+    transcriptVersion: row.transcriptVersion,
+    // `note_draft_source_known` admits only these.
+    source: row.source as SettledSource,
     // `note_draft_status_known` admits only these.
     status: row.status as NoteDraftStatus,
     failureCode: row.failureCode,

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
@@ -34,15 +34,21 @@ async function anAttention(prisma: PrismaClient) {
   return { encounter, userId: practitioner.userId };
 }
 
+/** AS-649. A version as the application makes it: SHA-256, in hex. */
+const version = (of: string) => createHash('sha256').update(of).digest('hex');
+
 function queued(
   encounterId: string,
   requestedBy: string,
-  over: Partial<{ upToMs: number }> = {},
+  over: Partial<{ upToMs: number; transcriptVersion: string; source: string }> = {}, // prettier-ignore
 ) {
+  const upToMs = over.upToMs ?? 60_000;
   return {
     encounterId,
     requestedBy,
-    upToMs: 60_000,
+    upToMs,
+    transcriptVersion: version(`transcript up to ${upToMs}`),
+    source: 'whole',
     status: 'QUEUED',
     requestedAt: new Date(),
     ...over,
@@ -93,25 +99,56 @@ describe('note_draft (AS-086)', () => {
     ).rejects.toThrow(/note_draft_one_in_flight|Unique constraint/);
   });
 
-  it('AS-086: refuses two drafts of the same stretch', async () => {
+  it('AS-649: refuses two drafts of the same version, and keeps two of the same end with other versions (positive control)', async () => {
     const prisma = db();
     const { encounter, userId } = await anAttention(prisma);
+    const failed = {
+      status: 'FAILED',
+      failureCode: 'ASSISTANT_PROVIDER_FAILED',
+      startedAt: new Date(),
+      finishedAt: new Date(),
+    };
     const first = await prisma.noteDraft.create({
-      data: queued(encounter.id, userId),
+      data: queued(encounter.id, userId, { transcriptVersion: version('listening') }), // prettier-ignore
     });
-    await prisma.noteDraft.update({
-      where: { id: first.id },
-      data: {
-        status: 'FAILED',
-        failureCode: 'ASSISTANT_PROVIDER_FAILED',
-        startedAt: new Date(),
-        finishedAt: new Date(),
-      },
+    await prisma.noteDraft.update({ where: { id: first.id }, data: failed });
+
+    // Control: C6 moved edges and kept the end — another version, another draft.
+    const whole = await prisma.noteDraft.create({
+      data: queued(encounter.id, userId, { transcriptVersion: version('whole') }), // prettier-ignore
+    });
+    await prisma.noteDraft.update({ where: { id: whole.id }, data: failed });
+    expect(
+      await prisma.noteDraft.count({ where: { encounterId: encounter.id, upToMs: 60_000 } }), // prettier-ignore
+    ).toBe(2);
+
+    await expect(
+      prisma.noteDraft.create({
+        data: queued(encounter.id, userId, { transcriptVersion: version('whole') }), // prettier-ignore
+      }),
+    ).rejects.toThrow(/note_draft_once_per_version|Unique constraint/);
+  });
+
+  it('AS-649: refuses a version that is not a SHA-256 in hex and a source that is neither C6 nor the listening', async () => {
+    const prisma = db();
+    const { encounter, userId } = await anAttention(prisma);
+    const other = await anAttention(prisma);
+
+    // Control: a SHA-256 and `listening` are kept.
+    await prisma.noteDraft.create({
+      data: queued(other.encounter.id, other.userId, { source: 'listening' }),
     });
 
     await expect(
-      prisma.noteDraft.create({ data: queued(encounter.id, userId) }),
-    ).rejects.toThrow(/note_draft_once_per_stretch|Unique constraint/);
+      prisma.noteDraft.create({
+        data: queued(encounter.id, userId, { transcriptVersion: 'A'.repeat(64) }), // prettier-ignore
+      }),
+    ).rejects.toThrow(/note_draft_version_is_sha256/);
+    await expect(
+      prisma.noteDraft.create({
+        data: queued(encounter.id, userId, { source: 'live' }),
+      }),
+    ).rejects.toThrow(/note_draft_source_known/);
   });
 
   it('AS-093: refuses a failed draft without its code, and a code on one that did not fail', async () => {
@@ -214,7 +251,7 @@ describe('note_draft (AS-086)', () => {
     const store = new PrismaNoteDraftStore(prisma as unknown as PrismaService);
     const { encounter, userId } = await anAttention(prisma);
     const at = new Date();
-    const first = (await store.queue({ encounterId: encounter.id, upToMs: 60_000, requestedBy: userId, at }))!; // prettier-ignore
+    const first = (await store.queue({ encounterId: encounter.id, upToMs: 60_000, transcriptVersion: version('first'), source: 'whole', requestedBy: userId, at }))!; // prettier-ignore
     await store.start(first.id, 1, at);
     await store.fail(first.id, 1, 'ASSISTANT_PROVIDER_FAILED', at);
 
@@ -229,7 +266,7 @@ describe('note_draft (AS-086)', () => {
     await store.fail(first.id, 2, 'ASSISTANT_PROVIDER_FAILED', at);
 
     // Another stretch in flight: the partial unique index refuses, and the store says null.
-    const other = await store.queue({ encounterId: encounter.id, upToMs: 240_000, requestedBy: userId, at }); // prettier-ignore
+    const other = await store.queue({ encounterId: encounter.id, upToMs: 240_000, transcriptVersion: version('other'), source: 'whole', requestedBy: userId, at }); // prettier-ignore
     expect(other).not.toBeNull();
     expect(await store.requeue(first.id, userId, at, 3)).toBeNull();
 
@@ -245,7 +282,7 @@ describe('note_draft (AS-086)', () => {
     const store = new PrismaNoteDraftStore(prisma as unknown as PrismaService);
     const { encounter, userId } = await anAttention(prisma);
     const at = new Date();
-    const draft = (await store.queue({ encounterId: encounter.id, upToMs: 60_000, requestedBy: userId, at }))!; // prettier-ignore
+    const draft = (await store.queue({ encounterId: encounter.id, upToMs: 60_000, transcriptVersion: version('cancelled'), source: 'whole', requestedBy: userId, at }))!; // prettier-ignore
     await store.cancelInFlight(encounter.id, 'ASSISTANT_DRAFT_CANCELLED', at);
     const again = (await store.requeue(draft.id, userId, at, 3))!;
     expect(again).toMatchObject({ status: 'QUEUED', attempts: 2 });
@@ -253,7 +290,7 @@ describe('note_draft (AS-086)', () => {
     // The first attempt, cancelled before it started, finishes late.
     expect(await store.start(draft.id, 1, at)).toBe(false);
     await store.fail(draft.id, 1, 'ASSISTANT_DRAFT_CANCELLED', at);
-    expect(await store.ofStretch(encounter.id, 60_000)).toMatchObject({ status: 'QUEUED', attempts: 2, failureCode: null }); // prettier-ignore
+    expect(await store.ofVersion(encounter.id, version('cancelled'))).toMatchObject({ status: 'QUEUED', attempts: 2, failureCode: null }); // prettier-ignore
 
     // Control: the attempt in force starts, the late one neither fails nor finishes it, and it finishes.
     expect(await store.start(draft.id, 2, at)).toBe(true);
@@ -278,9 +315,9 @@ describe('note_draft (AS-086)', () => {
       },
     });
     expect(await store.succeed(draft.id, 1, run.id, at)).toBe(false);
-    expect(await store.ofStretch(encounter.id, 60_000)).toMatchObject({ status: 'RUNNING', attempts: 2 }); // prettier-ignore
+    expect(await store.ofVersion(encounter.id, version('cancelled'))).toMatchObject({ status: 'RUNNING', attempts: 2 }); // prettier-ignore
     expect(await store.succeed(draft.id, 2, run.id, at)).toBe(true);
-    expect(await store.ofStretch(encounter.id, 60_000)).toMatchObject({ status: 'DONE', attempts: 2 }); // prettier-ignore
+    expect(await store.ofVersion(encounter.id, version('cancelled'))).toMatchObject({ status: 'DONE', attempts: 2 }); // prettier-ignore
     // AS-090. Only the run that finished it counts for what is shown.
     expect(await store.doneRunIds(encounter.id)).toEqual([run.id]);
   });

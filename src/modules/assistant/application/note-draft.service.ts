@@ -49,6 +49,7 @@ import {
   AssistantRecordingNotAuthorizedError,
 } from '../domain/assistant.errors';
 import { chartFacts, exportResourceOf } from '../domain/chart-context';
+import { transcriptVersion } from '../domain/citation';
 import {
   asStoredSection,
   type DraftDoubt,
@@ -58,6 +59,7 @@ import {
   type TranscriptLine,
 } from '../domain/note-draft';
 import type { SuggestionStatus, SuggestionView } from '../domain/suggestion';
+import type { SettledSource } from '../domain/whole-pass';
 
 import { whileAuthorized } from './authorized-llm';
 import { ChartContextService } from './chart-context.service';
@@ -126,6 +128,8 @@ export interface DraftOverview {
     id: string;
     status: NoteDraftStatus;
     upToMs: number;
+    /** AS-649, AS-655. Which transcript it read: C6's, or the final pass's. */
+    source: SettledSource;
     failureCode: string | null;
     requestedAt: Date;
     finishedAt: Date | null;
@@ -429,8 +433,13 @@ export class NoteDraftService implements OnModuleInit {
     const lines = await this.transcripts.transcript(encounter.id);
     if (lines.length === 0) throw new AssistantTranscriptEmptyError();
     const upToMs = Math.max(...lines.map((line) => line.endMs));
+    // AS-649. One draft per version: C6 may move edges and words and keep the end.
+    const version = transcriptVersion(lines);
+    // Not settled yet, what it reads is the final pass's words.
+    const source =
+      (await this.transcripts.settled(encounter.id)) ?? 'listening';
 
-    const existing = await this.drafts.ofStretch(encounter.id, upToMs);
+    const existing = await this.drafts.ofVersion(encounter.id, version);
     if (existing?.status === 'FAILED') {
       if (existing.attempts >= DRAFT_MAX_ATTEMPTS) {
         throw new AssistantDraftRetryLimitError();
@@ -455,12 +464,14 @@ export class NoteDraftService implements OnModuleInit {
     const queued = await this.drafts.queue({
       encounterId: encounter.id,
       upToMs,
+      transcriptVersion: version,
+      source,
       requestedBy: userId,
       at: this.clock(),
     });
     if (queued) return this.enqueue(queued, encounter.siteId);
     // Another request got there first.
-    const taken = await this.drafts.ofStretch(encounter.id, upToMs);
+    const taken = await this.drafts.ofVersion(encounter.id, version);
     if (taken) return taken;
     // Another stretch got the one place in flight: ask again behind it, or —
     // if it already finished — once more now.
@@ -726,6 +737,7 @@ export class NoteDraftService implements OnModuleInit {
         id: latest.id,
         status: latest.status,
         upToMs: latest.upToMs,
+        source: latest.source,
         failureCode: latest.failureCode,
         requestedAt: latest.requestedAt,
         finishedAt: latest.finishedAt,

@@ -143,6 +143,7 @@ function ordering(
 function listening(transcript: TranscriptLine[] = []): ListeningConversation {
   return {
     transcript: () => Promise.resolve(transcript),
+    settled: () => Promise.resolve('whole'),
   };
 }
 
