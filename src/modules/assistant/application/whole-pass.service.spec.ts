@@ -13,7 +13,7 @@ import type {
   WholePassRecognizer,
   WholePassStore,
 } from './final-pass.port';
-import { WholePass, type HeardNoMore, type WholePassHost } from './whole-pass.service'; // prettier-ignore
+import { GIVE_UP_AFTER, WholePass, type HeardNoMore, type WholePassHost } from './whole-pass.service'; // prettier-ignore
 
 const REF: ListeningRef = { encounterId: 'e1', scope: 'CONSULTATION' };
 const OTHER: ListeningRef = { encounterId: 'e2', scope: 'PREPARATION' };
@@ -24,7 +24,7 @@ class FakeStore implements WholePassStore {
   progresses = new Map<string, FinalPassProgress>();
   replaced: { ref: ListeningRef; run: unknown; words: readonly VoicedWord[] }[] = []; // prettier-ignore
   failed: [string, WholeReason][] = [];
-  answer: 'replaced' | 'moved' = 'replaced';
+  answer: 'replaced' | 'moved' | 'thin' = 'replaced';
 
   waiting(ref: ListeningRef, fromMs: number, untilMs: number) {
     this.progresses.set(`${ref.scope}/${ref.encounterId}`, {
@@ -59,7 +59,7 @@ class FakeStore implements WholePassStore {
     words: readonly VoicedWord[],
   ) {
     // prettier-ignore
-    if (this.answer === 'moved') return Promise.resolve('moved' as const);
+    if (this.answer !== 'replaced') return Promise.resolve(this.answer);
     this.replaced.push({ ref, run, words });
     this.set(ref, { state: 'READY', reason: null, ...run });
     return Promise.resolve('replaced' as const);
@@ -323,6 +323,55 @@ describe('AS-636 AS-637 when the whole pass does not replace the run', () => {
       expect(audio.log).toEqual(['erase-final 3000']);
     },
   );
+
+  it('AS-636 an answer that lost most of the run replaces nothing: FAILED, service unavailable, its audio erased', async () => {
+    const { whole, store, audio } = wholePass({});
+    store.waiting(REF, 0, 3_000);
+    store.answer = 'thin';
+
+    await whole.ask(REF, host());
+
+    expect(store.failed).toEqual([['e1', 'service-unavailable']]);
+    expect(audio.log).toEqual(['erase-final 3000']);
+  });
+
+  it('AS-637 with the switch off it asks nothing new, and what was left waiting fails on the retry and its audio goes', async () => {
+    const store = new FakeStore();
+    const audio = new FakeAudio();
+    const off = new WholePass(null, store, audio, () => new Date());
+    // Control positivo: on, a run completed waits for it.
+    expect(wholePass().whole.asks).toBe(true);
+    expect(off.asks).toBe(false);
+    store.waiting(REF, 0, 3_000);
+    const told = host();
+
+    await off.retryOwed(told);
+    await off.idle();
+
+    expect(store.failed).toEqual([['e1', 'service-unavailable']]);
+    expect(audio.log).toEqual(['erase-final 3000']);
+    expect(told.told).toBe(1);
+  });
+
+  it('AS-637 a run that throws is asked again; one that throws again and again fails, keeps its words and its audio goes', async () => {
+    const { whole, store, audio } = wholePass();
+    store.waiting(REF, 0, 3_000);
+    const broken = vi
+      .spyOn(audio, 'read')
+      .mockRejectedValue(new Error('storage'));
+    const told = host();
+
+    for (let i = 1; i < GIVE_UP_AFTER; i += 1) await whole.ask(REF, told);
+    // Still waiting, asked again on the next retry.
+    expect(store.failed).toEqual([]);
+    expect(audio.log).toEqual([]);
+
+    await whole.ask(REF, told);
+    expect(broken).toHaveBeenCalledTimes(GIVE_UP_AFTER);
+    expect(store.failed).toEqual([['e1', 'service-unavailable']]);
+    expect(store.replaced).toEqual([]);
+    expect(audio.log).toEqual(['erase-final 3000']);
+  });
 
   it('AS-637 what waits PREPARING is asked again on the retry, which does not wait for it', async () => {
     let answer: (o: WholePassOutcome) => void = () => undefined;

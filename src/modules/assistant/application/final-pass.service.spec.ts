@@ -1274,6 +1274,7 @@ function wholePassFake() {
   const fake = {
     asked,
     hosts,
+    asks: true,
     ask: vi.fn((listening: ListeningRef, host: WholePassHost) => {
       asked.push(listening);
       hosts.push(host);

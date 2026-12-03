@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { wholeReasonOf, wholeTimeoutMs, wholeWordsOf } from './whole-pass';
+import {
+  tooThin,
+  wholeReasonOf,
+  wholeTimeoutMs,
+  wholeWordsOf,
+} from './whole-pass';
 
 const word = (text: string, startMs: number, endMs: number, voice: string) => ({
   text,
@@ -47,6 +52,13 @@ describe('the whole pass as rules (AS-634, AS-635, AS-636)', () => {
     ['past the audio sent', [word('a', 500, 1_001, 'no-se')]],
   ])('AS-636: an answer with %s is out of contract', (_, words) => {
     expect(wholeWordsOf(words, 0, 1_000)).toBeNull();
+  });
+
+  it('AS-636: an answer with less than half the words heard is too thin; half, or nothing heard, is not', () => {
+    expect(tooThin(0, 4)).toBe(true);
+    expect(tooThin(1, 4)).toBe(true);
+    expect(tooThin(2, 4)).toBe(false);
+    expect(tooThin(0, 0)).toBe(false);
   });
 
   it('AS-636: a listening that may no longer be heard, as the whole pass says it', () => {

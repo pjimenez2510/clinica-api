@@ -7206,9 +7206,12 @@ por defecto—, rige §85 y §86 tal cual. Enmienda ADR-014.
 - **AS-635** — CUANDO `clinica-ai` responda, el sistema DEBERÁ comprobar,
   con la respuesta, que la autorización de grabar sigue vigente (AS-165) y
   que el asistente sigue encendido en su sede (AS-598), y en la transacción
-  que la guarda, que la tanda sigue `PREPARING` con su mismo fin, que no se
-  ha vuelto a escuchar y que la atención admite contenido (AS-059) sin la
-  002 firmada; y entonces, **en esa transacción**: borrar las palabras de la tanda (desde
+  que la guarda —con la atención bloqueada antes que nada, como sus demás
+  escritores, de modo que una firma o un cierre en curso se esperan—, que
+  la tanda sigue `PREPARING` con su mismo fin, que no se ha vuelto a
+  escuchar, que la atención admite contenido (AS-059) sin la 002 firmada y
+  que la respuesta trae al menos la mitad de las palabras que la tanda
+  tenía; y entonces, **en esa transacción**: borrar las palabras de la tanda (desde
   `whole_from_ms`), guardar las nuevas en orden con su voz y fuente `MODEL`
   (AS-589), pasar a las nuevas la persona de lo **corregido a mano** —la de
   una palabra corregida (AS-594) a las nuevas cuyo punto medio cae dentro de
@@ -7219,8 +7222,9 @@ por defecto—, rige §85 y §86 tal cual. Enmienda ADR-014.
   `PREPARING`, ni que el modelo cambie la voz de una corregida a mano.
 - **AS-636** — SI `clinica-ai` no responde en el plazo, responde un error
   —también 404 con la pasada entera apagada allí— o una respuesta fuera de
-  contrato (desordenada, fuera del audio, sin voz válida), o SI alguna
-  comprobación de AS-635 no se cumple, ENTONCES las palabras de la tanda
+  contrato (desordenada, fuera del audio, sin voz válida), o con menos de la
+  mitad de las palabras de la tanda (vacía incluida: `service-unavailable`),
+  o SI alguna comprobación de AS-635 no se cumple, ENTONCES las palabras de la tanda
   DEBERÁN quedar como estaban, la tanda `FAILED` con su motivo
   (`service-unavailable`, `attention-closed`, `revoked`, `assistant-off`,
   `listening-resumed`, `audio-missing`), su audio borrado igual
@@ -7232,7 +7236,11 @@ por defecto—, rige §85 y §86 tal cual. Enmienda ADR-014.
   entero (el barrido de AS-578), ENTONCES `FAILED` con `audio-missing`.
   Reanudar la escucha con una tanda `PREPARING` la deja `FAILED` con
   `listening-resumed` cuando su respuesta llegue, o al reanudar si no hay
-  ninguna en curso.
+  ninguna en curso. SI la pasada entera está apagada (o sin su secreto) con
+  tandas `PREPARING`, ENTONCES el reintento DEBERÁ dejarlas `FAILED` con
+  `service-unavailable` y borrar su audio, sin pedirlas; y una tanda cuya
+  pasada falla por excepción (almacenamiento, base) tres veces seguidas
+  DEBERÁ quedar igual: `FAILED`, sus palabras intactas, su audio borrado.
 - **AS-638** _(amplía AS-593 y AS-595)_ — La lectura de la escucha de la
   consulta y de la preparación DEBERÁ dar en `final.whole` el estado de la
   última tanda —`preparing`, `ready` o `failed`; nulo si no se pidió— y, si

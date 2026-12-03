@@ -89,6 +89,15 @@ export function wholeWordsOf(
   return out;
 }
 
+/**
+ * AS-635, AS-636. An answer that kept less than half the words the final
+ * pass heard over the run lost something (voice detection, a dropped
+ * repetition, a cut tail): it replaces nothing, the run's words stay.
+ */
+export function tooThin(answered: number, heard: number): boolean {
+  return heard > 0 && answered * 2 < heard;
+}
+
 /** AS-636. A listening that may no longer be heard, as the whole pass says it. */
 export function wholeReasonOf(missing: FinalPassMissing): WholeReason {
   switch (missing) {

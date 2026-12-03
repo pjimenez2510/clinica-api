@@ -142,6 +142,61 @@ describe('the whole pass of a run (AS-634, AS-635)', () => {
     expect(await closed.store.replaceRun(closed.ref, { fromMs: 0, untilMs: 10_000 }, said('other-1', 2_000), new Date())).toBe('moved'); // prettier-ignore
   });
 
+  it('AS-635: an answer with less than half the words heard replaces nothing (control: half, it does)', async () => {
+    const thin = await setup();
+    const half = await setup();
+    for (const { store, ref } of [thin, half]) await closedRun(store, ref, 10_000, said(null, 1_000, 2_000, 3_000, 4_000)); // prettier-ignore
+
+    expect(await thin.store.replaceRun(thin.ref, { fromMs: 0, untilMs: 10_000 }, said('other-1', 2_000), new Date())).toBe('thin'); // prettier-ignore
+    expect(await thin.prisma.transcriptWord.count({ where: thin.ref })).toBe(4);
+    expect(await thin.store.replaceRun(thin.ref, { fromMs: 0, untilMs: 10_000 }, [], new Date())).toBe('thin'); // prettier-ignore
+    expect((await thin.store.progress(thin.ref))!.whole?.state).toBe(
+      'PREPARING',
+    );
+
+    expect(await half.store.replaceRun(half.ref, { fromMs: 0, untilMs: 10_000 }, said('other-1', 2_000, 3_000), new Date())).toBe('replaced'); // prettier-ignore
+  });
+
+  it('AS-635, AS-639: waits for a signature or a closing in course, and then replaces nothing', async () => {
+    const { prisma, store, ref } = await setup();
+    await closedRun(store, ref, 10_000, said(null, 1_000));
+    const { startedAt } = await prisma.encounter.findUniqueOrThrow({ where: { id: ref.encounterId } }); // prettier-ignore
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    let locked!: () => void;
+    const holding = new Promise<void>((resolve) => (locked = resolve));
+    // As every writer of the attention: its row locked, then the change.
+    const closing = prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT 1 FROM "encounter" WHERE "id" = ${ref.encounterId}::uuid FOR UPDATE`; // prettier-ignore
+        await tx.encounter.update({ where: { id: ref.encounterId }, data: { status: 'DISCHARGED', endedAt: new Date(startedAt.getTime() + 3_600_000), dischargeCondition: 'ALIVE' } }); // prettier-ignore
+        locked();
+        await released;
+      },
+      { timeout: 30_000 },
+    );
+    await holding;
+
+    const replacing = store.replaceRun(ref, { fromMs: 0, untilMs: 10_000 }, said('other-1', 2_000), new Date()); // prettier-ignore
+    // The replacement waits on the attention's lock (never ends first).
+    let over = false;
+    void replacing.finally(() => (over = true));
+    const waiting = async () => {
+      while (!over) {
+        const [row] = await prisma.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS "n" FROM pg_stat_activity WHERE "wait_event_type" = 'Lock' AND "datname" = current_database()`; // prettier-ignore
+        if (row!.n > 0) return 'waiting' as const;
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+      return 'ended' as const;
+    };
+    expect(await Promise.race([replacing, waiting()])).toBe('waiting');
+    release();
+    await closing;
+
+    expect(await replacing).toBe('moved');
+    expect(await prisma.transcriptWord.count({ where: { ...ref, startMs: 1_000 } })).toBe(1); // prettier-ignore
+  });
+
   it('AS-636: FAILED with its reason, only for the run it is about', async () => {
     const { store, ref } = await setup();
     await closedRun(store, ref, 10_000, said(null, 1_000));

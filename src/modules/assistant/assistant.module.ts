@@ -940,7 +940,8 @@ export function buildFinalPassRecognizer(
 
 /**
  * AS-634 (CAI-053). `clinica-ai`'s whole pass over a run at «Detener»;
- * `null` with `ASSISTANT_WHOLE_PASS` off or without the shared secret.
+ * asking nothing with `ASSISTANT_WHOLE_PASS` off or without the shared
+ * secret, but failing what a previous start left waiting (AS-637).
  */
 export function buildWholePass(
   config: Config,
@@ -948,15 +949,13 @@ export function buildWholePass(
   audio: FinalPassAudio,
   clock: () => Date,
   voiceprints: ListeningVoiceprints | null,
-): WholePass | null {
+): WholePass {
   const secret = config.get('ASSISTANT_AI_SERVICE_SECRET', { infer: true });
-  if (!config.get('ASSISTANT_WHOLE_PASS', { infer: true }) || !secret) {
-    return null;
-  }
-  const recognizer = new ClinicaAiWholePass(
-    config.get('ASSISTANT_AI_SERVICE_URL', { infer: true }),
-    secret,
-  );
+  // AS-637. Off, it still fails what was left waiting, and erases its audio.
+  const recognizer =
+    config.get('ASSISTANT_WHOLE_PASS', { infer: true }) && secret
+      ? new ClinicaAiWholePass(config.get('ASSISTANT_AI_SERVICE_URL', { infer: true }), secret) // prettier-ignore
+      : null;
   return new WholePass(recognizer, store, audio, clock, voiceprints);
 }
 

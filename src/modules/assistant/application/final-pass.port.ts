@@ -333,7 +333,7 @@ export interface WholePassStore {
     run: { fromMs: number; untilMs: number },
     words: readonly VoicedWord[],
     at: Date,
-  ): Promise<'replaced' | 'moved'>;
+  ): Promise<'replaced' | 'moved' | 'thin'>;
   /** AS-636. FAILED with its reason, if it is still PREPARING with this end. */
   wholeFailed(
     listening: ListeningRef,

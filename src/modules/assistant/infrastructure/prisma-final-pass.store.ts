@@ -26,7 +26,11 @@ import type {
   SpeakerSource,
 } from '../domain/listening';
 
-import type { WholeReason, WholeState } from '../domain/whole-pass';
+import {
+  tooThin,
+  type WholeReason,
+  type WholeState,
+} from '../domain/whole-pass';
 
 import { turnsOf, voiceByHand } from '../domain/conversation';
 
@@ -454,14 +458,19 @@ export class PrismaFinalPassStore implements FinalPassStore, WholePassStore {
    * AS-635. The run replaced in one transaction, under the progress's lock
    * (no correction by hand interleaves, AS-594), only while it is still the
    * one asked for and its attention takes content and its 002 is unsigned.
+   * The attention is locked first, as its other writers do: a signature or a
+   * closing in course (AS-639) is waited for, never slipped past.
    */
   replaceRun(
     listening: ListeningRef,
     run: { fromMs: number; untilMs: number },
     words: readonly VoicedWord[],
     at: Date,
-  ): Promise<'replaced' | 'moved'> {
+  ): Promise<'replaced' | 'moved' | 'thin'> {
     return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`
+        SELECT 1 FROM "encounter" WHERE "id" = ${listening.encounterId}::uuid
+        FOR SHARE`;
       const [row] = await tx.$queryRaw<{ still: boolean }[]>`
         SELECT (p."phase" = 'DONE' AND p."whole_state" = 'PREPARING'
                 AND p."whole_from_ms" = ${run.fromMs}
@@ -477,6 +486,11 @@ export class PrismaFinalPassStore implements FinalPassStore, WholePassStore {
         select: { status: true, notes: { where: SIGNED_002, select: { id: true } } }, // prettier-ignore
       });
       if (!encounter || !acceptsNewContent(encounter.status) || encounter.notes.length > 0) return 'moved'; // prettier-ignore
+      // AS-635. An answer that lost most of what was heard replaces nothing.
+      const heard = await tx.transcriptWord.count({
+        where: { ...listening, startMs: { gte: run.fromMs } },
+      });
+      if (tooThin(words.length, heard)) return 'thin';
       // AS-635, AS-594. What the professional said by hand stays theirs.
       const byHand = await tx.transcriptWord.findMany({
         where: { ...listening, startMs: { gte: run.fromMs }, speakerSource: 'PROFESSIONAL' }, // prettier-ignore

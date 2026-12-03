@@ -346,7 +346,7 @@ export class FinalPassService {
         step.next,
         this.now(),
         step.voices,
-        Boolean(this.extras.whole),
+        this.extras.whole?.asks ?? false,
       );
       if (!kept) return;
       // AS-595. The channel hears each one; the site, a change of state.

@@ -34,6 +34,9 @@ export type HeardNoMore = Extract<
   'attention-closed' | 'authorization-revoked' | 'assistant-off'
 >;
 
+/** AS-637. Attempts that throw before a run waiting is given up. */
+export const GIVE_UP_AFTER = 3;
+
 /** AS-058. A fixed code for each reason: nothing built goes in a log. */
 const FAILED_CODES: Record<WholeReason, string> = {
   'service-unavailable': 'whole-pass-service-unavailable',
@@ -60,14 +63,26 @@ export class WholePass {
   private readonly queued = new Set<string>();
   private request: AbortController | null = null;
   private stopping = false;
+  /** AS-637. Attempts that threw, by listening: past a few, it fails. */
+  private readonly broken = new Map<string, number>();
 
+  /**
+   * `recognizer` null: `ASSISTANT_WHOLE_PASS` off (or without its secret).
+   * Nothing new is asked, and what was left PREPARING fails on the retry and
+   * its audio goes (D-336 §1): never «Preparando…» for ever.
+   */
   constructor(
-    private readonly recognizer: WholePassRecognizer,
+    private readonly recognizer: WholePassRecognizer | null,
     private readonly store: WholePassStore,
     private readonly audio: FinalPassAudio,
     private readonly now: FinalPassClock,
     private readonly voiceprints: ListeningVoiceprints | null = null,
   ) {}
+
+  /** AS-634. Whether a run completed waits for a whole pass. */
+  get asks(): boolean {
+    return this.recognizer !== null;
+  }
 
   /** AS-634. Asked, in turn; never throws, nobody waits for it. */
   ask(listening: ListeningRef, host: WholePassHost): Promise<void> {
@@ -77,13 +92,12 @@ export class WholePass {
     this.queue = this.queue.then(async () => {
       this.queued.delete(key);
       if (this.stopping) return;
-      await this.run(listening, host).catch(() => {
-        this.warn(
-          listening,
-          'whole-pass',
-          'the whole pass could not go on; it is asked again',
-        );
-      });
+      try {
+        await this.run(listening, host);
+        this.broken.delete(key);
+      } catch {
+        await this.broke(key, listening, host);
+      }
     });
     return this.queue;
   }
@@ -129,6 +143,9 @@ export class WholePass {
 
     // AS-637. Heard again since: its answer would not replace anything.
     if (before.heardUntilMs > run.untilMs) return failed('listening-resumed');
+    // AS-637. The switch went off with it waiting: it is not heard again.
+    const recognizer = this.recognizer;
+    if (recognizer === null) return failed('service-unavailable');
     const missing = await host.missingOf(listening);
     if (missing !== null) return failed(wholeReasonOf(missing), missing);
 
@@ -143,7 +160,7 @@ export class WholePass {
     );
 
     this.request = new AbortController();
-    const outcome = await this.recognizer
+    const outcome = await recognizer
       .hear(
         { audio: pcm, voiceprint: await this.voiceprintOf(listening) },
         this.request.signal,
@@ -163,8 +180,39 @@ export class WholePass {
     if (after !== null) return failed(wholeReasonOf(after), after);
     const replaced = await this.store.replaceRun(listening, run, words, this.now()); // prettier-ignore
     if (replaced === 'moved') return failed(await this.whyMoved(listening, run.untilMs)); // prettier-ignore
+    if (replaced === 'thin') return failed('service-unavailable');
     await this.erase(listening, run.untilMs);
     await host.tell(listening, before);
+  }
+
+  /**
+   * AS-637. A run that threw (storage, database) is asked again on the
+   * retry; one that threw `GIVE_UP_AFTER` times fails, its words kept and
+   * its audio gone.
+   */
+  private async broke(
+    key: string,
+    listening: ListeningRef,
+    host: WholePassHost,
+  ): Promise<void> {
+    const attempts = (this.broken.get(key) ?? 0) + 1;
+    this.broken.set(key, attempts);
+    if (attempts < GIVE_UP_AFTER) {
+      this.warn(listening, 'whole-pass', 'the whole pass could not go on; it is asked again'); // prettier-ignore
+      return;
+    }
+    this.broken.delete(key);
+    try {
+      const before = await this.store.progress(listening);
+      const whole = before?.whole;
+      if (!before || whole?.state !== 'PREPARING') return;
+      await this.store.wholeFailed(listening, whole.untilMs, 'service-unavailable', this.now()); // prettier-ignore
+      await this.erase(listening, whole.untilMs);
+      this.warn(listening, 'whole-pass-given-up', 'the whole pass failed again and again; the run keeps its words'); // prettier-ignore
+      await host.tell(listening, before);
+    } catch {
+      this.warn(listening, 'whole-pass', 'the whole pass could not go on; it is asked again'); // prettier-ignore
+    }
   }
 
   /** AS-635. Why the transaction did not replace the run. */
