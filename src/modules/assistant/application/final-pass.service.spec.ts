@@ -19,6 +19,7 @@ import type {
   ListeningRef,
 } from './final-pass.port';
 import { FinalPassService, type FinalPassExtras } from './final-pass.service';
+import type { WholePass, WholePassHost } from './whole-pass.service';
 
 const ENCOUNTER = 'e1';
 const REF: ListeningRef = { encounterId: ENCOUNTER, scope: 'CONSULTATION' };
@@ -39,6 +40,8 @@ class FakeStore implements FinalPassStore {
     admitsContent: true,
   };
   owedRows: (ListeningRef & { untilMs: number; done: boolean })[] = [];
+  /** AS-634. Whether each confirm was told the whole pass is on. */
+  wholeAsked: boolean[] = [];
   /** Moves the progress behind the service's back, as another process would. */
   beforeConfirm: (() => void) | null = null;
 
@@ -53,6 +56,8 @@ class FakeStore implements FinalPassStore {
   heard(ref: ListeningRef, untilMs: number) {
     const now = this.progresses.get(this.key(ref));
     this.progresses.set(this.key(ref), {
+      // AS-634. The whole pass of the last run stays as it was.
+      ...(now?.whole ? { whole: now.whole } : {}),
       ...ref,
       confirmedUntilMs: now?.confirmedUntilMs ?? 0,
       resumeFromMs: now?.resumeFromMs ?? 0,
@@ -83,8 +88,10 @@ class FakeStore implements FinalPassStore {
     step: FinalPassStep,
     _at?: Date,
     voices?: FinalPassVoices,
+    whole = false,
   ) {
     this.beforeConfirm?.();
+    this.wholeAsked.push(whole);
     const now = this.progresses.get(this.key(ref));
     if (
       !now ||
@@ -105,12 +112,17 @@ class FakeStore implements FinalPassStore {
           : w,
       );
     }
+    const missing = now.missing ?? step.missing ?? null;
     this.progresses.set(this.key(ref), {
       ...now,
       confirmedUntilMs: step.confirmedUntilMs,
       resumeFromMs: step.resumeFromMs,
       phase: step.phase,
-      missing: now.missing ?? step.missing ?? null,
+      missing,
+      // AS-634. In the transaction that makes it DONE.
+      ...(step.phase === 'DONE' && whole
+        ? { whole: missing === null ? { state: 'PREPARING' as const, reason: null, fromMs: 0, untilMs: step.confirmedUntilMs } : null } // prettier-ignore
+        : {}),
     });
     return Promise.resolve(true);
   }
@@ -1252,5 +1264,124 @@ describe('AS-587 AS-596 what the pass could not hear is kept as a stretch', () =
     listening.close(ENCOUNTER, 6_000, DOCTOR);
     await settle(finalPass);
     expect(store.steps.flatMap((s) => (s.unheard ? [s.unheard] : []))).toEqual([{ fromMs: 1_000, toMs: 4_000 }]); // prettier-ignore
+  });
+});
+
+/** AS-634. The whole pass as the final pass sees it: asked, never awaited. */
+function wholePassFake() {
+  const asked: ListeningRef[] = [];
+  const hosts: WholePassHost[] = [];
+  const fake = {
+    asked,
+    hosts,
+    ask: vi.fn((listening: ListeningRef, host: WholePassHost) => {
+      asked.push(listening);
+      hosts.push(host);
+      return new Promise<void>(() => undefined); // never ends: nobody waits
+    }),
+    retryOwed: vi.fn(() => Promise.resolve()),
+    shutdown: vi.fn(() => Promise.resolve()),
+  };
+  return { fake, whole: fake as unknown as WholePass };
+}
+
+describe('AS-634 to AS-638 the whole pass after the closing pass', () => {
+  it('AS-634 a run completed waits for its whole pass: asked, its audio kept, and the closing pass does not wait for it', async () => {
+    const { fake, whole } = wholePassFake();
+    const { finalPass, listening, store, audio } = service({ extras: { whole } }); // prettier-ignore
+    listening.heard(ENCOUNTER, 5_000);
+    await settle(finalPass);
+
+    listening.close(ENCOUNTER, 7_000, DOCTOR);
+    await settle(finalPass);
+
+    expect(store.wholeAsked.at(-1)).toBe(true);
+    expect((await store.progress(REF))!.whole?.state).toBe('PREPARING');
+    expect(fake.asked).toEqual([REF]);
+    expect(audio.log).toEqual([]);
+  });
+
+  it('AS-634 without the whole pass (control), confirm is told so and the audio goes as before', async () => {
+    const { finalPass, listening, store, audio } = service();
+    listening.close(ENCOUNTER, 3_000, DOCTOR);
+    await settle(finalPass);
+
+    expect(store.wholeAsked).toEqual([false]);
+    expect(audio.log).toEqual(['erase-final 3000 u1']);
+  });
+
+  it('AS-634 a run completed with a reason is not asked, and its audio goes as before', async () => {
+    const { fake, whole } = wholePassFake();
+    const audio = new FakeAudio();
+    audio.holes = [[1_000, 5_000]];
+    const { finalPass, listening } = service({ audio, extras: { whole } });
+    listening.close(ENCOUNTER, 7_000, DOCTOR);
+    await settle(finalPass);
+
+    expect(fake.asked).toEqual([]);
+    expect(audio.log).toEqual(['erase-final 7000 u1']);
+  });
+
+  it('AS-635 AS-638 the host it lends tells the screen and says why the listening may not be heard', async () => {
+    const { fake, whole } = wholePassFake();
+    const told: unknown[] = [];
+    // Authorized for the closing pass, revoked after it.
+    const isAuthorized = vi.fn(() => Promise.resolve(false));
+    isAuthorized.mockResolvedValueOnce(true).mockResolvedValueOnce(true);
+    const authorization = { isAuthorized, grant: vi.fn() };
+    const { finalPass, listening } = service({ authorization, extras: { whole } }); // prettier-ignore
+    listening.observe?.((_, notice) => told.push(notice) > 0);
+    listening.close(ENCOUNTER, 3_000, DOCTOR);
+    await settle(finalPass);
+
+    const host = fake.hosts[0]!;
+    await expect(host.missingOf(REF)).resolves.toBe('authorization-revoked');
+    told.length = 0;
+    await host.tell(REF, null);
+    expect(told).toEqual([{ confirmedUntilMs: 3_000, state: 'complete', whole: 'preparing' }]); // prettier-ignore
+  });
+
+  it('AS-638 with the channel closed, a change of the whole pass alone is told to the site once', async () => {
+    const { fake, whole } = wholePassFake();
+    const { bus, published } = events();
+    const { finalPass, listening, store } = service({ extras: { whole, events: bus } }); // prettier-ignore
+    listening.observe?.(() => false);
+    listening.close(ENCOUNTER, 3_000, DOCTOR);
+    await settle(finalPass);
+    expect(published).toHaveLength(1);
+
+    const before = (await store.progress(REF))!;
+    store.progresses.set('CONSULTATION/e1', { ...before, whole: { ...before.whole!, state: 'READY' } }); // prettier-ignore
+    await fake.hosts[0]!.tell(REF, before);
+    await fake.hosts[0]!.tell(REF, await store.progress(REF));
+
+    expect(published).toEqual([
+      { kind: 'encounter', siteId: SITE },
+      { kind: 'encounter', siteId: SITE },
+    ]);
+  });
+
+  it('AS-637 the retry asks again what waits PREPARING, and resuming asks it so it is said resumed', async () => {
+    const { fake, whole } = wholePassFake();
+    const { finalPass, listening, store } = service({ extras: { whole } });
+    await finalPass.retryOwed();
+    expect(fake.retryOwed).toHaveBeenCalledTimes(1);
+
+    listening.close(ENCOUNTER, 3_000, DOCTOR);
+    await settle(finalPass);
+    expect(fake.asked).toHaveLength(1);
+    // Resumed: the store keeps PREPARING until the whole pass says otherwise.
+    const done = (await store.progress(REF))!;
+    store.progresses.set('CONSULTATION/e1', { ...done, phase: 'OPEN', heardUntilMs: 5_000 }); // prettier-ignore
+    listening.heard(ENCOUNTER, 5_000);
+    await settle(finalPass);
+    expect(fake.asked).toHaveLength(2);
+  });
+
+  it('AS-634 going down, the whole pass goes down too', async () => {
+    const { fake, whole } = wholePassFake();
+    const { finalPass } = service({ extras: { whole } });
+    await finalPass.shutdown();
+    expect(fake.shutdown).toHaveBeenCalledTimes(1);
   });
 });

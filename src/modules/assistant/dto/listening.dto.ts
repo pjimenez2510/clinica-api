@@ -78,6 +78,23 @@ const listeningSchema = z.object({
         z.object({ startMs: z.number().int(), endMs: z.number().int() }),
       ),
       voices: z.enum(['available', 'unavailable']),
+      /**
+       * AS-638. The transcript of the last run made again over its whole
+       * audio at «Detener»: preparing, ready (the turns are it) or failed
+       * (the turns are the final pass's); null when it was not asked.
+       */
+      whole: z.enum(['preparing', 'ready', 'failed']).nullable(),
+      /** AS-636. Why it failed. */
+      wholeReason: z
+        .enum([
+          'service-unavailable',
+          'attention-closed',
+          'revoked',
+          'assistant-off',
+          'listening-resumed',
+          'audio-missing',
+        ])
+        .nullable(),
       turns: z.array(
         z.object({
           order: z.number().int(),

@@ -7204,11 +7204,11 @@ por defecto—, rige §85 y §86 tal cual. Enmienda ADR-014.
   motivo (`incomplete`), ENTONCES no se pide nada y su audio se borra como
   hoy.
 - **AS-635** — CUANDO `clinica-ai` responda, el sistema DEBERÁ comprobar,
-  con la respuesta y en la transacción que la guarda, que la tanda sigue
-  `PREPARING` con su mismo fin, que no se ha vuelto a escuchar, que la
-  atención admite contenido (AS-059), que la autorización de grabar sigue
-  vigente (AS-165) y que el asistente sigue encendido en su sede (AS-598);
-  y entonces, **en una transacción**: borrar las palabras de la tanda (desde
+  con la respuesta, que la autorización de grabar sigue vigente (AS-165) y
+  que el asistente sigue encendido en su sede (AS-598), y en la transacción
+  que la guarda, que la tanda sigue `PREPARING` con su mismo fin, que no se
+  ha vuelto a escuchar y que la atención admite contenido (AS-059) sin la
+  002 firmada; y entonces, **en esa transacción**: borrar las palabras de la tanda (desde
   `whole_from_ms`), guardar las nuevas en orden con su voz y fuente `MODEL`
   (AS-589), pasar a las nuevas la persona de lo **corregido a mano** —la de
   una palabra corregida (AS-594) a las nuevas cuyo punto medio cae dentro de
