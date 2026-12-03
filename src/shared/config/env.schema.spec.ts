@@ -360,6 +360,23 @@ describe('validateEnv', () => {
         validateEnv({ ...base, ASSISTANT_FINAL_TURNS_READING: 'true' }),
       ).toThrow(/ASSISTANT_FINAL_TURNS_READING/);
     });
+
+    it('AS-633 the whole pass is born off', () => {
+      expect(validateEnv(pass).ASSISTANT_WHOLE_PASS).toBe(false);
+    });
+
+    it('AS-633 on with the final pass, it starts (positive control)', () => {
+      expect(
+        validateEnv({ ...pass, ASSISTANT_WHOLE_PASS: 'true' })
+          .ASSISTANT_WHOLE_PASS,
+      ).toBe(true);
+    });
+
+    it('AS-633 on without the final pass does not start', () => {
+      expect(() =>
+        validateEnv({ ...base, ASSISTANT_WHOLE_PASS: 'true' }),
+      ).toThrow(/ASSISTANT_WHOLE_PASS/);
+    });
   });
 
   describe('AS-053 AS-580 the temporary audio of the listening', () => {
