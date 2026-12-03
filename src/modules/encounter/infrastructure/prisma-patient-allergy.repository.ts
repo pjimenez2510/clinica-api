@@ -20,6 +20,7 @@ import {
   refutationNeedsReason,
   refutedOnlyAlone,
 } from '../domain/allergy-refutation';
+import { reactivatedVerification } from '../domain/allergy-verification';
 import {
   type AuthorRow,
   authorOf,
@@ -302,6 +303,12 @@ export class PrismaPatientAllergyRepository implements PatientAllergyRepository 
       );
       if (current === null) return null;
       if (current.refuted_at === null) throw new AllergyNotRefutedError();
+      // EN-330. Without `record:write`, a confirmed one comes back unconfirmed.
+      const unconfirmed = reactivatedVerification(
+        { status: current.verification_status, informant: current.informant },
+        reactivation.prescribes,
+        reactivation.informant,
+      );
 
       const row = await tx.patientAllergy.update({
         where: { id: current.id },
@@ -309,6 +316,12 @@ export class PrismaPatientAllergyRepository implements PatientAllergyRepository 
           refutedAt: null,
           refutedNotes: null,
           refutedById: null,
+          ...(unconfirmed && {
+            verificationStatus: 'UNCONFIRMED',
+            informant: unconfirmed.informant,
+            confirmedById: null,
+            confirmedAt: null,
+          }),
           changedById: reactivation.reactivatedById,
           changedAt: stampAfter(current.changed_at, reactivation.now),
         },
@@ -747,6 +760,7 @@ interface LockedAllergy {
   refuted_at: Date | null;
   changed_at: Date | null;
   verification_status: AllergyRow['verificationStatus'];
+  informant: AllergyRow['informant'];
 }
 
 /**
@@ -762,7 +776,8 @@ async function lockAllergy(
   const [row] = await tx.$queryRaw<LockedAllergy[]>`
     SELECT id, substance_concept_id, substance_text, reaction,
            criticality::text AS criticality, refuted_at, changed_at,
-           verification_status::text AS verification_status
+           verification_status::text AS verification_status,
+           informant::text AS informant
       FROM patient_allergy
      WHERE id = ${allergyId}::uuid
        AND patient_id IN ${chartScopeIds(chartId)}

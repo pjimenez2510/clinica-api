@@ -348,16 +348,20 @@ export class PatientAllergyService {
    * EN-224. «Reactivar» an allergy refuted by mistake. It counts again from
    * this instant — at the next prescription check — and the refutation, with
    * who, when and why, stays in the version this change leaves behind.
+   * EN-330: without `record:write`, a confirmed one comes back unconfirmed.
    */
   async reactivate(
     patientId: string,
     allergyId: string,
+    options: { prescribes: boolean; informant?: AllergyInformant },
     requester: ScopedRequester,
   ): Promise<AllergyView> {
     const reactivated = await this.allergies.reactivate({
       patientId,
       allergyId,
       reactivatedById: requester.userId,
+      prescribes: options.prescribes,
+      ...(options.informant && { informant: options.informant }),
       now: new Date(),
       // EN-319. The reactivation's row, in the reactivation's transaction.
       audit: writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),

@@ -201,6 +201,7 @@ describe('EN-224 descartar sin motivo y reactivar lo descartado por error', () =
       patientId: patient.id,
       allergyId: allergy.id,
       reactivatedById: nurse.id,
+      prescribes: true,
       audit: auditBy(nurse.id, 'patient_allergy', 'UPDATE'),
       now: minutesFromNow(1),
     });
@@ -243,6 +244,7 @@ describe('EN-224 descartar sin motivo y reactivar lo descartado por error', () =
         patientId: patient.id,
         allergyId: allergy.id,
         reactivatedById: doctor.id,
+        prescribes: true,
         audit: auditBy(doctor.id, 'patient_allergy', 'UPDATE'),
         now: minutesFromNow(0),
       }),
@@ -306,6 +308,7 @@ describe('EN-224 descartar sin motivo y reactivar lo descartado por error', () =
       patientId: patient.id,
       allergyId: allergy.id,
       reactivatedById: practitioner.userId,
+      prescribes: true,
       audit: auditBy(practitioner.userId, 'patient_allergy', 'UPDATE'),
       now: minutesFromNow(2),
     });

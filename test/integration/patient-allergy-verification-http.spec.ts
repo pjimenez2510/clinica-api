@@ -288,4 +288,45 @@ describe('alergias sin confirmar y «no se pudo preguntar» por HTTP', () => {
     // Control positivo.
     await post(path, nurseToken, { reason: 'x'.repeat(240) }).expect(201);
   });
+  it('EN-330 enfermería reactiva una confirmada y vuelve sin confirmar; el médico, confirmada (control); sin quién lo dijo, 422', async () => {
+    const recorded = async () => {
+      const made = await post(`/patients/${patientId}/allergies`, doctorToken, {
+        substanceText: 'Sulfas',
+        criticality: 'LOW',
+      }).expect(201);
+      const id = (made.body as AllergyBody).id;
+      await post(`/patients/${patientId}/allergies/${id}/refute`, doctorToken, {}).expect(200); // prettier-ignore
+      return id;
+    };
+
+    const byNurse = await recorded();
+    // Sin informante enviado ni guardado: 422, y sigue descartada.
+    const missing = await post(`/patients/${patientId}/allergies/${byNurse}/reactivate`, nurseToken).expect(422); // prettier-ignore
+    expect((missing.body as Problem).code).toBe('ALLERGY_INFORMANT_REQUIRED');
+    const back = await post(
+      `/patients/${patientId}/allergies/${byNurse}/reactivate`,
+      nurseToken,
+      { informant: 'COMPANION' },
+    ).expect(200);
+    expect((back.body as AllergyBody).verification).toMatchObject({
+      status: 'UNCONFIRMED',
+      informant: 'COMPANION',
+      confirmedBy: null,
+    });
+
+    // Control positivo: el médico la reactiva y queda como estaba.
+    const byDoctor = await recorded();
+    const kept = await post(`/patients/${patientId}/allergies/${byDoctor}/reactivate`, doctorToken).expect(200); // prettier-ignore
+    expect((kept.body as AllergyBody).verification.status).toBe('CONFIRMED');
+
+    // Y la del resumen dice lo mismo que la respuesta.
+    const summary = await get(`/encounters/${encounterId}/chart-summary`, doctorToken).expect(200); // prettier-ignore
+    const statuses = (summary.body as SummaryBody).allergies.map((each) => [each.id, each.verification.status]); // prettier-ignore
+    expect(statuses).toEqual(
+      expect.arrayContaining([
+        [byNurse, 'UNCONFIRMED'],
+        [byDoctor, 'CONFIRMED'],
+      ]),
+    );
+  });
 });
