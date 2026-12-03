@@ -778,6 +778,16 @@ preparación y no tocada sale en la cabecera como propuesta.
 
 **Cubre:** EN-330 a EN-332. **Solo interfaz:** EN-331, EN-332.
 
+### H29 — «Sin confirmar» en lo que la firma congela _(D-399, 03-12-2026)_
+
+D-399 B (autor, 03-12-2026): todos los documentos que nombran alergias dicen
+lo mismo que la receta (D-395). `planes/fix-sin-confirmar-en-documentos.md`.
+**Prueba independiente:** con una alergia sin confirmar en la ficha, firmar la
+nota y ver «(sin confirmar)» en la nota firmada y en su resumen; confirmarla
+después no cambia lo firmado; una nota firmada tras confirmarla no lo dice.
+
+**Cubre:** EN-333, EN-334. **Solo interfaz:** EN-334.
+
 ### Fuera de las nueve
 
 **EN-150** —la emergencia que la atención conserva— tampoco pertenece a ninguna
@@ -5962,6 +5972,24 @@ D-394, D-396 y D-397 (03-12-2026). Seguimiento de §39.
   DEBERÁ mostrarlas a quien tiene `record:write`, como propuestas —no como
   alergias— con quién lo dijo, aunque no tenga `assistant:use` (D-394 B).
 
+## 41. «Sin confirmar» en lo que la firma congela (H29)
+
+D-399 (03-12-2026). La copia de EN-206 es lo que el resumen y la copia de la
+historia imprimen (DOC-111, DOC-118): si no guarda la verificación, el papel
+dice «Alergias: Sulfas.» de lo que nadie que prescribe confirmó.
+
+- **EN-333** — CUANDO se firme una nota (EN-206), la copia de los antecedentes
+  DEBERÁ guardar, dentro del contenido y antes del hash, que una alergia o el
+  «sin alergias conocidas» estaba **sin confirmar** en ese instante
+  (`unconfirmed: true`), y NO DEBERÁ guardarlo de lo confirmado. Confirmarla
+  después NO DEBERÁ cambiar una nota ya firmada; una enmienda conserva la
+  copia de la versión que enmienda (EN-206).
+  > Sólo la clave cuando está sin confirmar: una copia firmada antes de esta
+  > entrega no la tiene y se lee confirmada, como D-395 dejó lo anterior.
+- **EN-334** _(solo interfaz)_ — La nota firmada en pantalla DEBERÁ marcar
+  «(sin confirmar)» la alergia y el «sin alergias conocidas» que su copia
+  guardó sin confirmar, con las mismas palabras que el papel (DOC-130).
+
 ## Códigos de error nuevos
 
 Todos entran en `shared/domain/errors/error-catalogue.ts` con su prueba de
@@ -6383,6 +6411,8 @@ prueba o el CI falla**.
 | EN-324 | Integración: una alergia sin confirmar bloquea la emisión de la receta (`ALLERGY_CONTRAINDICATION`) y el «sin alergias» (`CHART_HAS_ALLERGIES`), y se sirve con su estado en el resumen y en la apertura |
 | EN-330 | **Integración contra PostgreSQL real, con control positivo**: la base admite reactivar una confirmada dejándola sin confirmar con otro informante y vacía el confirmador; rechaza pasar una vigente de confirmada a sin confirmar, cambiar quién lo dijo fuera de esa vuelta y volver sin confirmar sin informante. Por HTTP: enfermería reactiva una confirmada → sin confirmar con su informante; el médico la reactiva → confirmada (control); enfermería sin informante sobre una sin él → `ALLERGY_INFORMANT_REQUIRED` |
 | EN-331, EN-332 | Unitario en `clinica-web` de la pregunta (cerrar no confirma; Confirmar sí) y de las propuestas en la cabecera + recorrido F-04 |
+| EN-333 | **Integración contra PostgreSQL real, con control positivo**: firmar con una alergia y con un «sin alergias» sin confirmar deja `unconfirmed` en el contenido guardado; confirmarlos después no cambia la nota firmada; firmar otra tras confirmar no lo lleva. Unitario de `backgroundSnapshotOf` |
+| EN-334 | Unitario en `clinica-web` de `BackgroundSnapshotList` (con y sin la marca; copia sin la clave, sin marca) + recorrido F-04 |
 | EN-327, EN-328, EN-329 | Unitario en `clinica-web` del bloque de alergias de Signos, de la marca y de Confirmar + **recorridos F-03 y F-04**: enfermería registra en Signos y el médico confirma desde la receta |
 
 **Ninguna prueba usa datos de una persona real.** Las cédulas llevan dígito

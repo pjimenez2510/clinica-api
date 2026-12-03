@@ -1262,6 +1262,15 @@ verse; una propuesta de antecedente no sale.
 **Cubre:** AS-629 a AS-631.
 **Solo interfaz:** AS-631.
 
+### E57 — El ✓ de un «sin alergias» oído pregunta antes _(D-398, 03-12-2026)_
+
+D-398 B (autor, 03-12-2026). `planes/fix-sin-confirmar-en-documentos.md`.
+**Prueba independiente:** un médico pulsa ✓ en una propuesta «Sin alergias
+conocidas» y la pantalla pregunta «¿Preguntó al paciente?»; cerrarla no la
+registra, Confirmar sí; una propuesta de alergia sigue de un toque.
+**Cubre:** AS-632.
+**Solo interfaz:** AS-632.
+
 ## Criterios de éxito
 
 - **SC-089** — Con `ASSISTANT_ALLOW_REMOTE` distinto de `true`, el número de
@@ -7153,6 +7162,20 @@ preparación ya está guardado y lo que queda es decidirlo.
   como en AS-261 —«Dicho en la preparación», lo que se registraría, la frase
   con su minuto y quién la dijo— con ✓ que la registra y la enlaza y ✕ que la
   descarta; el aviso no bloquea emitir.
+
+### 98. El ✓ de un «sin alergias» oído pregunta antes (D-398, 03-12-2026)
+
+Aceptar la propuesta la registra a nombre de quien la acepta: con
+`record:write`, **confirmada**. Es la misma acción que EN-331 frena, y la frase
+oída no prueba que el médico lo preguntara.
+
+- **AS-632** _(solo interfaz)_ — CUANDO quien tiene `record:write` pulse ✓ en
+  una propuesta de **«sin alergias conocidas»** —en Receta (AS-631), en
+  Antecedentes (AS-261) o donde se acepte—, la pantalla DEBERÁ preguntar
+  **«¿Preguntó al paciente?»** (EN-331) y registrarla sólo con **Confirmar**;
+  cerrar la pregunta NO DEBERÁ registrar nada. Una propuesta de alergia sigue
+  de un toque, y quien no tiene `record:write` —que la registra sin
+  confirmar— no recibe la pregunta.
 
 ## Códigos de error nuevos
 

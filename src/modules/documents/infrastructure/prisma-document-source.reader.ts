@@ -26,6 +26,7 @@ import {
   findStandingAllergyAbsence,
   toStandingAllergyAbsence,
 } from '../../../shared/infrastructure/clinical/standing-allergy-absence';
+import { backgroundLines } from '../domain/background-lines';
 import type { SiteScopeFilter } from '../domain/document-kind';
 import {
   copyExtrasOf,
@@ -336,33 +337,6 @@ function clinicalFormTitle(formCode: string, kind: unknown): string {
   return typeof kind === 'string' && kind.trim() !== ''
     ? kind.trim().toLocaleUpperCase('es-EC')
     : 'REFERENCIA';
-}
-
-/** EN-206, EN-207. What the signature froze of the chart, in plain lines. */
-function backgroundLines(content: Record<string, unknown>): string[] {
-  const snapshot = content.backgroundSnapshot;
-  if (!isRecord(snapshot)) return [];
-  const listOf = (value: unknown) =>
-    Array.isArray(value) ? value.filter(isRecord) : [];
-
-  const allergies = listOf(snapshot.allergies).map((a) => String(a.substance));
-  const personal = listOf(snapshot.personalHistory).map((h) => String(h.description)); // prettier-ignore
-  const family = listOf(snapshot.familyHistory).map((h) => {
-    const relative = typeof h.relative === 'string' ? h.relative.trim() : '';
-    return relative === ''
-      ? String(h.description)
-      : `${String(h.description)} (${relative})`;
-  });
-  return [
-    allergies.length > 0
-      ? `Alergias: ${allergies.join(', ')}.`
-      : isRecord(snapshot.noKnownAllergies)
-        ? 'Sin alergias conocidas.'
-        : '',
-    personal.length > 0 ? `Personales: ${personal.join('; ')}.` : '',
-    family.length > 0 ? `Familiares: ${family.join('; ')}.` : '',
-    snapshot.historyDenied === true ? 'Niega antecedentes.' : '',
-  ].filter(Boolean);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

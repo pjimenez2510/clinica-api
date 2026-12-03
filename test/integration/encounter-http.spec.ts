@@ -19,6 +19,7 @@ import { LiveEventBus } from '../../src/shared/events/live-event-bus';
 import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
 import { contentHashOf } from '../../src/modules/encounter/domain/clinical-note';
 import { extractDatabaseProblem } from '../../src/shared/http/database-problem';
+import { PrismaDocumentSourceReader } from '../../src/modules/documents/infrastructure/prisma-document-source.reader';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';
@@ -1744,6 +1745,131 @@ describe('la atención por HTTP', () => {
           signedById: row.signedById as string,
           signedAt: row.signedAt as Date,
         }),
+      );
+    });
+
+    /** EN-333. Signs a complete 002 on a new attention; its id and the note's. */
+    async function signedAttention(): Promise<{
+      encounterId: string;
+      noteId: string;
+    }> {
+      const encounterId = await openEncounter();
+      const draft = await post(
+        `/encounters/${encounterId}/notes`,
+        doctorToken,
+        {
+          formCode: '002',
+          content: COMPLETE_002,
+        },
+      ).expect(201);
+      const noteId = (draft.body as NoteBody).id;
+      await createDiagnosis(prisma, encounterId, 'J00'); // EN-020
+      await post(
+        `/encounters/${encounterId}/notes/${noteId}/sign`,
+        doctorToken,
+        {
+          dischargeCondition: 'ALIVE',
+          ...CONFIRMED,
+        },
+      ).expect(200);
+      return { encounterId, noteId };
+    }
+
+    /** DOC-130. The «antecedentes» of the attention's summary, as printed. */
+    async function summaryBackground(encounterId: string): Promise<string> {
+      const subject = await new PrismaDocumentSourceReader(
+        prisma as unknown as PrismaService,
+        'http://localhost/verificar',
+      ).findSubject({ kind: 'ENCOUNTER_SUMMARY', subjectId: encounterId, sites: 'all' }); // prettier-ignore
+      if (subject?.kind !== 'ENCOUNTER_SUMMARY') throw new Error('sin resumen');
+      return (
+        subject.data.note?.sections.find((s) => s.title.startsWith('Antecedentes'))?.text ?? '' // prettier-ignore
+      );
+    }
+
+    async function storedSnapshot(noteId: string) {
+      const row = await prisma.clinicalNote.findUniqueOrThrow({ where: { id: noteId } }); // prettier-ignore
+      expect(row.contentHash).toBe(
+        contentHashOf({
+          content: row.content as Record<string, unknown>,
+          signedById: row.signedById as string,
+          signedAt: row.signedAt as Date,
+        }),
+      );
+      return (row.content as { backgroundSnapshot: Record<string, unknown> })
+        .backgroundSnapshot;
+    }
+
+    it('EN-333 DOC-130 la alergia sin confirmar al firmar queda «sin confirmar» en la nota y en su resumen aunque luego se confirme; firmada después, no', async () => {
+      const allergy = await post(
+        `/patients/${patientId}/allergies`,
+        nurseToken,
+        {
+          substanceText: 'Sulfas',
+          criticality: 'HIGH',
+          informant: 'PATIENT',
+        },
+      ).expect(201);
+      const allergyId = (allergy.body as { id: string }).id;
+
+      const before = await signedAttention();
+      await post(`/patients/${patientId}/allergies/${allergyId}/confirm`, doctorToken).expect(200); // prettier-ignore
+      // Control positivo: signed once confirmed, the same allergy carries no mark.
+      const after = await signedAttention();
+
+      expect(await storedSnapshot(before.noteId)).toMatchObject({
+        allergies: [{ substance: 'Sulfas', unconfirmed: true }],
+      });
+      expect(await summaryBackground(before.encounterId)).toContain(
+        'Alergias: Sulfas (sin confirmar).',
+      );
+      // EN-206. The amendment, written after confirming, keeps THAT act's copy.
+      const amended = await post(
+        `/encounters/${before.encounterId}/notes/${before.noteId}/amend`,
+        doctorToken,
+        {
+          content: {
+            ...COMPLETE_002,
+            planTratamiento: 'Control en una semana',
+          },
+          amendmentReason: 'Corrige el plan',
+        },
+      ).expect(201);
+      expect(await storedSnapshot((amended.body as NoteBody).id)).toMatchObject(
+        {
+          allergies: [{ substance: 'Sulfas', unconfirmed: true }],
+        },
+      );
+      expect(await summaryBackground(before.encounterId)).toContain(
+        'Alergias: Sulfas (sin confirmar).',
+      );
+      const later = await storedSnapshot(after.noteId);
+      expect(later.allergies).toEqual([
+        expect.not.objectContaining({ unconfirmed: expect.anything() }),
+      ]);
+      expect(await summaryBackground(after.encounterId)).toContain(
+        'Alergias: Sulfas.',
+      );
+    });
+
+    it('EN-333 DOC-130 el «sin alergias conocidas» sin confirmar al firmar queda marcado aunque luego se confirme; firmado después, no', async () => {
+      await post(`/patients/${patientId}/allergies/none-known`, nurseToken, {
+        informant: 'COMPANION',
+      }).expect(201);
+
+      const before = await signedAttention();
+      await post(`/patients/${patientId}/allergies/none-known/confirm`, doctorToken).expect(200); // prettier-ignore
+      const after = await signedAttention();
+
+      expect(await storedSnapshot(before.noteId)).toMatchObject({
+        noKnownAllergies: { unconfirmed: true },
+      });
+      expect(await summaryBackground(before.encounterId)).toContain(
+        'Sin alergias conocidas (sin confirmar).',
+      );
+      expect((await storedSnapshot(after.noteId)).noKnownAllergies).not.toHaveProperty('unconfirmed'); // prettier-ignore
+      expect(await summaryBackground(after.encounterId)).toContain(
+        'Sin alergias conocidas.',
       );
     });
 
