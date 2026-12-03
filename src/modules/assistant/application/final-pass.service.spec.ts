@@ -1429,6 +1429,36 @@ describe('AS-646 AS-647 a run settled, told and proposed once', () => {
     expect(told).toEqual([[REF, 'whole']]);
   });
 
+  it('AS-646 AS-647 a second run of the same listening settles again, and is proposed again', async () => {
+    const { told, handler } = proposals();
+    const { fake, whole } = wholePassFake();
+    const { finalPass, listening, store } = service({ extras: { whole } });
+    finalPass.onSettled(handler);
+    const ready = async () => {
+      const before = (await store.progress(REF))!;
+      store.progresses.set('CONSULTATION/e1', { ...before, whole: { ...before.whole!, state: 'READY' } }); // prettier-ignore
+      await fake.hosts.at(-1)!.tell(REF, before);
+    };
+    listening.close(ENCOUNTER, 3_000, DOCTOR);
+    await settle(finalPass);
+    await ready();
+    expect(told).toEqual([[REF, 'whole']]);
+
+    listening.heard(ENCOUNTER, 6_000);
+    await settle(finalPass);
+    // Control: listening again, the first run's C6 does not settle it.
+    expect(told).toHaveLength(1);
+    listening.close(ENCOUNTER, 8_000, DOCTOR);
+    await settle(finalPass);
+    expect(told).toHaveLength(1);
+    await ready();
+
+    expect(told).toEqual([
+      [REF, 'whole'],
+      [REF, 'whole'],
+    ]);
+  });
+
   it('AS-646 AS-652 C6 too thin settles it on the final pass; C6 cut by the attention closing settles nothing', async () => {
     const { told, handler } = proposals();
     const { fake, whole } = wholePassFake();
