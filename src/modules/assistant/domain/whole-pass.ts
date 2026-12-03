@@ -16,7 +16,9 @@ export type WholeReason =
   | 'revoked'
   | 'assistant-off'
   | 'listening-resumed'
-  | 'audio-missing';
+  | 'audio-missing'
+  /** AS-652. It answered with less than half the run's words. */
+  | 'too-thin';
 
 /** AS-634. The run a whole pass is about, on the clock of the listening. */
 export interface WholeRun {

@@ -238,4 +238,14 @@ describe('listening_final_pass and transcript_word guarantee it (AS-635, AS-636)
       prisma.$executeRawUnsafe(`UPDATE "listening_final_pass" SET ${set} WHERE "encounter_id" = '${ref.encounterId}'`), // prettier-ignore
     ).rejects.toThrow(constraint);
   });
+
+  it('AS-652: the base takes too-thin as the reason of a FAILED run, and still refuses one that is not a reason', async () => {
+    const { prisma, store, ref } = await setup();
+    await store.heard(ref, 10_000, new Date());
+    const failAs = (reason: string) =>
+      prisma.$executeRawUnsafe(`UPDATE "listening_final_pass" SET "whole_state" = 'FAILED', "whole_reason" = '${reason}', "whole_from_ms" = 0, "whole_until_ms" = 1 WHERE "encounter_id" = '${ref.encounterId}'`); // prettier-ignore
+
+    await expect(failAs('too-thin')).resolves.toBe(1);
+    await expect(failAs('too-short')).rejects.toThrow(/listening_final_pass_whole_reason/); // prettier-ignore
+  });
 });

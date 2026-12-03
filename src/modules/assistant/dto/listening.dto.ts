@@ -92,6 +92,7 @@ const listeningSchema = z.object({
           'revoked',
           'assistant-off',
           'listening-resumed',
+          'too-thin',
           'audio-missing',
         ])
         .nullable(),

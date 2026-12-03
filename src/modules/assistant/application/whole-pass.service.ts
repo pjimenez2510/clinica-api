@@ -45,6 +45,7 @@ const FAILED_CODES: Record<WholeReason, string> = {
   'assistant-off': 'whole-pass-assistant-off',
   'listening-resumed': 'whole-pass-listening-resumed',
   'audio-missing': 'whole-pass-audio-missing',
+  'too-thin': 'whole-pass-too-thin',
 };
 
 /**
@@ -180,7 +181,8 @@ export class WholePass {
     if (after !== null) return failed(wholeReasonOf(after), after);
     const replaced = await this.store.replaceRun(listening, run, words, this.now()); // prettier-ignore
     if (replaced === 'moved') return failed(await this.whyMoved(listening, run.untilMs)); // prettier-ignore
-    if (replaced === 'thin') return failed('service-unavailable');
+    // AS-652. The service answered: it is not unavailable.
+    if (replaced === 'thin') return failed('too-thin');
     await this.erase(listening, run.untilMs);
     await host.tell(listening, before);
   }
