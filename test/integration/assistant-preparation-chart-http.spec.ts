@@ -290,4 +290,70 @@ describe('lo dicho en la preparación, por HTTP (AS-623 a AS-626)', () => {
       'SUGGESTION_NOT_FOUND',
     );
   });
+
+  describe('AS-629 AS-630 lo de alergias, donde receta el médico, sin el asistente', () => {
+    const allergies = (path: string, token: string, body: object = {}) =>
+      request(app.getHttpServer()).post(`/api/v1/encounters/${encounterId}/assistant/preparation-allergies${path}`).set(as(token)).send(body); // prettier-ignore
+    const listAllergies = (token: string) =>
+      request(app.getHttpServer()).get(`/api/v1/encounters/${encounterId}/assistant/preparation-allergies`).set(as(token)); // prettier-ignore
+
+    /** The physician without `assistant:use`, and the site's assistant off. */
+    async function withoutAssistant() {
+      const role = await prisma.role.findUniqueOrThrow({ where: { code: 'MEDICO' } }); // prettier-ignore
+      await prisma.rolePermission.deleteMany({ where: { roleId: role.id, permissionCode: 'assistant:use' } }); // prettier-ignore
+      registry.invalidate();
+      await prisma.siteParameter.update({ where: { siteId }, data: { assistantEnabled: false } }); // prettier-ignore
+      // Control: sin el asistente, Antecedentes ya no le sirve las propuestas.
+      await request(app.getHttpServer()).get(`/api/v1/encounters/${encounterId}/assistant/chart`).set(as(doctor.token)).expect(403); // prettier-ignore
+    }
+
+    it('AS-629 el médico sin assistant:use ve sólo las de alergia, con quién lo dijo; enfermería sin record:write, 403', async () => {
+      await readPreparation();
+      await withoutAssistant();
+
+      const seen = (await listAllergies(doctor.token).expect(200))
+        .body as Chart;
+
+      expect(seen.proposals.map((each) => [each.kind, each.text, each.speaker])).toEqual([
+        ['chart-no-allergy', 'Sin alergias conocidas', 'PROFESSIONAL'],
+      ]); // prettier-ignore
+      await listAllergies(nurse.token).expect(403);
+    });
+
+    it('AS-630 el médico registra y enlaza la de alergia, y una de antecedentes por estas rutas es SUGGESTION_NOT_FOUND', async () => {
+      const [none, mother] = (await readPreparation()).proposals;
+      await withoutAssistant();
+
+      const refused = await allergies(`/${mother!.id}/discard`, doctor.token).expect(404); // prettier-ignore
+      expect((refused.body as { code: string }).code).toBe(
+        'SUGGESTION_NOT_FOUND',
+      );
+      const asserted = await request(app.getHttpServer())
+        .post(`/api/v1/patients/${patientId}/allergies/none-known`)
+        .set(as(doctor.token))
+        .send({})
+        .expect(201);
+      const after = (await allergies(`/${none!.id}/accept`, doctor.token, { recordId: (asserted.body as { id: string }).id }).expect(200)).body as Chart; // prettier-ignore
+
+      expect(after.proposals).toHaveLength(0);
+      expect(await prisma.aiSuggestion.findUniqueOrThrow({ where: { id: none!.id } })).toMatchObject({ status: 'ACCEPTED', decidedBy: doctor.userId }); // prettier-ignore
+      expect(await prisma.aiSuggestion.findUniqueOrThrow({ where: { id: mother!.id } })).toMatchObject({ status: 'PROPOSED' }); // prettier-ignore
+    });
+
+    it('AS-630 el médico descarta la de alergia; otra sede, ASSISTANT_ENCOUNTER_NOT_FOUND', async () => {
+      const [none] = (await readPreparation()).proposals;
+      const elsewhere = (await createSite(prisma)).id;
+      const outsider = await signIn('MEDICO', 'medico.norte@clinica.ec', '0926687856', elsewhere); // prettier-ignore
+
+      const outside = await listAllergies(outsider.token).expect(404);
+      expect((outside.body as { code: string }).code).toBe(
+        'ASSISTANT_ENCOUNTER_NOT_FOUND',
+      );
+      await allergies(`/${none!.id}/discard`, outsider.token).expect(404);
+      // Control positivo: el de la sede, sí.
+      const after = (await allergies(`/${none!.id}/discard`, doctor.token).expect(200)).body as Chart; // prettier-ignore
+      expect(after.proposals).toHaveLength(0);
+      expect(await prisma.aiSuggestion.findUniqueOrThrow({ where: { id: none!.id } })).toMatchObject({ status: 'DISCARDED' }); // prettier-ignore
+    });
+  });
 });

@@ -48,3 +48,12 @@ export function withDictation(
     enabledSites,
   );
 }
+
+/**
+ * AS-629 (D-394). Where the requester writes the record: what the
+ * preparation heard of allergies is decided by whoever prescribes, without
+ * `assistant:use` and whatever the site's switch says — it is already kept.
+ */
+export function withRecordWrite(principal: Principal): SiteScope {
+  return scopeFor(principal, 'record:write');
+}

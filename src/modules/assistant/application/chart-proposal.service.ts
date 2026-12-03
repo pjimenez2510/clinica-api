@@ -368,6 +368,62 @@ export class ChartProposalService {
     return overview;
   }
 
+  /**
+   * AS-629 (D-394). What the preparation heard of allergies and nobody
+   * decided, for whoever prescribes: no `assistant:use`, not the attention's
+   * professional; the requester's sites are those where they write the
+   * record. A read of the history.
+   */
+  async preparationAllergies(
+    encounterId: string,
+    requester: ChartRequester,
+  ): Promise<ChartOverview> {
+    const encounter = await this.encounterAt(encounterId, requester);
+    const overview = await this.preparationAllergiesOf(encounter, requester);
+    await this.trail(encounter, requester);
+    return overview;
+  }
+
+  /** AS-630. AS-625's link, for an allergy proposal of the preparation only. */
+  async acceptPreparationAllergy(
+    input: {
+      encounterId: string;
+      suggestionId: string;
+      recordId: string;
+      confirmed?: boolean;
+    },
+    requester: ChartRequester,
+  ): Promise<ChartOverview> {
+    const encounter = await this.liveEncounter(input.encounterId, requester);
+    const pending = await this.pendingOf(encounter, input.suggestionId, requester, 'PREPARATION'); // prettier-ignore
+    if (!isAllergyKind(pending.kind)) throw new SuggestionNotFoundError();
+    await this.link(encounter, input, requester, 'PREPARATION');
+    return this.preparationAllergiesOf(encounter, requester);
+  }
+
+  /** AS-630. AS-625's discard, for an allergy proposal of the preparation only. */
+  async discardPreparationAllergy(
+    input: { encounterId: string; suggestionId: string },
+    requester: ChartRequester,
+  ): Promise<ChartOverview> {
+    const encounter = await this.liveEncounter(input.encounterId, requester);
+    const { proposals } = await this.preparationAllergiesOf(encounter, requester); // prettier-ignore
+    const view = proposals.find((each) => each.id === input.suggestionId);
+    if (!view) throw new SuggestionNotFoundError();
+    await this.suggestions.discard(view.id, writer(requester));
+    await this.trail(encounter, requester);
+    return this.preparationAllergiesOf(encounter, requester);
+  }
+
+  /** AS-629. The preparation's reading, its allergy proposals alone. */
+  private async preparationAllergiesOf(
+    encounter: CodingEncounter,
+    requester: ChartRequester,
+  ): Promise<ChartOverview> {
+    const { proposals, demo } = await this.preparationOf(encounter, requester);
+    return { proposals: proposals.filter((each) => isAllergyKind(each.kind)), demo }; // prettier-ignore
+  }
+
   /** AS-265, AS-625. The proposal linked to the record just made, or refused. */
   private async link(
     encounter: CodingEncounter,
@@ -617,6 +673,11 @@ export class ChartProposalService {
     }
     return encounter;
   }
+}
+
+/** AS-629. An allergy or «sin alergias», never a history entry. */
+function isAllergyKind(kind: string): boolean {
+  return kind === 'chart-allergy' || kind === 'chart-no-allergy';
 }
 
 function writer(requester: ChartRequester): SuggestionRequester {

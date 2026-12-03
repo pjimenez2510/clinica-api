@@ -659,3 +659,77 @@ describe('ChartProposalService — lo dicho en la preparación (AS-623 a AS-626)
     );
   });
 });
+
+describe('ChartProposalService — lo de la preparación, donde receta el médico (AS-629, AS-630)', () => {
+  const NURSE = 'user-nurse';
+  const nurse = { userId: NURSE, writeSites: ['site-1'] };
+  // Another prescriber: not the attention's professional, no assistant.
+  const PRESCRIBER = 'user-other-doctor';
+  const prescriber = { userId: PRESCRIBER, writeSites: ['site-1'] };
+  const PREPARATION: TranscriptLine[] = [
+    { startMs: 0, endMs: 4_000, text: '¿Es alérgica a algún medicamento?', speaker: 'PROFESSIONAL' }, // prettier-ignore
+    { startMs: 4_500, endMs: 7_000, text: 'No, que yo sepa, a ninguno.', speaker: 'PATIENT' }, // prettier-ignore
+    { startMs: 11_500, endMs: 14_000, text: 'Yo no. Mi mamá es hipertensa.', speaker: 'PATIENT' }, // prettier-ignore
+  ];
+
+  it('AS-629 sólo las de alergia de la preparación, con quién lo dijo, sin ser el profesional; ninguna de antecedentes', async () => {
+    const { service, audits } = build({
+      transcript: [],
+      preparation: PREPARATION,
+    });
+    await service.readPreparation(ENCOUNTER.id, nurse);
+
+    const { proposals } = await service.preparationAllergies(ENCOUNTER.id, prescriber); // prettier-ignore
+
+    expect(proposals.map((each) => [each.text, each.scope, each.speaker])).toEqual([
+      ['Sin alergias conocidas', 'PREPARATION', 'PROFESSIONAL'],
+    ]); // prettier-ignore
+    expect(audits.at(-1)).toMatchObject({ userId: PRESCRIBER, action: 'READ' }); // prettier-ignore
+  });
+
+  it('AS-630 acepta y descarta una de alergia; una de antecedentes por estas rutas es SUGGESTION_NOT_FOUND', async () => {
+    const { service, suggestions } = build({
+      transcript: [],
+      preparation: PREPARATION,
+      records: { r1: record({ authorId: PRESCRIBER }) },
+    });
+    await service.readPreparation(ENCOUNTER.id, nurse);
+    const none = suggestions.stored.find((each) => each.kind === 'chart-no-allergy')!.id; // prettier-ignore
+    const history = suggestions.stored.find((each) => each.kind === 'chart-history')!.id; // prettier-ignore
+
+    await expect(
+      service.acceptPreparationAllergy({ encounterId: ENCOUNTER.id, suggestionId: history, recordId: 'r1' }, prescriber), // prettier-ignore
+    ).rejects.toBeInstanceOf(SuggestionNotFoundError);
+    await expect(
+      service.discardPreparationAllergy({ encounterId: ENCOUNTER.id, suggestionId: history }, prescriber), // prettier-ignore
+    ).rejects.toBeInstanceOf(SuggestionNotFoundError);
+
+    // Control: la de alergia, sí.
+    await service.acceptPreparationAllergy({ encounterId: ENCOUNTER.id, suggestionId: none, recordId: 'r1' }, prescriber); // prettier-ignore
+    expect(suggestions.raw.accept).toHaveBeenCalledWith(
+      { suggestionId: none, recordId: 'r1' },
+      { userId: PRESCRIBER, sites: ['site-1'] },
+    );
+  });
+
+  it('AS-630 descartar la de alergia la quita de lo que se ve', async () => {
+    const { service, suggestions } = build({
+      transcript: [],
+      preparation: PREPARATION,
+    });
+    await service.readPreparation(ENCOUNTER.id, nurse);
+    const none = suggestions.stored.find((each) => each.kind === 'chart-no-allergy')!.id; // prettier-ignore
+
+    const after = await service.discardPreparationAllergy({ encounterId: ENCOUNTER.id, suggestionId: none }, prescriber); // prettier-ignore
+
+    expect(after.proposals).toHaveLength(0);
+  });
+
+  it('AS-630 con la atención cerrada no acepta ni descarta', async () => {
+    const { service } = build({ preparation: PREPARATION, encounter: { status: 'COMPLETED' } }); // prettier-ignore
+
+    await expect(
+      service.discardPreparationAllergy({ encounterId: ENCOUNTER.id, suggestionId: 'x' }, prescriber), // prettier-ignore
+    ).rejects.toBeInstanceOf(AssistantEncounterClosedError);
+  });
+});

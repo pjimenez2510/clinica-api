@@ -50,7 +50,7 @@ import {
   ChartOverviewDto,
 } from './dto/chart-proposal.dto';
 import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
-import { withDictation } from './assistant-sites';
+import { withDictation, withRecordWrite } from './assistant-sites';
 import { ListeningDto, ListeningTicketDto } from './dto/listening.dto';
 import { PreparationReadingDto } from './dto/preparation.dto';
 
@@ -250,6 +250,72 @@ export class AssistantPreparationController {
     return toChartOverviewResponse(
       await this.chart.discardPreparation({ encounterId, suggestionId }, await this.chartRequester(req)), // prettier-ignore
     );
+  }
+
+  /**
+   * AS-629 (D-394). What the preparation heard of allergies and nobody
+   * decided, for whoever prescribes, where they prescribe.
+   */
+  @Get('preparation-allergies')
+  @Header('Cache-Control', 'no-store')
+  @RequirePermission('record:write', 'query')
+  @ApiOperation({ summary: 'Alergias oídas en la preparación sin decidir, para quien receta' }) // prettier-ignore
+  @ApiOkResponse({ type: ChartOverviewDto })
+  async preparationAllergies(
+    @Param('encounterId', ParseUUIDPipe) encounterId: string,
+    @Req() req: Request,
+  ): Promise<ChartOverviewDto> {
+    return toChartOverviewResponse(
+      await this.chart.preparationAllergies(encounterId, this.prescriberRequester(req)), // prettier-ignore
+    );
+  }
+
+  /** AS-630. Links an allergy proposal of the preparation to the record just made. */
+  @Post('preparation-allergies/:suggestionId/accept')
+  @AnnouncesClinicalChange('encounter', 'encounterId')
+  @RequirePermission('record:write', 'query')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Enlazar una alergia oída en la preparación con lo registrado' }) // prettier-ignore
+  @ApiOkResponse({ type: ChartOverviewDto })
+  async acceptPreparationAllergy(
+    @Param('encounterId', ParseUUIDPipe) encounterId: string,
+    @Param('suggestionId', ParseUUIDPipe) suggestionId: string,
+    @Body() dto: AcceptChartProposalDto,
+    @Req() req: Request,
+  ): Promise<ChartOverviewDto> {
+    return toChartOverviewResponse(
+      await this.chart.acceptPreparationAllergy(
+        { encounterId, suggestionId, recordId: dto.recordId, confirmed: dto.confirmed }, // prettier-ignore
+        this.prescriberRequester(req),
+      ),
+    );
+  }
+
+  /** AS-630. Discards an allergy proposal of the preparation. */
+  @Post('preparation-allergies/:suggestionId/discard')
+  @AnnouncesClinicalChange('encounter', 'encounterId')
+  @RequirePermission('record:write', 'query')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Descartar una alergia oída en la preparación' })
+  @ApiOkResponse({ type: ChartOverviewDto })
+  async discardPreparationAllergy(
+    @Param('encounterId', ParseUUIDPipe) encounterId: string,
+    @Param('suggestionId', ParseUUIDPipe) suggestionId: string,
+    @Req() req: Request,
+  ): Promise<ChartOverviewDto> {
+    return toChartOverviewResponse(
+      await this.chart.discardPreparationAllergy({ encounterId, suggestionId }, this.prescriberRequester(req)), // prettier-ignore
+    );
+  }
+
+  /** AS-629. The sites where the caller writes the record. */
+  private prescriberRequester(req: Request): ChartRequester {
+    return {
+      userId: this.currentUser.requireUserId(),
+      writeSites: withRecordWrite(this.currentUser.requirePrincipal()),
+      ip: req.ip,
+      userAgent: req.get('user-agent'),
+    };
   }
 
   /** AS-623. The sites where the caller prepares with the assistant on. */
