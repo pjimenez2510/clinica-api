@@ -20,6 +20,7 @@ import type { Request } from 'express';
 
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import { RequirePermission } from '../../shared/http/auth.decorators';
+import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
 
 import type { AllergyInquiryView } from './domain/allergy-inquiry.repository';
 import { AllergyInquiryService } from './application/allergy-inquiry.service';
@@ -94,6 +95,8 @@ export class ChartSummaryController {
    * sites that permission reaches, not `record:read`'s.
    */
   @Post('allergy-inquiry/unascertained')
+  // The physician's open attention says it at once, not «sin registrar».
+  @AnnouncesClinicalChange('encounter', 'encounterId')
   @HttpCode(201)
   @RequirePermission('background:write', 'query')
   @ApiOperation({ summary: 'Registrar que no se pudo preguntar por alergias' })

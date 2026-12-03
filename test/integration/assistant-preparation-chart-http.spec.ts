@@ -164,7 +164,12 @@ describe('lo dicho en la preparación, por HTTP (AS-623 a AS-626)', () => {
     await closeApp(app);
   });
 
-  async function signIn(roleCode: string, email: string, cedula: string) {
+  async function signIn(
+    roleCode: string,
+    email: string,
+    cedula: string,
+    at = siteId,
+  ) {
     const user = await prisma.user.create({
       data: {
         email,
@@ -181,7 +186,7 @@ describe('lo dicho en la preparación, por HTTP (AS-623 a AS-626)', () => {
     });
     const practitioner = await prisma.practitioner.create({ data: { userId: user.id } }); // prettier-ignore
     const role = await prisma.role.findUniqueOrThrow({ where: { code: roleCode } }); // prettier-ignore
-    await prisma.userRoleGrant.create({ data: { userId: user.id, roleId: role.id, siteId } }); // prettier-ignore
+    await prisma.userRoleGrant.create({ data: { userId: user.id, roleId: role.id, siteId: at } }); // prettier-ignore
     const response = await request(app.getHttpServer())
       .post('/api/v1/auth/login')
       .send({ email, password: PASSWORD })
@@ -218,6 +223,32 @@ describe('lo dicho en la preparación, por HTTP (AS-623 a AS-626)', () => {
     await prep('/read', reception.token).expect(403);
     // Control positivo: con el permiso, sí.
     await prep('/read', nurse.token).expect(200);
+  });
+
+  it('AS-623 AS-624 AS-625 enfermería de otra sede no lee, ni acepta, ni descarta: ASSISTANT_ENCOUNTER_NOT_FOUND', async () => {
+    const elsewhere = (await createSite(prisma)).id;
+    await enableAssistant(prisma, elsewhere);
+    const outsider = await signIn('ENFERMERIA', 'enfermeria.norte@clinica.ec', '0926687856', elsewhere); // prettier-ignore
+    // Control positivo: la de la sede, sí.
+    const [none] = (await readPreparation()).proposals;
+
+    const refusals = [
+      await request(app.getHttpServer()).get(`/api/v1/encounters/${encounterId}/assistant/preparation-chart`).set(as(outsider.token)), // prettier-ignore
+      await prep('/read', outsider.token),
+      await prep(`/${none!.id}/accept`, outsider.token, { recordId: randomUUID() }), // prettier-ignore
+      await prep(`/${none!.id}/discard`, outsider.token),
+    ];
+
+    expect(
+      refusals.map((each) => [
+        each.status,
+        (each.body as { code: string }).code,
+      ]),
+    ).toEqual(
+      // prettier-ignore
+      Array.from({ length: 4 }, () => [404, 'ASSISTANT_ENCOUNTER_NOT_FOUND']),
+    );
+    expect(await prisma.aiSuggestion.findUniqueOrThrow({ where: { id: none!.id } })).toMatchObject({ status: 'PROPOSED' }); // prettier-ignore
   });
 
   it('AS-625 enfermería registra y enlaza sin ser la profesional, y descarta', async () => {

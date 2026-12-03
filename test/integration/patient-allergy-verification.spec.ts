@@ -60,9 +60,10 @@ describe('EN-323 alergias sin confirmar, con quién lo dijo', () => {
     const prisma = db();
     const patient = await createPatient(prisma);
     const { nurse, allergy } = await anUnconfirmedAllergy(prisma, patient.id);
-    // Control positivo: sin `verification`, confirmada por quien la registra.
+    // Control positivo: confirmada sin confirmador, la confirmó quien la registra.
     const doctor = await createUser(prisma);
     await allergiesOf(prisma).record({
+      verification: { status: 'CONFIRMED', informant: null },
       patientId: patient.id,
       substanceText: 'Látex',
       criticality: 'LOW',

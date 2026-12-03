@@ -152,8 +152,8 @@ export class PrismaPatientAllergyRepository implements PatientAllergyRepository 
           // EN-086. «¿Quién dijo que era alérgico?», answered by the row.
           recordedById: allergy.recordedById,
           // EN-323. Unconfirmed until whoever prescribes confirms it.
-          verificationStatus: allergy.verification?.status ?? 'CONFIRMED',
-          informant: allergy.verification?.informant ?? null,
+          verificationStatus: allergy.verification.status,
+          informant: allergy.verification.informant ?? null,
           // `recorded_at` is left to the column default: the instant of the
           // WRITE is the instant of the record here, unlike `started_at` or
           // `measured_at`, which are facts about the world that happened
@@ -522,8 +522,8 @@ export class PrismaPatientAllergyRepository implements PatientAllergyRepository 
           patientId: assertion.patientId,
           assertedById: assertion.assertedById,
           // EN-323.
-          verificationStatus: assertion.verification?.status ?? 'CONFIRMED',
-          informant: assertion.verification?.informant ?? null,
+          verificationStatus: assertion.verification.status,
+          informant: assertion.verification.informant ?? null,
           // `asserted_at` is left to the column default, like `recorded_at`:
           // the instant of the WRITE is the instant of the assertion. Nobody
           // asks a patient about allergies at 08:10 and asserts it at 08:40 —

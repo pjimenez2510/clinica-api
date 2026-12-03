@@ -7089,21 +7089,26 @@ firmar siguen sin leerla hasta la entrega de D-388 E, que exige medir de nuevo
   `POST …/preparation-chart/:suggestionId/accept` con el id de lo registrado,
   el sistema DEBERÁ enlazarla con las reglas de AS-265 —de la ficha de la
   atención, de su clase, registrada por quien acepta y después de proponerse—
-  sin exigir que sea el profesional de la atención; `…/discard` la descarta.
-  Una propuesta de la consulta por estas rutas DEBERÁ responder
+  sin exigir que sea el profesional de la atención; `…/discard` la descarta
+  sólo en la preparación: lo mismo oído en la consulta se le sigue proponiendo
+  al médico. Una propuesta de la consulta por estas rutas DEBERÁ responder
   `SUGGESTION_NOT_FOUND`.
 - **AS-626** — `GET …/assistant/chart` (AS-263) DEBERÁ incluir las propuestas
   de la última lectura de la preparación que sigan sin decidir, con
   `scope: 'PREPARATION'`, aceptables y descartables por sus rutas (AS-265); y
-  lo que las dos lecturas propongan igual —la misma clase y la misma sustancia,
-  «sin alergias», o el mismo antecedente con su parentesco— DEBERÁ verse una
-  sola vez, la de la consulta.
+  lo que las dos lecturas propongan igual —la misma clase y la misma sustancia
+  con la misma reacción, las dos afirmadas o las dos negadas; «sin alergias»; o
+  el mismo antecedente con su parentesco— DEBERÁ verse una sola vez, la de la
+  consulta. Una afirmada contra una negada, u otra reacción, se ven las dos.
 - **AS-627** _(solo interfaz)_ — En la pestaña Signos, al detener la escucha,
   bajo el bloque Alergias (EN-327) DEBERÁN verse las propuestas de la
   preparación como en AS-261 —«Propuesta», lo que se registraría, la frase
   subrayada con su minuto y quién la dijo («Paciente», «Profesional» o nada)—
-  con **Quién lo dijo** (Paciente marcado) en las de alergias, un ✓ que la
-  registra y la enlaza y un ✕ que la descarta.
+  con **Quién lo dijo** en las de alergias —Paciente marcado sólo si la línea
+  la dijo el paciente; si no, nada marcado y el ✓ espera a que se elija
+  (D-393)—, un ✓ que la registra y la enlaza y un ✕ que la descarta. La
+  lectura no retiene la parada: los signos se releen sin esperarla, y una
+  parada durante una lectura en curso vuelve a leer al terminar.
 - **AS-628** _(solo interfaz)_ — En Antecedentes de la consulta, la propuesta de
   la preparación DEBERÁ llevar **«Dicho en la preparación»**.
 

@@ -139,6 +139,7 @@ describe('las alergias del paciente contra PostgreSQL', () => {
     const concept = await aConcept(prisma, 'CNMB', 'J01CA04');
 
     const allergy = await allergiesOf(prisma).record({
+      verification: { status: 'CONFIRMED', informant: null },
       patientId: patient.id,
       substanceConceptId: concept.id,
       substanceText: 'Amoxicilina',
@@ -172,6 +173,7 @@ describe('las alergias del paciente contra PostgreSQL', () => {
 
     await expect(
       allergiesOf(prisma).record({
+        verification: { status: 'CONFIRMED', informant: null },
         patientId: patient.id,
         substanceConceptId: cie10.id,
         substanceText: 'Faringitis',
@@ -197,6 +199,7 @@ describe('las alergias del paciente contra PostgreSQL', () => {
     expect(row?.default_value).toContain('UNABLE_TO_ASSESS');
 
     const stored = await allergiesOf(prisma).record({
+      verification: { status: 'CONFIRMED', informant: null },
       patientId: patient.id,
       substanceText: 'Mariscos',
       criticality: 'UNABLE_TO_ASSESS',
@@ -216,6 +219,7 @@ describe('las alergias del paciente contra PostgreSQL', () => {
     const repository = allergiesOf(prisma);
 
     const allergy = await repository.record({
+      verification: { status: 'CONFIRMED', informant: null },
       patientId: patient.id,
       substanceText: 'Penicilina',
       criticality: 'HIGH',
@@ -249,6 +253,7 @@ describe('las alergias del paciente contra PostgreSQL', () => {
     const repository = allergiesOf(prisma);
 
     const allergy = await repository.record({
+      verification: { status: 'CONFIRMED', informant: null },
       patientId: patient.id,
       substanceText: 'Penicilina',
       criticality: 'HIGH',
@@ -282,6 +287,7 @@ describe('las alergias del paciente contra PostgreSQL', () => {
     const repository = allergiesOf(prisma);
 
     const theirs = await repository.record({
+      verification: { status: 'CONFIRMED', informant: null },
       patientId: someoneElse.id,
       substanceText: 'Látex',
       criticality: 'LOW',
@@ -317,12 +323,14 @@ describe('las alergias del paciente contra PostgreSQL', () => {
     const repository = allergiesOf(prisma);
 
     await repository.record({
+      verification: { status: 'CONFIRMED', informant: null },
       patientId: absorbed.id,
       substanceText: 'Penicilina',
       reaction: 'Anafilaxia',
       criticality: 'HIGH',
     });
     await repository.record({
+      verification: { status: 'CONFIRMED', informant: null },
       patientId: surviving.id,
       substanceText: 'Ibuprofeno',
       criticality: 'LOW',
@@ -353,6 +361,7 @@ describe('las alergias del paciente contra PostgreSQL', () => {
     const repository = allergiesOf(prisma);
 
     const allergy = await repository.record({
+      verification: { status: 'CONFIRMED', informant: null },
       patientId: absorbed.id,
       substanceText: 'Penicilina',
       criticality: 'HIGH',
@@ -588,6 +597,7 @@ describe('las alergias del paciente contra PostgreSQL', () => {
     const repository = allergiesOf(prisma);
 
     const assertion = await repository.assertNoKnownAllergies({
+      verification: { status: 'CONFIRMED', informant: null },
       patientId: patient.id,
       assertedById: practitioner.userId,
       audit: auditBy(practitioner.userId, 'patient_allergy'),
@@ -625,6 +635,7 @@ describe('las alergias del paciente contra PostgreSQL', () => {
     const practitioner = await createPractitioner(prisma);
 
     await allergiesOf(prisma).record({
+      verification: { status: 'CONFIRMED', informant: null },
       patientId: patient.id,
       substanceText: 'Penicilina',
       criticality: 'HIGH',
@@ -652,6 +663,7 @@ describe('las alergias del paciente contra PostgreSQL', () => {
     const practitioner = await createPractitioner(prisma);
 
     await allergiesOf(prisma).record({
+      verification: { status: 'CONFIRMED', informant: null },
       patientId: absorbed.id,
       substanceText: 'Penicilina',
       criticality: 'HIGH',
@@ -787,6 +799,7 @@ describe('las alergias del paciente contra PostgreSQL', () => {
     const repository = allergiesOf(prisma);
 
     const recorded = await repository.record({
+      verification: { status: 'CONFIRMED', informant: null },
       patientId: patient.id,
       substanceText: 'Penicilina',
       criticality: 'HIGH',
@@ -879,6 +892,7 @@ describe('las alergias del paciente contra PostgreSQL', () => {
     const prisma = db();
     const patient = await createPatient(prisma);
     const recorded = await allergiesOf(prisma).record({
+      verification: { status: 'CONFIRMED', informant: null },
       patientId: patient.id,
       substanceText: 'Penicilina',
       criticality: 'HIGH',

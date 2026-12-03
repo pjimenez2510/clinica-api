@@ -1063,7 +1063,13 @@ function sameRecord(
   if (left.kind !== right.kind) return false;
   if (left.kind === 'chart-no-allergy') return true;
   if (left.kind === 'chart-allergy' && right.kind === 'chart-allergy') {
-    return sameText(left.substance, right.substance);
+    // A denial against an affirmation, or another reaction, is not the same:
+    // both are shown, so the physician sees what each listening heard.
+    return (
+      sameText(left.substance, right.substance) &&
+      sameText(left.reaction ?? '', right.reaction ?? '') &&
+      (left.withdrawn === true) === (right.withdrawn === true)
+    );
   }
   return (
     left.kind === 'chart-history' &&

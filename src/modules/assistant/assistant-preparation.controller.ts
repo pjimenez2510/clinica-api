@@ -181,6 +181,8 @@ export class AssistantPreparationController {
    * replacing the preparation's last reading; answers what it now proposes.
    */
   @Post('preparation-chart/read')
+  // What nursing heard reaches the physician's open attention (D-388).
+  @AnnouncesClinicalChange('encounter', 'encounterId')
   @Header('Cache-Control', 'no-store')
   @RequirePermission('assistant:dictate-vitals', 'query')
   @Throttle({ long: { ttl: 60_000, limit: 30 } })

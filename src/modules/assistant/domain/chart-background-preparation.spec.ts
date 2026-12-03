@@ -113,6 +113,29 @@ describe('AS-626 Antecedentes con lo dicho en la preparación', () => {
     expect(shown.map((each) => each.id)).toEqual(['c1', 'p2']);
   });
 
+  it('AS-626 una afirmada en la preparación no se oculta tras la misma negada en la consulta', () => {
+    const shown = withPreparation(
+      [
+        allergyView('c1', 'Penicilina', {
+          withdrawn: true,
+          registrable: false,
+        }),
+      ],
+      [allergyView('p1', 'Penicilina')],
+    );
+
+    expect(shown.map((each) => each.id)).toEqual(['c1', 'p1']);
+  });
+
+  it('AS-626 ni tras la misma con otra reacción', () => {
+    const shown = withPreparation(
+      [allergyView('c1', 'Sulfas', { reaction: 'Ronchas' })],
+      [allergyView('p1', 'Sulfas', { reaction: 'Anafilaxia' })],
+    );
+
+    expect(shown.map((each) => each.id)).toEqual(['c1', 'p1']);
+  });
+
   it('AS-626 una alergia dicha en la preparación oculta «sin alergias» de la consulta (P5)', () => {
     expect(
       withPreparation([noAllergyView('c1')], [allergyView('p1', 'Látex')]).map((each) => each.id), // prettier-ignore

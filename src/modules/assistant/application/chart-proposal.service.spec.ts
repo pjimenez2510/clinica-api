@@ -616,6 +616,23 @@ describe('ChartProposalService — lo dicho en la preparación (AS-623 a AS-626)
     ]);
   });
 
+  it('AS-625 AS-626 lo que enfermería descarta en la preparación no oculta lo mismo oído en la consulta', async () => {
+    const onlyHistory = { noKnownAllergies: null, allergies: [], history: ANSWER.history }; // prettier-ignore
+    const { service, suggestions } = build({ llm: model(onlyHistory).client, transcript: LINES, preparation: PREPARATION }); // prettier-ignore
+    await service.readPreparation(ENCOUNTER.id, nurse);
+    const heard = suggestions.stored.find((each) => each.proposal.scope === 'PREPARATION')!.id; // prettier-ignore
+    await service.discardPreparation({ encounterId: ENCOUNTER.id, suggestionId: heard }, nurse); // prettier-ignore
+    // Control: en la preparación, sí desaparece.
+    expect((await service.preparationOverview(ENCOUNTER.id, nurse)).proposals).toHaveLength(0); // prettier-ignore
+
+    await service.readFrom({ encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
+
+    const { proposals } = await service.overview(ENCOUNTER.id, doctor);
+    expect(proposals.map((each) => [each.text, each.scope])).toEqual([
+      ['Hipertensión arterial · Madre', 'CONSULTATION'],
+    ]);
+  });
+
   it('AS-625 quien prepara enlaza lo que registró sin ser el profesional, y una propuesta de la consulta no se alcanza por estas rutas', async () => {
     const { service, suggestions } = build({
       transcript: LINES,

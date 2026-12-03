@@ -5860,8 +5860,10 @@ prescribe confirma, ahora con un estado en el dato.
   haga quien tiene `record:write`, DEBERÁ guardarla confirmada, con él como
   quien confirma en el mismo instante, y `informant` opcional. La base DEBERÁ
   garantizar que una sin confirmar tiene `informant` y no tiene confirmador, y
-  que una confirmada tiene su instante y su confirmador (salvo una alergia
-  anterior a EN-086, sin autor).
+  que una confirmada tiene su confirmador y su instante juntos o ninguno de los
+  dos: sin confirmador, la confirmó quien la registró al registrarla (y así
+  quedan las anteriores a esta entrega). Todo camino que registra DEBERÁ decir
+  su verificación: el puerto no tiene valor por defecto.
   > **Quién confirma es quien prescribe** (NICE 1.2.6): `record:write`, el
   > mismo permiso que descartar (EN-164). Las alergias y afirmaciones
   > anteriores a esta entrega quedan confirmadas por quien las registró: hasta

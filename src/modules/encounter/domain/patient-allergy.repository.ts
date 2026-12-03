@@ -94,11 +94,11 @@ export interface NewAllergy {
   /** EN-086. The session's account; never a field of the request body. */
   recordedById: string;
   /**
-   * EN-323. Confirmed or not, and who said it. Absent: confirmed by whoever
-   * records it, the column's default — what a prescriber's import writes. The
-   * service always says it (`newVerification`).
+   * EN-323. Confirmed or not, and who said it. Always said (review,
+   * 03-12-2026): a path that forgot it would record a confirmed one without
+   * anybody deciding so. Confirmed with no confirmer = by whoever records it.
    */
-  verification?: NewVerification;
+  verification: NewVerification;
   /** EN-319. The trail row, written in the same transaction. */
   audit: WriteAudit;
 }
@@ -137,11 +137,11 @@ export interface NewAllergyAbsence {
   /** The clinician. Never the system, which is the whole of the requirement. */
   assertedById: string;
   /**
-   * EN-323. Confirmed or not, and who said it. Absent: confirmed by whoever
-   * records it, the column's default — what a prescriber's import writes. The
-   * service always says it (`newVerification`).
+   * EN-323. Confirmed or not, and who said it. Always said (review,
+   * 03-12-2026): a path that forgot it would record a confirmed one without
+   * anybody deciding so. Confirmed with no confirmer = by whoever records it.
    */
-  verification?: NewVerification;
+  verification: NewVerification;
   /** EN-319. The trail row, written in the same transaction. */
   audit: WriteAudit;
 }

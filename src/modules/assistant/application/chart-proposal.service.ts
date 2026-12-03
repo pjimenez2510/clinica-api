@@ -464,19 +464,23 @@ export class ChartProposalService {
     const now = await this.chartNow(encounter, stored);
     // AS-497. Setting aside a denied one says nothing of a later reading
     // that hears it affirmed: that one is still offered.
-    const discarded = stored.flatMap((each) =>
-      each.status === 'DISCARDED' &&
-      typeof each.proposal.text === 'string' &&
-      each.proposal.withdrawn !== true
-        ? [each.proposal.text]
-        : [],
-    );
+    // A ✕ in Signos sets aside the preparation's proposal only: whoever
+    // prepares does not silence what the consultation hears again.
+    const discardedIn = (scope: ChartScope) =>
+      stored.flatMap((each) =>
+        each.status === 'DISCARDED' &&
+        scopeOf(each) === scope &&
+        typeof each.proposal.text === 'string' &&
+        each.proposal.withdrawn !== true
+          ? [each.proposal.text]
+          : [],
+      );
     const current = currentChartReadings(stored);
     const shown = (
       scope: ChartScope,
       lines: readonly TranscriptLine[],
     ): ChartProposalOnScreen[] =>
-      shownChart(current.filter((each) => scopeOf(each) === scope), discarded, now, lines) // prettier-ignore
+      shownChart(current.filter((each) => scopeOf(each) === scope), discardedIn(scope), now, lines) // prettier-ignore
         .map((view) => ({ ...view, scope, speaker: speakerAt<Speaker>(view, lines) })); // prettier-ignore
     return {
       consultation: shown('CONSULTATION', transcript),
