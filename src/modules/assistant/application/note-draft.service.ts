@@ -47,6 +47,7 @@ import {
   SuggestionInvalidError,
   SuggestionNotFoundError,
   AssistantRecordingNotAuthorizedError,
+  AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
 import { chartFacts, exportResourceOf } from '../domain/chart-context';
 import { transcriptVersion } from '../domain/citation';
@@ -251,6 +252,8 @@ export class NoteDraftService implements OnModuleInit {
     if (!(await this.recording.isAuthorized(encounter.patientId))) {
       throw new AssistantRecordingNotAuthorizedError();
     }
+    // AS-648. Listening, or its transcript still on the way: proposed once it settles.
+    if (await this.transcripts.settling(encounter.id)) throw new AssistantTranscriptNotSettledError(); // prettier-ignore
     await this.ask(encounter, requester.userId);
     return this.overview(encounter.id, requester);
   }

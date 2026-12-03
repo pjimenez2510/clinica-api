@@ -268,6 +268,8 @@ const PURGE_EVERY_MS = 86_400_000;
 const AUDIO_SWEEP_EVERY_MS = 3_600_000;
 /** AS-585. How often what still owes its closing pass is asked again. */
 const FINAL_PASS_RETRY_EVERY_MS = 300_000;
+/** AS-651. How often the listenings lost and never resumed are looked for. */
+const ABANDONED_SWEEP_EVERY_MS = 60_000;
 
 const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
   consultationVitalsSwitches({
@@ -389,15 +391,21 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     // for the screen (`final`) and for every reader.
     {
       provide: LISTENING_CONVERSATION,
-      inject: [ConfigService, FINAL_PASS_STORE],
-      useFactory: (config: Config, store: FinalPassStore) =>
-        conversationOf('CONSULTATION', config, store),
+      inject: [ConfigService, FINAL_PASS_STORE, LISTENING_STORE],
+      useFactory: (
+        config: Config,
+        store: FinalPassStore,
+        sessions: ListeningStore,
+      ) => conversationOf('CONSULTATION', config, store, sessions),
     },
     {
       provide: PREPARATION_LISTENING_CONVERSATION,
-      inject: [ConfigService, FINAL_PASS_STORE],
-      useFactory: (config: Config, store: FinalPassStore) =>
-        conversationOf('PREPARATION', config, store),
+      inject: [ConfigService, FINAL_PASS_STORE, PREPARATION_LISTENING_STORE],
+      useFactory: (
+        config: Config,
+        store: FinalPassStore,
+        sessions: ListeningStore,
+      ) => conversationOf('PREPARATION', config, store, sessions),
     },
     {
       provide: PREPARATION_LISTENING_FINAL_PASS,
@@ -627,6 +635,7 @@ export class AssistantModule
   private timer: NodeJS.Timeout | undefined;
   private audioTimer: NodeJS.Timeout | undefined;
   private finalPassTimer: NodeJS.Timeout | undefined;
+  private abandonedTimer: NodeJS.Timeout | undefined;
 
   constructor(
     @Inject(AI_RUN_STORE) private readonly store: AiRunStore,
@@ -648,6 +657,13 @@ export class AssistantModule
     @Optional()
     @Inject(SettledProposals)
     private readonly proposals?: SettledProposals | null,
+    // AS-651. The two listenings whose lost captures the server stops.
+    @Optional()
+    @Inject(ListeningService)
+    private readonly consultationListening?: ListeningService | null,
+    @Optional()
+    @Inject(PREPARATION_LISTENING)
+    private readonly preparationListening?: ListeningService | null,
   ) {}
 
   /** AS-026. The switch answers before the session and the permission do. */
@@ -721,6 +737,9 @@ export class AssistantModule
       this.audioTimer = setInterval(whileHeld(() => this.sweepAudio()), AUDIO_SWEEP_EVERY_MS); // prettier-ignore
       this.audioTimer.unref();
     }
+    void this.stopAbandoned();
+    this.abandonedTimer = setInterval(whileHeld(() => this.stopAbandoned()), ABANDONED_SWEEP_EVERY_MS); // prettier-ignore
+    this.abandonedTimer.unref();
     if (this.finalPass) {
       void this.retryFinalPass();
       this.finalPassTimer = setInterval(whileHeld(() => this.retryFinalPass()), FINAL_PASS_RETRY_EVERY_MS); // prettier-ignore
@@ -732,7 +751,29 @@ export class AssistantModule
     clearInterval(this.timer);
     clearInterval(this.audioTimer);
     clearInterval(this.finalPassTimer);
+    clearInterval(this.abandonedTimer);
     await this.finalPass?.shutdown();
+  }
+
+  /**
+   * AS-651. Each scope on its own: one failing does not keep the other, nor
+   * the API; the next minute asks again.
+   */
+  private async stopAbandoned(): Promise<void> {
+    for (const listening of [
+      this.consultationListening,
+      this.preparationListening,
+    ]) {
+      // prettier-ignore
+      try {
+        await listening?.stopAbandoned();
+      } catch (error) {
+        this.logger.warn(
+          { dependency: 'listening_session', error_code: errorName(error) },
+          'the listenings left without their device could not be stopped',
+        );
+      }
+    }
   }
 
   /** AS-585. A failure does not stop the API: the next retry asks again. */
@@ -893,9 +934,10 @@ function conversationOf(
   scope: ListeningScope,
   config: Config,
   store: FinalPassStore,
+  sessions: ListeningStore,
 ): ConversationService {
   const pass = config.get('ASSISTANT_FINAL_PASS', { infer: true });
-  return new ConversationService(scope, pass ? store : null);
+  return new ConversationService(scope, pass ? store : null, sessions);
 }
 
 export function buildFinalPassRecognizer(

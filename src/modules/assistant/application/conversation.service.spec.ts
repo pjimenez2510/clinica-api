@@ -22,7 +22,7 @@ import type {
   FinalPassStore,
   StoredWord,
 } from './final-pass.port';
-import type { TranscriptLine } from './listening.store';
+import type { ListeningStore, TranscriptLine } from './listening.store';
 
 const ENCOUNTER = 'e1';
 
@@ -63,6 +63,8 @@ function setup(
     progress?: FinalPassProgress | null;
     pass?: boolean;
     signed?: boolean;
+    /** AS-648. The state of the listening's session; none when absent. */
+    session?: 'LISTENING' | 'PAUSED' | 'STOPPED';
   } = {},
 ) {
   const label = vi.fn((...args: [unknown, number, unknown]) =>
@@ -80,11 +82,16 @@ function setup(
         progress: options.progress ?? null,
         words: options.words ?? [],
       }),
+    progress: () => Promise.resolve(options.progress ?? null),
     labelTurn: label,
   } as unknown as FinalPassStore;
+  const sessions = {
+    find: () => Promise.resolve(options.session ? { state: options.session } : null), // prettier-ignore
+  } as unknown as Pick<ListeningStore, 'find'>;
   const service = new ConversationService(
     'CONSULTATION',
     options.pass === false ? null : store,
+    sessions,
   );
   return { service, label };
 }
@@ -563,5 +570,29 @@ describe("AS-596 the author's preparation of 02-11-2026, word by word as the fin
       'Perímetro abdominal 65.',
     ]);
     expect(Object.fromEntries(Object.entries(read.values).map(([field, each]) => [field, each.value]))).toEqual(EVERY_SIGN); // prettier-ignore
+  });
+});
+
+describe('AS-648 whether the transcript may still change', () => {
+  const run = (state: 'PREPARING' | 'READY' | 'FAILED') => ({ state, reason: null, fromMs: 0, untilMs: 3_000 }); // prettier-ignore
+
+  it('AS-648 listening or paused, it is on its way, whatever the last run says', async () => {
+    const done = progress({ phase: 'DONE' });
+    expect(await setup({ session: 'LISTENING', progress: done }).service.settling(ENCOUNTER)).toBe(true); // prettier-ignore
+    expect(await setup({ session: 'PAUSED', progress: done }).service.settling(ENCOUNTER)).toBe(true); // prettier-ignore
+    // Control: stopped with its run done, nothing is on the way.
+    expect(await setup({ session: 'STOPPED', progress: done }).service.settling(ENCOUNTER)).toBe(false); // prettier-ignore
+  });
+
+  it('AS-648 stopped, its closing pass owed or in course, or C6 being made, is on its way', async () => {
+    expect(await setup({ session: 'STOPPED', progress: progress({ phase: 'CLOSING' }) }).service.settling(ENCOUNTER)).toBe(true); // prettier-ignore
+    expect(await setup({ session: 'STOPPED', progress: progress({ phase: 'DONE', whole: run('PREPARING') }) }).service.settling(ENCOUNTER)).toBe(true); // prettier-ignore
+    expect(await setup({ session: 'STOPPED', progress: progress({ phase: 'DONE', whole: run('READY') }) }).service.settling(ENCOUNTER)).toBe(false); // prettier-ignore
+  });
+
+  it('AS-648 a run ended without them (discarded, cut) is not waited for; nothing heard, nothing to wait for; the pass off, never', async () => {
+    expect(await setup({ session: 'STOPPED', progress: progress({ phase: 'DONE', missing: 'listening-discarded' }) }).service.settling(ENCOUNTER)).toBe(false); // prettier-ignore
+    expect(await setup({}).service.settling(ENCOUNTER)).toBe(false);
+    expect(await setup({ pass: false, session: 'LISTENING' }).service.settling(ENCOUNTER)).toBe(false); // prettier-ignore
   });
 });

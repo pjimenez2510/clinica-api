@@ -21,6 +21,7 @@ import {
   AssistantEncounterNotFoundError,
   AssistantRecordingNotAuthorizedError,
   AssistantTranscriptEmptyError,
+  AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
 import { transcriptVersion } from '../domain/citation';
 import type { TranscriptLine } from '../domain/note-draft';
@@ -124,6 +125,8 @@ export class PreparationReadingService {
     if (!(await this.recording.isAuthorized(encounter.patientId))) {
       throw new AssistantRecordingNotAuthorizedError();
     }
+    // AS-648. Listening, or its transcript still on the way: proposed once it settles.
+    if (await this.transcripts.settling(encounter.id)) throw new AssistantTranscriptNotSettledError(); // prettier-ignore
     const lines = (await this.transcripts.transcript(encounter.id)).filter(
       (line) => line.text.trim() !== '',
     );

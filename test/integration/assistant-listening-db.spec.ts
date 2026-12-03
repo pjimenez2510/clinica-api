@@ -1,6 +1,8 @@
 import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
+import { PrismaListeningStore } from '../../src/modules/assistant/infrastructure/prisma-listening.store';
+import { ABANDONED_AFTER_MS } from '../../src/modules/assistant/domain/listening';
 import { PrismaVoiceprintStore } from '../../src/modules/assistant/infrastructure/prisma-voiceprint.store';
 import { actingUser } from '../../src/shared/infrastructure/prisma/acting-user';
 
@@ -213,6 +215,41 @@ describe('the scope of a listening (AS-241, B3)', () => {
         data: { ...word(encounter.id, 0, 'otra'), scope: 'PREPARATION' },
       }),
     ).rejects.toThrow(/transcript_word_once|Unique constraint/);
+  });
+});
+
+describe('the listenings left without their device (AS-651)', () => {
+  it('AS-651: finds only the ones lost before the cut, of its own scope; a pause asked for, a recent one and the other scope are left', async () => {
+    const prisma = db();
+    const now = Date.now();
+    const lost = new Date(now - ABANDONED_AFTER_MS);
+    const recent = new Date(now - ABANDONED_AFTER_MS + 1_000);
+    const cut = new Date(now - ABANDONED_AFTER_MS);
+    const listening = async (
+      scope: string,
+      reason: string | null,
+      updatedAt: Date,
+    ) => {
+      // prettier-ignore
+      const { encounter, userId } = await anAttention(prisma);
+      await prisma.listeningSession.create({
+        data: { encounterId: encounter.id, scope, state: 'PAUSED', reason, offsetMs: 4_000, device: 'computador', startedBy: userId, startedAt: lost, updatedAt }, // prettier-ignore
+      });
+      return { encounterId: encounter.id, userId };
+    };
+    const abandoned = await listening('CONSULTATION', 'device-lost', lost);
+    await listening('CONSULTATION', null, lost);
+    await listening('CONSULTATION', 'device-lost', recent);
+    const preparation = await listening('PREPARATION', 'device-lost', lost);
+
+    const consultation = await new PrismaListeningStore(prisma as never, 'CONSULTATION').abandoned(cut); // prettier-ignore
+    const prepared = await new PrismaListeningStore(prisma as never, 'PREPARATION').abandoned(cut); // prettier-ignore
+
+    // Positive control: the one lost long enough is found, whole.
+    expect(consultation).toEqual([
+      expect.objectContaining({ encounterId: abandoned.encounterId, state: 'PAUSED', reason: 'device-lost', offsetMs: 4_000, startedBy: abandoned.userId }), // prettier-ignore
+    ]);
+    expect(prepared.map((each) => each.encounterId)).toEqual([preparation.encounterId]); // prettier-ignore
   });
 });
 

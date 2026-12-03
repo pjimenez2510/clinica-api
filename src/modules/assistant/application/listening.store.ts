@@ -58,6 +58,11 @@ export interface ListeningStore {
   /** AS-057. Deletes what outlived its days; answers how many. */
   purge(now: Date): Promise<number>;
   /**
+   * AS-651. Of this store's scope, the listenings paused with `device-lost`
+   * and not written since `before`.
+   */
+  abandoned(before: Date): Promise<StoredListening[]>;
+  /**
    * AS-461, AS-588. «Cancelar»: deletes the words heard from `fromMs` of
    * the clock on —the run that was cancelled—; answers how many. AS-620: with `audit`, the deletion's trail row goes in the
    * same transaction, and refused, nothing is deleted.

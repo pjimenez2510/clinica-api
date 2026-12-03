@@ -14,6 +14,7 @@ import {
   AssistantTranscriptEmptyError,
   LlmCallFailed,
   PseudonymizerFailedError,
+  AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
 import type { TranscriptLine } from '../domain/note-draft';
 
@@ -72,13 +73,15 @@ function scene(
     pseudonymizer?: () => Promise<unknown>;
     /** AS-621. What the trail answers to the EXPORT row. */
     refuseExport?: boolean;
+    /** AS-648. The listening is open, or its transcript still on the way. */
+    settling?: boolean;
   } = {},
 ) {
   const context = {
     encounter: vi.fn(() => Promise.resolve(over.found === undefined ? encounter() : over.found)), // prettier-ignore
     people: vi.fn(() => Promise.resolve({ patient: ['Rosa Quishpe'], staff: ['Carmen Salazar'] })), // prettier-ignore
   } as unknown as CodingContextReader;
-  const store = { transcript: vi.fn(() => Promise.resolve(over.lines ?? LINES)) } as unknown as ListeningConversation; // prettier-ignore
+  const store = { transcript: vi.fn(() => Promise.resolve(over.lines ?? LINES)), settling: vi.fn(() => Promise.resolve(over.settling ?? false)) } as unknown as ListeningConversation; // prettier-ignore
   const pseudonymizer = {
     pseudonymize: vi.fn(
       over.pseudonymizer ??
@@ -308,5 +311,14 @@ describe('AS-467 the preparation proposes no reason for the visit (D-292 §1)', 
     expect(request.promptVersion).toBe('b3-preparation-8');
     expect(request.system).not.toMatch(/complaint|motivo/i);
     expect(reading).not.toHaveProperty('complaint');
+  });
+});
+
+describe('PreparationReadingService — not while the transcript settles (AS-648)', () => {
+  it('AS-648 read by hand with the preparation still listening or its transcript on the way answers 409 and calls no provider', async () => {
+    const { service, generate } = scene({ settling: true });
+
+    await expect(service.read(ENCOUNTER_ID, REQUESTER)).rejects.toBeInstanceOf(AssistantTranscriptNotSettledError); // prettier-ignore
+    expect(generate).not.toHaveBeenCalled();
   });
 });

@@ -26,6 +26,7 @@ import {
   SuggestionInvalidError,
   SuggestionNotFoundError,
   AssistantRecordingNotAuthorizedError,
+  AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
 import { transcriptVersion } from '../domain/citation';
 import type { TranscriptLine } from '../domain/note-draft';
@@ -142,10 +143,13 @@ class World {
   listenedBy = DOCTOR;
   /** AS-646. Which transcript the listening settled on. */
   settledOn: SettledSource | null = 'whole';
+  /** AS-648. The listening is open, or its transcript still on the way. */
+  settling = false;
   startFails: Error | null = null;
   transcripts = {
     transcript: () => Promise.resolve(this.lines),
     settled: () => Promise.resolve(this.settledOn),
+    settling: () => Promise.resolve(this.settling),
     find: () => Promise.resolve({ startedBy: this.listenedBy }),
   } as unknown as ListeningConversation & Pick<ListeningStore, 'find'>;
 
@@ -1519,5 +1523,23 @@ describe('NoteDraftService — one draft per transcript version (AS-649)', () =>
 
     expect(world.drafts[0]!.source).toBe('listening');
     expect(overview.draft?.source).toBe('listening');
+  });
+});
+
+describe('NoteDraftService — not while the transcript settles (AS-648)', () => {
+  it('AS-648 «Pedir borrador» with the listening open or its transcript on the way answers 409 and asks nothing; settled, as before', async () => {
+    const world = new World();
+    const service = world.service();
+    world.settling = true;
+
+    await expect(service.request(ENCOUNTER, doctor)).rejects.toBeInstanceOf(AssistantTranscriptNotSettledError); // prettier-ignore
+    expect(world.drafts).toHaveLength(0);
+    expect(world.prompts).toHaveLength(0);
+
+    // Control: settled, the same request asks for it.
+    world.settling = false;
+    await service.request(ENCOUNTER, doctor);
+    await service.settled();
+    expect(world.drafts).toHaveLength(1);
   });
 });

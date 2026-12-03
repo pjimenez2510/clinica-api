@@ -165,3 +165,15 @@ export function settledOf(progress: {
       return null;
   }
 }
+
+/**
+ * AS-648. The last run's transcript may still change: its closing pass is
+ * owed or in course, or C6 is being made. A run ended without them (discarded,
+ * cut) is not waited for.
+ */
+export function stillSettling(progress: {
+  phase: FinalPassPhase;
+  whole?: Pick<WholeRun, 'state'> | null;
+}): boolean {
+  return progress.phase !== 'DONE' || progress.whole?.state === 'PREPARING';
+}

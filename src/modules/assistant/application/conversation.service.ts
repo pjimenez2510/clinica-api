@@ -9,6 +9,7 @@ import type { FinalPassMissing } from '../domain/final-pass';
 import type { ListeningScope, Speaker } from '../domain/listening';
 import {
   settledOf,
+  stillSettling,
   type SettledSource,
   type WholeReason,
 } from '../domain/whole-pass';
@@ -20,7 +21,7 @@ import type {
   WholeShown,
 } from './final-pass.port';
 import { finalStateOf, wholeShownOf } from './final-pass.service';
-import type { TranscriptLine } from './listening.store';
+import type { ListeningStore, TranscriptLine } from './listening.store';
 
 /**
  * AS-596, AS-645. What every reader of a listening reads: the turns of its
@@ -31,6 +32,8 @@ export interface ListeningConversation {
   transcript(encounterId: string): Promise<TranscriptLine[]>;
   /** AS-646. Which transcript its last run settled on; null until it settles. */
   settled(encounterId: string): Promise<SettledSource | null>;
+  /** AS-648. The listening is open, or its last run's transcript may still change. */
+  settling(encounterId: string): Promise<boolean>;
 }
 
 export const LISTENING_CONVERSATION = Symbol('LISTENING_CONVERSATION');
@@ -88,6 +91,8 @@ export class ConversationService implements ListeningConversation {
   constructor(
     private readonly scope: ListeningScope,
     private readonly store: FinalPassStore | null,
+    /** AS-648. The listening's session: open, it is still being heard. */
+    private readonly sessions: Pick<ListeningStore, 'find'> | null = null,
   ) {}
 
   /**
@@ -109,6 +114,18 @@ export class ConversationService implements ListeningConversation {
     if (!this.store) return null;
     const progress = await this.store.progress({ encounterId, scope: this.scope }); // prettier-ignore
     return progress ? settledOf(progress) : null;
+  }
+
+  /**
+   * AS-648. Listening or paused, or its last run's closing pass or C6 still
+   * on the way: a reading asked by hand would read what is about to change.
+   */
+  async settling(encounterId: string): Promise<boolean> {
+    if (!this.store) return false;
+    const session = await this.sessions?.find(encounterId);
+    if (session && session.state !== 'STOPPED') return true;
+    const progress = await this.store.progress({ encounterId, scope: this.scope }); // prettier-ignore
+    return progress !== null && stillSettling(progress);
   }
 
   /** AS-593. `null` with the final pass off: the field does not exist. */

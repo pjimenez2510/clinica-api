@@ -5,6 +5,8 @@ import {
   ListeningUnavailableError,
 } from '../domain/assistant.errors';
 import {
+  ABANDONED_AFTER_MS,
+  abandoned,
   frameEndMs,
   unheardPart,
   type AudioFrame,
@@ -275,6 +277,38 @@ export class ListeningService {
       await this.endPass(encounterId, erasure, stopped.offsetMs);
       return stopped;
     });
+  }
+
+  /**
+   * AS-651 (D-421). The listenings whose device was lost and that nobody
+   * resumed for `ABANDONED_AFTER_MS` stop as «Detener» does —closing pass,
+   * whole pass and the proposal once it settles—, in the name of who opened
+   * them; also those left so before a restart. Each is read again in its
+   * turn, so one resumed meanwhile listens on. Answers how many stopped.
+   */
+  async stopAbandoned(): Promise<number> {
+    const now = this.now();
+    const lost = await this.store.abandoned(
+      new Date(now.getTime() - ABANDONED_AFTER_MS),
+    );
+    let stopped = 0;
+    for (const { encounterId } of lost) {
+      const done = await this.inTurn(encounterId, async () => {
+        const stored = await this.store.find(encounterId);
+        if (!stored || this.live.has(encounterId)) return false;
+        if (!abandoned(stored, this.now())) return false;
+        this.runs.delete(encounterId);
+        const erasure = {
+          reason: 'listening-stopped',
+          actorId: stored.startedBy,
+        } as const;
+        const written = await this.stopWritten(encounterId);
+        await this.endPass(encounterId, erasure, written.offsetMs);
+        return true;
+      });
+      if (done) stopped += 1;
+    }
+    return stopped;
   }
 
   /**

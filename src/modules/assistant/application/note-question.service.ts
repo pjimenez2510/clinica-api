@@ -32,6 +32,7 @@ import {
   AssistantTranscriptEmptyError,
   SuggestionNotFoundError,
   AssistantRecordingNotAuthorizedError,
+  AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
 import {
   carriesSummary,
@@ -190,6 +191,8 @@ export class NoteQuestionService {
   ): Promise<void> {
     const note = await this.notes.consultationDraft(encounter.id);
     if (!note) throw new AssistantNoteNotOpenError();
+    // AS-648. Listening, or its transcript still on the way: proposed once it settles.
+    if (await this.transcripts.settling(encounter.id)) throw new AssistantTranscriptNotSettledError(); // prettier-ignore
     const lines = spokenLines(await this.transcripts.transcript(encounter.id));
     if (lines.length === 0) throw new AssistantTranscriptEmptyError();
     const upToMs = lines.reduce((most, line) => Math.max(most, line.endMs), 0);

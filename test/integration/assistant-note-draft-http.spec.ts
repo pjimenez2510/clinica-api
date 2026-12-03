@@ -463,6 +463,24 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
     expect(await prisma.noteDraft.count()).toBe(0);
   });
 
+  it('AS-648 while the listening is open, or its pass still runs, the draft answers 409 and nothing is asked', async () => {
+    const now = new Date();
+    await prisma.listeningSession.create({
+      data: { encounterId, state: 'PAUSED', offsetMs: 4_000, device: 'computador', startedBy: doctor.userId, startedAt: now, updatedAt: now }, // prettier-ignore
+    });
+
+    const open = await post(encounterId, '', doctor.token).expect(409);
+
+    expect((open.body as { code: string }).code).toBe('ASSISTANT_TRANSCRIPT_NOT_SETTLED'); // prettier-ignore
+    expect(await prisma.noteDraft.count({ where: { encounterId } })).toBe(0);
+    // Positive control: stopped, the same request is taken.
+    await prisma.listeningSession.update({
+      where: { encounterId_scope: { encounterId, scope: 'CONSULTATION' } },
+      data: { state: 'STOPPED', updatedAt: new Date() },
+    });
+    await post(encounterId, '', doctor.token).expect(202);
+  });
+
   it('AS-094 accepting links the section to the note saved with If-Match, at distance 0, and the note stays a draft without signature', async () => {
     const { sections } = await drafted();
     const plan = sections.find((each) => each.section === 'planTratamiento')!;

@@ -40,6 +40,7 @@ import {
   SuggestionChartMismatchError,
   SuggestionInvalidError,
   SuggestionNotFoundError,
+  AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
 import {
   currentChartReadings,
@@ -168,6 +169,8 @@ export class ChartProposalService {
     requester: ChartRequester,
   ): Promise<number> {
     const encounter = await this.liveEncounter(encounterId, requester);
+    // AS-648. Listening, or its transcript still on the way: proposed once it settles.
+    if (await this.preparationTranscripts.settling(encounter.id)) throw new AssistantTranscriptNotSettledError(); // prettier-ignore
     const lines = (
       await this.preparationTranscripts.transcript(encounter.id)
     ).filter((line) => line.text.trim() !== '');

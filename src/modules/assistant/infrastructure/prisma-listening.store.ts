@@ -37,17 +37,20 @@ export class PrismaListeningStore implements ListeningStore {
     const row = await this.prisma.listeningSession.findUnique({
       where: { encounterId_scope: { encounterId, scope: this.scope } },
     });
-    if (!row) return null;
-    return {
-      encounterId: row.encounterId,
-      state: row.state as ListeningState,
-      offsetMs: row.offsetMs,
-      reason: row.reason as PauseReason | null,
-      device: row.device,
-      startedBy: row.startedBy,
-      startedAt: row.startedAt,
-      updatedAt: row.updatedAt,
-    };
+    return row ? stored(row) : null;
+  }
+
+  /** AS-651. Lost and left so, of this scope. */
+  async abandoned(before: Date): Promise<StoredListening[]> {
+    const rows = await this.prisma.listeningSession.findMany({
+      where: {
+        scope: this.scope,
+        state: 'PAUSED',
+        reason: 'device-lost',
+        updatedAt: { lte: before },
+      },
+    });
+    return rows.map(stored);
   }
 
   async save(listening: StoredListening): Promise<void> {
@@ -112,4 +115,26 @@ export class PrismaListeningStore implements ListeningStore {
               WHERE n."encounter_id" = w."encounter_id") <= ${retention}`); // prettier-ignore
     return words;
   }
+}
+
+function stored(row: {
+  encounterId: string;
+  state: string;
+  offsetMs: number;
+  reason: string | null;
+  device: string;
+  startedBy: string;
+  startedAt: Date;
+  updatedAt: Date;
+}): StoredListening {
+  return {
+    encounterId: row.encounterId,
+    state: row.state as ListeningState,
+    offsetMs: row.offsetMs,
+    reason: row.reason as PauseReason | null,
+    device: row.device,
+    startedBy: row.startedBy,
+    startedAt: row.startedAt,
+    updatedAt: row.updatedAt,
+  };
 }

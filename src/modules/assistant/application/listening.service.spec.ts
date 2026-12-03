@@ -4,7 +4,11 @@ import {
   ListeningNotOpenError,
   ListeningUnavailableError,
 } from '../domain/assistant.errors';
-import { BYTES_PER_MS, type PauseReason } from '../domain/listening';
+import {
+  ABANDONED_AFTER_MS,
+  BYTES_PER_MS,
+  type PauseReason,
+} from '../domain/listening';
 
 import type { ListeningAudio } from './listening-audio.port';
 import type { FinalPassObserver, ListeningFinalPass } from './final-pass.port';
@@ -47,6 +51,15 @@ class MemoryStore implements ListeningStore {
 
   purge(): Promise<number> {
     return Promise.resolve(0);
+  }
+
+  /** AS-651. The one listening it holds, when it was lost before `before`. */
+  abandoned(before: Date): Promise<StoredListening[]> {
+    const lost =
+      this.session?.state === 'PAUSED' &&
+      this.session.reason === 'device-lost' &&
+      this.session.updatedAt <= before;
+    return Promise.resolve(lost && this.session ? [this.session] : []);
   }
 
   /** AS-620. The stamps the deletions were handed, for their transaction. */
@@ -762,5 +775,83 @@ describe('ListeningService and the final pass notices (ADR-014 E4b)', () => {
     await service.stop(ENCOUNTER, events);
     expect(observer?.(ENCOUNTER, notice)).toBe(false);
     expect(finals).toHaveLength(1);
+  });
+});
+
+describe('AS-651 a listening lost and never resumed is stopped by the server', () => {
+  async function lost() {
+    const run = setup();
+    const ch = channel();
+    await run.service.start(ENCOUNTER, USER, 'computador', ch.events);
+    await speak(run.service, ch.events, 0, 2_000);
+    await run.service.disconnected(ch.events);
+    return { ...run, ch };
+  }
+
+  it('AS-651 after 5 minutes of the clock it stops as «Detener», in the name of who opened it', async () => {
+    const { service, store, told, tick } = await lost();
+    tick(ABANDONED_AFTER_MS);
+
+    expect(await service.stopAbandoned()).toBe(1);
+
+    expect(store.session).toMatchObject({ state: 'STOPPED', reason: null });
+    expect(told).toEqual(['heard 2000', `close 2000 ${USER}`]);
+  });
+
+  it('AS-651 at 4:59 it is left paused', async () => {
+    const { service, store, told, tick } = await lost();
+    tick(ABANDONED_AFTER_MS - 1);
+
+    expect(await service.stopAbandoned()).toBe(0);
+
+    expect(store.session).toMatchObject({ state: 'PAUSED', reason: 'device-lost' }); // prettier-ignore
+    expect(told).toEqual(['heard 2000']);
+  });
+
+  it('AS-651 a pause the professional asked for is never stopped', async () => {
+    const { service, store, tick } = setup();
+    const ch = channel();
+    await service.start(ENCOUNTER, USER, 'computador', ch.events);
+    await speak(service, ch.events, 0, 1_000);
+    await service.pause(ENCOUNTER, ch.events);
+    tick(10 * ABANDONED_AFTER_MS);
+
+    expect(await service.stopAbandoned()).toBe(0);
+    expect(store.session).toMatchObject({ state: 'PAUSED', reason: null });
+  });
+
+  it('AS-651 one left lost before the API restarted is stopped too', async () => {
+    const { service, store, told, now, tick } = setup();
+    store.session = {
+      encounterId: ENCOUNTER,
+      state: 'PAUSED',
+      offsetMs: 3_000,
+      reason: 'device-lost',
+      device: 'computador',
+      startedBy: USER,
+      startedAt: now(),
+      updatedAt: now(),
+    };
+    tick(ABANDONED_AFTER_MS);
+
+    expect(await service.stopAbandoned()).toBe(1);
+
+    expect(store.session).toMatchObject({ state: 'STOPPED' });
+    expect(told).toEqual([`close 3000 ${USER}`]);
+  });
+
+  it('AS-651 resumed meanwhile, it is not stopped (control: resumed it listens on)', async () => {
+    const { service, store, tick, ch } = await lost();
+    tick(ABANDONED_AFTER_MS);
+    const before = store.abandoned.bind(store);
+    // The sweep read it as lost; the professional resumes before its turn.
+    store.abandoned = async (at) => {
+      const found = await before(at);
+      await service.start(ENCOUNTER, USER, 'computador', ch.events);
+      return found;
+    };
+
+    expect(await service.stopAbandoned()).toBe(0);
+    expect(store.session).toMatchObject({ state: 'LISTENING' });
   });
 });

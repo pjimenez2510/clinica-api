@@ -129,6 +129,9 @@ export const DOMAIN_ERROR_CODES = [
   // AS-143, AS-147 (E1): el borrador se canceló al firmar o porque el médico
   // dejó de esperarlo (409).
   'ASSISTANT_DRAFT_CANCELLED',
+  // AS-648 (ADR-017): pedir a mano una lectura de la conversación con la
+  // escucha abierta o su transcripción sin terminar (409).
+  'ASSISTANT_TRANSCRIPT_NOT_SETTLED',
   // AS-186 (B2): un dictado de signos sin nada que leer —sin grabación, sin
   // voz, ilegible— (422) y clinica-ai que no puede transcribirlo (503).
   'ASSISTANT_DICTATION_NOT_HEARD',
