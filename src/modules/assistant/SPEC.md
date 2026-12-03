@@ -1271,6 +1271,19 @@ registra, Confirmar sí; una propuesta de alergia sigue de un toque.
 **Cubre:** AS-632.
 **Solo interfaz:** AS-632.
 
+### E58 — Proponer una sola vez, sobre la transcripción terminada _(ADR-017 D, D-417 a D-419, 03-12-2026)_
+
+`planes/feat-escucha-una-pasada.md`. Sin escucha en vivo; la pasada cada 5 s
+es lo que se ve; todo se propone una vez, con C6 lista (o con la pasada si C6
+falla, dicho); citas por solape y borrador por versión de la transcripción.
+**Prueba independiente:** una consulta escuchada y detenida no propone nada
+hasta que C6 queda lista; entonces llega un borrador y sus citas abren su
+línea aunque C6 haya movido los bordes; «Proponer» otra vez devuelve el mismo;
+con C6 fallida llega igual, marcado; con la pestaña cerrada sin «Detener», a
+los 5 min se detiene sola y propone.
+**Cubre:** AS-644 a AS-655.
+**Solo interfaz:** AS-653 a AS-655.
+
 ## Criterios de éxito
 
 - **SC-089** — Con `ASSISTANT_ALLOW_REMOTE` distinto de `true`, el número de
@@ -1937,7 +1950,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   **una vez y en orden**.
   > E-031: la frase que estaba dentro del reconocedor cuando se cortó el canal
   > sobrevive porque se le pide antes de marcar la pausa.
-- **AS-052** — La base DEBERÁ rechazar dos segmentos de la misma atención con
+- **AS-052** _(retirado por AS-644, ADR-017, 03-12-2026)_ — La base DEBERÁ rechazar dos segmentos de la misma atención con
   el mismo inicio, un segmento cuyo fin no sea mayor que su inicio, uno con el
   texto vacío y cualquier cambio a un segmento guardado; y el sistema DEBERÁ
   guardar sólo los segmentos que el reconocedor confirmó, sin repetir uno que ya
@@ -2243,7 +2256,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 
 ### 25. Pedir y rehacer el borrador (C2)
 
-- **AS-086** — CUANDO el profesional de la atención pida el borrador de una
+- **AS-086** _(enmendado por AS-649: por versión)_ — CUANDO el profesional de la atención pida el borrador de una
   atención viva cuya nota 002 está en borrador, el sistema DEBERÁ responder
   enseguida (202) con el borrador del tramo transcrito hasta ese momento
   (`upToMs`, el fin del último segmento) y redactarlo aparte; SI ese tramo ya
@@ -2262,7 +2275,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   > palabras— y cuatro atenciones a la vez (D-249 §6). El tope de intentos
   > cierra el bucle de «Volver a pedir» sobre un tramo que falla siempre: cada
   > intento pagaba una llamada (auditoría del 12-10-2026).
-- **AS-087** — MIENTRAS se escucha, CUANDO lo transcrito pase en **3 minutos**
+- **AS-087** _(retirado por AS-647, ADR-017, 03-12-2026)_ — MIENTRAS se escucha, CUANDO lo transcrito pase en **3 minutos**
   del reloj de la conversación el tramo del último borrador pedido, y CUANDO
   el médico detenga la escucha —también tras una pausa—, el sistema DEBERÁ
   pedir el borrador por su cuenta, a nombre del profesional y con las reglas
@@ -2709,7 +2722,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   motivo con «Volver a intentar» sin quitar las que había; y SI las preguntas
   responden 404, ENTONCES NO DEBERÁ mostrar nada del asistente, sólo lo de
   AS-118.
-- **AS-129** — CUANDO la escucha se detenga con la nota en borrador, la pantalla
+- **AS-129** _(enmendado por AS-654: al quedar terminada)_ — CUANDO la escucha se detenga con la nota en borrador, la pantalla
   DEBERÁ pedir una revisión por su cuenta, una vez; NO DEBERÁ pedirla mientras
   se escucha ni al pausar.
 - **AS-130** — Lo que llega de una revisión NO DEBERÁ interrumpir: ni aviso
@@ -3410,7 +3423,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   de voz propio, y uno abierto se cierra (AS-373). Escuchando,
   DEBERÁ mostrar el estado con el tiempo, las líneas con su minuto a medida
   que llegan y **«Detener»**; con el asistente apagado (404), nada.
-- **AS-257** — CUANDO se detenga la escucha (o se pulse **«Leer de
+- **AS-257** _(enmendado por AS-654: al quedar terminada)_ — CUANDO se detenga la escucha (o se pulse **«Leer de
   nuevo»**), la pantalla DEBERÁ decir «Leyendo…» y llenar cada valor propuesto
   como el dictado de B2 —borde punteado y «Propuesta», «No se entendió:
   escríbalo», «antes …», nada guardado sin «Confirmar lo dictado» y
@@ -3864,13 +3877,13 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   fuente `MODEL`, y el canal DEBERÁ recibirla con ella; una línea sin
   `speaker` DEBERÁ guardarse sin etiqueta. El vale, el reloj y el «una vez y
   en orden» de AS-049 a AS-055 NO DEBERÁN cambiar.
-- **AS-316** — CUANDO `clinica-ai` corrija hacia atrás (`speakers`), el
+- **AS-316** _(retirado por AS-644, ADR-017, 03-12-2026)_ — CUANDO `clinica-ai` corrija hacia atrás (`speakers`), el
   sistema DEBERÁ cambiar la etiqueta de esas líneas **salvo las corregidas a
   mano** y avisar al canal con las que cambió. La base DEBERÁ seguir
   rechazando cambiar el texto, el inicio, el fin, el ámbito o la atención de
   una línea, y una etiqueta o fuente fuera de su lista; sólo la etiqueta y su
   fuente cambian.
-- **AS-317** — CUANDO quien puede leer la transcripción de esa escucha pulse
+- **AS-317** _(enmendado por AS-644: sólo turnos)_ — CUANDO quien puede leer la transcripción de esa escucha pulse
   la etiqueta de una línea
   (`PUT /v1/encounters/:id/assistant/listening/lines/:startMs/speaker`, o
   `preparation-listening` en la preparación), el sistema DEBERÁ guardarla con
@@ -3880,7 +3893,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   (AS-056, AS-243).
   > Con la pasada definitiva, el `startMs` de un turno corrige el turno
   > entero, en sus palabras (AS-594).
-- **AS-318** — SI `clinica-ai` dice que no puede distinguir las voces
+- **AS-318** _(retirado por AS-644, ADR-017, 03-12-2026)_ — SI `clinica-ai` dice que no puede distinguir las voces
   (`attribution` no disponible: sin modelo, huella de otro modelo o de otra
   dimensión), ENTONCES la escucha DEBERÁ seguir sin etiquetas, sin pausarse,
   y el canal DEBERÁ recibir el motivo **una vez** por apertura.
@@ -6575,7 +6588,7 @@ sólo con el resultado de las grabaciones del autor (ADR-014 §6).
   cada corte, y la base NO DEBERÁ admitir que el modelo cambie la voz de una
   palabra anterior al último corte. El texto de un turno es el de sus palabras separadas por un
   espacio. (D-339 §1, recomendación, provisional.)
-- **AS-593** — MIENTRAS `ASSISTANT_FINAL_PASS` esté encendido, la lectura de
+- **AS-593** _(enmendado por AS-645: sin líneas en vivo)_ — MIENTRAS `ASSISTANT_FINAL_PASS` esté encendido, la lectura de
   la escucha de la consulta y de la preparación (AS-056, AS-243) DEBERÁ dar
   `final` con: `state` —`pending` mientras quede algo por confirmar,
   `complete` terminada sin motivo, `incomplete` terminada con motivo—;
@@ -6597,7 +6610,7 @@ sólo con el resultado de las grabaciones del autor (ADR-014 §6).
   de cierre. Sin avance todavía: `pending` con la escucha abierta y, si no,
   `complete` sin turnos y con `confirmedUntilMs` 0.
   Apagado, el campo NO DEBERÁ existir.
-- **AS-594** — CUANDO quien puede corregir una línea (AS-317) mande el
+- **AS-594** _(enmendado por AS-644: sin líneas en vivo, sólo turnos)_ — CUANDO quien puede corregir una línea (AS-317) mande el
   `startMs` de un turno definitivo —el de su primera palabra—, el sistema
   DEBERÁ poner la persona a todas las palabras del turno con fuente
   `PROFESSIONAL`: `PROFESSIONAL` → `professional`; `PATIENT` → `other-1`
@@ -6620,7 +6633,7 @@ sólo con el resultado de las grabaciones del autor (ADR-014 §6).
   vez, la hagan una o varias peticiones), nunca por cada trozo ni por un
   final que no cambia nada (EN-287: cada aviso hace releer la atención
   abierta).
-- **AS-596** — SI `ASSISTANT_FINAL_TURNS_READING` está encendido sin
+- **AS-596** _(enmendado por AS-644 y AS-645)_ — SI `ASSISTANT_FINAL_TURNS_READING` está encendido sin
   `ASSISTANT_FINAL_PASS`, ENTONCES la API NO DEBERÁ arrancar. MIENTRAS esté
   encendido, la lectura de signos de la consulta (AS-430) y de la
   preparación (AS-250), el borrador (AS-086), las preguntas (AS-119) y las
@@ -7220,7 +7233,7 @@ por defecto—, rige §85 y §86 tal cual. Enmienda ADR-014.
   (`transcript-final`, AS-577) y avisar (AS-638). La base NO DEBERÁ admitir
   palabras nuevas en una tanda terminada (DONE) salvo con ella
   `PREPARING`, ni que el modelo cambie la voz de una corregida a mano.
-- **AS-636** — SI `clinica-ai` no responde en el plazo, responde un error
+- **AS-636** _(enmendado por AS-652)_ — SI `clinica-ai` no responde en el plazo, responde un error
   —también 404 con la pasada entera apagada allí— o una respuesta fuera de
   contrato (desordenada, fuera del audio, sin voz válida), o con menos de la
   mitad de las palabras de la tanda (vacía incluida: `service-unavailable`),
@@ -7253,7 +7266,7 @@ por defecto—, rige §85 y §86 tal cual. Enmienda ADR-014.
   o cerrar la atención con la tanda `PREPARING` NO DEBERÁ esperarla: la
   nota se firma con lo que había, y la respuesta que llegue después queda
   descartada por AS-635 (`attention-closed`).
-- **AS-640** _(solo interfaz)_ — Mientras se escucha, la transcripción
+- **AS-640** _(retirado por AS-646, AS-647 y AS-653, ADR-017, 03-12-2026)_ _(solo interfaz)_ — Mientras se escucha, la transcripción
   DEBERÁ decir que es un **borrador**; tras «Detener», con `whole`
   `preparing`, **«Preparando la transcripción definitiva…»** sin bloquear
   nada; CUANDO pase a `ready`, la pantalla DEBERÁ mostrar la definitiva en
@@ -7262,6 +7275,111 @@ por defecto—, rige §85 y §86 tal cual. Enmienda ADR-014.
   como propuestas, sin tocar lo ya aceptado, confirmado o escrito; con
   `failed`, **«No se pudo preparar la transcripción definitiva: queda la de
   la escucha.»**
+
+### 100. Proponer una sola vez, sobre la transcripción terminada (ADR-017 D, D-417 a D-419, 03-12-2026)
+
+El autor (03-12-2026): «estamos enviando un audio aún no definitivo», «tuve
+que mandarle dos veces a proponer». `investigacion/escucha-de-raiz.md`
+reprodujo los dos fallos: el borrador salía antes de C6 y 8 de sus 22 citas
+cambiaban de línea al llegar C6. La escucha deja de transcribir en vivo (①);
+la pasada cada 5 s (②, §85 y §86) queda como lo que se ve y como respaldo; y
+todo se propone **una vez**, cuando la transcripción de la tanda ya no se va a
+reescribir. Retira AS-052, AS-087, AS-316, AS-318 y AS-640, y la mezcla con
+líneas en vivo de AS-593, AS-594 y AS-596. Enmienda ADR-014 y §99.
+
+- **AS-644** _(retira la escucha en vivo)_ — La escucha de la consulta y de
+  la preparación NO DEBERÁ transcribir en vivo: el canal del navegador
+  DEBERÁ llevar sólo el reloj, las órdenes (iniciar, pausar, detener,
+  cancelar) y el audio, que va al audio temporal (AS-575) y a la pasada por
+  tramos (AS-582); el sistema NO DEBERÁ abrir `/v1/speech/stream` en
+  `clinica-ai` ni guardar líneas (`transcript_segment` deja de existir: sus
+  filas eran datos de desarrollo y se borran con la tabla). SI
+  `ASSISTANT_FINAL_PASS` está apagado, ENTONCES «Escuchar» DEBERÁ rechazarse
+  como no disponible (`ASSISTANT_LISTENING_UNAVAILABLE`, AS-048) y nada se
+  abre. `ASSISTANT_FINAL_TURNS_READING` se retira: siempre se leen turnos.
+  > Con ① se transcribía el mismo audio tres veces (18–25 s de cálculo por
+  > minuto); C6 sola cuesta ~4 s.
+- **AS-645** _(enmienda AS-596)_ — Todo lector de una escucha (el borrador,
+  las preguntas, los exámenes, la receta, el certificado, los signos de la
+  consulta y de la preparación, las alergias y los antecedentes) DEBERÁ leer
+  sólo los turnos de sus palabras (AS-592), sean de la pasada por tramos o
+  de C6; nunca líneas en vivo.
+- **AS-646** — La transcripción de una tanda DEBERÁ darse por **terminada**
+  CUANDO quede guardada su pasada de cierre y C6 no se pida (apagada, o la
+  tanda terminó con motivo); CUANDO C6 quede `ready`; o CUANDO C6 quede
+  `failed` con `service-unavailable`, `too-thin` o `audio-missing`. La lectura
+  de la escucha DEBERÁ dar `final.settled` —`whole` si salió de C6,
+  `listening` si salió de la pasada por tramos, nulo mientras no esté
+  terminada— y el aviso de AS-595 y AS-638 DEBERÁ mandarse también cuando
+  cambie. Con C6 `failed` por `attention-closed`, `revoked`, `assistant-off`
+  o `listening-resumed`, la tanda NO DEBERÁ darse por terminada: ahí no se
+  propone (la atención se cerró, se retiró la autorización, o sigue otra
+  tanda).
+- **AS-647** _(retira AS-087)_ — CUANDO la transcripción de una tanda de la
+  **consulta** quede terminada, el sistema DEBERÁ pedir **una vez** el
+  borrador de la nota (AS-086) a nombre del profesional de la atención, con
+  las mismas condiciones que tenía AS-087 (nota abierta en borrador,
+  atención viva, escucha abierta por ese profesional, sede con el asistente
+  y autorización vigente), y con él las alergias y los antecedentes
+  (AS-260). CUANDO la de la **preparación** quede terminada, DEBERÁ leer
+  una vez sus alergias y antecedentes (§96) a nombre de quien abrió la
+  escucha. NO DEBERÁ pedir nada mientras se escucha ni al pausar.
+- **AS-648** — MIENTRAS la escucha de la atención esté abierta (escuchando o
+  en pausa) o la transcripción de su última tanda no esté terminada, pedir
+  a mano una lectura que lee esa conversación —el borrador (AS-086), las
+  preguntas (AS-119), los exámenes (AS-103), los signos de la consulta
+  (AS-427) y de la preparación (AS-245), las alergias de la preparación
+  (§96)— DEBERÁ responder 409 `ASSISTANT_TRANSCRIPT_NOT_SETTLED`, sin llamar
+  a ningún proveedor; sin escucha, o con su tanda terminada, como hasta
+  ahora.
+- **AS-649** _(enmienda AS-086, AS-245 y AS-435)_ — Toda propuesta que lee
+  la conversación DEBERÁ llevar la **versión** de la transcripción de la que
+  salió: el resumen SHA-256, en hexadecimal, de sus líneas en orden (inicio,
+  fin, quién la dijo y texto). El borrador DEBERÁ ser uno por atención y
+  versión (`note_draft_once_per_version`, en la base): pedirlo otra vez sobre
+  la misma versión DEBERÁ responder el mismo, y sobre otra, uno nuevo, aunque
+  el fin de la transcripción no cambie. Las lecturas que se responden de
+  memoria (AS-245, AS-435) DEBERÁN llevar la versión en su clave. El
+  borrador DEBERÁ decir de qué transcripción salió (`source`: `whole` o
+  `listening`, como `final.settled`).
+  > Antes se deduplicaba por `upToMs`: el segundo «Proponer» acertó porque C6
+  > cambió el fin de 145 800 a 143 360 ms, por azar.
+- **AS-650** — Una cita (`fromMs`–`toMs`) DEBERÁ resolverse a la línea que
+  **más se solapa** con ella (a igual solape, la primera); y una propuesta
+  que cita la conversación DEBERÁ seguir a la vista MIENTRAS alguna línea se
+  solape con su cita, y leerse con el texto de las líneas que se solapan.
+  Sustituye la «línea entera dentro» (`spokenIn`) y la línea que contiene
+  `fromMs` (quién dijo una alergia o un antecedente). La purga (AS-057) la
+  oculta igual: sin líneas no se solapa nada.
+  > Los bordes que mueve C6 van de 20 ms a ~1,7 s: con la regla anterior, 13
+  > de 23 rangos quedaban sin ninguna línea entera dentro.
+- **AS-651** — SI el canal se cierra sin detener (AS-051) y la escucha sigue
+  en pausa con `device-lost` durante **5 minutos** del reloj de la
+  aplicación (D-421, recomendación, provisional), ENTONCES el sistema DEBERÁ
+  detenerla como «Detener» —pasada de cierre, C6 y AS-647—, en nombre de
+  quien la abrió; también la que quedó así antes de reiniciarse la API. Una
+  pausa pedida por el profesional NO DEBERÁ detenerse sola.
+- **AS-652** _(enmienda AS-636)_ — SI C6 responde con menos de la mitad de
+  las palabras de la tanda, ENTONCES DEBERÁ quedar `failed` con el motivo
+  `too-thin`, no `service-unavailable`: el servicio respondió.
+- **AS-653** _(solo interfaz; retira AS-640)_ — MIENTRAS se escucha, la
+  pantalla DEBERÁ mostrar sólo que escucha y el tiempo (D-418 A); la
+  conversación, sólo con **«Ver la conversación»**, que la abre marcada
+  **«Provisional»**, y sólo con ella abierta DEBERÁ releerse con cada aviso
+  de la pasada.
+- **AS-654** _(solo interfaz)_ — Tras «Detener», MIENTRAS la transcripción no
+  esté terminada, la Nota DEBERÁ decir **«Preparando la nota…»** y Signos
+  **«Preparando la lectura…»**, sin bloquear nada; la pantalla DEBERÁ
+  enterarse por aviso (canal o `encounter`), sin preguntar cada pocos
+  segundos por el borrador; CUANDO quede terminada, DEBERÁ pedir **una
+  vez** por tanda lo que antes pedía al «Detener» (los signos de la
+  preparación, AS-257, y de la consulta) y, con el borrador nuevo, las
+  preguntas (AS-129, AS-298).
+- **AS-655** _(solo interfaz)_ — Una cita DEBERÁ abrir la línea que más se
+  solapa con ella (AS-650), también tras C6. Un borrador con `source`
+  `listening` DEBERÁ decir **«Hecha con la transcripción de la escucha: la
+  definitiva no se pudo preparar.»**; y C6 `too-thin`, **«La transcripción
+  definitiva oyó mucho menos que la escucha: queda la de la escucha.»**
 
 ## Códigos de error nuevos
 
@@ -7377,6 +7495,7 @@ por defecto—, rige §85 y §86 tal cual. Enmienda ADR-014.
 | `ASSISTANT_DICTATION_UNAVAILABLE` | `ExternalServiceError` | 503 | `clinica-ai` no puede transcribir: sin reconocedor, sin secreto, caído o sin responder (AS-186) |
 | `ASSISTANT_OTHER_INSTANCE` | `ExternalServiceError` | 503 | Otra instancia de la API tiene el candado del asistente, o ésta perdió su conexión (AS-619) |
 | `ASSISTANT_EXPORT_NOT_RECORDED` | `ExternalServiceError` | 503 | La fila `EXPORT` que precede al envío a un proveedor no se pudo escribir: no se envió nada (AS-621) |
+| `ASSISTANT_TRANSCRIPT_NOT_SETTLED` | `ConflictError` | 409 | La escucha sigue abierta o su transcripción no está terminada: lo que lee la conversación se propone solo al quedar lista (AS-648) |
 
 ## Niveles de prueba
 
@@ -7485,6 +7604,8 @@ por defecto—, rige §85 y §86 tal cual. Enmienda ADR-014.
 | AS-616, AS-617 | Unitarias de las instrucciones del borrador (`c2-draft-11`) y medida con la batería de libretos: L07 y L22 con motivo y L22 con el colesterol anterior en la nota |
 | AS-633 a AS-639 | Unitarias de la configuración (AS-633); del adaptador con `fetch` falso (cuerpo de CAI-053, plazo por duración, 404/5xx/fuera de contrato como fallo); del servicio con almacén, audio y `clinica-ai` falsos (cierre complete → PREPARING sin borrar, incomplete → borra; una a la vez; respuesta → reemplazo y borrado; fallo → FAILED y borrado; reanudar, revocar, cerrar; reintento tras reinicio; audio barrido). Integración contra PostgreSQL: el reemplazo en una transacción con su control (sin PREPARING la base rechaza palabras tras DONE), la persona a mano pasa a las nuevas, CHECK de `whole_state` con NULL. Integración contra MinIO, PostgreSQL y un doble HTTP: escucha con cierre, pasada entera y audio borrado |
 | AS-640 | Solo interfaz (`clinica-web`): unitarias de `final-transcript.ts` (borrador, preparando, lista, fallida) y del composable (al pasar a lista vuelve a leer signos y alergias); recorridos F-03 y F-04 de la escucha con capturas |
+| AS-644 a AS-652 | Unitarias del dominio (solape: la línea que más se solapa, empate, sin solape; versión: mismo texto misma versión, un borde o una voz cambiada otra; terminada según cierre, C6 y motivo), del servicio de la pasada con almacén falso (aviso de terminada una vez; C6 ready, failed con cada motivo, apagada, tanda incompleta), del borrador (se pide al terminar y no al escuchar; mismo borrador por versión; otro tras C6 con el mismo fin), de las lecturas (409 mientras escucha o prepara), de la escucha (sin reconocedor: el audio va a la pasada; abandonada 5 min → detenida; pausa a mano no). Integración contra PostgreSQL: `note_draft_once_per_version` con control, `whole_reason` `too-thin` admitido por el CHECK y uno inventado rechazado, la tabla `transcript_segment` ya no existe |
+| AS-653 a AS-655 | Solo interfaz (`clinica-web`): unitarias de `lineAt` por solape con bordes movidos como C6, del aviso y de los composables (sin sondeo, una lectura por tanda al terminar); recorridos F-03 y F-04 con una consulta en que C6 mueve bordes, capturas |
 
 ## Preguntas abiertas
 
