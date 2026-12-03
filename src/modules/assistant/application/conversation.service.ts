@@ -11,13 +11,15 @@ import {
 } from '../domain/conversation';
 import type { FinalPassMissing } from '../domain/final-pass';
 import type { ListeningScope, Speaker } from '../domain/listening';
+import type { WholeReason } from '../domain/whole-pass';
 
 import type {
   FinalPassProgress,
   FinalPassStore,
   FinalState,
+  WholeShown,
 } from './final-pass.port';
-import { finalStateOf } from './final-pass.service';
+import { finalStateOf, wholeShownOf } from './final-pass.service';
 import type { ListeningStore, TranscriptLine } from './listening.store';
 
 /**
@@ -46,6 +48,12 @@ export interface FinalTranscript {
   /** AS-593. Stretches the pass jumped (audio missing, refused): heard only live. */
   unheard: { startMs: number; endMs: number }[];
   voices: 'available' | 'unavailable';
+  /**
+   * AS-638. The whole pass of the last run; `state` stays the final pass's,
+   * so the signature does not wait for this (AS-639).
+   */
+  whole: WholeShown | null;
+  wholeReason: WholeReason | null;
   turns: {
     order: number;
     voice: TurnVoice | null;
@@ -149,6 +157,8 @@ export class ConversationService implements ListeningConversation {
         confirmedUntilMs: 0,
         unheard: [],
         voices: 'unavailable',
+        whole: null,
+        wholeReason: null,
         turns: [],
       };
     }
@@ -160,6 +170,8 @@ export class ConversationService implements ListeningConversation {
       // as the readers do (AS-596), or a refusal leaves «0 frases».
       unheard: (progress.unheard ?? []).map((u) => ({ startMs: u.fromMs, endMs: u.toMs })), // prettier-ignore
       voices: progress.voicesAvailable ? 'available' : 'unavailable',
+      whole: wholeShownOf(progress),
+      wholeReason: progress.whole?.reason ?? null,
       turns: turnsOf(words, progress.voiceCuts).map((turn) => ({
         order: turn.order,
         voice: turn.voice,

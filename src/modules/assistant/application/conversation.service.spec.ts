@@ -393,6 +393,15 @@ describe('AS-593 AS-596 the edge of a definitive transcript that ended incomplet
     });
   });
 
+  it('AS-638 gives the whole pass of the last run apart from the state, which the signature reads (AS-639)', async () => {
+    const preparing = progress({ phase: 'DONE', confirmedUntilMs: 30_000, heardUntilMs: 30_000, whole: { state: 'PREPARING', reason: null, fromMs: 0, untilMs: 30_000 } }); // prettier-ignore
+    const failed = progress({ phase: 'DONE', confirmedUntilMs: 30_000, heardUntilMs: 30_000, whole: { state: 'FAILED', reason: 'service-unavailable', fromMs: 0, untilMs: 30_000 } }); // prettier-ignore
+    const one = setup({ words: said, progress: preparing });
+    const two = setup({ words: said, progress: failed });
+    expect(await one.service.final(ENCOUNTER, { open: false })).toMatchObject({ state: 'complete', whole: 'preparing', wholeReason: null }); // prettier-ignore
+    expect(await two.service.final(ENCOUNTER, { open: false })).toMatchObject({ state: 'complete', whole: 'failed', wholeReason: 'service-unavailable' }); // prettier-ignore
+  });
+
   it('AS-593 without a stretch jumped, nothing is unheard (control)', async () => {
     const { service } = setup({ words: said, progress: progress({ confirmedUntilMs: 30_000, heardUntilMs: 30_000 }) }); // prettier-ignore
     expect(await service.final(ENCOUNTER, { open: true })).toMatchObject({ state: 'pending', confirmedUntilMs: 30_000, unheard: [] }); // prettier-ignore
@@ -426,6 +435,8 @@ describe('AS-593 the definitive transcript for the screen', () => {
       confirmedUntilMs: 3_400,
       unheard: [],
       voices: 'available',
+      whole: null,
+      wholeReason: null,
       turns: [
         {
           order: 0,
