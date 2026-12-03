@@ -7177,6 +7177,84 @@ oída no prueba que el médico lo preguntara.
   de un toque, y quien no tiene `record:write` —que la registra sin
   confirmar— no recibe la pregunta.
 
+### 99. La transcripción definitiva sobre el audio entero (C6, D-413, 03-12-2026)
+
+El autor (03-12-2026): la separación de voces «aún no cumple para que sea
+comercial». Medido en `inv/voz-audio-completo`: rehacer la transcripción con el
+audio entero al «Detener» (C6, CAI-053 a CAI-058) da la persona correcta en el
+99–100 % de las palabras, frente al 91–95 % de la pasada definitiva por tramos
+(§85, §86). Esa pasada sigue corriendo mientras se escucha: es el **borrador** y
+el respaldo. Una **tanda** es lo que se escuchó desde que empezó, o desde que se
+reanudó tras una definitiva terminada (AS-592), hasta «Detener». Todo lo de esta
+sección vale sólo DONDE `ASSISTANT_WHOLE_PASS` esté encendido; apagado —lo está
+por defecto—, rige §85 y §86 tal cual. Enmienda ADR-014.
+
+- **AS-633** — SI `ASSISTANT_WHOLE_PASS` está encendido sin
+  `ASSISTANT_FINAL_PASS`, ENTONCES la API NO DEBERÁ arrancar.
+- **AS-634** _(enmienda AS-583)_ — CUANDO la pasada de cierre de una tanda
+  quede guardada sin motivo (`complete`), el sistema NO DEBERÁ borrar todavía
+  su audio: en la misma transacción DEBERÁ marcar la tanda **preparando**
+  (`whole_state` = `PREPARING`, `whole_from_ms` = su inicio, `whole_until_ms`
+  = su fin) y después pedir a `clinica-ai` la pasada entera (CAI-053) con todo
+  el audio de la tanda —un hueco de hasta 2 s como silencio (AS-587)— y la
+  huella de quien abrió la escucha mientras valga (AS-589), sin que el
+  «Detener» ni la firma la esperen. Como mucho **una** a la vez en la API
+  (`clinica-ai` oye una), las demás en cola; el plazo de cada una,
+  **120 s** más **0,3 s por segundo** de audio. SI la tanda terminó con
+  motivo (`incomplete`), ENTONCES no se pide nada y su audio se borra como
+  hoy.
+- **AS-635** — CUANDO `clinica-ai` responda, el sistema DEBERÁ comprobar,
+  con la respuesta y en la transacción que la guarda, que la tanda sigue
+  `PREPARING` con su mismo fin, que no se ha vuelto a escuchar, que la
+  atención admite contenido (AS-059), que la autorización de grabar sigue
+  vigente (AS-165) y que el asistente sigue encendido en su sede (AS-598);
+  y entonces, **en una transacción**: borrar las palabras de la tanda (desde
+  `whole_from_ms`), guardar las nuevas en orden con su voz y fuente `MODEL`
+  (AS-589), pasar a las nuevas la persona de lo **corregido a mano** —la de
+  una palabra corregida (AS-594) a las nuevas cuyo punto medio cae dentro de
+  ella, y la de una línea en vivo corregida como hoy (AS-594)—, y marcar la
+  tanda `READY`. Sólo después DEBERÁ borrar el audio de la tanda
+  (`transcript-final`, AS-577) y avisar (AS-638). La base NO DEBERÁ admitir
+  palabras nuevas en una tanda terminada (DONE) salvo con ella
+  `PREPARING`, ni que el modelo cambie la voz de una corregida a mano.
+- **AS-636** — SI `clinica-ai` no responde en el plazo, responde un error
+  —también 404 con la pasada entera apagada allí— o una respuesta fuera de
+  contrato (desordenada, fuera del audio, sin voz válida), o SI alguna
+  comprobación de AS-635 no se cumple, ENTONCES las palabras de la tanda
+  DEBERÁN quedar como estaban, la tanda `FAILED` con su motivo
+  (`service-unavailable`, `attention-closed`, `revoked`, `assistant-off`,
+  `listening-resumed`, `audio-missing`), su audio borrado igual
+  (D-336 §1) y la pantalla avisada. Nunca se pierde una palabra por esto.
+  Ningún registro DEBERÁ llevar audio ni texto (AS-058).
+- **AS-637** _(enmienda AS-585)_ — Una tanda `PREPARING` sin pasada en curso
+  en este proceso —la API se reinició— DEBERÁ volver a pedirse al arrancar y
+  en cada reintento (cada 5 min) mientras quede su audio; SI ya no está
+  entero (el barrido de AS-578), ENTONCES `FAILED` con `audio-missing`.
+  Reanudar la escucha con una tanda `PREPARING` la deja `FAILED` con
+  `listening-resumed` cuando su respuesta llegue, o al reanudar si no hay
+  ninguna en curso.
+- **AS-638** _(amplía AS-593 y AS-595)_ — La lectura de la escucha de la
+  consulta y de la preparación DEBERÁ dar en `final.whole` el estado de la
+  última tanda —`preparing`, `ready` o `failed`; nulo si no se pidió— y, si
+  falló, `wholeReason`; `state` sigue siendo el de la pasada por tramos, de
+  modo que la firma (AS-597) no espera a la pasada entera. CUANDO cambie
+  `whole`, el sistema DEBERÁ mandarlo por el canal de la escucha si está
+  abierto y, si no, publicar el aviso `encounter` de la sede (EN-285), una
+  vez por cambio.
+- **AS-639** _(D-414, recomendación, provisional)_ — Firmar la nota (EN-138)
+  o cerrar la atención con la tanda `PREPARING` NO DEBERÁ esperarla: la
+  nota se firma con lo que había, y la respuesta que llegue después queda
+  descartada por AS-635 (`attention-closed`).
+- **AS-640** _(solo interfaz)_ — Mientras se escucha, la transcripción
+  DEBERÁ decir que es un **borrador**; tras «Detener», con `whole`
+  `preparing`, **«Preparando la transcripción definitiva…»** sin bloquear
+  nada; CUANDO pase a `ready`, la pantalla DEBERÁ mostrar la definitiva en
+  lugar de la anterior, entera, y volver a pedir lo que pide al «Detener»
+  —la lectura de signos y de alergias en la preparación (AS-257, AS-623)—
+  como propuestas, sin tocar lo ya aceptado, confirmado o escrito; con
+  `failed`, **«No se pudo preparar la transcripción definitiva: queda la de
+  la escucha.»**
+
 ## Códigos de error nuevos
 
 | Código                                  | Clase base             | HTTP      | Cuándo                                                                                                                                        |
@@ -7397,6 +7475,8 @@ oída no prueba que el médico lo preguntara.
 | AS-621 | Unitarias de cada lectura con la bitácora que rechaza: el proveedor de prueba no recibe ninguna llamada; integración del registrador estricto contra PostgreSQL con control positivo |
 | AS-622 | Unitarias de la lectura de antecedentes con la bitácora que rechaza: ni el seudonimizador ni el proveedor de prueba reciben llamada y no se propone nada; integración por HTTP: tras un borrador quedan dos filas `EXPORT`, la del borrador y `assistant_chart_reading` |
 | AS-616, AS-617 | Unitarias de las instrucciones del borrador (`c2-draft-11`) y medida con la batería de libretos: L07 y L22 con motivo y L22 con el colesterol anterior en la nota |
+| AS-633 a AS-639 | Unitarias de la configuración (AS-633); del adaptador con `fetch` falso (cuerpo de CAI-053, plazo por duración, 404/5xx/fuera de contrato como fallo); del servicio con almacén, audio y `clinica-ai` falsos (cierre complete → PREPARING sin borrar, incomplete → borra; una a la vez; respuesta → reemplazo y borrado; fallo → FAILED y borrado; reanudar, revocar, cerrar; reintento tras reinicio; audio barrido). Integración contra PostgreSQL: el reemplazo en una transacción con su control (sin PREPARING la base rechaza palabras tras DONE), la persona a mano pasa a las nuevas, CHECK de `whole_state` con NULL. Integración contra MinIO, PostgreSQL y un doble HTTP: escucha con cierre, pasada entera y audio borrado |
+| AS-640 | Solo interfaz (`clinica-web`): unitarias de `final-transcript.ts` (borrador, preparando, lista, fallida) y del composable (al pasar a lista vuelve a leer signos y alergias); recorridos F-03 y F-04 de la escucha con capturas |
 
 ## Preguntas abiertas
 
