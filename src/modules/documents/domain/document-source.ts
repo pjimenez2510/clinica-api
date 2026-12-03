@@ -1,5 +1,8 @@
 import type { RecordReadScope } from '../../../shared/domain/clinical-record-key';
-import type { StandingAllergyAbsence } from '../../../shared/clinical/allergy-history';
+import type {
+  AllergyOnReceta,
+  StandingAllergyAbsence,
+} from '../../../shared/clinical/allergy-history';
 import type { Form117 } from '../../../shared/domain/form-117/form-117';
 import type { DocumentKind, SiteScopeFilter } from './document-kind';
 import type { StoredImage } from './document-image';
@@ -130,8 +133,8 @@ export interface PrescriptionPrintData {
   patient: PatientIdentity;
   /** Art. 5.b.iii — the CIE of the attention, principal first. */
   diagnoses: readonly { code: string; display: string }[];
-  /** Art. 5.b.iv — «Antecedentes de alergias». */
-  allergies: readonly string[];
+  /** Art. 5.b.iv — «Antecedentes de alergias»; PR-133, with their verification. */
+  allergies: readonly AllergyOnReceta[];
   /**
    * DOC-116, EN-087. The chart's STANDING «sin alergias conocidas», or `null`
    * («no se preguntó»), by the rule the attention's band reads it with.

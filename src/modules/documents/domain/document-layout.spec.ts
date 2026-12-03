@@ -270,7 +270,10 @@ describe('DOC-104 los datos generales, en la franja gris de la plantilla', () =>
       } | null = null,
     ) =>
       composeLayout(
-        prescription({ allergies, noKnownAllergies }),
+        prescription({
+          allergies: allergies.map((substanceText) => ({ substanceText })),
+          noKnownAllergies,
+        }),
         context,
         template,
       )
@@ -318,7 +321,7 @@ describe('DOC-072 la receta lleva los cinco bloques del art. 5', () => {
     expect(text).toContain('No registradas: pregunte al paciente');
     expect(text).not.toMatch(/ninguna conocida|No consta ninguna/i);
     // Positive control: a recorded allergy is printed instead.
-    const withOne = wholeText(composeLayout(prescription({ allergies: ['Penicilina'] }), context, template)); // prettier-ignore
+    const withOne = wholeText(composeLayout(prescription({ allergies: [{ substanceText: 'Penicilina' }] }), context, template)); // prettier-ignore
     expect(withOne).toContain('Penicilina');
     expect(withOne).not.toContain('No registradas');
   });
@@ -343,7 +346,7 @@ describe('DOC-072 la receta lleva los cinco bloques del art. 5', () => {
     const withOne = wholeText(
       composeLayout(
         prescription({
-          allergies: ['Penicilina'],
+          allergies: [{ substanceText: 'Penicilina' }],
           noKnownAllergies: { assertedByName: 'Rosa Cedeño', assertedAt },
         }),
         context,
@@ -355,7 +358,12 @@ describe('DOC-072 la receta lleva los cinco bloques del art. 5', () => {
 
   it('DOC-072 enumera las alergias registradas cuando las hay', () => {
     const layout = composeLayout(
-      prescription({ allergies: ['Penicilina', 'Látex'] }),
+      prescription({
+        allergies: [
+          { substanceText: 'Penicilina' },
+          { substanceText: 'Látex' },
+        ],
+      }),
       context,
       template,
     );

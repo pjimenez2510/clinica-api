@@ -28,7 +28,10 @@
 import type { SiteScopeFilter as SharedSiteScopeFilter } from '../../../shared/kernel/requester';
 import type { ItemContent } from './prescription-content';
 import type { KnownAllergy, SubstanceKeys } from './allergy-check';
-import type { StandingAllergyAbsence } from '../../../shared/clinical/allergy-history';
+import type {
+  AllergyOnReceta,
+  StandingAllergyAbsence,
+} from '../../../shared/clinical/allergy-history';
 import type { DeclaredPresentation } from './prescription-vocabulary';
 
 import type { PrescriptionStatus } from './prescription';
@@ -415,7 +418,7 @@ export interface PrescriptionDocumentSource {
    * `ActiveAllergyReader`, the one statement in the system that answers «¿a qué
    * es alérgica esta persona?» — see `PrescriptionRecordSource` below.
    */
-  allergies: readonly { substanceText: string }[];
+  allergies: readonly AllergyOnReceta[];
   /**
    * PR-117, EN-087. The chart's STANDING «sin alergias conocidas», or `null`
    * («no se preguntó»). From `AllergyAbsenceReader`, the statement the

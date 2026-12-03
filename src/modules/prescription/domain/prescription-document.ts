@@ -252,7 +252,7 @@ export function composeDocument(
     diagnoses: source.diagnoses,
     allergies: source.allergies.map((allergy) => allergy.substanceText),
     allergyHistory: allergyHistoryOf(
-      source.allergies.map((allergy) => allergy.substanceText),
+      source.allergies,
       source.noKnownAllergies,
       options.timeZone,
     ),

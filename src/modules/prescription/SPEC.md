@@ -305,6 +305,13 @@ Y (D-321 §1, 30-10-2026): ese borrador con 25 y la pauta en 7 días, «Emitir»
 guarda y no emite, y avisa «Amoxicilina: 25; según la pauta serían 21
 cápsulas»; la segunda pulsación emite.
 
+### H11 — Lo sin confirmar, también en el papel _(D-395, 03-12-2026)_
+
+**Prueba independiente:** enfermería registra «Sulfas» sin confirmar; la
+receta en pantalla y su PDF dicen «Sulfas (sin confirmar)»; el médico la
+confirma y la siguiente dice «Sulfas».
+**Cubre:** PR-133.
+
 ### Fuera de las cinco
 
 La **dispensación**, la **interacción medicamento–medicamento**, la **duplicidad
@@ -655,6 +662,15 @@ documento existe y es lo único que la ACESS puede inspeccionar.
   > la pantalla de una receta emitida, en D-169.1. Una atención de una ficha
   > que después se absorbió no imprime la afirmación (la superviviente puede
   > tener una alergia que esa ficha no ve): dice «No registradas».
+
+- **PR-133** — En la frase de PR-117, cada alergia **sin confirmar** (EN-323)
+  DEBERÁ ir seguida de **«(sin confirmar)»**, igual que el «sin alergias
+  conocidas» sin confirmar; una confirmada, sin marca. La pantalla y el papel
+  (DOC-116) DEBERÁN decir lo mismo.
+
+  > D-395 A (autor, 03-12-2026): el farmacéutico y el paciente ven lo mismo
+  > que el médico. Lo registrado antes del 03-12-2026 quedó confirmado por
+  > quien lo registró y no se marca.
 
 ### 2.3 Datos del medicamento (art. 5.c)
 
@@ -1813,6 +1829,7 @@ prueba o el CI falla**.
 | PR-111 | Interfaz: elegir «Dosis única» vacía y oculta la duración; un borrador antiguo reabierto con «Dosis única» no la trae |
 | PR-112 | Interfaz (`clinica-web`): el rechazo por alergia ofrece «Descartar esta alergia» a quien tiene `record:write`; al descartarla **no** se vuelve a emitir y el aviso no trae «Deshacer»; el diálogo muestra criticidad y reacción, exige motivo con criticidad alta y guarda «Descartada al emitir una receta». Sin el permiso queda el enlace. La exigencia de motivo de la API, en la integración de EN-224 |
 | PR-113 | Interfaz (`clinica-web`): emitir con una línea del CNMB marcada pide la confirmación que nombra la línea y no emite hasta confirmarla; sin concepto o en una presentación declarada se emite sin preguntar |
+| PR-133 | Unitaria de la frase (una sin confirmar marcada, una confirmada sin marca, las dos juntas) + **integración contra PostgreSQL** del documento: enfermería registra sin confirmar → «(sin confirmar)» en la receta y en el PDF; confirmada → sin marca (control) |
 | PR-117 | Unitaria de la frase (las tres ramas, la fecha en `America/Guayaquil` a las 21:00) y del documento; **integración contra PostgreSQL real** del documento por el servicio: sin nada, la afirmación hecha sobre una ficha absorbida (control positivo), superada por una alergia registrada después aunque se refute, y otra retirada. La receta de una ficha que después se absorbió, en la de DOC-116. Interfaz: la pantalla pinta `allergyHistory` tal cual |
 | PR-100, PR-104 | **Integración contra PostgreSQL real**, con control positivo: reescribir un borrador conserva su id y sustituye las líneas; las de una emitida no se tocan ni desde la base; otra presentación de un concepto que declara las suyas se compone sin justificación y sale marcada (PR-110) |
 | PR-062, PR-118 | **Integración contra PostgreSQL real, con una fusión de fichas de por medio** (PR-118: la fusión real de `patients` con la atención abierta en la absorbida, y control positivo sin fusión, en `prescription-issue.spec.ts`; el PDF en `documents-allergy-history.spec.ts`). Es el único nivel que puede demostrarlo: depende de que el enlace se recorra en la base, y `patient-chart-scope.spec.ts` caza la lectura por `patient_id` desnudo recorriendo el AST |

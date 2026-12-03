@@ -24,13 +24,30 @@ function printed(date: ClinicalDate): string {
 }
 
 describe('allergyHistoryOf', () => {
+  it('PR-133 marca «(sin confirmar)» la alergia sin confirmar y deja sin marca la confirmada', () => {
+    expect(
+      allergyHistoryOf(
+        [
+          { substanceText: 'Sulfas', unconfirmed: true },
+          { substanceText: 'Látex', unconfirmed: false },
+        ],
+        null,
+      ),
+    ).toBe('Sulfas (sin confirmar), Látex');
+    // Control: confirmada sola, sin marca.
+    expect(allergyHistoryOf([{ substanceText: 'Látex' }], null)).toBe('Látex');
+  });
+
   it('PR-117 DOC-116 con alergias las nombra, y la afirmación no cuenta', () => {
     const assertedAt = atWallClock(today(), WallClockTime.of(9, 0));
     expect(
-      allergyHistoryOf(['Penicilina', 'Látex'], {
-        assertedByName: 'Ana Pérez',
-        assertedAt,
-      }),
+      allergyHistoryOf(
+        [{ substanceText: 'Penicilina' }, { substanceText: 'Látex' }],
+        {
+          assertedByName: 'Ana Pérez',
+          assertedAt,
+        },
+      ),
     ).toBe('Penicilina, Látex');
   });
 
