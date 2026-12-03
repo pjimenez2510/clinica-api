@@ -495,12 +495,12 @@ export class NoteDraftService implements OnModuleInit {
     );
   }
 
-  /** AS-087. In the name of the attention's professional, only while it is live with its note open. */
+  /** AS-647. In the name of the attention's professional, only while it is live with its note open. */
   private async askForOwner(encounterId: string): Promise<void> {
     const encounter = await this.context.encounter(encounterId, 'all');
     if (!encounter || !acceptsNewContent(encounter.status)) return;
-    // AS-161, AS-169. The site switched off or the authorization revoked: the
-    // tail the recogniser handed over asks for nothing, and what is queued
+    // AS-161, AS-169. The site switched off or the authorization revoked: a
+    // run that settled asks for nothing, and what is queued
     // or being written stops (revisión clínica G1, M1).
     if (!(await this.transcriptUsable(encounter))) {
       await this.cancel(encounterId);
