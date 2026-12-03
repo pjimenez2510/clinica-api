@@ -53,7 +53,6 @@ import {
   asStoredSection,
   type DraftDoubt,
   type DraftPhrase,
-  draftDue,
   type NoteDraftStatus,
   shownSections,
   type TranscriptLine,
@@ -83,7 +82,6 @@ import {
   type SuggestionRequester,
   SuggestionService,
 } from './suggestion.service';
-import type { TranscriptObserver } from './transcript-observer.port';
 import { recordExport } from './export-trail';
 
 export const NOTE_DRAFT_CLOCK = Symbol('NOTE_DRAFT_CLOCK');
@@ -165,7 +163,7 @@ interface SectionProposal {
  * state, so a restart leaves what was in flight failed with its reason.
  */
 @Injectable()
-export class NoteDraftService implements TranscriptObserver, OnModuleInit {
+export class NoteDraftService implements OnModuleInit {
   private readonly logger = new Logger(NoteDraftService.name);
   private readonly waiting: StoredNoteDraft[] = [];
   private running = 0;
@@ -398,17 +396,11 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
     return (await this.drafts.inFlight(encounterId)) !== null;
   }
 
-  /** AS-087. Three more minutes of conversation since the last draft asked for. */
-  transcriptGrew(encounterId: string, upToMs: number): void {
-    this.quietly(encounterId, async () => {
-      const last = await this.drafts.latest(encounterId);
-      if (!draftDue(upToMs, last?.upToMs ?? null)) return;
-      await this.askForOwner(encounterId);
-    });
-  }
-
-  /** AS-087. The physician stopped listening: what was said last is drafted. */
-  listeningStopped(encounterId: string): void {
+  /**
+   * AS-647. The consultation's transcript settled (AS-646): its draft, once,
+   * for its professional, on the conditions AS-087 had.
+   */
+  transcriptSettled(encounterId: string): void {
     this.quietly(encounterId, () => this.askForOwner(encounterId));
   }
 

@@ -1387,3 +1387,88 @@ describe('AS-634 to AS-638 the whole pass after the closing pass', () => {
     expect(fake.shutdown).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('AS-646 AS-647 a run settled, told and proposed once', () => {
+  const proposals = () => {
+    const told: [ListeningRef, string][] = [];
+    return { told, handler: (listening: ListeningRef, source: string) => void told.push([listening, source]) }; // prettier-ignore
+  };
+
+  it('AS-646 AS-647 without C6, the closing pass kept settles it on the final pass: proposed once, and the notice says so', async () => {
+    const { told, handler } = proposals();
+    const notices: unknown[] = [];
+    const { finalPass, listening } = service();
+    finalPass.onSettled(handler);
+    listening.observe?.((_, notice) => notices.push(notice) > 0);
+    listening.heard(ENCOUNTER, 5_000);
+    await settle(finalPass);
+    // Control: heard while listening proposes nothing.
+    expect(told).toEqual([]);
+
+    listening.close(ENCOUNTER, 7_000, DOCTOR);
+    await settle(finalPass);
+
+    expect(told).toEqual([[REF, 'listening']]);
+    expect(notices.at(-1)).toEqual({ confirmedUntilMs: 7_000, state: 'complete', settled: 'listening' }); // prettier-ignore
+  });
+
+  it('AS-646 AS-647 with C6 asked, nothing until it is ready; then once, as C6, though told again', async () => {
+    const { told, handler } = proposals();
+    const { fake, whole } = wholePassFake();
+    const { finalPass, listening, store } = service({ extras: { whole } });
+    finalPass.onSettled(handler);
+    listening.close(ENCOUNTER, 3_000, DOCTOR);
+    await settle(finalPass);
+    expect(told).toEqual([]);
+
+    const before = (await store.progress(REF))!;
+    store.progresses.set('CONSULTATION/e1', { ...before, whole: { ...before.whole!, state: 'READY' } }); // prettier-ignore
+    await fake.hosts[0]!.tell(REF, before);
+    await fake.hosts[0]!.tell(REF, await store.progress(REF));
+
+    expect(told).toEqual([[REF, 'whole']]);
+  });
+
+  it('AS-646 AS-652 C6 too thin settles it on the final pass; C6 cut by the attention closing settles nothing', async () => {
+    const { told, handler } = proposals();
+    const { fake, whole } = wholePassFake();
+    const { finalPass, listening, store } = service({ extras: { whole } });
+    finalPass.onSettled(handler);
+    listening.close(ENCOUNTER, 3_000, DOCTOR);
+    await settle(finalPass);
+    const before = (await store.progress(REF))!;
+
+    store.progresses.set('CONSULTATION/e1', { ...before, whole: { ...before.whole!, state: 'FAILED', reason: 'attention-closed' } }); // prettier-ignore
+    await fake.hosts[0]!.tell(REF, before);
+    expect(told).toEqual([]);
+
+    store.progresses.set('CONSULTATION/e1', { ...before, whole: { ...before.whole!, state: 'FAILED', reason: 'too-thin' } }); // prettier-ignore
+    await fake.hosts[0]!.tell(REF, before);
+    expect(told).toEqual([[REF, 'listening']]);
+  });
+
+  it('AS-647 a run ended —discarded, or cut— proposes nothing, though nothing was owed', async () => {
+    const { told, handler } = proposals();
+    const { finalPass, listening } = service();
+    finalPass.onSettled(handler);
+    listening.heard(ENCOUNTER, 5_000);
+    await settle(finalPass);
+
+    await listening.end(ENCOUNTER, { missing: null, untilMs: 6_000, forgetFromMs: 1_000 }); // prettier-ignore
+
+    expect(told).toEqual([]);
+  });
+
+  it('AS-647 what proposes failing does not stop the notice', async () => {
+    const notices: unknown[] = [];
+    const { finalPass, listening } = service();
+    finalPass.onSettled(() => {
+      throw new Error('down');
+    });
+    listening.observe?.((_, notice) => notices.push(notice) > 0);
+    listening.close(ENCOUNTER, 3_000, DOCTOR);
+    await settle(finalPass);
+
+    expect(notices.at(-1)).toMatchObject({ state: 'complete', settled: 'listening' }); // prettier-ignore
+  });
+});

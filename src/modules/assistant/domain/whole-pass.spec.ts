@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  settledOf,
   tooThin,
   wholeReasonOf,
   wholeTimeoutMs,
   wholeWordsOf,
+  type WholeReason,
 } from './whole-pass';
 
 const word = (text: string, startMs: number, endMs: number, voice: string) => ({
@@ -68,5 +70,64 @@ describe('the whole pass as rules (AS-634, AS-635, AS-636)', () => {
     expect(wholeReasonOf('audio-missing')).toBe('audio-missing');
     expect(wholeReasonOf('final-pass-refused')).toBe('service-unavailable');
     expect(wholeReasonOf('listening-discarded')).toBe('service-unavailable');
+  });
+});
+
+describe('the transcript of a run, settled (AS-646)', () => {
+  const run = (state: 'PREPARING' | 'READY' | 'FAILED', reason: WholeReason | null = null) => ({ state, reason, fromMs: 0, untilMs: 60_000 }); // prettier-ignore
+
+  it('AS-646: nothing is settled while the run is heard or its closing pass is owed', () => {
+    expect(settledOf({ phase: 'OPEN', missing: null, whole: null })).toBeNull();
+    expect(
+      settledOf({ phase: 'CLOSING', missing: null, whole: null }),
+    ).toBeNull();
+    // Control: the same run, its closing pass kept and C6 not asked.
+    expect(settledOf({ phase: 'DONE', missing: null, whole: null })).toBe(
+      'listening',
+    );
+  });
+
+  it("AS-646: closed without C6, the final pass's words are it, also with audio missing or refused", () => {
+    expect(settledOf({ phase: 'DONE', missing: 'audio-missing', whole: null })).toBe('listening'); // prettier-ignore
+    expect(settledOf({ phase: 'DONE', missing: 'final-pass-refused', whole: null })).toBe('listening'); // prettier-ignore
+  });
+
+  it('AS-646: a run that may no longer be heard is never settled: there is nothing to propose', () => {
+    for (const missing of [
+      'attention-closed',
+      'authorization-revoked',
+      'assistant-off',
+      'listening-discarded',
+    ] as const) {
+      // prettier-ignore
+      expect(settledOf({ phase: 'DONE', missing, whole: null })).toBeNull();
+    }
+  });
+
+  it("AS-646: with C6 asked, it waits for it; ready is C6's", () => {
+    expect(settledOf({ phase: 'DONE', missing: null, whole: run('PREPARING') })).toBeNull(); // prettier-ignore
+    expect(settledOf({ phase: 'DONE', missing: null, whole: run('READY') })).toBe('whole'); // prettier-ignore
+  });
+
+  it("AS-646 AS-652: C6 failed because the service could not make it settles on the final pass's words", () => {
+    for (const reason of [
+      'service-unavailable',
+      'too-thin',
+      'audio-missing',
+    ] as const) {
+      expect(settledOf({ phase: 'DONE', missing: null, whole: run('FAILED', reason) })).toBe('listening'); // prettier-ignore
+    }
+  });
+
+  it('AS-646: C6 failed because the attention closed, the authorization went, the assistant went off or listening resumed settles nothing', () => {
+    for (const reason of [
+      'attention-closed',
+      'revoked',
+      'assistant-off',
+      'listening-resumed',
+    ] as const) {
+      // prettier-ignore
+      expect(settledOf({ phase: 'DONE', missing: null, whole: run('FAILED', reason) })).toBeNull(); // prettier-ignore
+    }
   });
 });

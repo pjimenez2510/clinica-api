@@ -14,7 +14,12 @@ import type {
   VoicesHeard,
 } from '../domain/final-pass';
 
-import type { WholeReason, WholeRun, WholeWord } from '../domain/whole-pass';
+import type {
+  SettledSource,
+  WholeReason,
+  WholeRun,
+  WholeWord,
+} from '../domain/whole-pass';
 
 import type { ListeningVoiceprint } from './voiceprint.port';
 
@@ -267,7 +272,19 @@ export interface FinalPassNotice {
   state: FinalState;
   /** AS-638. The whole pass of the last run; absent when it was not asked. */
   whole?: WholeShown;
+  /** AS-646. Which transcript the last run settled on; absent until it settles. */
+  settled?: SettledSource;
 }
+
+/**
+ * AS-646, AS-647. Told once, when the transcript of a run becomes settled:
+ * what proposes from the conversation asks for it then. Never awaited by the
+ * final pass.
+ */
+export type FinalPassSettledHandler = (
+  listening: ListeningRef,
+  source: SettledSource,
+) => void;
 
 /** AS-638. The whole pass, as the screen is told. */
 export type WholeShown = 'preparing' | 'ready' | 'failed';

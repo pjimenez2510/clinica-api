@@ -228,6 +228,17 @@ describe('AS-593 the definitive transcript for the screen', () => {
     expect(await service.final(ENCOUNTER, { open: true })).toBeNull();
   });
 
+  it('AS-646 says which transcript the run settled on: C6 ready is `whole`, closed without it `listening`', async () => {
+    const run = { state: 'READY' as const, reason: null, fromMs: 0, untilMs: 3_000 }; // prettier-ignore
+    const ready = setup({ progress: progress({ phase: 'DONE', whole: run }) });
+    const closed = setup({ progress: progress({ phase: 'DONE' }) });
+    const preparing = setup({ progress: progress({ phase: 'DONE', whole: { ...run, state: 'PREPARING' } }) }); // prettier-ignore
+
+    expect((await ready.service.final(ENCOUNTER, { open: false }))?.settled).toBe('whole'); // prettier-ignore
+    expect((await closed.service.final(ENCOUNTER, { open: false }))?.settled).toBe('listening'); // prettier-ignore
+    expect((await preparing.service.final(ENCOUNTER, { open: false }))?.settled).toBeNull(); // prettier-ignore
+  });
+
   it('AS-593 gives the turns with their voice and their unsure spans, the edge and the voices', async () => {
     const { service } = setup({
       words: [
@@ -246,6 +257,8 @@ describe('AS-593 the definitive transcript for the screen', () => {
       voices: 'available',
       whole: null,
       wholeReason: null,
+      // AS-646. Still heard: nothing settled.
+      settled: null,
       turns: [
         {
           order: 0,

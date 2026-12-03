@@ -1,4 +1,9 @@
-import type { FinalPassMissing, VoicedWord, WordVoice } from './final-pass';
+import type {
+  FinalPassMissing,
+  FinalPassPhase,
+  VoicedWord,
+  WordVoice,
+} from './final-pass';
 
 /**
  * AS-634 to AS-638 (D-413, ADR-014 §10). The definitive transcript over the
@@ -111,5 +116,52 @@ export function wholeReasonOf(missing: FinalPassMissing): WholeReason {
       return missing;
     default:
       return 'service-unavailable';
+  }
+}
+
+/** AS-646. Which transcript a settled run is: C6's, or the final pass's. */
+export type SettledSource = 'whole' | 'listening';
+
+/** AS-646. The run may no longer be heard: nothing is proposed from it. */
+const HEARD_NO_MORE: readonly FinalPassMissing[] = [
+  'attention-closed',
+  'authorization-revoked',
+  'assistant-off',
+  'listening-discarded',
+];
+
+/** AS-646, AS-652. C6 could not make it, but the run stands: its words are the final pass's. */
+const STANDS_WITHOUT_WHOLE: readonly WholeReason[] = [
+  'service-unavailable',
+  'too-thin',
+  'audio-missing',
+];
+
+/**
+ * AS-646. Whether the transcript of the last run is settled —nothing will
+ * change it any more—, and which one it is: its closing pass kept with C6
+ * not asked, C6 ready, or C6 failed because the service could not make it.
+ * A run that may no longer be heard (the attention closed, the
+ * authorization went, the assistant went off, another run began) is never
+ * settled: nothing is proposed from it.
+ */
+export function settledOf(progress: {
+  phase: FinalPassPhase;
+  missing: FinalPassMissing | null;
+  whole?: Pick<WholeRun, 'state' | 'reason'> | null;
+}): SettledSource | null {
+  if (progress.phase !== 'DONE') return null;
+  const whole = progress.whole ?? null;
+  if (whole === null) {
+    const heardNoMore = progress.missing !== null && HEARD_NO_MORE.includes(progress.missing); // prettier-ignore
+    return heardNoMore ? null : 'listening';
+  }
+  switch (whole.state) {
+    case 'READY':
+      return 'whole';
+    case 'FAILED':
+      return whole.reason !== null && STANDS_WITHOUT_WHOLE.includes(whole.reason) ? 'listening' : null; // prettier-ignore
+    default:
+      return null;
   }
 }

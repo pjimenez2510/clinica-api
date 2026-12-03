@@ -720,37 +720,21 @@ describe('NoteDraftService — stopping waiting for it (AS-143, AS-147)', () => 
   });
 });
 
-describe('NoteDraftService — the listening asks for it (AS-087)', () => {
-  it('AS-087 three minutes of conversation past the last draft ask for one in the professional’s name', async () => {
-    const world = new World();
-    const service = world.service();
-    world.lines = [{ startMs: 0, endMs: 179_000, text: 'Una consulta larga.' }];
-
-    service.transcriptGrew(ENCOUNTER, 179_000);
-    await service.settled();
-    expect(world.drafts).toHaveLength(0);
-    world.lines = [{ startMs: 0, endMs: 181_000, text: 'Una consulta larga.' }];
-    service.transcriptGrew(ENCOUNTER, 181_000);
-
-    await vi.waitFor(() => expect(world.drafts).toHaveLength(1));
-    expect(world.drafts[0]).toMatchObject({ requestedBy: DOCTOR, upToMs: 181_000 }); // prettier-ignore
-    await service.settled();
-  });
-
-  it('AS-087 stopping the listening asks for the draft; without the note open it asks for nothing', async () => {
+describe('NoteDraftService — asked once the transcript settles (AS-647)', () => {
+  it('AS-647 a settled transcript asks for the draft in the professional’s name; without the note open it asks for nothing', async () => {
     const world = new World();
     const service = world.service();
     world.note = null;
-    service.listeningStopped(ENCOUNTER);
+    service.transcriptSettled(ENCOUNTER);
     await new Promise((resolve) => setImmediate(resolve));
     expect(world.drafts).toHaveLength(0);
 
     world.note = new World().note;
-    service.listeningStopped(ENCOUNTER);
+    service.transcriptSettled(ENCOUNTER);
 
     await vi.waitFor(() => expect(world.drafts).toHaveLength(1));
     await service.settled();
-    expect(world.drafts[0]!.status).toBe('DONE');
+    expect(world.drafts[0]).toMatchObject({ requestedBy: DOCTOR, status: 'DONE' }); // prettier-ignore
   });
 });
 
@@ -1186,12 +1170,12 @@ describe('NoteDraftService — what the reviews found', () => {
     expect(world.drafts.every((d) => d.status === 'DONE')).toBe(true);
   });
 
-  it('AS-087 the listening asks only for the professional who listens', async () => {
+  it('AS-647 a settled transcript asks only for the professional who listens', async () => {
     const world = new World();
     const service = world.service();
     world.listenedBy = OTHER;
 
-    service.listeningStopped(ENCOUNTER);
+    service.transcriptSettled(ENCOUNTER);
     await service.settled();
 
     expect(world.drafts).toHaveLength(0);
@@ -1326,20 +1310,20 @@ describe('NoteDraftService — the site switch and the authorization (A3)', () =
     expect(world.drafts[0]).toMatchObject({ status: 'DONE' });
   });
 
-  it('AS-169 the conversation heard after a revocation asks for no draft', async () => {
+  it('AS-169 AS-647 the conversation settled after a revocation asks for no draft', async () => {
     const world = new World();
     const service = world.service();
     world.authorized = false;
     world.lines = [{ startMs: 0, endMs: 181_000, text: 'Una consulta larga.' }];
 
-    service.transcriptGrew(ENCOUNTER, 181_000);
+    service.transcriptSettled(ENCOUNTER);
     await service.settled();
 
     expect(world.drafts).toHaveLength(0);
     expect(world.prompts).toHaveLength(0);
-    // Control: authorized, the same growth asks for one.
+    // Control: authorized, the same settled transcript asks for one.
     world.authorized = true;
-    service.transcriptGrew(ENCOUNTER, 181_000);
+    service.transcriptSettled(ENCOUNTER);
     await vi.waitFor(() => expect(world.drafts).toHaveLength(1));
     await service.settled();
   });

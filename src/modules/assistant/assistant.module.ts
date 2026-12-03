@@ -133,6 +133,7 @@ import {
   PREPARATION_LISTENING_CONVERSATION,
 } from './application/conversation.service';
 import { FinalPassService } from './application/final-pass.service';
+import { SettledProposals } from './application/settled-proposals';
 import {
   FINAL_PASS_AUDIO,
   FINAL_PASS_CLOCK,
@@ -546,6 +547,7 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     { provide: NOTE_DRAFT_CONTEXT_READER, useClass: PrismaNoteDraftContextReader }, // prettier-ignore
     { provide: NOTE_DRAFT_CLOCK, useValue: () => new Date() },
     NoteDraftService,
+    SettledProposals,
     // AS-260 to AS-265. What the conversation says of the chart, as records.
     { provide: CHART_BACKGROUND_READER, useClass: PrismaChartBackgroundReader }, // prettier-ignore
     // AS-536. The referral of the arrival, for the chart context: origin and
@@ -642,6 +644,10 @@ export class AssistantModule
     @Optional()
     @Inject(FinalPassService)
     private readonly finalPass?: FinalPassService | null,
+    // AS-647. What proposes once a run's transcript settles.
+    @Optional()
+    @Inject(SettledProposals)
+    private readonly proposals?: SettledProposals | null,
   ) {}
 
   /** AS-026. The switch answers before the session and the permission do. */
@@ -689,6 +695,9 @@ export class AssistantModule
    * so, and the next run retries.
    */
   onModuleInit(): void {
+    // AS-647. Wherever the listenings run: the final pass tells it, once.
+    const proposals = this.proposals;
+    if (proposals) this.finalPass?.onSettled((listening) => void proposals.propose(listening)); // prettier-ignore
     // AS-619. Started by the instance holding the assistant's lock — at boot,
     // or when it takes over from one that stopped — and every tick asks
     // again, so a holder that lost its connection does not purge alongside

@@ -77,6 +77,11 @@ const listeningSchema = z.object({
           'audio-missing',
         ])
         .nullable(),
+      /**
+       * AS-646. Which transcript the last run settled on: C6's (`whole`) or
+       * the final pass's (`listening`); null until nothing will change it.
+       */
+      settled: z.enum(['whole', 'listening']).nullable(),
       turns: z.array(
         z.object({
           order: z.number().int(),

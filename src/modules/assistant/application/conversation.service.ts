@@ -7,7 +7,11 @@ import {
 } from '../domain/conversation';
 import type { FinalPassMissing } from '../domain/final-pass';
 import type { ListeningScope, Speaker } from '../domain/listening';
-import type { WholeReason } from '../domain/whole-pass';
+import {
+  settledOf,
+  type SettledSource,
+  type WholeReason,
+} from '../domain/whole-pass';
 
 import type {
   FinalPassProgress,
@@ -50,6 +54,8 @@ export interface FinalTranscript {
    */
   whole: WholeShown | null;
   wholeReason: WholeReason | null;
+  /** AS-646. Which transcript the last run settled on; null until it settles. */
+  settled: SettledSource | null;
   turns: {
     order: number;
     voice: TurnVoice | null;
@@ -112,6 +118,7 @@ export class ConversationService implements ListeningConversation {
         voices: 'unavailable',
         whole: null,
         wholeReason: null,
+        settled: null,
         turns: [],
       };
     }
@@ -124,6 +131,7 @@ export class ConversationService implements ListeningConversation {
       voices: progress.voicesAvailable ? 'available' : 'unavailable',
       whole: wholeShownOf(progress),
       wholeReason: progress.whole?.reason ?? null,
+      settled: settledOf(progress),
       turns: turnsOf(words, progress.voiceCuts).map((turn) => ({
         order: turn.order,
         voice: turn.voice,
