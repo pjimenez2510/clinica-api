@@ -75,7 +75,7 @@ const source = (
     ageDays: 5,
   },
   diagnoses: [{ code: 'J020', display: 'Faringitis estreptocócica' }],
-  allergies: [{ substanceText: 'Penicilina' }],
+  allergies: [{ substanceText: 'Penicilina', unconfirmed: false }],
   noKnownAllergies: null,
   prescriber: {
     givenName: 'Ana',

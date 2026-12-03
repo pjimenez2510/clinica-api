@@ -32,7 +32,7 @@ export const ALLERGIES_NOT_RECORDED = 'No registradas: pregunte al paciente';
  */
 export interface AllergyOnReceta {
   substanceText: string;
-  unconfirmed?: boolean;
+  unconfirmed: boolean;
 }
 
 /** PR-133. The words after an allergy nobody who prescribes confirmed. */
@@ -67,8 +67,7 @@ export function allergyHistoryOf(
     return allergies
       .map(
         (allergy) =>
-          allergy.substanceText +
-          (allergy.unconfirmed === true ? UNCONFIRMED_MARK : ''),
+          allergy.substanceText + (allergy.unconfirmed ? UNCONFIRMED_MARK : ''),
       ) // prettier-ignore
       .join(', ');
   }

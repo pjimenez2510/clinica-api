@@ -35,14 +35,19 @@ describe('allergyHistoryOf', () => {
       ),
     ).toBe('Sulfas (sin confirmar), Látex');
     // Control: confirmada sola, sin marca.
-    expect(allergyHistoryOf([{ substanceText: 'Látex' }], null)).toBe('Látex');
+    expect(
+      allergyHistoryOf([{ substanceText: 'Látex', unconfirmed: false }], null),
+    ).toBe('Látex');
   });
 
   it('PR-117 DOC-116 con alergias las nombra, y la afirmación no cuenta', () => {
     const assertedAt = atWallClock(today(), WallClockTime.of(9, 0));
     expect(
       allergyHistoryOf(
-        [{ substanceText: 'Penicilina' }, { substanceText: 'Látex' }],
+        [
+          { substanceText: 'Penicilina', unconfirmed: false },
+          { substanceText: 'Látex', unconfirmed: false },
+        ],
         {
           assertedByName: 'Ana Pérez',
           assertedAt,

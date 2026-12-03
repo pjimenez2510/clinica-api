@@ -79,7 +79,7 @@ export function sampleSubject(
             'Reduzca la sal y camine treinta minutos al día.',
           patient,
           diagnoses,
-          allergies: [{ substanceText: 'Penicilina' }],
+          allergies: [{ substanceText: 'Penicilina', unconfirmed: false }],
           noKnownAllergies: null,
           prescriber: practitioner,
           lines: [

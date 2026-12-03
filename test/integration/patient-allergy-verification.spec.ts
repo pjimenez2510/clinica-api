@@ -376,13 +376,13 @@ describe('EN-330 reactivar una confirmada, sin record:write, la deja sin confirm
     await expect(
       update(`verification_status = 'UNCONFIRMED', informant = 'PATIENT'`, 2),
     ).rejects.toThrow(/cannot be modified this way/);
-    // Reactivar sin confirmar sin informante: el CHECK lo rechaza.
+    // Reactivar sin confirmar sin informante: la guarda (BEFORE, antes que el CHECK) lo rechaza.
     await expect(
       update(
         `refuted_at = NULL, refuted_by = NULL, refuted_notes = NULL, verification_status = 'UNCONFIRMED'`,
         3,
       ),
-    ).rejects.toThrow(/cannot be modified this way|verification_is_whole/);
+    ).rejects.toThrow(/cannot be modified this way/);
     // Control positivo: reactivar Y volver sin confirmar con informante, a la vez.
     await update(
       `refuted_at = NULL, refuted_by = NULL, refuted_notes = NULL, verification_status = 'UNCONFIRMED', informant = 'COMPANION'`,
