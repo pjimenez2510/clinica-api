@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 
-import { continuousAudio, type FinalPassMissing } from '../domain/final-pass';
+import { continuousAudio } from '../domain/final-pass';
 import { BYTES_PER_MS } from '../domain/listening';
 import {
   wholeReasonOf,
@@ -11,28 +11,12 @@ import {
 import type {
   FinalPassAudio,
   FinalPassClock,
-  FinalPassProgress,
   ListeningRef,
   WholePassRecognizer,
   WholePassStore,
 } from './final-pass.port';
 import type { ListeningVoiceprints } from './voiceprint.port';
-
-/**
- * What the whole pass borrows from the final pass that drives it: telling
- * the screen (AS-638) and whether the listening may still be heard (AS-635).
- */
-export interface WholePassHost {
-  tell(listening: ListeningRef, before: FinalPassProgress | null): Promise<void>; // prettier-ignore
-  /** AS-635. Why it may no longer be heard, or `null`; never throws. */
-  missingOf(listening: ListeningRef): Promise<HeardNoMore | null>;
-}
-
-/** AS-587, AS-635. Why a listening may no longer be heard: its audio goes whole. */
-export type HeardNoMore = Extract<
-  FinalPassMissing,
-  'attention-closed' | 'authorization-revoked' | 'assistant-off'
->;
+import type { HeardNoMore, WholePassHost } from './whole-pass.types';
 
 /** AS-637. Attempts that throw before a run waiting is given up. */
 export const GIVE_UP_AFTER = 3;

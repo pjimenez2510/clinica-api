@@ -13,7 +13,8 @@ import type {
   WholePassRecognizer,
   WholePassStore,
 } from './final-pass.port';
-import { GIVE_UP_AFTER, WholePass, type HeardNoMore, type WholePassHost } from './whole-pass.service'; // prettier-ignore
+import { GIVE_UP_AFTER, WholePass } from './whole-pass.service';
+import type { HeardNoMore, WholePassHost } from './whole-pass.types';
 
 const REF: ListeningRef = { encounterId: 'e1', scope: 'CONSULTATION' };
 const OTHER: ListeningRef = { encounterId: 'e2', scope: 'PREPARATION' };

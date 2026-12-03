@@ -19,7 +19,8 @@ import type {
   ListeningRef,
 } from './final-pass.port';
 import { FinalPassService, type FinalPassExtras } from './final-pass.service';
-import type { WholePass, WholePassHost } from './whole-pass.service';
+import type { WholePass } from './whole-pass.service';
+import type { WholePassHost } from './whole-pass.types';
 
 const ENCOUNTER = 'e1';
 const REF: ListeningRef = { encounterId: ENCOUNTER, scope: 'CONSULTATION' };

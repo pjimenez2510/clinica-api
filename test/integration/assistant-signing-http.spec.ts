@@ -58,6 +58,7 @@ import {
 } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
 import { withReadRevision } from './setup/read-revision';
+import { sayLines } from '../support/transcript-words';
 
 /**
  * EN-313. The note that discharges carries «primera vez o subsecuente» and
@@ -215,9 +216,7 @@ describe('la revisión al firmar por HTTP (AS-140 a AS-147)', () => {
     });
     await createDiagnosis(prisma, encounter.id, 'J02.9');
     await answerScreening(prisma, encounter.id, practitionerId);
-    await prisma.transcriptSegment.createMany({
-      data: SAID.map((line) => ({ ...line, encounterId: encounter.id, createdAt: new Date() })), // prettier-ignore
-    });
+    await sayLines(prisma, encounter.id, SAID);
     return { encounterId: encounter.id, noteId: id };
   }
 

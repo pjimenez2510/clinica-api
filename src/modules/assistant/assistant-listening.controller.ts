@@ -103,9 +103,8 @@ export class AssistantListeningController {
       encounterId,
       await this.requester(req),
     );
-    const [session, segments, erasedAt] = await Promise.all([
+    const [session, erasedAt] = await Promise.all([
       this.listening.sessionOf(encounterId),
-      this.listening.transcriptOf(encounterId),
       // AS-525. «La transcripción se borró el …».
       this.erasures.erasedAt(encounterId),
     ]);
@@ -122,7 +121,6 @@ export class AssistantListeningController {
         startedAt: session.startedAt.toISOString(),
         updatedAt: session.updatedAt.toISOString(),
       },
-      segments,
       recordingAuthorized,
       erasedAt: erasedAt?.toISOString() ?? null,
       ...(final ? { final } : {}),

@@ -344,21 +344,10 @@ describe('validateEnv', () => {
       ASSISTANT_FINAL_PASS: 'true',
     };
 
-    it('AS-596 is born off', () => {
-      expect(validateEnv(pass).ASSISTANT_FINAL_TURNS_READING).toBe(false);
-    });
-
-    it('AS-596 on with the final pass, it starts (positive control)', () => {
-      expect(
-        validateEnv({ ...pass, ASSISTANT_FINAL_TURNS_READING: 'true' })
-          .ASSISTANT_FINAL_TURNS_READING,
-      ).toBe(true);
-    });
-
-    it('AS-596 on without the final pass does not start', () => {
-      expect(() =>
-        validateEnv({ ...base, ASSISTANT_FINAL_TURNS_READING: 'true' }),
-      ).toThrow(/ASSISTANT_FINAL_TURNS_READING/);
+    it('AS-644 the readers always read turns: the old switch is gone, and a .env that still has it starts', () => {
+      const env = validateEnv({ ...pass, ASSISTANT_FINAL_TURNS_READING: 'true' }); // prettier-ignore
+      expect(env).not.toHaveProperty('ASSISTANT_FINAL_TURNS_READING');
+      expect(env.ASSISTANT_FINAL_PASS).toBe(true);
     });
 
     it('AS-633 the whole pass is born off', () => {

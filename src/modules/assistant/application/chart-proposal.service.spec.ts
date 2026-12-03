@@ -36,7 +36,7 @@ import {
   CHART_PURPOSE,
 } from './chart-background.prompts';
 import { ChartProposalService } from './chart-proposal.service';
-import type { ListeningStore } from './listening.store';
+import type { ListeningConversation } from './conversation.service';
 import type {
   LlmAnswer,
   LlmClient,
@@ -162,8 +162,8 @@ function build(
     survivorOf: (chartId) => Promise.resolve(chartId === 'pat-1' ? 'pat-survivor' : chartId), // prettier-ignore
     record: (_kind, id) => Promise.resolve(input.records?.[id] ?? null),
   };
-  const transcripts = { transcript: () => Promise.resolve(input.transcript ?? LINES) } as unknown as ListeningStore; // prettier-ignore
-  const preparation = { transcript: () => Promise.resolve(input.preparation ?? []) } as unknown as ListeningStore; // prettier-ignore
+  const transcripts = { transcript: () => Promise.resolve(input.transcript ?? LINES) } as unknown as ListeningConversation; // prettier-ignore
+  const preparation = { transcript: () => Promise.resolve(input.preparation ?? []) } as unknown as ListeningConversation; // prettier-ignore
   const audits: unknown[] = [];
   const exports: AccessAuditEntry[] = [];
   const audit: AccessAuditRecorder & AccessAuditStrictRecorder = {

@@ -91,7 +91,7 @@ export class AssistantTranscriptsController {
       id: erasure.id,
       erasedAt: erasure.erasedAt.toISOString(),
       encounters: erasure.encounters,
-      segments: erasure.segments,
+      words: erasure.words,
       exchanges: erasure.exchanges,
     };
   }

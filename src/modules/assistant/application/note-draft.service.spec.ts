@@ -35,6 +35,7 @@ import {
 } from '../domain/suggestion';
 
 import type { ChartContextService } from './chart-context.service';
+import type { ListeningConversation } from './conversation.service';
 import type { ListeningStore } from './listening.store';
 import type {
   LlmAnswer,
@@ -141,14 +142,14 @@ class World {
   transcripts = {
     transcript: () => Promise.resolve(this.lines),
     find: () => Promise.resolve({ startedBy: this.listenedBy }),
-  } as unknown as ListeningStore;
+  } as unknown as ListeningConversation & Pick<ListeningStore, 'find'>;
 
   /** AS-480. What the preparation's listening heard (Signos). */
   heardInSignos: { startMs: number; endMs: number; text: string }[] = [];
   preparationFails = false;
   preparation = {
     transcript: () => (this.preparationFails ? Promise.reject(new Error('down')) : Promise.resolve(this.heardInSignos)), // prettier-ignore
-  } as unknown as ListeningStore;
+  } as unknown as ListeningConversation;
 
   store: NoteDraftStore = {
     ofStretch: (e, upToMs) => Promise.resolve(this.drafts.find((d) => d.encounterId === e && d.upToMs === upToMs) ?? null), // prettier-ignore

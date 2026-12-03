@@ -25,11 +25,23 @@ import {
   type Pseudonymizer,
 } from '../../src/modules/assistant/application/pseudonymizer.port';
 import {
-  SPEECH_RECOGNIZER,
-  type RecognitionSession,
-  type RecognizerEvents,
-  type SpeechRecognizer,
-} from '../../src/modules/assistant/application/speech-recognizer.port';
+  LISTENING_CONVERSATION,
+  PREPARATION_LISTENING_CONVERSATION,
+  ConversationService,
+} from '../../src/modules/assistant/application/conversation.service';
+import {
+  FINAL_PASS_STORE,
+  LISTENING_FINAL_PASS,
+  PREPARATION_LISTENING_FINAL_PASS,
+  type FinalPassStore,
+  type ListeningFinalPass,
+} from '../../src/modules/assistant/application/final-pass.port';
+import {
+  LISTENING_AUDIO,
+  PREPARATION_LISTENING_AUDIO,
+  type ListeningAudio,
+} from '../../src/modules/assistant/application/listening-audio.port';
+import type { FinalPassMissing } from '../../src/modules/assistant/domain/final-pass';
 import { ASSISTANT_ENABLED } from '../../src/shared/config/assistant-enabled';
 import { buildLlmClient } from '../../src/modules/assistant/assistant.module';
 import { PseudonymizerFailedError } from '../../src/modules/assistant/domain/assistant.errors';
@@ -45,6 +57,7 @@ import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
 import type { Env } from '../../src/shared/config/env.schema';
 import { PrismaTranscriptErasureStore } from '../../src/modules/assistant/infrastructure/prisma-transcript-erasure.store';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
+import { sayLines, type SaidLine } from '../support/transcript-words';
 
 import { useDatabase } from './setup/database';
 import {
@@ -58,8 +71,9 @@ import { closeApp, listenForTests } from './setup/http-server';
 
 /**
  * AS-240 to AS-244 (B3) by HTTP and over the audio channel, with real
- * sessions, the seed's roles and PostgreSQL. The recogniser is a fake that
- * confirms one line per second of audio, each saying the second it starts at.
+ * sessions, the seed's roles and PostgreSQL. AS-644: nothing is transcribed
+ * live; each scope's final pass is a fake that records what it was told, and
+ * the words it would write are seeded with `sayLines`.
  */
 const PASSWORD = 'el caballo come alfalfa';
 const ORIGIN = 'http://localhost:3391';
@@ -80,35 +94,50 @@ const pseudonymizer: Pseudonymizer & { current: Pseudonymizer } = {
   pseudonymize: (input, signal) => pseudonymizer.current.pseudonymize(input, signal), // prettier-ignore
 };
 
-class SecondRecognizer implements SpeechRecognizer {
-  open(events: RecognizerEvents): Promise<RecognitionSession> {
-    let held: { startMs: number; endMs: number } | null = null;
-    let open = true;
-    const confirm = () => {
-      if (held) events.onSegment({ ...held, text: `Línea del segundo ${held.startMs / 1000}.` }); // prettier-ignore
-      held = null;
-    };
-    return Promise.resolve({
-      send: (frame) => {
-        if (!open) return false;
-        if (frame.offsetMs % 1_000 === 0) confirm();
-        held = {
-          startMs: held?.startMs ?? frame.offsetMs,
-          endMs: frame.offsetMs + frame.pcm.length / BYTES_PER_MS,
-        };
-        return true;
-      },
-      end: () => {
-        confirm();
-        open = false;
-        return Promise.resolve();
-      },
-      abort: () => {
-        open = false;
-      },
-    });
+/** AS-582, AS-583, AS-588. One scope's final pass, as the listening tells it. */
+class ToldFinalPass implements ListeningFinalPass {
+  readonly closed: { encounterId: string; untilMs: number; actorId: string | null }[] = []; // prettier-ignore
+  readonly ended: { encounterId: string; missing: FinalPassMissing | null; untilMs: number; forgetFromMs?: number }[] = []; // prettier-ignore
+  heardUntilMs = 0;
+
+  heard(_encounterId: string, untilMs: number): void {
+    this.heardUntilMs = Math.max(this.heardUntilMs, untilMs);
+  }
+
+  close(encounterId: string, untilMs: number, actorId: string | null): void {
+    this.closed.push({ encounterId, untilMs, actorId });
+  }
+
+  end(
+    encounterId: string,
+    ending: { missing: FinalPassMissing | null; untilMs: number; forgetFromMs?: number }, // prettier-ignore
+  ): Promise<void> {
+    this.ended.push({ encounterId, ...ending });
+    return Promise.resolve();
+  }
+
+  reset(): void {
+    this.closed.length = 0;
+    this.ended.length = 0;
+    this.heardUntilMs = 0;
   }
 }
+
+/** AS-575. The temporary audio: nothing to keep in these tests. */
+const noAudio: ListeningAudio = {
+  keep: () => undefined,
+  erase: () => undefined,
+  settled: () => Promise.resolve(),
+};
+
+/**
+ * AS-593. The GET shows `final` and the readers read the words with the
+ * final pass on, whatever the developer's `.env` says.
+ */
+const conversationOf = (scope: 'CONSULTATION' | 'PREPARATION') => ({
+  inject: [FINAL_PASS_STORE],
+  factory: (store: FinalPassStore) => new ConversationService(scope, store),
+});
 
 describe('la escucha de la preparación (AS-240 a AS-244)', () => {
   const db = useDatabase();
@@ -116,6 +145,8 @@ describe('la escucha de la preparación (AS-240 a AS-244)', () => {
   let prisma: PrismaClient;
   let registry: RolePermissionRegistry;
   let wsBase: string;
+  const consultationPass = new ToldFinalPass();
+  const preparationPass = new ToldFinalPass();
 
   let siteId: string;
   let doctor: { token: string; userId: string; practitionerId: string };
@@ -128,6 +159,8 @@ describe('la escucha de la preparación (AS-240 a AS-244)', () => {
     enableBigIntSerialisation();
     prisma = db();
     pseudonymizer.current = new DemoPseudonymizer();
+    consultationPass.reset();
+    preparationPass.reset();
 
     if (!app) {
       const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
@@ -140,8 +173,18 @@ describe('la escucha de la preparación (AS-240 a AS-244)', () => {
         })
         .overrideProvider(ASSISTANT_ENABLED)
         .useValue(true)
-        .overrideProvider(SPEECH_RECOGNIZER)
-        .useValue(new SecondRecognizer())
+        .overrideProvider(LISTENING_AUDIO)
+        .useValue(noAudio)
+        .overrideProvider(PREPARATION_LISTENING_AUDIO)
+        .useValue(noAudio)
+        .overrideProvider(LISTENING_FINAL_PASS)
+        .useValue(consultationPass)
+        .overrideProvider(PREPARATION_LISTENING_FINAL_PASS)
+        .useValue(preparationPass)
+        .overrideProvider(LISTENING_CONVERSATION)
+        .useFactory(conversationOf('CONSULTATION'))
+        .overrideProvider(PREPARATION_LISTENING_CONVERSATION)
+        .useFactory(conversationOf('PREPARATION'))
         .overrideProvider(LISTENING_GATEWAY_OPTIONS)
         .useValue({ origins: [ORIGIN], helloWaitMs: 300, liveCheckMs: 200 })
         .overrideProvider(ASSISTANT_DEMO)
@@ -267,6 +310,26 @@ describe('la escucha de la preparación (AS-240 a AS-244)', () => {
     return ch;
   }
 
+  /**
+   * AS-644. What a scope's final pass wrote: its words, and a progress that
+   * confirmed them —without it the screen shows no turn—, still OPEN so a
+   * later run may add its own (AS-635).
+   */
+  async function heardIn(
+    scope: 'CONSULTATION' | 'PREPARATION',
+    lines: readonly SaidLine[],
+  ) {
+    await sayLines(prisma, encounterId, lines, { scope });
+    const untilMs = Math.max(...lines.map((line) => line.endMs));
+    await prisma.listeningFinalPass.upsert({
+      where: { encounterId_scope: { encounterId, scope } },
+      create: { encounterId, scope, phase: 'OPEN', confirmedUntilMs: untilMs, resumeFromMs: untilMs, heardUntilMs: untilMs, updatedAt: new Date() }, // prettier-ignore
+      update: { confirmedUntilMs: untilMs, resumeFromMs: untilMs, heardUntilMs: untilMs, updatedAt: new Date() }, // prettier-ignore
+    });
+  }
+  type Final = { turns: { startMs: number; text: string }[] };
+  const TAKEN = { startMs: 0, endMs: 2_000, text: 'Le tomo la presión.' };
+
   async function preparationTicket(token = nurse.token) {
     const response = await ticketFor(encounterId, token).expect(200);
     return (response.body as { ticket: string }).ticket;
@@ -335,37 +398,39 @@ describe('la escucha de la preparación (AS-240 a AS-244)', () => {
   });
 
   describe('lo oído, aparte de la consulta (AS-241 a AS-243)', () => {
-    it('AS-241 AS-243 keeps what the preparation heard in its own scope, and shows it to whoever prepares', async () => {
+    it('AS-241 AS-243 AS-644 hands what the preparation heard to its own final pass, and shows its words to whoever prepares', async () => {
       await authorizeRecording(prisma, patientId, doctor.userId);
       const ch = await listen(await preparationTicket());
       ch.speak(0, 3_000);
       ch.send({ type: 'stop' });
-      await ch.next('stopped');
+      expect(await ch.next('stopped')).toMatchObject({ offsetMs: 3_000 });
       ch.socket.close();
+      // The preparation's pass closes its run; the consultation's hears nothing.
+      expect(preparationPass.closed).toEqual([{ encounterId, untilMs: 3_000, actorId: nurse.userId }]); // prettier-ignore
+      expect(preparationPass.heardUntilMs).toBe(3_000);
+      expect(consultationPass.closed).toEqual([]);
+      expect(consultationPass.heardUntilMs).toBe(0);
+      await heardIn('PREPARATION', [TAKEN]);
 
       const read = await readAs(encounterId, nurse.token).expect(200);
       expect(read.headers['cache-control']).toBe('no-store');
-      const body = read.body as { segments: { startMs: number; text: string }[]; recordingAuthorized: boolean; session: { state: string } }; // prettier-ignore
+      const body = read.body as { final: Final; recordingAuthorized: boolean; session: { state: string } }; // prettier-ignore
       expect(body.session.state).toBe('STOPPED');
       expect(body.recordingAuthorized).toBe(true);
-      expect(body.segments.map((s) => s.startMs)).toEqual([0, 1_000, 2_000]);
-      expect(await prisma.transcriptSegment.count({ where: { encounterId, scope: 'PREPARATION' } })).toBe(3); // prettier-ignore
+      expect(body.final.turns.map((t) => t.text)).toEqual([TAKEN.text]);
+      expect(body).not.toHaveProperty('segments');
       expect(
         await prisma.accessAudit.count({ where: { resourceType: 'assistant_preparation_listening', resourceId: encounterId, action: 'READ' } }), // prettier-ignore
       ).toBe(1);
     });
 
-    it('AS-525 after an erasure the preparation says when, and shows no phrase', async () => {
+    it('AS-525 after an erasure the preparation says when, and shows no turn', async () => {
       await authorizeRecording(prisma, patientId, doctor.userId);
-      const ch = await listen(await preparationTicket());
-      ch.speak(0, 3_000);
-      ch.send({ type: 'stop' });
-      await ch.next('stopped');
-      ch.socket.close();
-      // Positive control: before any erasure, the phrases and no date.
+      await heardIn('PREPARATION', [TAKEN]);
+      // Positive control: before any erasure, the turn and no date.
       const before = await readAs(encounterId, nurse.token).expect(200);
       expect(before.body).toMatchObject({ erasedAt: null });
-      expect((before.body as { segments: unknown[] }).segments).toHaveLength(3);
+      expect((before.body as { final: Final }).final.turns).toHaveLength(1);
 
       // AS-530: only an attention that no longer admits content is erased.
       const { startedAt } = await prisma.encounter.findUniqueOrThrow({ where: { id: encounterId } }); // prettier-ignore
@@ -375,26 +440,38 @@ describe('la escucha de la preparación (AS-240 a AS-244)', () => {
 
       // Closed, only its professional reads it (AS-243).
       const after = await readAs(encounterId, doctor.token).expect(200);
-      expect(after.body).toMatchObject({ erasedAt: at.toISOString(), segments: [] }); // prettier-ignore
+      expect(after.body).toMatchObject({ erasedAt: at.toISOString(), final: { turns: [] } }); // prettier-ignore
+      expect(await prisma.transcriptWord.count({ where: { encounterId } })).toBe(0); // prettier-ignore
     });
 
-    it('AS-461 «Cancelar» over the channel deletes the cancelled run, keeps the earlier one, and trails a DELETE', async () => {
+    it('AS-461 AS-620 «Cancelar» over the channel deletes the words of the cancelled run, keeps the earlier one, and trails a DELETE', async () => {
       await authorizeRecording(prisma, patientId, doctor.userId);
       const first = await listen(await preparationTicket());
       first.speak(0, 2_000);
       first.send({ type: 'stop' });
       await first.next('stopped');
       first.socket.close();
+      await heardIn('PREPARATION', [TAKEN]);
 
       const cancelled = await listen(await preparationTicket());
       cancelled.speak(2_000, 2_000);
-      await expect.poll(async () => prisma.transcriptSegment.count({ where: { encounterId, scope: 'PREPARATION' } })).toBeGreaterThan(2); // prettier-ignore
+      // What the final pass wrote of the run being cancelled.
+      await heardIn('PREPARATION', [{ startMs: 2_000, endMs: 4_000, text: 'Presión ciento veinte.' }]); // prettier-ignore
+      // The consultation's words of the same attention are not the run's.
+      await sayLines(prisma, encounterId, [{ startMs: 2_000, endMs: 3_000, text: '¿Desde cuándo?' }]); // prettier-ignore
       cancelled.send({ type: 'discard' });
-      expect(await cancelled.next('stopped')).toMatchObject({ discarded: true }); // prettier-ignore
+      const stopped = await cancelled.next('stopped');
+      expect(stopped).toMatchObject({ discarded: true });
       cancelled.socket.close();
 
+      // AS-588. The pass is ended forgetting from where the run began.
+      expect(preparationPass.ended).toEqual([{ encounterId, missing: 'listening-discarded', untilMs: stopped.offsetMs, forgetFromMs: 2_000 }]); // prettier-ignore
       const read = await readAs(encounterId, nurse.token).expect(200);
-      expect((read.body as { segments: { startMs: number }[] }).segments.map((s) => s.startMs)).toEqual([0, 1_000]); // prettier-ignore
+      expect((read.body as { final: Final }).final.turns.map((t) => t.text)).toEqual([TAKEN.text]); // prettier-ignore
+      expect(await prisma.transcriptWord.count({ where: { encounterId, scope: 'PREPARATION', startMs: { gte: 2_000 } } })).toBe(0); // prettier-ignore
+      // Positive control: the earlier run's words and the consultation's stay.
+      expect(await prisma.transcriptWord.count({ where: { encounterId, scope: 'PREPARATION' } })).toBe(4); // prettier-ignore
+      expect(await prisma.transcriptWord.count({ where: { encounterId, scope: 'CONSULTATION' } })).toBe(2); // prettier-ignore
       expect(
         await prisma.accessAudit.count({ where: { resourceType: 'assistant_preparation_listening', resourceId: encounterId, action: 'DELETE', userId: nurse.userId } }), // prettier-ignore
       ).toBe(1);
@@ -411,7 +488,10 @@ describe('la escucha de la preparación (AS-240 a AS-244)', () => {
       ch.send({ type: 'stop' });
       await ch.next('stopped');
       ch.socket.close();
-      expect(await prisma.transcriptSegment.count({ where: { encounterId, scope: 'CONSULTATION' } })).toBe(2); // prettier-ignore
+      // Closed for its closing pass (AS-583), never ended as discarded.
+      expect(consultationPass.closed).toEqual([{ encounterId, untilMs: 2_000, actorId: doctor.userId }]); // prettier-ignore
+      expect(consultationPass.ended).toEqual([]);
+      expect(preparationPass.closed).toEqual([]);
       expect(await prisma.accessAudit.count({ where: { resourceId: encounterId, action: 'DELETE' } })).toBe(0); // prettier-ignore
     });
 
@@ -422,9 +502,13 @@ describe('la escucha de la preparación (AS-240 a AS-244)', () => {
       prep.send({ type: 'stop' });
       await prep.next('stopped');
       prep.socket.close();
+      await heardIn('PREPARATION', [TAKEN]);
 
       const consultation = await readAs(encounterId, doctor.token, 'listening').expect(200); // prettier-ignore
-      expect(consultation.body).toMatchObject({ session: null, segments: [] });
+      expect(consultation.body).toMatchObject({ session: null, final: { turns: [] } }); // prettier-ignore
+      // Positive control: the preparation's own read has the turn.
+      const preparation = await readAs(encounterId, doctor.token).expect(200);
+      expect((preparation.body as { final: Final }).final.turns).toHaveLength(1); // prettier-ignore
 
       // Control: the consultation's own listening starts at zero and is seen.
       const ticket = (await request(app.getHttpServer()).post(url(encounterId, 'listening/ticket')).set('Authorization', `Bearer ${doctor.token}`).expect(200)).body as { ticket: string }; // prettier-ignore
@@ -446,7 +530,7 @@ describe('la escucha de la preparación (AS-240 a AS-244)', () => {
       await readAs(encounterId, receptionToken).expect(403);
       // Control: the same nurse reads the attention of her site.
       const own = await readAs(encounterId, nurse.token).expect(200);
-      expect(own.body).toMatchObject({ recordingAuthorized: false, segments: [] }); // prettier-ignore
+      expect(own.body).toMatchObject({ recordingAuthorized: false, final: { turns: [] } }); // prettier-ignore
     });
   });
 
@@ -482,10 +566,9 @@ describe('la escucha de la preparación (AS-240 a AS-244)', () => {
       'Presión sistólica 120, presión diastólica 100.',
       'Talla 160, se lo midió de pie.',
     ];
+    // Each sentence its own turn: more than TURN_GAP_MS apart (AS-596).
     const heard = () =>
-      prisma.transcriptSegment.createMany({
-        data: SAID.map((text, at) => ({ encounterId, scope: 'PREPARATION', startMs: at * 3_000, endMs: at * 3_000 + 2_500, text, createdAt: new Date() })), // prettier-ignore
-      });
+      sayLines(prisma, encounterId, SAID.map((text, at) => ({ startMs: at * 4_000, endMs: at * 4_000 + 2_500, text })), { scope: 'PREPARATION' }); // prettier-ignore
     const readFor = (id: string, token: string) =>
       request(app.getHttpServer()).post(url(id, 'preparation-reading')).set('Authorization', `Bearer ${token}`); // prettier-ignore
 
@@ -499,13 +582,13 @@ describe('la escucha de la preparación (AS-240 a AS-244)', () => {
       expect(response.body).toMatchObject({
         reader: 'assistant',
         demo: true,
-        upToMs: 11_500,
+        upToMs: 14_500,
         values: {
-          systolicBp: { value: 120, startMs: 6_000 },
-          diastolicBp: { value: 100, startMs: 6_000 },
-          heightCm: { value: 160, startMs: 9_000 },
+          systolicBp: { value: 120, startMs: 8_000 },
+          diastolicBp: { value: 100, startMs: 8_000 },
+          heightCm: { value: 160, startMs: 12_000 },
         },
-        heightPosition: { value: 'STANDING', startMs: 9_000 },
+        heightPosition: { value: 'STANDING', startMs: 12_000 },
       });
       // AS-467 (D-292 §1): the patient said why they came; the reading does not propose it.
       expect(response.body).not.toHaveProperty('complaint');

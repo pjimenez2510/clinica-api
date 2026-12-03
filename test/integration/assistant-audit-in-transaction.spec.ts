@@ -13,6 +13,7 @@ import {
   createSite,
 } from './setup/fixtures';
 import { auditBy, refuseAuditRowsOf } from './setup/write-audit';
+import { sayLines } from '../support/transcript-words';
 
 /**
  * AS-620 (D-369 §4). Saving or handing over the patient's sheet, and deleting
@@ -94,17 +95,9 @@ describe('AS-620 la hoja de indicaciones y el borrado de la escucha escriben su 
     const TYPE = 'assistant_preparation_listening';
     const { encounter, userId } = await anAttention(prisma);
     const store = new PrismaListeningStore(prisma as unknown as PrismaService, 'PREPARATION'); // prettier-ignore
-    await prisma.transcriptSegment.createMany({
-      data: [0, 4_000].map((startMs) => ({
-        encounterId: encounter.id,
-        scope: 'PREPARATION',
-        startMs,
-        endMs: startMs + 3_000,
-        text: 'Presión ciento veinte sobre ochenta',
-        createdAt: new Date(),
-      })),
-    });
-    const lines = () => prisma.transcriptSegment.count({ where: { encounterId: encounter.id } }); // prettier-ignore
+    // AS-644. One word per stretch: the run cancelled at 4 000 has one.
+    await sayLines(prisma, encounter.id, [0, 4_000].map((startMs) => ({ startMs, endMs: startMs + 3_000, text: 'Presión' })), { scope: 'PREPARATION' }); // prettier-ignore
+    const lines = () => prisma.transcriptWord.count({ where: { encounterId: encounter.id } }); // prettier-ignore
     const forget = () =>
       store.forget(encounter.id, 4_000, auditBy(userId, TYPE, 'DELETE'));
 

@@ -26,7 +26,8 @@ import type { OrderProposal } from '../domain/order-reading';
 import type { SuggestionView } from '../domain/suggestion';
 
 import type { ProposalRequester } from './diagnosis-proposal.service';
-import type { ListeningStore, TranscriptLine } from './listening.store';
+import type { ListeningConversation } from './conversation.service';
+import type { TranscriptLine } from './listening.store';
 import type {
   LlmAnswer,
   LlmClient,
@@ -139,10 +140,10 @@ function ordering(
   };
 }
 
-function listening(transcript: TranscriptLine[] = []): ListeningStore {
+function listening(transcript: TranscriptLine[] = []): ListeningConversation {
   return {
     transcript: () => Promise.resolve(transcript),
-  } as unknown as ListeningStore;
+  };
 }
 
 const ASKED = [

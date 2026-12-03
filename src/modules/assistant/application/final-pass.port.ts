@@ -16,7 +16,7 @@ import type {
 
 import type { WholeReason, WholeRun, WholeWord } from '../domain/whole-pass';
 
-import type { ListeningVoiceprint } from './speech-recognizer.port';
+import type { ListeningVoiceprint } from './voiceprint.port';
 
 /**
  * AS-582 to AS-587 (ADR-014 E4a). `clinica-ai`'s final pass
@@ -202,14 +202,6 @@ export interface FinalPassStore {
     startMs: number,
     speaker: Speaker,
   ): Promise<'labelled' | 'signed' | 'not-a-turn'>;
-  /**
-   * AS-594. The words heard during a live line labelled by hand say the
-   * same; AS-424: not once the 002 is signed.
-   */
-  labelSpan(
-    listening: ListeningRef,
-    span: { startMs: number; endMs: number },
-  ): Promise<void>;
   /**
    * AS-587, AS-588. Nothing more is owed: confirmed up to what was heard
    * —at least `untilMs`— and `missing` said, if something was still owed.

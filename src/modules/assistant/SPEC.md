@@ -1980,7 +1980,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   > Dos micrófonos en la misma sala mandarían las mismas palabras dos veces
   > con dos relojes (SigmAI RC-10). Es lo que pasa al recargar la página o al
   > pasar del computador al teléfono.
-- **AS-055** — SI `clinica-ai` falla, cierra el canal sin terminar o no termina
+- **AS-055** _(enmendado por AS-644: sin canal de reconocimiento en vivo, sólo `device-lost`)_ — SI `clinica-ai` falla, cierra el canal sin terminar o no termina
   en 90 s, ENTONCES el sistema DEBERÁ dejar la sesión `PAUSED` con el motivo
   `recognizer-failed` y decírselo al navegador, también cuando escribir la
   pausa falle; SI lo cierra por su tope de duración o de inactividad (1001)
@@ -3872,7 +3872,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   escucha DEBERÁ ser exactamente la de hoy (una línea por ventana, sin
   etiqueta). La huella se lee al abrir el reconocimiento: el cambio del
   interruptor vale desde la siguiente apertura.
-- **AS-315** — CUANDO `clinica-ai` confirme una frase con `speaker`, el
+- **AS-315** _(retirado por AS-644, ADR-017, 03-12-2026)_ — CUANDO `clinica-ai` confirme una frase con `speaker`, el
   sistema DEBERÁ guardarla con su etiqueta (`PROFESSIONAL` o `PATIENT`) y
   fuente `MODEL`, y el canal DEBERÁ recibirla con ella; una línea sin
   `speaker` DEBERÁ guardarse sin etiqueta. El vale, el reloj y el «una vez y
@@ -3925,7 +3925,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   DEBERÁ decir «Profesional». Una línea sin etiqueta DEBERÁ verse como hoy; y
   el motivo de AS-318 DEBERÁ decirse una vez («No se pudo distinguir las
   voces: …»).
-- **AS-529** — CUANDO se guarde una línea de la escucha de la consulta o de
+- **AS-529** _(retirado por AS-644, ADR-017, 03-12-2026)_ — CUANDO se guarde una línea de la escucha de la consulta o de
   la preparación, DEBERÁ guardarse con la cuenta que escuchaba al oírla —la
   de la huella que la etiqueta, AS-313—, también si otra persona tomó la
   escucha después (AS-244), y NO DEBERÁ cambiarse nunca; CUANDO se lea
@@ -4304,7 +4304,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
 - **AS-425** _(solo interfaz)_ — Con la nota 002 firmada, la hoja de la
   transcripción y la escucha de la preparación DEBERÁN mostrar «Profesional» o
   «Paciente» como texto, **sin** ofrecer el cambio.
-- **AS-426** — CUANDO `clinica-ai` mande una frase sin `speaker` por dudosa
+- **AS-426** _(retirado por AS-644, ADR-017, 03-12-2026)_ — CUANDO `clinica-ai` mande una frase sin `speaker` por dudosa
   (CAI-022), o corrija hacia atrás una línea a `speaker: null`, el sistema
   DEBERÁ guardarla **sin etiqueta** y con fuente `MODEL` —salvo las
   corregidas a mano (AS-316)—, avisar al canal y la pantalla DEBERÁ mostrarla

@@ -35,7 +35,7 @@ import {
 } from '../domain/suggestion';
 
 import type { ChartContextService } from './chart-context.service';
-import type { ListeningStore } from './listening.store';
+import type { ListeningConversation } from './conversation.service';
 import type {
   LlmAnswer,
   LlmClient,
@@ -129,7 +129,7 @@ class World {
 
   transcripts = {
     transcript: () => Promise.resolve(this.lines),
-  } as unknown as ListeningStore;
+  } as unknown as ListeningConversation;
 
   store: NoteQuestionCheckStore = {
     // As the database: the review and its questions together, or neither.

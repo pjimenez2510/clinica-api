@@ -3,7 +3,7 @@ import type { Prisma } from '@prisma/client';
 
 import type { AuditAction } from '../../../shared/audit/access-audit.port';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
-import type { ListeningVoiceprint } from '../application/speech-recognizer.port';
+import type { ListeningVoiceprint } from '../application/voiceprint.port';
 import {
   VOICEPRINT_PERMISSION,
   VOICEPRINT_RESOURCE_TYPE,

@@ -5,7 +5,7 @@ import {
   VoiceprintMissingError,
 } from '../domain/assistant.errors';
 
-import type { ListeningVoiceprint } from './speech-recognizer.port';
+import type { ListeningVoiceprint } from './voiceprint.port';
 import {
   VOICEPRINT_ENROLLER,
   VOICEPRINT_STORE,

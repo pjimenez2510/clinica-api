@@ -19,7 +19,7 @@ import type { HeardLine } from '../domain/consultation-vitals';
 
 import { ConsultationVitalsReadingService } from './consultation-vitals-reading.service';
 import type { LlmClient, PseudonymizedText } from './llm-client.port';
-import type { ListeningStore } from './listening.store';
+import type { ListeningConversation } from './conversation.service';
 import type { Pseudonymizer } from './pseudonymizer.port';
 import { withStrictTrail } from './export-trail.fixtures';
 
@@ -73,7 +73,7 @@ function scene(
     encounter: vi.fn(() => Promise.resolve(over.found === undefined ? encounter() : over.found)), // prettier-ignore
     people: vi.fn(() => Promise.resolve({ patient: ['Rosa Quishpe'], staff: [] })), // prettier-ignore
   } as unknown as CodingContextReader;
-  const store = { transcript: vi.fn(() => Promise.resolve(over.lines ?? LINES)) } as unknown as ListeningStore; // prettier-ignore
+  const store = { transcript: vi.fn(() => Promise.resolve(over.lines ?? LINES)) } as unknown as ListeningConversation; // prettier-ignore
   const pseudonymizer = {
     pseudonymize: vi.fn((input: { text: string }) =>
       Promise.resolve({

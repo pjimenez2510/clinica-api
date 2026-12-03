@@ -68,6 +68,10 @@ import {
   PREPARATION_LISTENING_CONVERSATION,
   type ListeningConversation,
 } from './conversation.service';
+import type {
+  ChartOverview,
+  ChartProposalOnScreen,
+} from './chart-proposal.types';
 import { LLM_CLIENT, type LlmClient } from './llm-client.port';
 import { PSEUDONYMIZER, type Pseudonymizer } from './pseudonymizer.port';
 import {
@@ -101,18 +105,6 @@ export interface ChartRequester {
   writeSites: 'all' | readonly string[];
   ip?: string;
   userAgent?: string;
-}
-
-/** AS-624, AS-626. A proposal on screen: which listening heard it, and who said its line. */
-export type ChartProposalOnScreen = ChartProposalView & {
-  scope: ChartScope;
-  speaker: Speaker | null;
-};
-
-export interface ChartOverview {
-  proposals: ChartProposalOnScreen[];
-  /** AS-029. The demonstration mode is on: nothing here came from a model. */
-  demo: boolean;
 }
 
 /**

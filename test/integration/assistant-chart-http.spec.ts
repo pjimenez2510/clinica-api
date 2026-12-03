@@ -41,6 +41,7 @@ import {
   authorizeRecording,
 } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
+import { sayLines } from '../support/transcript-words';
 
 /**
  * AS-260 to AS-265 by HTTP against PostgreSQL, with real sessions and the
@@ -52,11 +53,26 @@ import { closeApp, listenForTests } from './setup/http-server';
  */
 const PASSWORD = 'el caballo come alfalfa';
 const SAID = [
-  { startMs: 0, endMs: 6_000, text: 'Doctora, me duele mucho la garganta desde hace tres días, y desde ayer tengo fiebre.' }, // prettier-ignore
-  { startMs: 6_500, endMs: 9_000, text: '¿Es alérgica a algún medicamento?' },
-  { startMs: 9_500, endMs: 12_000, text: 'No, que yo sepa, a ninguno.' },
-  { startMs: 12_500, endMs: 15_000, text: '¿Alguna enfermedad que tenga usted o su familia?' }, // prettier-ignore
-  { startMs: 15_500, endMs: 18_000, text: 'Yo no. Mi mamá es hipertensa.' },
+  { startMs: 0, endMs: 6_000, speaker: 'PATIENT', text: 'Doctora, me duele mucho la garganta desde hace tres días, y desde ayer tengo fiebre.' }, // prettier-ignore
+  {
+    startMs: 6_500,
+    endMs: 9_000,
+    speaker: 'PROFESSIONAL',
+    text: '¿Es alérgica a algún medicamento?',
+  },
+  {
+    startMs: 9_500,
+    endMs: 12_000,
+    speaker: 'PATIENT',
+    text: 'No, que yo sepa, a ninguno.',
+  },
+  { startMs: 12_500, endMs: 15_000, speaker: 'PROFESSIONAL', text: '¿Alguna enfermedad que tenga usted o su familia?' }, // prettier-ignore
+  {
+    startMs: 15_500,
+    endMs: 18_000,
+    speaker: 'PATIENT',
+    text: 'Yo no. Mi mamá es hipertensa.',
+  },
 ];
 
 const demoConfig = {
@@ -139,9 +155,7 @@ describe('las alergias y los antecedentes dichos, por HTTP (AS-260 a AS-265)', (
     await prisma.clinicalNote.create({
       data: { id: noteId, chainId: noteId, encounterId, formCode: '002', formVersion: '1', content: {}, authorId: doctor.practitionerId }, // prettier-ignore
     });
-    await prisma.transcriptSegment.createMany({
-      data: SAID.map((line) => ({ ...line, encounterId, createdAt: new Date() })), // prettier-ignore
-    });
+    await sayLines(prisma, encounterId, SAID);
   });
 
   afterAll(async () => {
@@ -248,7 +262,7 @@ describe('las alergias y los antecedentes dichos, por HTTP (AS-260 a AS-265)', (
   it('AS-510 another draft writes nothing the chart has or this attention accepted; one said anew is written', async () => {
     // A draft is of the stretch said so far (AS-086): each one, a sentence more.
     let at = 18_500;
-    const say = (text: string) => prisma.transcriptSegment.create({ data: { encounterId, startMs: at, endMs: (at += 3_000) - 500, text, createdAt: new Date() } }); // prettier-ignore
+    const say = (text: string) => sayLines(prisma, encounterId, [{ startMs: at, endMs: (at += 3_000) - 500, text }]); // prettier-ignore
     const first = await proposed();
     await say('Vamos a revisarla.');
     await proposed();
@@ -279,9 +293,7 @@ describe('las alergias y los antecedentes dichos, por HTTP (AS-260 a AS-265)', (
   });
 
   it('AS-497 an allergy only asked about is proposed in ámbar, and links only with the physician’s confirmation', async () => {
-    await prisma.transcriptSegment.create({
-      data: { encounterId, startMs: 18_500, endMs: 21_000, text: '¿Es alérgica a la amoxicilina? Creo que sí.', createdAt: new Date() }, // prettier-ignore
-    });
+    await sayLines(prisma, encounterId, [{ startMs: 18_500, endMs: 21_000, text: '¿Es alérgica a la amoxicilina? Creo que sí.' }]); // prettier-ignore
     const { proposals } = await proposed();
     const amoxicillin = proposals.find((each) => each.kind === 'chart-allergy');
     expect(amoxicillin).toMatchObject({ text: 'Amoxicilina · ronchas', quote: '¿Es alérgica a la amoxicilina?', doubt: 'not-stated', withdrawn: false, registrable: true }); // prettier-ignore

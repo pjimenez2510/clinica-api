@@ -30,32 +30,13 @@ const sessionSchema = z.object({
 
 const listeningSchema = z.object({
   session: sessionSchema.nullable(),
-  segments: z.array(
-    z.object({
-      startMs: z.number().int(),
-      endMs: z.number().int(),
-      text: z.string(),
-      /** AS-315. Who said it, by the voiceprint; null without one. */
-      speaker: z.enum(['PROFESSIONAL', 'PATIENT']).nullable().optional(),
-      /** AS-317. `PROFESSIONAL` once corrected by hand. */
-      speakerSource: z.enum(['MODEL', 'PROFESSIONAL']).nullable().optional(),
-      /**
-       * AS-529. Who was listening when it was heard —whose voiceprint labels
-       * it «PROFESSIONAL»—, by name; null on lines kept before it was known.
-       */
-      heardBy: z
-        .object({ firstName: z.string(), lastName: z.string() })
-        .nullable()
-        .optional(),
-    }),
-  ),
   /** AS-167. The patient has the authorization to record standing. */
   recordingAuthorized: z.boolean(),
   /** AS-525. When its transcript was last erased by hand; null if never. */
   erasedAt: z.iso.datetime().nullable(),
   /**
-   * AS-593. The definitive transcript, in turns: only with
-   * `ASSISTANT_FINAL_PASS` on; off, absent.
+   * AS-593, AS-644. The transcript, in turns: only with
+   * `ASSISTANT_FINAL_PASS` on; off, absent (and nothing is listened to).
    */
   final: z
     .object({

@@ -34,25 +34,19 @@ export class PrismaTranscriptErasureStore implements TranscriptErasureStore {
     const [counts] = await this.prisma.$queryRaw<
       {
         encounters: number;
-        segments: number;
         exchanges: number;
         words: number;
         inProgress: number;
       }[]
     >`
       WITH kept AS (
-        SELECT s."encounter_id", 1 AS seg, 0 AS ex, 0 AS wd, ${inProgress()} AS open
-        FROM "transcript_segment" AS s
-        JOIN "encounter" AS e ON e."id" = s."encounter_id"
-        WHERE ${onSite(siteId)}
-        UNION ALL
-        -- AS-598. The words of the final pass are erased too (AS-588).
-        SELECT w."encounter_id", 0, 0, 1, ${inProgress()}
+        -- AS-598, AS-644. The words of the final pass: the only transcript.
+        SELECT w."encounter_id", 0 AS ex, 1 AS wd, ${inProgress()} AS open
         FROM "transcript_word" AS w
         JOIN "encounter" AS e ON e."id" = w."encounter_id"
         WHERE ${onSite(siteId)}
         UNION ALL
-        SELECT r."encounter_id", 0, 1, 0, ${inProgress()}
+        SELECT r."encounter_id", 1, 0, ${inProgress()}
         FROM "ai_exchange" AS x
         JOIN "ai_run" AS r ON r."id" = x."ai_run_id"
         LEFT JOIN "encounter" AS e ON e."id" = r."encounter_id"
@@ -60,7 +54,6 @@ export class PrismaTranscriptErasureStore implements TranscriptErasureStore {
       )
       SELECT
         (count(DISTINCT "encounter_id") FILTER (WHERE NOT open))::int AS encounters,
-        (COALESCE(sum(seg) FILTER (WHERE NOT open), 0))::int AS segments,
         (COALESCE(sum(ex) FILTER (WHERE NOT open), 0))::int AS exchanges,
         (COALESCE(sum(wd) FILTER (WHERE NOT open), 0))::int AS words,
         (count(DISTINCT "encounter_id") FILTER (WHERE open))::int AS "inProgress"
@@ -77,7 +70,6 @@ export class PrismaTranscriptErasureStore implements TranscriptErasureStore {
     });
     return {
       encounters: counts?.encounters ?? 0,
-      segments: counts?.segments ?? 0,
       exchanges: counts?.exchanges ?? 0,
       words: counts?.words ?? 0,
       inProgress: counts?.inProgress ?? 0,
@@ -102,12 +94,6 @@ export class PrismaTranscriptErasureStore implements TranscriptErasureStore {
           `SET LOCAL statement_timeout = ${TRANSCRIPT_ERASURE_LIMIT_MS}`,
         );
         type Deleted = { encounterId: string | null };
-        const segments = await tx.$queryRaw<Deleted[]>`
-        DELETE FROM "transcript_segment" AS s
-        USING "encounter" AS e
-        WHERE e."id" = s."encounter_id" AND ${onSite(siteId)}
-          AND NOT ${inProgress()}
-        RETURNING s."encounter_id" AS "encounterId"`;
         const exchanges = await tx.$queryRaw<Deleted[]>`
         DELETE FROM "ai_exchange" AS x
         USING "ai_run" AS r
@@ -115,15 +101,14 @@ export class PrismaTranscriptErasureStore implements TranscriptErasureStore {
         WHERE r."id" = x."ai_run_id" AND ${onSite(siteId)}
           AND NOT ${inProgress()}
         RETURNING r."encounter_id" AS "encounterId"`;
-        // AS-588. The words of the final pass go with the lines; they are
-        // not lines, so they are not counted as such.
+        // AS-588, AS-644. The words of the final pass: the transcript.
         const words = await tx.$queryRaw<Deleted[]>`
         DELETE FROM "transcript_word" AS w
         USING "encounter" AS e
         WHERE e."id" = w."encounter_id" AND ${onSite(siteId)}
           AND NOT ${inProgress()}
         RETURNING w."encounter_id" AS "encounterId"`;
-        const deleted = [...segments, ...exchanges, ...words];
+        const deleted = [...exchanges, ...words];
         const touched = [
           ...new Set(
             deleted
@@ -133,7 +118,7 @@ export class PrismaTranscriptErasureStore implements TranscriptErasureStore {
         ];
         // Nothing was there: nothing to record either.
         if (deleted.length === 0) {
-          return { id: null, erasedAt: at, encounters: 0, segments: 0, exchanges: 0 }; // prettier-ignore
+          return { id: null, erasedAt: at, encounters: 0, words: 0, exchanges: 0 }; // prettier-ignore
         }
         const erasure = await tx.transcriptErasure.create({
           data: {
@@ -141,7 +126,7 @@ export class PrismaTranscriptErasureStore implements TranscriptErasureStore {
             erasedBy: trail.userId,
             erasedAt: at,
             encounters: touched.length,
-            segments: segments.length,
+            words: words.length,
             exchanges: exchanges.length,
           },
           select: { id: true },
@@ -169,7 +154,7 @@ export class PrismaTranscriptErasureStore implements TranscriptErasureStore {
           id: erasure.id,
           erasedAt: at,
           encounters: touched.length,
-          segments: segments.length,
+          words: words.length,
           exchanges: exchanges.length,
         };
         // Every site at once may be a long statement; the default 5 s would

@@ -81,6 +81,7 @@ import type { ScopedRequester } from '../../shared/kernel/requester';
 @ApiTags('encounter')
 @Controller({ path: 'encounters/:encounterId', version: '1' })
 export class ChartSummaryController {
+  // coordina: the chart summary (EN-326, D-391) shows the allergy inquiry next to the chart; each route calls one service, the two are side by side.
   constructor(
     private readonly summaries: ChartSummaryService,
     private readonly inquiries: AllergyInquiryService,

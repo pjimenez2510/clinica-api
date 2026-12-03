@@ -11,13 +11,11 @@
  * the attentions in progress apart (AS-530).
  */
 export interface StoredTranscripts {
-  /** Attentions with phrases or exchanges. */
+  /** Attentions with words or exchanges. */
   encounters: number;
-  /** Phrases of the consultation and of the preparation. */
-  segments: number;
   /** `ai_exchange` rows: what the assistant sent and received. */
   exchanges: number;
-  /** AS-598. Words of the definitive transcript (`transcript_word`). */
+  /** AS-598. Words of the consultation and of the preparation (`transcript_word`). */
   words: number;
   /** AS-530. Attentions still in progress, whose text is not erased now. */
   inProgress: number;
@@ -34,7 +32,8 @@ export interface TranscriptErasure {
   id: string | null;
   erasedAt: Date;
   encounters: number;
-  segments: number;
+  /** AS-644. Words of the transcript taken. */
+  words: number;
   exchanges: number;
 }
 

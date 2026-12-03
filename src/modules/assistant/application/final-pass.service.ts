@@ -39,11 +39,8 @@ import {
   type WholeShown,
 } from './final-pass.port';
 import type { ListeningVoiceprints } from './voiceprint.port';
-import type {
-  HeardNoMore,
-  WholePass,
-  WholePassHost,
-} from './whole-pass.service';
+import type { WholePass } from './whole-pass.service';
+import type { HeardNoMore, WholePassHost } from './whole-pass.types';
 
 /**
  * AS-589, AS-595, AS-598. What the final pass uses when the module gives it:

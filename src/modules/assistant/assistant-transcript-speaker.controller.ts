@@ -33,30 +33,24 @@ import {
   PREPARATION_LISTENING_CONVERSATION,
 } from './application/conversation.service';
 import {
-  ListeningService,
-  PREPARATION_LISTENING,
-} from './application/listening.service';
-import {
   withAssistant,
   withDictation,
   type SiteScope,
 } from './assistant-sites';
+import { TranscriptLineNotFoundError } from './domain/assistant.errors';
 import { LineSpeakerDto } from './dto/listening.dto';
 
 /**
- * AS-317 (E17). The professional says who said a line, by its start, in the
+ * AS-594 (E17). The professional says who said a turn, by its start, in the
  * consultation's listening and in the preparation's. The same permissions and
  * refusals as reading that transcript (AS-056, AS-243); the trail records an
- * `UPDATE`. A line labelled here is never touched by the model again.
+ * `UPDATE`. AS-644: only turns; there are no live lines.
  */
 @ApiTags('assistant')
 @Controller({ path: 'encounters/:encounterId/assistant', version: '1' })
 export class AssistantTranscriptSpeakerController {
   constructor(
     private readonly access: ListeningAccess,
-    private readonly listening: ListeningService,
-    @Inject(PREPARATION_LISTENING)
-    private readonly preparation: ListeningService,
     private readonly currentUser: CurrentUserService,
     @Inject(ASSISTANT_SITE_SWITCH)
     private readonly siteSwitch: AssistantSiteSwitch,
@@ -85,11 +79,9 @@ export class AssistantTranscriptSpeakerController {
       this.requester(req, withAssistant(principal, 'record:write', enabled)),
       'UPDATE',
     );
-    // AS-594. The start of a definitive turn; otherwise a live line (AS-317).
+    // AS-594. The start of a turn; AS-644: there are no live lines.
     if (await this.conversation.label(encounterId, startMs, body.speaker)) return; // prettier-ignore
-    await this.listening.label(encounterId, startMs, body.speaker);
-    // AS-594. The definitive words of that line say the same.
-    await this.conversation.labelled(encounterId, startMs);
+    throw new TranscriptLineNotFoundError();
   }
 
   @Put('preparation-listening/lines/:startMs/speaker')
@@ -111,8 +103,7 @@ export class AssistantTranscriptSpeakerController {
       'UPDATE',
     );
     if (await this.preparationConversation.label(encounterId, startMs, body.speaker)) return; // prettier-ignore
-    await this.preparation.label(encounterId, startMs, body.speaker);
-    await this.preparationConversation.labelled(encounterId, startMs);
+    throw new TranscriptLineNotFoundError();
   }
 
   private requester(req: Request, writeSites: SiteScope): ListeningRequester {

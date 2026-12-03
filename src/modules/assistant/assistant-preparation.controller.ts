@@ -70,6 +70,7 @@ const PREPARATION_CHART_ROUTE_MS = 95_000;
 @ApiTags('assistant')
 @Controller({ path: 'encounters/:encounterId/assistant', version: '1' })
 export class AssistantPreparationController {
+  // coordina: the preparation's listening screen (AS-241 to AS-252) answers in one read the session, its transcript, its erasure and its chart proposals; ListeningAccess decides who may hear it, the rest are reads side by side, not one use case calling another.
   constructor(
     private readonly access: ListeningAccess,
     @Inject(PREPARATION_LISTENING)
@@ -122,9 +123,8 @@ export class AssistantPreparationController {
       encounterId,
       await this.requester(req),
     );
-    const [session, segments, erasedAt] = await Promise.all([
+    const [session, erasedAt] = await Promise.all([
       this.listening.sessionOf(encounterId),
-      this.listening.transcriptOf(encounterId),
       // AS-525. «La transcripción se borró el …».
       this.erasures.erasedAt(encounterId),
     ]);
@@ -141,7 +141,6 @@ export class AssistantPreparationController {
         startedAt: session.startedAt.toISOString(),
         updatedAt: session.updatedAt.toISOString(),
       },
-      segments,
       recordingAuthorized,
       erasedAt: erasedAt?.toISOString() ?? null,
       ...(final ? { final } : {}),

@@ -4,9 +4,10 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Every file the audio passes through, from the socket to `clinica-ai` and,
- * with `ASSISTANT_AUDIO_RETENTION` on, to its bucket (AS-575): the bucket is
- * reached over the network, never through the local disk.
+ * Every file the audio passes through, from the socket to its bucket
+ * (AS-575) and from there to `clinica-ai`'s passes (AS-582, AS-633): the
+ * bucket and `clinica-ai` are reached over the network, never through the
+ * local disk. AS-644: no live recogniser any more.
  */
 const AUDIO_PATH = [
   '../domain/listening.ts',
@@ -14,9 +15,11 @@ const AUDIO_PATH = [
   '../application/listening.service.ts',
   '../application/listening-audio.service.ts',
   '../application/listening-audio.port.ts',
-  '../application/speech-recognizer.port.ts',
+  '../application/final-pass.service.ts',
+  '../application/whole-pass.service.ts',
   './listening.gateway.ts',
-  './clinica-ai.speech-recognizer.ts',
+  './clinica-ai.final-pass.ts',
+  './clinica-ai.whole-pass.ts',
   './listening-audio.sealer.ts',
   './s3-listening-audio.vault.ts',
   './prisma-listening-audio.store.ts',

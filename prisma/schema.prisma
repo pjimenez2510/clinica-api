@@ -271,7 +271,6 @@ model User {
 
   aiSuggestionsDecided         AiSuggestion[]          @relation("AiSuggestionDecidedBy")
   listeningsStarted            ListeningSession[]
-  transcriptSegmentsHeard      TranscriptSegment[]
   transcriptErasures           TranscriptErasure[]
   listeningAudioActed          ListeningAudioEvent[]
   listeningAudioErasures       ListeningAudioChunk[]   @relation("ListeningAudioEraseRequestedBy")
@@ -3066,7 +3065,6 @@ model Encounter {
   aiRuns              AiRun[]
   aiSuggestions       AiSuggestion[]
   listeningSessions   ListeningSession[]
-  transcriptSegments  TranscriptSegment[]
   transcriptErasures  TranscriptErasureEncounter[]
   listeningAudio      ListeningAudioChunk[]
   listeningFinalPass  ListeningFinalPass[]
@@ -6777,31 +6775,6 @@ model ListeningSession {
   @@map("listening_session")
 }
 
-/// C1. What the recogniser confirmed, once per start (AS-052), purged 45 days
-/// after the note is signed (AS-057).
-model TranscriptSegment {
-  id            String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  encounterId   String    @map("encounter_id") @db.Uuid
-  encounter     Encounter @relation(fields: [encounterId], references: [id], onDelete: Restrict)
-  /// AS-241. Whose listening heard it; the consultation's readers never see the preparation's.
-  scope         String    @default("CONSULTATION") @db.VarChar(16)
-  startMs       Int       @map("start_ms")
-  endMs         Int       @map("end_ms")
-  text          String
-  /// AS-315. `PROFESSIONAL` or `PATIENT`, by the voiceprint; null without one.
-  speaker       String?   @db.VarChar(16)
-  /// AS-316, AS-317. `MODEL`, or `PROFESSIONAL` once corrected by hand.
-  speakerSource String?   @map("speaker_source") @db.VarChar(16)
-  /// AS-321, AS-529. Who was listening —whose voiceprint labelled it—; null before it was kept.
-  heardBy       String?   @map("heard_by") @db.Uuid
-  listener      User?     @relation(fields: [heardBy], references: [id], onDelete: Restrict)
-  createdAt     DateTime  @map("created_at") @db.Timestamptz(6)
-
-  @@unique([encounterId, scope, startMs], map: "transcript_segment_once")
-  @@index([createdAt])
-  @@map("transcript_segment")
-}
-
 /// AS-520 to AS-525 (D-294 §3). One «Borrar ahora las transcripciones»: who,
 /// when, the site (null = every site, AS-521) and how much. Numbers only, no
 /// text of the conversation; a trigger refuses UPDATE, DELETE and TRUNCATE
@@ -6815,7 +6788,8 @@ model TranscriptErasure {
   /// The application's clock, never `now()`.
   erasedAt   DateTime                     @map("erased_at") @db.Timestamptz(6)
   encounters Int
-  segments   Int
+  /// AS-644. The words of the final pass it took (`transcript_word`).
+  words      Int
   exchanges  Int
   touched    TranscriptErasureEncounter[]
 

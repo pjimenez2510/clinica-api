@@ -135,7 +135,7 @@ describe('the words of the final pass, purged and erased like the lines (AS-588)
     // AS-598. The preview counts them, and the attention with only words.
     expect(
       await new PrismaTranscriptErasureStore(prisma as PrismaService).stored(north.id), // prettier-ignore
-    ).toMatchObject({ encounters: 1, segments: 0, words: 2, inProgress: 1 });
+    ).toMatchObject({ encounters: 1, words: 2, inProgress: 1 });
 
     const erasure = await new PrismaTranscriptErasureStore(
       prisma as PrismaService,
@@ -146,8 +146,8 @@ describe('the words of the final pass, purged and erased like the lines (AS-588)
     expect(await count(closed)).toBe(0);
     expect(await count(open)).toBe(2);
     expect(await count(elsewhere)).toBe(2);
-    // The attention is among those touched; words are not counted as lines.
-    expect(erasure).toMatchObject({ encounters: 1, segments: 0 });
+    // AS-644. The attention is among those touched, and its words are what is counted.
+    expect(erasure).toMatchObject({ encounters: 1, words: 2 });
     expect(
       await prisma.transcriptErasureEncounter.findMany({
         where: { erasureId: erasure.id! },
@@ -166,12 +166,13 @@ describe('the words of the final pass, purged and erased like the lines (AS-588)
       data: [0, 1, 2, 3, 4].map((seq) => word(encounter.id, seq, at)),
     });
 
-    const lines = await new PrismaListeningStore(
+    const forgotten = await new PrismaListeningStore(
       prisma as PrismaService,
       'CONSULTATION',
     ).forget(encounter.id, 2_000);
 
-    expect(lines).toBe(0);
+    // AS-644. What it forgot is counted in words: those at 2 and 4 s.
+    expect(forgotten).toBe(2);
     const left = await prisma.transcriptWord.findMany({
       where: { encounterId: encounter.id },
       orderBy: { seq: 'asc' },

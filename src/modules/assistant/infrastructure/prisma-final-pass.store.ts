@@ -63,15 +63,6 @@ async function lockProgress(
 }
 
 /**
- * AS-594. A live line's label by hand as a word's voice: the professional's,
- * or —the patient— the other voice the word had, or the first other voice.
- */
-const BY_HAND = Prisma.sql`CASE
-  WHEN s."speaker" = 'PROFESSIONAL' THEN 'professional'
-  WHEN w."speaker" IN ('other-1', 'other-2', 'other-3', 'other-4') THEN w."speaker"
-  ELSE 'other-1' END`;
-
-/**
  * AS-582 to AS-588 (ADR-014 E4a). The progress of the final pass
  * (`listening_final_pass`) and the words it confirmed (`transcript_word`).
  * What the tables guarantee —a word never rewritten, one per place of the
@@ -236,20 +227,6 @@ export class PrismaFinalPassStore implements FinalPassStore, WholePassStore {
             createdAt: at,
           })),
         });
-        // AS-594. Said by hand on the live line it was heard in (AS-317):
-        // the professional's word stands over the model's voice. «In» by the
-        // middle of the word: a word on the edge of two lines is one line's.
-        await tx.$executeRaw`
-          UPDATE "transcript_word" AS w
-          SET "speaker" = ${BY_HAND}, "speaker_source" = 'PROFESSIONAL'
-          FROM "transcript_segment" AS s
-          WHERE w."encounter_id" = ${listening.encounterId}::uuid
-            AND w."scope" = ${listening.scope}
-            AND w."seq" >= ${first}
-            AND s."encounter_id" = w."encounter_id" AND s."scope" = w."scope"
-            AND s."speaker_source" = 'PROFESSIONAL' AND s."speaker" IS NOT NULL
-            AND s."start_ms" <= (w."start_ms" + w."end_ms") / 2
-            AND (w."start_ms" + w."end_ms") / 2 < s."end_ms"`;
       }
       if (done) {
         // AS-634. A run completed without a reason waits for its whole pass;
@@ -313,36 +290,6 @@ export class PrismaFinalPassStore implements FinalPassStore, WholePassStore {
       voice: row.speaker as WordVoice | null,
       source: row.speakerSource as SpeakerSource | null,
     }));
-  }
-
-  /**
-   * AS-594. A live line labelled by hand (AS-317): the definitive words heard
-   * during it say the same. After the progress is locked, as `confirm` locks
-   * it first: a confirmation in course lands before, and its words are
-   * labelled too. AS-424: never once the 002 is signed.
-   */
-  labelSpan(
-    listening: ListeningRef,
-    span: { startMs: number; endMs: number },
-  ): Promise<void> {
-    return this.prisma.$transaction(async (tx) => {
-      await lockProgress(tx, listening);
-      await tx.$executeRaw`
-        UPDATE "transcript_word" AS w
-        SET "speaker" = ${BY_HAND}, "speaker_source" = 'PROFESSIONAL'
-        FROM "transcript_segment" AS s
-        WHERE w."encounter_id" = ${listening.encounterId}::uuid
-          AND w."scope" = ${listening.scope}
-          AND s."encounter_id" = w."encounter_id" AND s."scope" = w."scope"
-          AND s."start_ms" = ${span.startMs}
-          AND s."speaker_source" = 'PROFESSIONAL' AND s."speaker" IS NOT NULL
-          AND ${span.startMs} <= (w."start_ms" + w."end_ms") / 2
-          AND (w."start_ms" + w."end_ms") / 2 < ${span.endMs}
-          AND NOT EXISTS (
-            SELECT 1 FROM "clinical_note" AS n
-            WHERE n."encounter_id" = w."encounter_id"
-              AND n."form_code" = '002' AND n."signed_at" IS NOT NULL)`;
-    });
   }
 
   labelTurn(
@@ -534,18 +481,6 @@ export class PrismaFinalPassStore implements FinalPassStore, WholePassStore {
             AND h."start_ms" <= (w."start_ms" + w."end_ms") / 2
             AND (w."start_ms" + w."end_ms") / 2 < GREATEST(h."end_ms", h."start_ms" + 1)`;
       }
-      await tx.$executeRaw`
-        UPDATE "transcript_word" AS w
-        SET "speaker" = ${BY_HAND}, "speaker_source" = 'PROFESSIONAL'
-        FROM "transcript_segment" AS s
-        WHERE w."encounter_id" = ${listening.encounterId}::uuid
-          AND w."scope" = ${listening.scope}
-          AND w."seq" >= ${first}
-          AND w."speaker_source" IS DISTINCT FROM 'PROFESSIONAL'
-          AND s."encounter_id" = w."encounter_id" AND s."scope" = w."scope"
-          AND s."speaker_source" = 'PROFESSIONAL' AND s."speaker" IS NOT NULL
-          AND s."start_ms" <= (w."start_ms" + w."end_ms") / 2
-          AND (w."start_ms" + w."end_ms") / 2 < s."end_ms"`;
       await tx.$executeRaw`
         UPDATE "listening_final_pass" SET "whole_state" = 'READY', "updated_at" = ${at}
         WHERE "encounter_id" = ${listening.encounterId}::uuid
