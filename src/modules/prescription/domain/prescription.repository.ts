@@ -280,8 +280,6 @@ export interface IssueSnapshot {
    * same statement: what the receta keeps is what PR-060 just compared.
    */
   allergiesOnReceta: readonly AllergyOnReceta[];
-  /** PR-136. The attention's chart, whose standing assertion the receta keeps (PR-117). */
-  chartId: string;
   /** PR-114. The substance keys of every line's and every allergy's concept. */
   substanceKeys: SubstanceKeys;
   /** PR-021. The canton of the site's DPA parish; `null` when unconfigured. */
@@ -552,7 +550,7 @@ export interface PrescriptionRepository {
    */
   issue(
     query: AuditedPrescriptionQuery,
-    decide: (snapshot: IssueSnapshot) => IssuePlan | Promise<IssuePlan>,
+    decide: (snapshot: IssueSnapshot) => IssuePlan,
   ): Promise<PrescriptionView>;
 
   /**

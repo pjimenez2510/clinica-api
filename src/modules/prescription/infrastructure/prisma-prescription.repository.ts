@@ -395,7 +395,7 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
   /** PR-005, PR-021, PR-032, PR-034, PR-060. One issue, one transaction. */
   async issue(
     query: AuditedPrescriptionQuery,
-    decide: (snapshot: IssueSnapshot) => IssuePlan | Promise<IssuePlan>,
+    decide: (snapshot: IssueSnapshot) => IssuePlan,
   ): Promise<PrescriptionView> {
     const row = await this.prisma.$transaction(async (tx) => {
       /**
@@ -495,6 +495,8 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
           // PR-136. The receta keeps whether it was confirmed (PR-133).
           verificationStatus: true,
         },
+        // PR-136. The order the receta keeps for ever: the live reader's.
+        orderBy: [{ recordedAt: 'desc' }, { id: 'desc' }],
       });
 
       /**
@@ -526,7 +528,7 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
           throw new ControlledSubstanceNotPrescribableError(line + 1);
       }
 
-      const plan = await decide({
+      const plan = decide({
         status: view.status,
         revision: view.revision,
         warningSigns: view.warningSigns,
@@ -537,7 +539,6 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
           substanceText: allergy.substanceText,
           unconfirmed: allergy.verificationStatus === 'UNCONFIRMED',
         })),
-        chartId: current.encounter.patientId,
         // PR-114. Read in the same transaction as the allergies it compares.
         substanceKeys: await substanceKeysIn(tx, [
           ...view.items.flatMap((item) =>

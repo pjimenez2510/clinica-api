@@ -165,7 +165,6 @@ const aSnapshot = (overrides: Partial<IssueSnapshot> = {}): IssueSnapshot => ({
   })),
   allergies: [],
   allergiesOnReceta: [],
-  chartId: 'patient-1',
   substanceKeys: new Map(),
   cityOfPrescription: 'Quito',
   diagnosisCount: 1,
@@ -244,17 +243,18 @@ class FakeRepository implements PrescriptionRepository {
 
   issue(
     query: AuditedPrescriptionQuery,
-    decide: (snapshot: IssueSnapshot) => IssuePlan | Promise<IssuePlan>,
+    decide: (snapshot: IssueSnapshot) => IssuePlan,
   ): Promise<PrescriptionView> {
-    return Promise.resolve(decide(this.snapshot)).then((plan) => {
-      this.issuePlan = plan;
-      this.stamp(query.audit, query.prescriptionId);
-      return aPrescription({
+    const plan = decide(this.snapshot);
+    this.issuePlan = plan;
+    this.stamp(query.audit, query.prescriptionId);
+    return Promise.resolve(
+      aPrescription({
         status: 'ACTIVE',
         issuedAt: plan.issuedAt,
         verificationCode: plan.verificationCode,
-      });
-    });
+      }),
+    );
   }
 
   cancel(

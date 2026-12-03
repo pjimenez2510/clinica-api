@@ -331,6 +331,10 @@ export class PrescriptionService {
     // 20:00 read in UTC would be judged against tomorrow.
     const today = clinicalDateOf(now);
     const verificationCode = newVerificationCode();
+    const standingAbsence = await this.standingAbsenceBeforeIssue(
+      prescriptionId,
+      requester,
+    );
 
     const issued = await this.prescriptions.issue(
       {
@@ -338,7 +342,7 @@ export class PrescriptionService {
         sites: requester.sites,
         audit: writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
       },
-      async (snapshot) => {
+      (snapshot) => {
         // PR-005. A prescription that is not a draft is not issuable, and the
         // answer names the state it is in.
         assertDraft(snapshot.status);
@@ -407,20 +411,10 @@ export class PrescriptionService {
          * PR-136 (D-412). What the receta says of the allergies, kept with the
          * issue: the allergies PR-060 just compared, read in the issue's
          * transaction, or —over an empty chart— the standing «sin alergias
-         * conocidas» by THE rule the band and the document read it with
-         * (`AllergyAbsenceReader`, D-157.2), asked of the attention's chart
-         * like the document (PR-117).
-         *
-         * ⚠️ THE ASSERTION IS READ BY THE SHARED READER, OUTSIDE THE ISSUE'S
-         * TRANSACTION (the port takes the pooled client). The window is the
-         * instant between the two reads, and an allergy recorded in it is
-         * already in `snapshot.allergies`, which then wins; what it can miss
-         * is an assertion made or withdrawn in that same instant.
+         * conocidas» read just before it (`standingAbsenceBeforeIssue`).
          */
         const noKnownAllergies =
-          snapshot.allergiesOnReceta.length === 0
-            ? await this.absences.standingAbsenceFor(snapshot.chartId)
-            : null;
+          snapshot.allergiesOnReceta.length === 0 ? standingAbsence : null;
 
         return {
           issuedAt: now,
@@ -753,6 +747,37 @@ export class PrescriptionService {
     const identity = await this.prescriptions.findPrescriberByUser(userId);
     if (!identity) throw new PrescriberProfileRequiredError();
     return identity;
+  }
+
+  /**
+   * PR-136. The standing «sin alergias conocidas» of the receta's chart, by THE
+   * rule the band and the document read it with (`AllergyAbsenceReader`,
+   * D-157.2), asked of the attention's chart like the document (PR-117).
+   *
+   * ⚠️ READ BEFORE THE ISSUE'S TRANSACTION, NOT INSIDE IT. The port takes the
+   * pooled client: awaited inside, every issue would hold one connection and
+   * wait for a second, and as many issues at once as the pool has connections
+   * would wait on each other until the timeout. The window is the instant
+   * before the transaction: an allergy recorded in it is in the snapshot,
+   * which then wins (the safe side); what it can miss is an assertion made or
+   * withdrawn in that same instant. `null` when the receta or its attention is
+   * not in scope: `issue` gives that refusal.
+   */
+  private async standingAbsenceBeforeIssue(
+    prescriptionId: string,
+    requester: ScopedRequester,
+  ) {
+    const prescription = await this.prescriptions.findById({
+      prescriptionId,
+      sites: requester.sites,
+    });
+    if (prescription === null) return null;
+    const encounter = await this.prescriptions.findEncounterForPrescribing({
+      encounterId: prescription.encounterId,
+      sites: requester.sites,
+    });
+    if (encounter === null) return null;
+    return this.absences.standingAbsenceFor(encounter.patientId);
   }
 
   /** PR-001. The attention, or the one refusal that covers both cases. */
