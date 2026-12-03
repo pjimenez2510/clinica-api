@@ -79,6 +79,34 @@ export interface ActiveAllergy {
   reaction: string | null;
   criticality: AllergyCriticality;
   recordedAt: Date;
+  /** EN-086. Who recorded it; `null` only for rows older than the column. */
+  recordedBy: AllergyAuthor | null;
+  /** EN-323, EN-324. Unconfirmed still counts as active. */
+  verification: AllergyVerification;
+}
+
+/** EN-086. A person behind an allergy, by id and by the name a screen reads. */
+export interface AllergyAuthor {
+  id: string;
+  name: string;
+}
+
+/** EN-323 (HL7 FHIR AllergyIntolerance `verificationStatus`). */
+export type AllergyVerificationStatus = 'UNCONFIRMED' | 'CONFIRMED';
+
+/** EN-323. Who said it (FHIR `asserter`), not who typed it. */
+export type AllergyInformant = 'PATIENT' | 'COMPANION';
+
+/**
+ * EN-323, EN-324. Whether whoever prescribes stands behind it. Confirmed on
+ * recording, the confirmer is who recorded it and the instant is when.
+ */
+export interface AllergyVerification {
+  status: AllergyVerificationStatus;
+  informant: AllergyInformant | null;
+  /** `null` while unconfirmed, or confirmed on a row older than its author. */
+  confirmedBy: AllergyAuthor | null;
+  confirmedAt: Date | null;
 }
 
 /**

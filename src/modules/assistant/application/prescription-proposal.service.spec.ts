@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { RECORDED_AND_CONFIRMED } from '../../../shared/clinical/allergy-verification.fixtures';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
 
@@ -186,6 +187,7 @@ function allergiesOf(
               reaction: null,
               criticality: 'HIGH' as const,
               recordedAt: new Date(),
+              ...RECORDED_AND_CONFIRMED,
               ...each,
             })),
           ),

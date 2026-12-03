@@ -18,7 +18,12 @@
  */
 
 import type { WriteAudit } from '../../../shared/audit/access-audit.port';
-import type { ActiveAllergy } from '../../../shared/clinical/patient-allergy.port';
+import type {
+  ActiveAllergy,
+  AllergyAuthor,
+  AllergyInformant,
+  AllergyVerification,
+} from '../../../shared/clinical/patient-allergy.port';
 import type { AllergyCriticality } from '../../../shared/clinical/patient-allergy.port';
 
 /**
@@ -33,6 +38,15 @@ import type { AllergyCriticality } from '../../../shared/clinical/patient-allerg
  * antibiotic. What a prescription check needs is the opposite: only what is
  * still believed true.
  */
+/**
+ * EN-323. How a new allergy or assertion is born: confirmed when whoever
+ * records it prescribes (`record:write`), unconfirmed otherwise, and then
+ * with who said it.
+ */
+export type NewVerification =
+  | { status: 'CONFIRMED'; informant: AllergyInformant | null }
+  | { status: 'UNCONFIRMED'; informant: AllergyInformant };
+
 export interface AllergyView extends ActiveAllergy {
   /** EN-082. `null` while the allergy still counts. Never a deletion. */
   refutedAt: Date | null;
@@ -51,10 +65,7 @@ export interface AllergyView extends ActiveAllergy {
 }
 
 /** EN-086. Who stands behind an allergy, or ruled it out. */
-export interface AllergyAuthor {
-  id: string;
-  name: string;
-}
+export type { AllergyAuthor } from '../../../shared/clinical/patient-allergy.port';
 
 /** EN-080, EN-083. Everything an allergy is born with. */
 export interface NewAllergy {
@@ -82,6 +93,12 @@ export interface NewAllergy {
   criticality: AllergyCriticality;
   /** EN-086. The session's account; never a field of the request body. */
   recordedById: string;
+  /**
+   * EN-323. Confirmed or not, and who said it. Absent: confirmed by whoever
+   * records it, the column's default — what a prescriber's import writes. The
+   * service always says it (`newVerification`).
+   */
+  verification?: NewVerification;
   /** EN-319. The trail row, written in the same transaction. */
   audit: WriteAudit;
 }
@@ -109,6 +126,8 @@ export interface AllergyAbsenceAssertion {
   /** The clinician's name, because it is what a person reads on the band. */
   assertedByName: string;
   assertedAt: Date;
+  /** EN-323, EN-324. */
+  verification: AllergyVerification;
 }
 
 /** EN-087. Asserting it: the chart and whoever is asserting. */
@@ -117,6 +136,12 @@ export interface NewAllergyAbsence {
   patientId: string;
   /** The clinician. Never the system, which is the whole of the requirement. */
   assertedById: string;
+  /**
+   * EN-323. Confirmed or not, and who said it. Absent: confirmed by whoever
+   * records it, the column's default — what a prescriber's import writes. The
+   * service always says it (`newVerification`).
+   */
+  verification?: NewVerification;
   /** EN-319. The trail row, written in the same transaction. */
   audit: WriteAudit;
 }
@@ -238,6 +263,26 @@ export interface RetractNoKnownAllergies {
  * EN-080 to EN-083. Writing, refuting and the full list including refuted
  * allergies; the active list is the shared reader's (EN-084), not this port's.
  */
+/** EN-325. Confirming what someone who does not prescribe recorded. */
+export interface ConfirmAllergy {
+  /** The chart the caller is looking at; its absorbed charts included. */
+  patientId: string;
+  allergyId: string;
+  /** Taken once by the caller: the domain owns no clock. */
+  now: Date;
+  confirmedById: string;
+  /** EN-319. The trail row, written in the same transaction. */
+  audit: WriteAudit;
+}
+
+/** EN-325. Confirming the chart's standing «sin alergias conocidas». */
+export interface ConfirmNoKnownAllergies {
+  patientId: string;
+  now: Date;
+  confirmedById: string;
+  audit: WriteAudit;
+}
+
 export interface PatientAllergyRepository {
   /**
    * EN-080, EN-083. Writes one allergy.
@@ -361,6 +406,21 @@ export interface PatientAllergyRepository {
    * chart or was already withdrawn.
    */
   retractNoKnownAllergies(request: RetractNoKnownAllergies): Promise<boolean>;
+
+  /**
+   * EN-325. Confirms one unconfirmed active allergy, under its row lock;
+   * `null` when it is not on this chart nor on one it absorbed. Throws
+   * `AllergyAlreadyConfirmedError` or `AllergyAlreadyRefutedError`.
+   */
+  confirm(request: ConfirmAllergy): Promise<AllergyView | null>;
+
+  /**
+   * EN-325. Confirms the standing assertion; `null` when none stands. Throws
+   * `AllergyAlreadyConfirmedError` when it already is.
+   */
+  confirmNoKnownAllergies(
+    request: ConfirmNoKnownAllergies,
+  ): Promise<AllergyAbsenceAssertion | null>;
 }
 
 /** Injection token. The application never names the adapter. */

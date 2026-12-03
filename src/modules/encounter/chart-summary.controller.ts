@@ -1,18 +1,28 @@
 import { toSiteScope } from '../../shared/authorisation/site-scope';
 import {
+  Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
+  Post,
   Query,
   Req,
 } from '@nestjs/common';
-import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import type { Request } from 'express';
 
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
+import type { AllergyInquiryView } from './domain/allergy-inquiry.repository';
+import { AllergyInquiryService } from './application/allergy-inquiry.service';
 import {
   ChartSummaryService,
   type ChartSummary,
@@ -22,11 +32,14 @@ import {
   toNoKnownAllergiesResponse,
 } from './dto/active-allergy.mapper';
 import {
+  AllergyInquiryDto,
   ChartSummaryDto,
+  MarkUnascertainedDto,
   OccurrenceProposalDto,
   OccurrenceProposalQueryDto,
   VisitSequenceProposalDto,
   VisitSequenceProposalQueryDto,
+  type AllergyInquiryResponse,
   type ChartSummaryResponse,
   type OccurrenceProposalResponse,
   type VisitSequenceProposalResponse,
@@ -69,8 +82,34 @@ import type { ScopedRequester } from '../../shared/kernel/requester';
 export class ChartSummaryController {
   constructor(
     private readonly summaries: ChartSummaryService,
+    private readonly inquiries: AllergyInquiryService,
     private readonly currentUser: CurrentUserService,
   ) {}
+
+  /**
+   * EN-326, D-391. «No se pudo preguntar» por las alergias in this attention.
+   *
+   * `background:write` because it is who records allergies in the
+   * preparation (nursing holds it, and so does the physician); scoped to the
+   * sites that permission reaches, not `record:read`'s.
+   */
+  @Post('allergy-inquiry/unascertained')
+  @HttpCode(201)
+  @RequirePermission('background:write', 'query')
+  @ApiOperation({ summary: 'Registrar que no se pudo preguntar por alergias' })
+  @ApiCreatedResponse({ type: AllergyInquiryDto })
+  async markUnascertained(
+    @Param('encounterId', ParseUUIDPipe) encounterId: string,
+    @Body() body: MarkUnascertainedDto,
+    @Req() req: Request,
+  ): Promise<AllergyInquiryResponse> {
+    const inquiry = await this.inquiries.markUnascertained(
+      encounterId,
+      body.reason,
+      this.requester(req, 'background:write'),
+    );
+    return toAllergyInquiryResponse(inquiry);
+  }
 
   /**
    * EN-159 to EN-161. The history behind this attention, compact.
@@ -150,8 +189,11 @@ export class ChartSummaryController {
    * in this module: a caller can hold `record:read` at two sites and
    * `record:write` at one, and reading the wrong one would widen this.
    */
-  private requester(req: Request): ScopedRequester {
-    const scope = this.currentUser.requirePrincipal().sitesFor('record:read');
+  private requester(
+    req: Request,
+    permission: 'record:read' | 'background:write' = 'record:read',
+  ): ScopedRequester {
+    const scope = this.currentUser.requirePrincipal().sitesFor(permission);
 
     return {
       userId: this.currentUser.requireUserId(),
@@ -160,6 +202,17 @@ export class ChartSummaryController {
       userAgent: req.get('user-agent'),
     };
   }
+}
+
+/** EN-326. The mark as the screen reads it. */
+function toAllergyInquiryResponse(
+  inquiry: AllergyInquiryView,
+): AllergyInquiryResponse {
+  return {
+    recordedBy: inquiry.recordedBy,
+    recordedAt: inquiry.recordedAt.toISOString(),
+    reason: inquiry.reason,
+  };
 }
 
 /** Instants leave as ISO 8601; the client renders them in Ecuadorian time. */
@@ -177,6 +230,10 @@ function toChartSummaryResponse(summary: ChartSummary): ChartSummaryResponse {
       summary.noKnownAllergies === null
         ? null
         : toNoKnownAllergiesResponse(summary.noKnownAllergies),
+    allergyInquiry:
+      summary.allergyInquiry === null
+        ? null
+        : toAllergyInquiryResponse(summary.allergyInquiry),
     // EN-085. The same presenter as `GET /patients/:id/history`.
     history: summary.history.map(toHistoryResponse),
     previousEncounters: summary.previousEncounters.map((encounter) => ({

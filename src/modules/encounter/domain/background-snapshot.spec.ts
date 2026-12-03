@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  CONFIRMED_ON_RECORDING,
+  RECORDED_AND_CONFIRMED,
+} from '../../../shared/clinical/allergy-verification.fixtures';
+import {
   BACKGROUND_DENIED_KEY,
   BACKGROUND_SNAPSHOT_KEY,
   backgroundSnapshotIn,
@@ -36,6 +40,7 @@ const PENICILLIN: ActiveAllergy = {
   reaction: 'Urticaria',
   criticality: 'HIGH',
   recordedAt: EARLIER,
+  ...RECORDED_AND_CONFIRMED,
 };
 
 const NONE_KNOWN: AllergyAbsenceAssertion = {
@@ -44,6 +49,7 @@ const NONE_KNOWN: AllergyAbsenceAssertion = {
   assertedById: 'user-1',
   assertedByName: 'Dra. Villacís',
   assertedAt: EARLIER,
+  verification: CONFIRMED_ON_RECORDING,
 };
 
 const author = { id: 'user-1', name: 'Dra. Villacís' };

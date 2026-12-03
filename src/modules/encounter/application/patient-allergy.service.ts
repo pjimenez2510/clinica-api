@@ -28,6 +28,8 @@ import {
   type AllergyView,
   type PatientAllergyRepository,
 } from '../domain/patient-allergy.repository';
+import type { AllergyInformant } from '../../../shared/clinical/patient-allergy.port';
+import { newVerification } from '../domain/allergy-verification';
 import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
@@ -59,6 +61,10 @@ export interface RecordAllergyRequest {
   reaction?: string;
   /** EN-083. Asked for, never defaulted into an assertion nobody made. */
   criticality: AllergyCriticality;
+  /** EN-323. Who said it; required of whoever does not prescribe. */
+  informant?: AllergyInformant;
+  /** EN-323. The session holds `record:write`: it is born confirmed. */
+  prescribes: boolean;
 }
 
 /**
@@ -176,6 +182,7 @@ export class PatientAllergyService {
       reaction: request.reaction,
       criticality: request.criticality,
       recordedById: requester.userId,
+      verification: newVerification(request.prescribes, request.informant),
       // EN-319. `before`/`after` deliberately absent, as everywhere in this
       // module: `access_audit_payload_only_for_declared_resources` refuses a
       // payload outside `'configuration'` — and now that refusal would undo
@@ -233,6 +240,26 @@ export class PatientAllergyService {
     this.logger.info({ action: 'ALLERGY_REFUTED' }, 'allergy refuted');
 
     return refuted;
+  }
+
+  /**
+   * EN-325. Whoever prescribes confirms what someone who does not recorded.
+   * Like refuting, no chart check: it corrects what is on the chart.
+   */
+  async confirm(
+    request: { patientId: string; allergyId: string },
+    requester: ScopedRequester,
+  ): Promise<AllergyView> {
+    const confirmed = await this.allergies.confirm({
+      patientId: request.patientId,
+      allergyId: request.allergyId,
+      now: new Date(),
+      confirmedById: requester.userId,
+      audit: writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
+    });
+    if (confirmed === null) throw new PatientAllergyNotFoundError();
+    this.logger.info({ action: 'ALLERGY_CONFIRMED' }, 'allergy confirmed');
+    return confirmed;
   }
 
   /**

@@ -1,6 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import {
+  ALLERGY_INQUIRY_REPOSITORY,
+  type AllergyInquiryRepository,
+  type AllergyInquiryView,
+} from '../domain/allergy-inquiry.repository';
+import {
   ACCESS_AUDIT_RECORDER,
   type AccessAuditRecorder,
 } from '../../../shared/audit/access-audit.port';
@@ -103,6 +108,12 @@ export interface ChartSummary {
    * an empty list into «ninguna» would be inventing exactly that.
    */
   noKnownAllergies: AllergyAbsenceAssertion | null;
+  /**
+   * EN-326, D-391. «No se pudo preguntar» in THIS attention, or `null`.
+   * Served only while the chart has neither an allergy nor a standing
+   * «sin alergias conocidas».
+   */
+  allergyInquiry: AllergyInquiryView | null;
   /** EN-085. The live history entries of the chart and those it absorbed. */
   history: readonly HistoryView[];
   /** EN-159. Newest first, bounded by `PREVIOUS_ENCOUNTERS`. */
@@ -196,6 +207,8 @@ export class ChartSummaryService {
     private readonly encounters: EncounterRepository,
     @Inject(ACCESS_AUDIT_RECORDER)
     private readonly audit: AccessAuditRecorder,
+    @Inject(ALLERGY_INQUIRY_REPOSITORY)
+    private readonly inquiries: AllergyInquiryRepository,
   ) {}
 
   /**
@@ -251,6 +264,7 @@ export class ChartSummaryService {
       history,
       previousEncounters,
       totalEncounters,
+      allergyInquiry,
     ] = await Promise.all([
       // EN-237. The band's statement, the one the prescription checks.
       this.allergies.activeForSurvivorOf(encounter.patientId),
@@ -261,6 +275,7 @@ export class ChartSummaryService {
       this.historyRecords.activeFor(chartId),
       this.summaries.previousEncounters(query),
       this.summaries.countEncounters(query),
+      this.inquiries.findFor(encounter.id),
     ]);
 
     // The chart whose history was disclosed: the survivor's, when it is.
@@ -278,6 +293,12 @@ export class ChartSummaryService {
       patientId: encounter.patientId,
       allergies,
       noKnownAllergies,
+      // EN-326. Only while the chart does not already say: an allergy or a
+      // «sin alergias conocidas» recorded after the mark is the newer word.
+      allergyInquiry:
+        allergies.length === 0 && noKnownAllergies === null
+          ? allergyInquiry
+          : null,
       // EN-085. A ruled-out entry stays in the record and out of the summary,
       // as a refuted allergy does: the summary is what still counts.
       history,

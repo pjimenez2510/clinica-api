@@ -363,10 +363,12 @@ async function chartBackground(p: PlannedPatient, at: Date) {
   clock.moveTo(at);
   const patientId = patientIds[p.index]!;
   if (p.allergies === null) {
-    await noAllergies.assertNoKnownAllergies(patientId, as(DOCTOR.userId));
+    await noAllergies.assertNoKnownAllergies(patientId, as(DOCTOR.userId), {
+      prescribes: true,
+    });
   } else {
     for (const a of p.allergies) {
-      await allergies.record({ patientId, substanceText: a.substance, reaction: a.reaction, criticality: a.criticality }, as(DOCTOR.userId)); // prettier-ignore
+      await allergies.record({ patientId, substanceText: a.substance, reaction: a.reaction, criticality: a.criticality, prescribes: true }, as(DOCTOR.userId)); // prettier-ignore
     }
   }
   for (const h of p.history) {

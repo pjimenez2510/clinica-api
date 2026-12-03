@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { RECORDED_AND_CONFIRMED } from '../../../shared/clinical/allergy-verification.fixtures';
 import type { z } from 'zod';
 
 import type {
@@ -185,7 +186,7 @@ function build(
     {
       activeForSurvivorOf: () =>
         Promise.resolve(
-          (input.allergies ?? []).map((substanceText, at) => ({ id: `a-${at}`, patientId: 'pat-1', substanceConceptId: null, substanceText, reaction: null, criticality: 'UNABLE_TO_ASSESS' as const, recordedAt: new Date(0) })), // prettier-ignore
+          (input.allergies ?? []).map((substanceText, at) => ({ id: `a-${at}`, patientId: 'pat-1', substanceConceptId: null, substanceText, reaction: null, criticality: 'UNABLE_TO_ASSESS' as const, recordedAt: new Date(0), ...RECORDED_AND_CONFIRMED })), // prettier-ignore
         ),
     },
     { standingAbsenceFor: () => Promise.resolve(null) },

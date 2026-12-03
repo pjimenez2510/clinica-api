@@ -26,6 +26,8 @@ import {
   type PatientAllergyRepository,
   type RefutedAndAsserted,
 } from '../domain/patient-allergy.repository';
+import type { AllergyInformant } from '../../../shared/clinical/patient-allergy.port';
+import { newVerification } from '../domain/allergy-verification';
 import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
@@ -101,7 +103,10 @@ export class NoKnownAllergiesService {
   async assertNoKnownAllergies(
     patientId: string,
     requester: ScopedRequester,
+    /** EN-323. Whether the session prescribes, and who said it. */
+    said: { prescribes: boolean; informant?: AllergyInformant },
   ): Promise<AllergyAbsenceAssertion> {
+    const verification = newVerification(said.prescribes, said.informant);
     await this.requireOpenChart(patientId);
 
     const active = await this.activeAllergies.activeFor(patientId);
@@ -110,6 +115,7 @@ export class NoKnownAllergiesService {
     const assertion = await this.allergies.assertNoKnownAllergies({
       patientId,
       assertedById: requester.userId,
+      verification,
       audit: writeAudit(requester, RESOURCE_TYPE, 'CREATE'),
     });
 
@@ -209,6 +215,28 @@ export class NoKnownAllergiesService {
       { action: 'NO_KNOWN_ALLERGIES_RETRACTED' },
       'no known allergies retracted',
     );
+  }
+
+  /**
+   * EN-325. Whoever prescribes confirms the standing «sin alergias
+   * conocidas» someone who does not asserted. None standing: 409, as retract.
+   */
+  async confirm(
+    patientId: string,
+    requester: ScopedRequester,
+  ): Promise<AllergyAbsenceAssertion> {
+    const confirmed = await this.allergies.confirmNoKnownAllergies({
+      patientId,
+      now: new Date(),
+      confirmedById: requester.userId,
+      audit: writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
+    });
+    if (confirmed === null) throw new NoKnownAllergiesNotStandingError();
+    this.logger.info(
+      { action: 'NO_KNOWN_ALLERGIES_CONFIRMED' },
+      'no known allergies confirmed',
+    );
+    return confirmed;
   }
 
   /** EN-001, PA-045. The chart exists and no merge absorbed it. */

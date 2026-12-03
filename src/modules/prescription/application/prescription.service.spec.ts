@@ -1,4 +1,5 @@
 import { PinoLogger } from 'nestjs-pino';
+import { RECORDED_AND_CONFIRMED } from '../../../shared/clinical/allergy-verification.fixtures';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type {
@@ -359,6 +360,7 @@ const anAllergy = (
   reaction: null,
   criticality: 'HIGH',
   recordedAt: new Date('2026-01-01T00:00:00Z'),
+  ...RECORDED_AND_CONFIRMED,
   ...overrides,
 });
 

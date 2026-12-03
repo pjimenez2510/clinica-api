@@ -30,6 +30,12 @@ export const ALLERGIES_NOT_RECORDED = 'No registradas: pregunte al paciente';
 export interface StandingAllergyAbsence {
   assertedByName: string;
   assertedAt: Date;
+  /**
+   * EN-323, EN-324. Asserted by someone who does not prescribe and not yet
+   * confirmed: the receta says so, because «ninguna» is what the prescriber
+   * reads and stops looking (NICE CG183 1.2.6).
+   */
+  unconfirmed?: boolean;
 }
 
 /**
@@ -54,5 +60,6 @@ export function allergyHistoryOf(
   const [year, month, day] = clinicalDateOf(absence.assertedAt, timeZone).split(
     '-',
   );
-  return `Sin alergias conocidas (${absence.assertedByName}, ${day}/${month}/${year})`;
+  const said = absence.unconfirmed === true ? ', sin confirmar' : '';
+  return `Sin alergias conocidas${said} (${absence.assertedByName}, ${day}/${month}/${year})`;
 }

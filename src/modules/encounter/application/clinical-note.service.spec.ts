@@ -1,4 +1,5 @@
 import { PinoLogger } from 'nestjs-pino';
+import { RECORDED_AND_CONFIRMED } from '../../../shared/clinical/allergy-verification.fixtures';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type {
@@ -725,6 +726,7 @@ describe('los casos de uso de la nota clínica', () => {
         reaction: null,
         criticality: 'UNABLE_TO_ASSESS',
         recordedAt: new Date(),
+        ...RECORDED_AND_CONFIRMED,
       },
     ];
 

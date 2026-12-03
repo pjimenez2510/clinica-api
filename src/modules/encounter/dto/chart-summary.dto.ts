@@ -7,6 +7,27 @@ import {
 } from './patient-allergy.dto';
 import { historySchema } from './patient-history.dto';
 
+/** EN-326. Who could not ask, when, and why if they said. */
+export const allergyInquirySchema = z.object({
+  recordedBy: z.object({ id: z.uuid(), name: z.string() }),
+  recordedAt: z.iso.datetime(),
+  reason: z.string().nullable(),
+});
+export class AllergyInquiryDto extends createZodDto(allergyInquirySchema) {}
+export type AllergyInquiryResponse = z.infer<typeof allergyInquirySchema>;
+
+/** EN-326. Body of POST …/allergy-inquiry/unascertained. */
+export const markUnascertainedSchema = z.strictObject({
+  reason: z
+    .string()
+    .trim()
+    .max(240, 'El motivo admite hasta 240 caracteres')
+    .optional(),
+});
+export class MarkUnascertainedDto extends createZodDto(
+  markUnascertainedSchema,
+) {}
+
 /**
  * EN-159 to EN-161. The patient's history, as it is read DURING the
  * consultation.
@@ -137,6 +158,12 @@ export const chartSummarySchema = z.object({
    * afirmándola por iniciativa propia.
    */
   noKnownAllergies: noKnownAllergiesSchema.nullable(),
+  /**
+   * EN-326, D-391. «No se pudo preguntar» en esta atención: served only while
+   * the chart has no allergy and no standing «sin alergias conocidas». It is
+   * a fact of this attention and says nothing about the next one.
+   */
+  allergyInquiry: allergyInquirySchema.nullable(),
   /**
    * EN-085. The personal and family history that has not been ruled out, of
    * the chart and the charts it absorbed. An empty list means «no consta

@@ -27,7 +27,10 @@ import type { Permission } from '../../shared/authorisation/permission.catalogue
 import { NoKnownAllergiesService } from './application/no-known-allergies.service';
 import { PatientAllergyService } from './application/patient-allergy.service';
 import type { AllergyView } from './domain/patient-allergy.repository';
-import { toNoKnownAllergiesResponse } from './dto/active-allergy.mapper';
+import {
+  toNoKnownAllergiesResponse,
+  toVerificationResponse,
+} from './dto/active-allergy.mapper';
 import {
   AllergyDto,
   AllergyListDto,
@@ -36,6 +39,7 @@ import {
   AssertRefutingResponseDto,
   EditAllergyDto,
   NoKnownAllergiesAssertedDto,
+  AssertNoKnownAllergiesDto,
   RecordAllergyDto,
   RefuteAllergyDto,
   type AllergyListResponse,
@@ -180,8 +184,11 @@ export class PatientAllergyController {
         // EN-083. Whatever the caller answered, and never a value this layer
         // invented on their behalf.
         criticality: dto.criticality,
+        // EN-323. Unconfirmed unless the session prescribes.
+        informant: dto.informant,
+        prescribes: this.prescribes(),
       },
-      this.requester(req, 'record:write'),
+      this.requester(req, 'background:write'),
     );
 
     return toAllergyResponse(allergy);
@@ -223,6 +230,7 @@ export class PatientAllergyController {
   @ApiCreatedResponse({ type: NoKnownAllergiesAssertedDto })
   async assertNoKnownAllergies(
     @Param('patientId', ParseUUIDPipe) patientId: string,
+    @Body() dto: AssertNoKnownAllergiesDto,
     @Req() req: Request,
   ): Promise<NoKnownAllergiesAssertedResponse> {
     const assertion = await this.noKnownAllergies.assertNoKnownAllergies(
@@ -230,7 +238,9 @@ export class PatientAllergyController {
       // The author is the SESSION and never a field in the body: a caller who
       // could name the clinician could put somebody else's name behind an
       // assertion that changes what gets prescribed.
-      this.requester(req, 'record:write'),
+      this.requester(req, 'background:write'),
+      // EN-323. Who said it, and whether the session prescribes.
+      { prescribes: this.prescribes(), informant: dto.informant },
     );
 
     // AS-265. Its id: what links the assistant's proposal it answers.
@@ -414,6 +424,54 @@ export class PatientAllergyController {
    * these routes `'global'` is the declaration on each of them, which is what
    * `route-authorisation.spec.ts` reads.
    */
+  /**
+   * EN-325. The standing «sin alergias conocidas», confirmed. Declared
+   * BEFORE `allergies/:allergyId/confirm`, which would take `none-known` as
+   * an id.
+   */
+  @Post('allergies/none-known/confirm')
+  @RequirePermission('record:write', 'global')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Confirmar «sin alergias conocidas»' })
+  @ApiOkResponse({ type: NoKnownAllergiesAssertedDto })
+  async confirmNoKnownAllergies(
+    @Param('patientId', ParseUUIDPipe) patientId: string,
+    @Req() req: Request,
+  ): Promise<NoKnownAllergiesAssertedResponse> {
+    const assertion = await this.noKnownAllergies.confirm(
+      patientId,
+      this.requester(req, 'record:write'),
+    );
+    return { id: assertion.id, ...toNoKnownAllergiesResponse(assertion) };
+  }
+
+  /**
+   * EN-325. Whoever prescribes confirms what nursing recorded: the same
+   * `record:write` that rules an allergy out (EN-164). A row of its own and
+   * not an edit: it is an act with an author and an instant.
+   */
+  @Post('allergies/:allergyId/confirm')
+  @RequirePermission('record:write', 'global')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Confirmar una alergia registrada sin confirmar' })
+  @ApiOkResponse({ type: AllergyDto })
+  async confirm(
+    @Param('patientId', ParseUUIDPipe) patientId: string,
+    @Param('allergyId', ParseUUIDPipe) allergyId: string,
+    @Req() req: Request,
+  ): Promise<AllergyResponse> {
+    const allergy = await this.allergies.confirm(
+      { patientId, allergyId },
+      this.requester(req, 'record:write'),
+    );
+    return toAllergyResponse(allergy);
+  }
+
+  /** EN-323. The session prescribes: what it records is born confirmed. */
+  private prescribes(): boolean {
+    return this.currentUser.requirePrincipal().can('record:write');
+  }
+
   private requester(req: Request, permission: Permission): ScopedRequester {
     const scope = this.currentUser.requirePrincipal().sitesFor(permission);
 
@@ -445,5 +503,6 @@ function toAllergyResponse(allergy: AllergyView): AllergyResponse {
     refutedBy: allergy.refutedBy,
     changedAt: allergy.changedAt?.toISOString() ?? null,
     changedBy: allergy.changedBy,
+    verification: toVerificationResponse(allergy.verification),
   };
 }

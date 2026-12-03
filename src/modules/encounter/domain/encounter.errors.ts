@@ -1203,6 +1203,66 @@ export class AllergyAlreadyRefutedError extends ConflictError {
 }
 
 /**
+ * EN-323. Someone who does not prescribe recorded an allergy or «sin alergias
+ * conocidas» without saying who said it. FHIR's *asserter*: whether the patient
+ * or a companion said it is the error the listening gets wrong one time in ten.
+ */
+export class AllergyInformantRequiredError extends ValidationError {
+  readonly code = 'ALLERGY_INFORMANT_REQUIRED';
+  override readonly userTitle =
+    'Diga quién lo dijo: el paciente o un acompañante';
+  override readonly fieldErrors = [
+    {
+      field: 'informant',
+      code: 'ALLERGY_INFORMANT_REQUIRED',
+      message: 'Elija si lo dijo el paciente o un acompañante',
+    },
+  ];
+
+  constructor() {
+    super('An unconfirmed allergy record names who said it');
+  }
+}
+
+/**
+ * EN-325. Confirming what is already confirmed. Not idempotent: the second
+ * would have to choose whose confirmation stands.
+ */
+export class AllergyAlreadyConfirmedError extends ConflictError {
+  readonly code = 'ALLERGY_ALREADY_CONFIRMED';
+  override readonly userTitle = 'Ya está confirmada';
+
+  constructor() {
+    super('Allergy record is already confirmed');
+  }
+}
+
+/** EN-326. «No se pudo preguntar» is said once per attention. */
+export class AllergyInquiryAlreadyRecordedError extends ConflictError {
+  readonly code = 'ALLERGY_INQUIRY_ALREADY_RECORDED';
+  override readonly userTitle =
+    'Ya consta que en esta atención no se pudo preguntar por las alergias';
+
+  constructor() {
+    super('Allergy inquiry already recorded for this encounter');
+  }
+}
+
+/**
+ * EN-326. «No se pudo preguntar» over a chart that already has an active
+ * allergy or a standing «sin alergias conocidas»: the state is known.
+ */
+export class AllergyStatusKnownError extends ConflictError {
+  readonly code = 'ALLERGY_STATUS_KNOWN';
+  override readonly userTitle =
+    'La ficha ya dice sus alergias: no hace falta marcar que no se pudo preguntar';
+
+  constructor() {
+    super('Allergy status is already known for this chart');
+  }
+}
+
+/**
  * EN-224, D-140.1. An allergy of HIGH criticality was ruled out without a
  * reason. Back from its retirement with a narrower rule: any other allergy is
  * ruled out without one (D-126.2), but this one is the anaphylaxis, and a

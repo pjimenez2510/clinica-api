@@ -5891,8 +5891,8 @@ prescribe confirma, ahora con un estado en el dato.
   opcional de hasta 240 caracteres), el sistema DEBERÁ guardarlo con su autor y
   su instante, una vez por atención (`ALLERGY_INQUIRY_ALREADY_RECORDED`, 409),
   y rechazarlo si la ficha tiene una alergia activa o un «sin alergias» en pie
-  (`ALLERGY_STATUS_KNOWN`, 409). La atención y su resumen (EN-081, EN-159)
-  DEBERÁN servirlo (`allergyInquiry`) mientras la ficha siga sin alergias
+  (`ALLERGY_STATUS_KNOWN`, 409). El resumen de la atención (EN-159)
+  DEBERÁ servirlo (`allergyInquiry`) mientras la ficha siga sin alergias
   activas ni «sin alergias» en pie; no cambia la ficha.
   > El tercer estado de NICE (_unable to ascertain_) es un hecho de esta
   > preparación, no de la ficha: en la consulta siguiente vuelve a ser «no se

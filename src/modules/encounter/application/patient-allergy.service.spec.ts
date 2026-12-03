@@ -1,4 +1,8 @@
 import { PinoLogger } from 'nestjs-pino';
+import {
+  CONFIRMED_ON_RECORDING,
+  RECORDED_AND_CONFIRMED,
+} from '../../../shared/clinical/allergy-verification.fixtures';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type {
@@ -11,6 +15,7 @@ import type {
   SurvivingChartAllergyReader,
 } from '../../../shared/clinical/patient-allergy.port';
 import {
+  AllergyInformantRequiredError,
   PatientAllergyNotFoundError,
   PatientChartNotOpenError,
 } from '../domain/encounter.errors';
@@ -19,6 +24,7 @@ import type {
   AllergyVersionView,
   AllergyView,
   EditAllergy,
+  ConfirmAllergy,
   NewAllergy,
   NewAllergyAbsence,
   PatientAllergyRepository,
@@ -68,6 +74,7 @@ const anAllergy = (overrides: Partial<AllergyView> = {}): AllergyView => ({
   reaction: 'Urticaria',
   criticality: 'HIGH',
   recordedAt: new Date('2026-08-14T14:00:00Z'),
+  ...RECORDED_AND_CONFIRMED,
   refutedAt: null,
   refutedNotes: null,
   recordedBy: null,
@@ -134,6 +141,7 @@ class FakeAllergies implements PatientAllergyRepository {
       assertedById: assertion.assertedById,
       assertedByName: 'Ana Villacís',
       assertedAt: new Date('2026-08-20T15:00:00Z'),
+      verification: CONFIRMED_ON_RECORDING,
     });
   }
 
@@ -175,6 +183,26 @@ class FakeAllergies implements PatientAllergyRepository {
   retractNoKnownAllergies(): Promise<boolean> {
     return Promise.reject(new Error('not used by this service'));
   }
+
+  /** EN-325. What was confirmed; `null` answers «not on this chart». */
+  confirmations: ConfirmAllergy[] = [];
+  confirmAnswer: AllergyView | null = anAllergy({
+    verification: {
+      status: 'CONFIRMED',
+      informant: 'PATIENT',
+      confirmedBy: { id: USER, name: 'Ana Villacís' },
+      confirmedAt: new Date(0),
+    },
+  });
+
+  confirm(request: ConfirmAllergy): Promise<AllergyView | null> {
+    this.confirmations.push(request);
+    return Promise.resolve(this.confirmAnswer);
+  }
+
+  confirmNoKnownAllergies(): Promise<AllergyAbsenceAssertion | null> {
+    return Promise.reject(new Error('not used by this service'));
+  }
 }
 
 class FakeActiveReader
@@ -195,6 +223,7 @@ class FakeActiveReader
       reaction: 'Urticaria',
       criticality: 'HIGH',
       recordedAt: new Date('2026-08-14T14:00:00Z'),
+      ...RECORDED_AND_CONFIRMED,
     },
   ];
 
@@ -250,6 +279,7 @@ describe('las alergias del paciente', () => {
     patientId: PATIENT,
     substanceText: 'Penicilina',
     criticality: 'HIGH' as const,
+    prescribes: true,
     ...overrides,
   });
 
@@ -275,6 +305,51 @@ describe('las alergias del paciente', () => {
       criticality: 'HIGH',
     });
     expect(recorded.substanceText).toBe('Penicilina');
+  });
+
+  it('EN-323 lo que registra quien no prescribe va sin confirmar y con quién lo dijo', async () => {
+    await service.record(
+      aRequest({ prescribes: false, informant: 'COMPANION' }),
+      requester,
+    );
+    await service.record(aRequest({ prescribes: true }), requester);
+
+    expect(allergies.written.map((row) => row.verification)).toEqual([
+      { status: 'UNCONFIRMED', informant: 'COMPANION' },
+      { status: 'CONFIRMED', informant: null },
+    ]);
+  });
+
+  it('EN-323 quien no prescribe y no dice quién lo dijo no registra nada', async () => {
+    await expect(
+      service.record(aRequest({ prescribes: false }), requester),
+    ).rejects.toBeInstanceOf(AllergyInformantRequiredError);
+    expect(allergies.written).toHaveLength(0);
+  });
+
+  it('EN-325 confirma con quien está en la sesión y lo audita como un cambio', async () => {
+    const confirmed = await service.confirm(
+      { patientId: PATIENT, allergyId: 'allergy-1' },
+      requester,
+    );
+
+    expect(allergies.confirmations[0]).toMatchObject({
+      patientId: PATIENT,
+      allergyId: 'allergy-1',
+      confirmedById: USER,
+      audit: expect.objectContaining({
+        action: 'UPDATE',
+        resourceType: 'patient_allergy',
+      }),
+    });
+    expect(confirmed.verification.status).toBe('CONFIRMED');
+  });
+
+  it('EN-325 confirmar una alergia que no está en la ficha responde lo mismo que no existir', async () => {
+    allergies.confirmAnswer = null;
+    await expect(
+      service.confirm({ patientId: PATIENT, allergyId: 'otra' }, requester),
+    ).rejects.toBeInstanceOf(PatientAllergyNotFoundError);
   });
 
   it('EN-083 no inventa la criticidad: escribe la que le dieron y nada más', async () => {
@@ -450,6 +525,7 @@ describe('las alergias del paciente', () => {
       assertedById: USER,
       assertedByName: 'Ana Villacís',
       assertedAt: new Date('2026-03-14T15:00:00Z'),
+      verification: CONFIRMED_ON_RECORDING,
     };
 
     const chart = await service.listFor(PATIENT, requester);

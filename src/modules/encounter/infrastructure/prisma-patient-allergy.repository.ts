@@ -21,6 +21,13 @@ import {
   refutedOnlyAlone,
 } from '../domain/allergy-refutation';
 import {
+  type AuthorRow,
+  authorOf,
+  VERIFICATION_SELECT,
+  verificationOf,
+} from '../../../shared/clinical/allergy-verification';
+import {
+  AllergyAlreadyConfirmedError,
   AllergyAlreadyRefutedError,
   AllergyNotRefutedError,
   AllergyRefutedAloneError,
@@ -33,6 +40,8 @@ import type {
   AllergyAbsenceAssertion,
   AllergyVersionView,
   AllergyView,
+  ConfirmAllergy,
+  ConfirmNoKnownAllergies,
   EditAllergy,
   NewAllergy,
   NewAllergyAbsence,
@@ -80,6 +89,7 @@ const ALLERGY_SELECT = {
   recordedBy: { select: { id: true, firstName: true, lastName: true } },
   refutedBy: { select: { id: true, firstName: true, lastName: true } },
   changedBy: { select: { id: true, firstName: true, lastName: true } },
+  ...VERIFICATION_SELECT,
 } satisfies Prisma.PatientAllergySelect;
 
 /** The row `ALLERGY_SELECT` yields, derived from it so the two cannot drift. */
@@ -141,6 +151,9 @@ export class PrismaPatientAllergyRepository implements PatientAllergyRepository 
           criticality: allergy.criticality,
           // EN-086. «¿Quién dijo que era alérgico?», answered by the row.
           recordedById: allergy.recordedById,
+          // EN-323. Unconfirmed until whoever prescribes confirms it.
+          verificationStatus: allergy.verification?.status ?? 'CONFIRMED',
+          informant: allergy.verification?.informant ?? null,
           // `recorded_at` is left to the column default: the instant of the
           // WRITE is the instant of the record here, unlike `started_at` or
           // `measured_at`, which are facts about the world that happened
@@ -508,6 +521,9 @@ export class PrismaPatientAllergyRepository implements PatientAllergyRepository 
         data: {
           patientId: assertion.patientId,
           assertedById: assertion.assertedById,
+          // EN-323.
+          verificationStatus: assertion.verification?.status ?? 'CONFIRMED',
+          informant: assertion.verification?.informant ?? null,
           // `asserted_at` is left to the column default, like `recorded_at`:
           // the instant of the WRITE is the instant of the assertion. Nobody
           // asks a patient about allergies at 08:10 and asserts it at 08:40 —
@@ -521,6 +537,69 @@ export class PrismaPatientAllergyRepository implements PatientAllergyRepository 
     });
 
     return toAbsenceAssertion(row);
+  }
+
+  /**
+   * EN-325. Confirms one unconfirmed allergy, under its row lock, so two
+   * physicians confirming at once leave one confirmation and one 409. The
+   * confirmation is a stamped change: the allergy as nursing recorded it is
+   * the version it leaves behind.
+   */
+  async confirm(request: ConfirmAllergy): Promise<AllergyView | null> {
+    return this.prisma.$transaction(async (tx) => {
+      const current = await lockAllergy(tx, request.patientId, request.allergyId); // prettier-ignore
+      if (current === null) return null;
+      if (current.refuted_at !== null) throw new AllergyAlreadyRefutedError();
+      if (current.verification_status === 'CONFIRMED') {
+        throw new AllergyAlreadyConfirmedError();
+      }
+      const at = stampAfter(current.changed_at, request.now);
+      const row = await tx.patientAllergy.update({
+        where: { id: current.id },
+        data: {
+          verificationStatus: 'CONFIRMED',
+          confirmedById: request.confirmedById,
+          confirmedAt: at,
+          changedById: request.confirmedById,
+          changedAt: at,
+        },
+        select: ALLERGY_SELECT,
+      });
+      await recordInTransaction(tx, request.audit, row.id);
+      return toAllergyView(row);
+    });
+  }
+
+  /**
+   * EN-325. Confirms the standing «sin alergias conocidas». The standing rule
+   * is `findStandingAllergyAbsence`'s, read in the same transaction; the
+   * `verification_status` in the UPDATE's own WHERE arbitrates two at once.
+   */
+  async confirmNoKnownAllergies(
+    request: ConfirmNoKnownAllergies,
+  ): Promise<AllergyAbsenceAssertion | null> {
+    return this.prisma.$transaction(async (tx) => {
+      const standing = await findStandingAllergyAbsence(tx, request.patientId);
+      if (standing === null) return null;
+      if (standing.verificationStatus === 'CONFIRMED') {
+        throw new AllergyAlreadyConfirmedError();
+      }
+      const { count } = await tx.patientAllergyAbsence.updateMany({
+        where: { id: standing.id, verificationStatus: 'UNCONFIRMED', retractedAt: null }, // prettier-ignore
+        data: {
+          verificationStatus: 'CONFIRMED',
+          confirmedById: request.confirmedById,
+          confirmedAt: request.now,
+        },
+      });
+      if (count !== 1) throw new AllergyAlreadyConfirmedError();
+      await recordInTransaction(tx, request.audit, standing.id);
+      const row = await tx.patientAllergyAbsence.findUniqueOrThrow({
+        where: { id: standing.id },
+        select: ABSENCE_SELECT,
+      });
+      return toAbsenceAssertion(row);
+    });
   }
 
   /**
@@ -575,6 +654,10 @@ function toAbsenceAssertion(row: AbsenceRow): AllergyAbsenceAssertion {
     assertedById: row.assertedById,
     assertedByName: asserterNameOf(row),
     assertedAt: row.assertedAt,
+    verification: verificationOf(row, {
+      by: { id: row.assertedById, ...row.assertedBy },
+      at: row.assertedAt,
+    }),
   };
 }
 
@@ -594,11 +677,12 @@ function toAllergyView(row: AllergyRow): AllergyView {
     recordedBy: authorOf(row.recordedBy),
     refutedBy: authorOf(row.refutedBy),
     changedBy: authorOf(row.changedBy),
+    verification: verificationOf(row, {
+      by: row.recordedBy,
+      at: row.recordedAt,
+    }),
   };
 }
-
-/** An account as the reads load it: the name and nothing else. */
-type AuthorRow = { id: string; firstName: string; lastName: string };
 
 /** The columns the row has inside `record_version.data` (`to_jsonb(OLD)`). */
 interface AllergySnapshot {
@@ -615,6 +699,11 @@ interface AllergySnapshot {
   refuted_by: string | null;
   changed_by: string | null;
   changed_at: string | null;
+  /** EN-323. Absent from the versions archived before the columns. */
+  verification_status?: AllergyRow['verificationStatus'];
+  informant?: AllergyRow['informant'];
+  confirmed_by?: string | null;
+  confirmed_at?: string | null;
 }
 
 /** A version as the row it was, so `toAllergyView` maps it like the current. */
@@ -640,6 +729,11 @@ function allergyRowFromSnapshot(
     recordedBy: author(snapshot.recorded_by),
     refutedBy: author(snapshot.refuted_by),
     changedBy: author(snapshot.changed_by ?? null),
+    verificationStatus: snapshot.verification_status ?? 'CONFIRMED',
+    informant: snapshot.informant ?? null,
+    confirmedBy: author(snapshot.confirmed_by ?? null),
+    confirmedAt:
+      snapshot.confirmed_at == null ? null : new Date(snapshot.confirmed_at),
   };
 }
 
@@ -652,6 +746,7 @@ interface LockedAllergy {
   criticality: AllergyRow['criticality'];
   refuted_at: Date | null;
   changed_at: Date | null;
+  verification_status: AllergyRow['verificationStatus'];
 }
 
 /**
@@ -666,7 +761,8 @@ async function lockAllergy(
 ): Promise<LockedAllergy | null> {
   const [row] = await tx.$queryRaw<LockedAllergy[]>`
     SELECT id, substance_concept_id, substance_text, reaction,
-           criticality::text AS criticality, refuted_at, changed_at
+           criticality::text AS criticality, refuted_at, changed_at,
+           verification_status::text AS verification_status
       FROM patient_allergy
      WHERE id = ${allergyId}::uuid
        AND patient_id IN ${chartScopeIds(chartId)}
@@ -709,11 +805,4 @@ interface PrismaErrorLike {
       };
     };
   };
-}
-
-/** EN-086. The account behind a row, by name, or `null` for older rows. */
-function authorOf(user: AuthorRow | null): AllergyView['recordedBy'] {
-  return user === null
-    ? null
-    : { id: user.id, name: `${user.firstName} ${user.lastName}` };
 }

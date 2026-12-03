@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { RECORDED_AND_CONFIRMED } from '../../../shared/clinical/allergy-verification.fixtures';
 import type { CodeUse, CodingContextReader, CodingEncounter } from '../../../shared/clinical/coding-context.port'; // prettier-ignore
 import type { Cie10Entry, Cie10Lookup } from '../../../shared/clinical/cie10-lookup.port'; // prettier-ignore
 import type { ChartBackgroundReader } from '../../../shared/clinical/chart-background.port'; // prettier-ignore
@@ -72,7 +73,7 @@ function service(
   const asked: { history: unknown[]; absence: string[]; background: string[]; referral: string[]; switch: string[]; summary: ClinicalHistoryQuery[]; results: ClinicalHistoryQuery[] } = { history: [], absence: [], background: [], referral: [], switch: [], summary: [], results: [] }; // prettier-ignore
   const vitals: EncounterVitalsReader = { savedFor: () => Promise.resolve(over.vitals ?? null) }; // prettier-ignore
   const allergies = {
-    activeForSurvivorOf: (chart: string) => Promise.resolve(chart === 'chart-absorbed' ? (over.allergies ?? []).map((each, index) => ({ id: `a${index}`, patientId: 'chart-survivor', substanceConceptId: null, criticality: 'UNABLE_TO_ASSESS' as const, recordedAt: new Date(0), ...each })) : []), // prettier-ignore
+    activeForSurvivorOf: (chart: string) => Promise.resolve(chart === 'chart-absorbed' ? (over.allergies ?? []).map((each, index) => ({ id: `a${index}`, patientId: 'chart-survivor', substanceConceptId: null, criticality: 'UNABLE_TO_ASSESS' as const, recordedAt: new Date(0), ...RECORDED_AND_CONFIRMED, ...each })) : []), // prettier-ignore
   } as SurvivingChartAllergyReader;
   const absences: AllergyAbsenceReader = {
     standingAbsenceFor: (chart) => {
