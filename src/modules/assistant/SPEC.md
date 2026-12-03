@@ -1233,6 +1233,22 @@ paciente.
 **Cubre:** AS-611, AS-612.
 **Solo servidor:** AS-611, AS-612.
 
+### E55 — La escucha de la preparación propone las alergias y los antecedentes _(D-388 bloque 2, 03-12-2026)_
+
+D-388 C (autor, 03-12-2026): al detener «Escuchar signos», la lectura de la
+ficha de AS-260 lee también la conversación de la preparación, y la enfermera
+ve lo que propone, con su frase, su minuto y quién la dijo, y lo acepta o lo
+descarta; lo que no toque le llega al médico como propuesta.
+`planes/feat-preparacion-alergias.md`.
+
+**Prueba independiente:** con el proveedor falso, una preparación donde el
+paciente dice «soy alérgico a las sulfas» propone «Sulfas» a la enfermera con
+su frase y «Paciente»; la acepta y queda sin confirmar (EN-323); otra
+propuesta que no toca le sale al médico en Antecedentes con «Dicho en la
+preparación»; la misma alergia dicha en la consulta se ve una vez.
+**Cubre:** AS-623 a AS-628.
+**Solo interfaz:** AS-627, AS-628.
+
 ## Criterios de éxito
 
 - **SC-089** — Con `ASSISTANT_ALLOW_REMOTE` distinto de `true`, el número de
@@ -3206,6 +3222,9 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   consulta; y DEBERÁ purgarse con las reglas de AS-057.
   > La consulta se midió con su propia conversación (SC-091 a SC-094); juntar
   > la de la sala es decisión del autor (D-260 §1).
+  >
+  > **Enmendado por AS-623 (D-388 C, 03-12-2026):** la lectura de la ficha sí
+  > lee la preparación, aparte de la de la consulta.
 - **AS-243** — CUANDO la pantalla lea la escucha de la preparación
   (`GET /v1/encounters/:id/assistant/preparation-listening`), el sistema
   DEBERÁ responder su estado, sus líneas en orden y si el paciente tiene la
@@ -3423,6 +3442,8 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   alergia activa de la misma sustancia, un antecedente vigente con la misma
   clase, descripción y parentesco, o un «sin alergias» vigente. Cada una con su
   frase, su minuto y su estado.
+  > **Enmendado por AS-626 (D-388 C):** también las de la preparación sin
+  > decidir, marcadas, y lo repetido una sola vez.
 - **AS-264** — SI la ficha tiene una alergia activa, el sistema DEBERÁ mostrar
   el «sin alergias» propuesto con `conflict: 'active-allergy'` y nunca
   aceptarlo: lo dicho hoy contradice lo registrado, y lo decide el médico en la
@@ -7038,6 +7059,54 @@ toca la pantalla sólo para decir el código nuevo como
   > Falla cerrada como AS-621; el fallo se queda en el log, como todo lo de
   > esta lectura (AS-260).
 
+### 96. Las alergias y los antecedentes dichos en la preparación (D-388 C, 03-12-2026)
+
+Enmienda AS-242 en una sola cosa: la lectura de la ficha (AS-260) lee la
+conversación de la preparación. El borrador, las preguntas y la revisión al
+firmar siguen sin leerla hasta la entrega de D-388 E, que exige medir de nuevo
+(SC-091 a SC-094).
+
+- **AS-623** — CUANDO quien tiene `assistant:dictate-vitals` pida la lectura de
+  la ficha de la preparación de una atención viva de su sede
+  (`POST /v1/encounters/:id/assistant/preparation-chart/read`), el sistema
+  DEBERÁ leer la conversación de la preparación —y sólo ella— con la lectura de
+  AS-260 (`chart-background`, nivel `quality`), sus barreras (AS-262), la
+  autorización de grabar (AS-573) y su `EXPORT` (AS-622), y guardar sus
+  propuestas marcadas con el ámbito `PREPARATION` y el minuto de su línea. Una
+  lectura nueva de la preparación DEBERÁ sustituir a la anterior de la
+  preparación y nunca a la de la consulta, ni la de la consulta a ésta. Sin
+  líneas, no DEBERÁ llamar al modelo.
+- **AS-624** — `GET /v1/encounters/:id/assistant/preparation-chart` DEBERÁ
+  responder, a quien tiene `assistant:dictate-vitals` con la atención en su
+  sede, las propuestas de la última lectura de la preparación como AS-263 —sin
+  las descartadas ni las que la ficha ya tiene, con el conflicto de AS-264— y
+  cada una con su frase, su minuto y **quién la dijo** (`speaker`: el de su
+  línea, `PROFESSIONAL`, `PATIENT` o `null`), y dejar su `READ` en la
+  bitácora.
+- **AS-625** — CUANDO quien tiene `assistant:dictate-vitals` registre una
+  propuesta de la preparación por la ruta de siempre (EN-323: sin confirmar si
+  no tiene `record:write`) y pida
+  `POST …/preparation-chart/:suggestionId/accept` con el id de lo registrado,
+  el sistema DEBERÁ enlazarla con las reglas de AS-265 —de la ficha de la
+  atención, de su clase, registrada por quien acepta y después de proponerse—
+  sin exigir que sea el profesional de la atención; `…/discard` la descarta.
+  Una propuesta de la consulta por estas rutas DEBERÁ responder
+  `SUGGESTION_NOT_FOUND`.
+- **AS-626** — `GET …/assistant/chart` (AS-263) DEBERÁ incluir las propuestas
+  de la última lectura de la preparación que sigan sin decidir, con
+  `scope: 'PREPARATION'`, aceptables y descartables por sus rutas (AS-265); y
+  lo que las dos lecturas propongan igual —la misma clase y la misma sustancia,
+  «sin alergias», o el mismo antecedente con su parentesco— DEBERÁ verse una
+  sola vez, la de la consulta.
+- **AS-627** _(solo interfaz)_ — En la pestaña Signos, al detener la escucha,
+  bajo el bloque Alergias (EN-327) DEBERÁN verse las propuestas de la
+  preparación como en AS-261 —«Propuesta», lo que se registraría, la frase
+  subrayada con su minuto y quién la dijo («Paciente», «Profesional» o nada)—
+  con **Quién lo dijo** (Paciente marcado) en las de alergias, un ✓ que la
+  registra y la enlaza y un ✕ que la descarta.
+- **AS-628** _(solo interfaz)_ — En Antecedentes de la consulta, la propuesta de
+  la preparación DEBERÁ llevar **«Dicho en la preparación»**.
+
 ## Códigos de error nuevos
 
 | Código                                  | Clase base             | HTTP      | Cuándo                                                                                                                                        |
@@ -7097,6 +7166,8 @@ toca la pantalla sólo para decir el código nuevo como
 | AS-011, AS-012, AS-014, AS-015, AS-017                         | Integración contra PostgreSQL, con control positivo                                                         |
 | AS-020 a AS-024 (la base)                                      | Integración contra PostgreSQL, con control positivo                                                         |
 | AS-022 (el cálculo)                                            | Unitario del dominio                                                                                        |
+| AS-623, AS-624, AS-625, AS-626 | Unitario del servicio (lee sólo la preparación, una lectura sustituye a la de su ámbito, el hablante de la línea, lo repetido una vez, enfermería acepta sin ser la profesional) + **integración contra PostgreSQL por HTTP** con control positivo: enfermería lee, acepta y descarta las de la preparación; una de la consulta por sus rutas da `SUGGESTION_NOT_FOUND`; sin `assistant:dictate-vitals`, 403 |
+| AS-627, AS-628 | Unitario en `clinica-web` de las propuestas en Signos y de la etiqueta + recorrido F-03 con el proveedor falso |
 | AS-013, AS-016, AS-018, AS-019                                 | Unitario (AS-018 sobre `pruneToAllowlist`)                                                                  |
 | AS-025, AS-028, AS-035, AS-036, AS-039, AS-040, AS-041         | Unitario con seudonimizador y proveedor falsos                                                              |
 | AS-026, AS-027, AS-036, AS-037, AS-038                         | Integración HTTP contra PostgreSQL, con control positivo                                                    |
