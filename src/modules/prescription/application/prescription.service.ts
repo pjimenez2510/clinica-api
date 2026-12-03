@@ -338,7 +338,7 @@ export class PrescriptionService {
         sites: requester.sites,
         audit: writeAudit(requester, RESOURCE_TYPE, 'UPDATE'),
       },
-      (snapshot) => {
+      async (snapshot) => {
         // PR-005. A prescription that is not a draft is not issuable, and the
         // answer names the state it is in.
         assertDraft(snapshot.status);
@@ -403,7 +403,33 @@ export class PrescriptionService {
           throw new AllergyContraindicationError(alerts);
         }
 
-        return { issuedAt: now, verificationCode };
+        /**
+         * PR-136 (D-412). What the receta says of the allergies, kept with the
+         * issue: the allergies PR-060 just compared, read in the issue's
+         * transaction, or —over an empty chart— the standing «sin alergias
+         * conocidas» by THE rule the band and the document read it with
+         * (`AllergyAbsenceReader`, D-157.2), asked of the attention's chart
+         * like the document (PR-117).
+         *
+         * ⚠️ THE ASSERTION IS READ BY THE SHARED READER, OUTSIDE THE ISSUE'S
+         * TRANSACTION (the port takes the pooled client). The window is the
+         * instant between the two reads, and an allergy recorded in it is
+         * already in `snapshot.allergies`, which then wins; what it can miss
+         * is an assertion made or withdrawn in that same instant.
+         */
+        const noKnownAllergies =
+          snapshot.allergiesOnReceta.length === 0
+            ? await this.absences.standingAbsenceFor(snapshot.chartId)
+            : null;
+
+        return {
+          issuedAt: now,
+          verificationCode,
+          allergiesAtIssue: {
+            allergies: snapshot.allergiesOnReceta,
+            noKnownAllergies,
+          },
+        };
       },
     );
 
@@ -670,6 +696,19 @@ export class PrescriptionService {
       ip: requester.ip,
       userAgent: requester.userAgent,
     });
+
+    /**
+     * PR-137 (D-412). An issued receta says what it said when it was issued:
+     * the reprint is a faithful copy, and an allergy confirmed or recorded
+     * afterwards does not change it. Only a draft —and one issued before
+     * PR-136, which kept no copy— reads the chart of today below.
+     */
+    if (source.allergiesAtIssue !== null) {
+      return composeDocument(
+        { ...source, ...source.allergiesAtIssue },
+        { context: 'AMBULATORY' },
+      );
+    }
 
     /**
      * PR-027, PR-062, PR-118. The allergies of the surviving chart AND of the

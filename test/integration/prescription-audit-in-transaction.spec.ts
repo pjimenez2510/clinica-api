@@ -77,6 +77,8 @@ const issuePlan = () => ({
   issuedAt: new Date(),
   // `verification_code` is a varchar(16): sixteen hex digits, as issued.
   verificationCode: (++codes).toString(16).toUpperCase().padStart(16, '0'),
+  // PR-136. The issue keeps what the receta said of the allergies.
+  allergiesAtIssue: { allergies: [], noKnownAllergies: null },
 });
 
 const statusOf = async (prisma: PrismaClient, id: string) =>

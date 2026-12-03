@@ -190,7 +190,9 @@ if (!patient) {
     });
     await prisma.prescription.update({
       where: { id: draftRx.id },
-      data: { status: 'ACTIVE', issuedAt: new Date(startedAt.getTime() + 1_800_000) }, // prettier-ignore
+      // PR-136. An issue keeps what the receta said of the allergies; the demo
+      // charts have none on file.
+      data: { status: 'ACTIVE', issuedAt: new Date(startedAt.getTime() + 1_800_000), allergiesAtIssue: { allergies: [], noKnownAllergies: null } }, // prettier-ignore
     });
 
     const noteId = (await prisma.$queryRaw<{ id: string }[]>`SELECT uuidv7()::text AS id`)[0]!.id; // prettier-ignore

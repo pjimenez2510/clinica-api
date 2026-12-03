@@ -3988,6 +3988,14 @@ model Prescription {
   /// principal first. `NULL` exactly while it was never issued.
   diagnoses Json?
 
+  /// PR-136 (D-412). What the receta said of the allergies when it was
+  /// issued, composed in the issue's transaction:
+  /// `{allergies: [{substanceText, unconfirmed}], noKnownAllergies:
+  /// {assertedByName, assertedAt, unconfirmed} | null}`. `NULL` on a draft
+  /// (`prescription_allergies_only_when_issued`) and on a receta issued
+  /// before PR-136, which reads the chart of today (PR-137).
+  allergiesAtIssue Json? @map("allergies_at_issue")
+
   status   PrescriptionStatus @default(DRAFT)
   issuedAt DateTime?          @map("issued_at") @db.Timestamptz(6)
 

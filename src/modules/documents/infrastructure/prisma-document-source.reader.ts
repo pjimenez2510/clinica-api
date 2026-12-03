@@ -22,6 +22,7 @@ import {
 } from '../../../shared/domain/clinical-record-key';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import { clinicalDateOf } from '../../../shared/domain/clinic-time';
+import { allergyRecordFromJson } from '../../../shared/clinical/allergy-history';
 import {
   findStandingAllergyAbsence,
   toStandingAllergyAbsence,
@@ -1045,6 +1046,8 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
         nonPharmacologicalAdvice: true,
         // PR-026, EN-182. What the receta said when it was issued.
         diagnoses: true,
+        // DOC-131, PR-136. And what it said of the allergies.
+        allergiesAtIssue: true,
         encounter: {
           select: {
             siteId: true,
@@ -1119,7 +1122,11 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
     // `chartScopeSelect` applies one selection to both halves of the chart:
     // knowing an allergy was ruled out is clinical information, and it is
     // simply not something the receta prints.
-    const allergies = chartScopeRows<'allergies', StoredAllergy>(
+    // DOC-131, PR-137 (D-412). Issued after PR-136, the paper prints what the
+    // receta said at its issue, also when generated again; a draft —and one
+    // issued before, which kept no copy— reads the chart of today.
+    const atIssue = allergyRecordFromJson(row.allergiesAtIssue);
+    const liveAllergies = chartScopeRows<'allergies', StoredAllergy>(
       row.encounter.patient.mergedInto ?? row.encounter.patient,
       'allergies',
     )
@@ -1136,11 +1143,16 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
     // answers `null` there (PR-118, D-169.2): «no registradas», never the
     // survivor's assertion printed over the duplicate's attention.
     const standing =
-      allergies.length === 0
+      atIssue === null && liveAllergies.length === 0
         ? await findStandingAllergyAbsence(this.prisma, row.encounter.patientId)
         : null;
+    const allergies = atIssue?.allergies ?? liveAllergies;
     const noKnownAllergies =
-      standing === null ? null : toStandingAllergyAbsence(standing);
+      atIssue !== null
+        ? atIssue.noKnownAllergies
+        : standing === null
+          ? null
+          : toStandingAllergyAbsence(standing);
 
     return {
       kind: 'PRESCRIPTION',

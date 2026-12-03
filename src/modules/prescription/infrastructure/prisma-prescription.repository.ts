@@ -29,6 +29,10 @@ import {
 } from '../domain/prescription.errors';
 import type { SubstanceKeys } from '../domain/allergy-check';
 import { substanceKeysIn } from '../../../shared/infrastructure/clinical/substance-keys';
+import {
+  allergyRecordFromJson,
+  allergyRecordToJson,
+} from '../../../shared/clinical/allergy-history';
 import type { ItemContent } from '../domain/prescription-content';
 import type { PrescriptionStatus } from '../domain/prescription';
 import type {
@@ -391,7 +395,7 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
   /** PR-005, PR-021, PR-032, PR-034, PR-060. One issue, one transaction. */
   async issue(
     query: AuditedPrescriptionQuery,
-    decide: (snapshot: IssueSnapshot) => IssuePlan,
+    decide: (snapshot: IssueSnapshot) => IssuePlan | Promise<IssuePlan>,
   ): Promise<PrescriptionView> {
     const row = await this.prisma.$transaction(async (tx) => {
       /**
@@ -484,7 +488,13 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
           ...chartScopeOfSurvivor(current.encounter.patientId),
           refutedAt: null,
         },
-        select: { id: true, substanceConceptId: true, substanceText: true },
+        select: {
+          id: true,
+          substanceConceptId: true,
+          substanceText: true,
+          // PR-136. The receta keeps whether it was confirmed (PR-133).
+          verificationStatus: true,
+        },
       });
 
       /**
@@ -516,13 +526,18 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
           throw new ControlledSubstanceNotPrescribableError(line + 1);
       }
 
-      const plan = decide({
+      const plan = await decide({
         status: view.status,
         revision: view.revision,
         warningSigns: view.warningSigns,
         nonPharmacologicalAdvice: view.nonPharmacologicalAdvice,
         items: view.items.map(toItemContent),
         allergies,
+        allergiesOnReceta: allergies.map((allergy) => ({
+          substanceText: allergy.substanceText,
+          unconfirmed: allergy.verificationStatus === 'UNCONFIRMED',
+        })),
+        chartId: current.encounter.patientId,
         // PR-114. Read in the same transaction as the allergies it compares.
         substanceKeys: await substanceKeysIn(tx, [
           ...view.items.flatMap((item) =>
@@ -563,6 +578,8 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
           status: 'ACTIVE',
           issuedAt: plan.issuedAt,
           verificationCode: plan.verificationCode,
+          // PR-136. What the receta says of the allergies, kept as it is now.
+          allergiesAtIssue: allergyRecordToJson(plan.allergiesAtIssue),
         },
       });
       if (updated.count === 0) {
@@ -889,6 +906,8 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
         ...PRESCRIPTION_SELECT,
         // PR-026, EN-182. What the receta said when it was issued.
         diagnoses: true,
+        // PR-136. And what it said of the allergies.
+        allergiesAtIssue: true,
         encounter: {
           select: {
             patientId: true,
@@ -957,6 +976,8 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
       prescription: toPrescriptionView(row),
       // PR-027, PR-062. The service asks `ActiveAllergyReader` with this.
       chartId: row.encounter.patientId,
+      // PR-137. Issued after PR-136, what it said then; otherwise `null`.
+      allergiesAtIssue: allergyRecordFromJson(row.allergiesAtIssue),
       site: {
         id: row.encounter.site.id,
         name: row.encounter.site.name,

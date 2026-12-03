@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
 import { PrismaDocumentSourceReader } from '../../src/modules/documents/infrastructure/prisma-document-source.reader';
@@ -32,8 +32,15 @@ const reader = (prisma: PrismaClient) =>
     'http://localhost/verificar',
   );
 
-/** An issued receta on a fresh chart, and the chart. */
-async function aReceta(prisma: PrismaClient) {
+/**
+ * An issued receta on a fresh chart, and the chart.
+ *
+ * PR-137. ISSUED BEFORE PR-136 unless `atIssue` is given: the copy of the
+ * allergies did not exist then, and such a receta reads the chart of today —
+ * the reading DOC-116 and PR-133 describe. One issued since prints its copy
+ * (DOC-131).
+ */
+async function aReceta(prisma: PrismaClient, atIssue?: Prisma.InputJsonValue) {
   const site = await createSite(prisma);
   const practitioner = await createPractitioner(prisma);
   const patient = await createPatient(prisma);
@@ -48,28 +55,33 @@ async function aReceta(prisma: PrismaClient) {
     },
   });
   await createDiagnosis(prisma, encounter.id, 'J02.9', 'Faringitis aguda');
-  const prescription = await createIssuedPrescription(prisma, {
-    encounterId: encounter.id,
-    siteId: site.id,
-    prescriberId: practitioner.id,
-    items: {
-      create: [
-        {
-          genericName: 'Amoxicilina',
-          presentation: 'Cápsula',
-          concentration: '500 mg',
-          routeCode: 'ORAL',
-          quantity: 21,
-          doseText: '1 cápsula',
-          frequencyText: 'Cada 8 horas',
-          durationDays: 7,
-          // PR-110. Without a concept the line is outside the cuadro.
-          offFormulary: true,
-        },
-      ],
+  const prescription = await createIssuedPrescription(
+    prisma,
+    {
+      encounterId: encounter.id,
+      siteId: site.id,
+      prescriberId: practitioner.id,
+      items: {
+        create: [
+          {
+            genericName: 'Amoxicilina',
+            presentation: 'Cápsula',
+            concentration: '500 mg',
+            routeCode: 'ORAL',
+            quantity: 21,
+            doseText: '1 cápsula',
+            frequencyText: 'Cada 8 horas',
+            durationDays: 7,
+            // PR-110. Without a concept the line is outside the cuadro.
+            offFormulary: true,
+          },
+        ],
+      },
+      ...(atIssue === undefined ? {} : { allergiesAtIssue: atIssue }),
     },
-  });
-  return { patient, prescription };
+    { issuedBeforeAllergyCopy: atIssue === undefined },
+  );
+  return { patient, prescription, encounter, site, practitioner };
 }
 
 /** What the printed receta is handed about allergies. */
@@ -263,5 +275,44 @@ describe('PR-133 la receta impresa marca lo sin confirmar', () => {
     expect(
       allergyHistoryOf(after.allergies, after.noKnownAllergies),
     ).not.toMatch(/sin confirmar/);
+  });
+});
+
+describe('DOC-131 la receta vuelta a generar dice lo que dijo al emitirse', () => {
+  it('DOC-131 la emitida con «Sulfas (sin confirmar)» lo sigue imprimiendo tras confirmarla y registrar otra; la emitida antes de PR-136 lee la ficha de hoy (control)', async () => {
+    const prisma = db();
+    const { patient, prescription, encounter, site, practitioner } =
+      await aReceta(prisma, {
+        allergies: [{ substanceText: 'Sulfas', unconfirmed: true }],
+        noKnownAllergies: null,
+      });
+    const doctor = await createUser(prisma);
+    // The chart, as it is today: Sulfas confirmed since, and Penicilina.
+    await prisma.patientAllergy.create({
+      data: { patientId: patient.id, recordedById: doctor.id, substanceText: 'Sulfas' }, // prettier-ignore
+    });
+    await prisma.patientAllergy.create({
+      data: { patientId: patient.id, recordedById: doctor.id, substanceText: 'Penicilina' }, // prettier-ignore
+    });
+
+    const kept = await printed(prisma, prescription.id);
+    expect(allergyHistoryOf(kept.allergies, kept.noKnownAllergies)).toBe(
+      'Sulfas (sin confirmar)',
+    );
+
+    // Positive control: the same chart, through a receta issued before the
+    // copy existed, reads today's allergies — the reader does reach them.
+    const legacy = await createIssuedPrescription(
+      prisma,
+      { encounterId: encounter.id, siteId: site.id, prescriberId: practitioner.id }, // prettier-ignore
+      { issuedBeforeAllergyCopy: true },
+    );
+    const live = await printed(prisma, legacy.id);
+    expect(live.allergies).toEqual(
+      expect.arrayContaining([
+        { substanceText: 'Sulfas', unconfirmed: false },
+        { substanceText: 'Penicilina', unconfirmed: false },
+      ]),
+    );
   });
 });

@@ -453,6 +453,14 @@ export function hourSlot(hour: number): { startsAt: Date; endsAt: Date } {
 export async function createIssuedPrescription(
   prisma: PrismaClient,
   data: Prisma.PrescriptionUncheckedCreateInput,
+  options: {
+    /**
+     * PR-137. A receta issued BEFORE PR-136, with no allergy copy: it reads
+     * the chart of today. Only reachable now with the trigger that demands
+     * the copy switched off for the one write, which is what this does.
+     */
+    issuedBeforeAllergyCopy?: boolean;
+  } = {},
 ) {
   const {
     status = 'ACTIVE',
@@ -461,6 +469,11 @@ export async function createIssuedPrescription(
     cancelledAt,
     cancelledById,
     cancelReason,
+    // PR-136. Issued with nothing on file unless the test says otherwise; a
+    // draft made through here keeps none (`prescription_allergies_only_when_issued`).
+    allergiesAtIssue = issuedAt === null
+      ? undefined
+      : { allergies: [], noKnownAllergies: null },
     ...draft
   } = data;
   const created = await prisma.prescription.create({
@@ -476,9 +489,31 @@ export async function createIssuedPrescription(
           cancelReason: cancelReason ?? 'Pérdida',
         }
       : {};
+  if (options.issuedBeforeAllergyCopy === true) {
+    return prisma.$transaction(async (tx) => {
+      await tx.$executeRawUnsafe(
+        'ALTER TABLE "prescription" DISABLE TRIGGER "prescription_allergies_required_at_issue"',
+      );
+      const issued = await tx.prescription.update({
+        where: { id: created.id },
+        data: { status, issuedAt, verificationCode, ...cancellation },
+        include: { items: true },
+      });
+      await tx.$executeRawUnsafe(
+        'ALTER TABLE "prescription" ENABLE TRIGGER "prescription_allergies_required_at_issue"',
+      );
+      return issued;
+    });
+  }
   return prisma.prescription.update({
     where: { id: created.id },
-    data: { status, issuedAt, verificationCode, ...cancellation },
+    data: {
+      status,
+      issuedAt,
+      verificationCode,
+      allergiesAtIssue,
+      ...cancellation,
+    },
     include: { items: true },
   });
 }
