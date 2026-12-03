@@ -159,7 +159,8 @@ describe('alergias y antecedentes editables por HTTP', () => {
     const response = await post(
       `/patients/${patientId}/allergies`,
       nurseToken,
-      { substanceText, criticality, substanceConceptId },
+      // EN-323. Nursing says who said it.
+      { substanceText, criticality, substanceConceptId, informant: 'PATIENT' },
     ).expect(201);
     return (response.body as { id: string }).id;
   }
@@ -404,7 +405,7 @@ describe('alergias y antecedentes editables por HTTP', () => {
   });
 
   it('EN-226 retira la afirmación hecha por error, y una segunda vez no hay nada que retirar', async () => {
-    await post(`/patients/${patientId}/allergies/none-known`, nurseToken).expect(201); // prettier-ignore
+    await post(`/patients/${patientId}/allergies/none-known`, nurseToken, { informant: 'PATIENT' }).expect(201); // prettier-ignore
 
     await post(
       `/patients/${patientId}/allergies/none-known/retract`,

@@ -1013,3 +1013,84 @@ export function sentenceOf(proposal: ChartProposal, said: string): string {
 const LONGEST_QUOTE = 16;
 /** The words around what says it, when the sentence is too long or missing. */
 const WINDOW = 6;
+
+/**
+ * AS-623. Which listening a reading of the chart heard: the consultation's,
+ * or —marked `scope: 'PREPARATION'` in the stored proposal— the
+ * preparation's. Absent in every proposal before it: the consultation.
+ */
+export type ChartScope = 'CONSULTATION' | 'PREPARATION';
+
+export const scopeOf = (stored: {
+  proposal: Readonly<Record<string, unknown>>;
+}): ChartScope =>
+  stored.proposal.scope === 'PREPARATION' ? 'PREPARATION' : 'CONSULTATION';
+
+/**
+ * AS-623. The current reading of EACH listening: a reading of the
+ * preparation replaces the preparation's, never the consultation's, and the
+ * other way round.
+ */
+export function currentChartReadings<
+  S extends StoredChartProposal & {
+    aiRunId: string;
+    proposedAt: Date;
+    kind: string;
+  },
+>(stored: readonly S[]): S[] {
+  return [
+    ...currentChartReading(stored.filter((each) => scopeOf(each) === 'CONSULTATION')), // prettier-ignore
+    ...currentChartReading(stored.filter((each) => scopeOf(each) === 'PREPARATION')), // prettier-ignore
+  ];
+}
+
+/** AS-624. Who said the line a proposal comes from, as the listening heard it. */
+export function speakerAt<Speaker>(
+  stretch: Stretch,
+  transcript: readonly (Pick<TranscriptLine, 'startMs' | 'endMs'> & { speaker?: Speaker | null })[], // prettier-ignore
+): Speaker | null {
+  const line = transcript.find(
+    (each) => each.startMs <= stretch.fromMs && stretch.fromMs < each.endMs,
+  );
+  return line?.speaker ?? null;
+}
+
+/** AS-626. Two proposals that would become the same record. */
+function sameRecord(
+  left: ChartProposalView,
+  right: ChartProposalView,
+): boolean {
+  if (left.kind !== right.kind) return false;
+  if (left.kind === 'chart-no-allergy') return true;
+  if (left.kind === 'chart-allergy' && right.kind === 'chart-allergy') {
+    return sameText(left.substance, right.substance);
+  }
+  return (
+    left.kind === 'chart-history' &&
+    right.kind === 'chart-history' &&
+    left.history === right.history &&
+    sameText(left.description, right.description) &&
+    sameText(left.relative ?? '', right.relative ?? '')
+  );
+}
+
+/**
+ * AS-626. What Antecedentes shows: the consultation's, then the
+ * preparation's still undecided that the consultation does not also propose
+ * (the consultation's is the one seen). P5 holds across both: an allergy
+ * said hides «sin alergias», whichever listening heard either.
+ */
+export function withPreparation<V extends ChartProposalView>(
+  consultation: readonly V[],
+  preparation: readonly V[],
+): V[] {
+  const all = [
+    ...consultation,
+    ...preparation.filter(
+      (each) => !consultation.some((shown) => sameRecord(shown, each)),
+    ),
+  ];
+  return all.some((view) => view.kind === 'chart-allergy' && !view.withdrawn)
+    ? all.filter((view) => view.kind !== 'chart-no-allergy')
+    : all;
+}

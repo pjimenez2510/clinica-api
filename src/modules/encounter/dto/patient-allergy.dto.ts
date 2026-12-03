@@ -284,7 +284,9 @@ export const assertNoKnownAllergiesSchema = z
   .object({ informant: ALLERGY_INFORMANT.optional() })
   .strict();
 export class AssertNoKnownAllergiesDto extends createZodDto(
-  assertNoKnownAllergiesSchema,
+  // No body at all is the same as `{}`: a prescriber asserts with none, as
+  // it always did; nursing then hears ALLERGY_INFORMANT_REQUIRED (EN-323).
+  z.preprocess((body) => body ?? {}, assertNoKnownAllergiesSchema),
 ) {}
 /** The band's view of the assertion: GET of the list and of the summary. */
 export class NoKnownAllergiesDto extends createZodDto(noKnownAllergiesSchema) {}

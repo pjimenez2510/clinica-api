@@ -1136,11 +1136,13 @@ describe('la atención por HTTP', () => {
         {
           substanceText: 'Penicilina',
           criticality: 'HIGH',
+          // EN-323. Nursing says who said it.
+          informant: 'PATIENT',
         },
       ).expect(201);
       const allergyId = (recorded.body as { id: string }).id;
 
-      await post(`/patients/${other.id}/allergies/none-known`, nurseToken).expect(201); // prettier-ignore
+      await post(`/patients/${other.id}/allergies/none-known`, nurseToken, { informant: 'PATIENT' }).expect(201); // prettier-ignore
 
       // Descartar es juicio clínico: sigue con `record:write`. Control
       // positivo: el médico, por la misma ruta, sí.

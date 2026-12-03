@@ -25,7 +25,8 @@ export const markUnascertainedSchema = z.strictObject({
     .optional(),
 });
 export class MarkUnascertainedDto extends createZodDto(
-  markUnascertainedSchema,
+  // The motive is optional: no body at all is the same as `{}`.
+  z.preprocess((body) => body ?? {}, markUnascertainedSchema),
 ) {}
 
 /**

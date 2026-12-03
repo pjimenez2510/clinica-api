@@ -236,7 +236,12 @@ describe('las alergias y la historia de la consulta por HTTP', () => {
 
   /** EN-087. Sin cuerpo: el autor es la SESIÓN y no un campo que se pueda poner. */
   const assertNoKnownAllergies = (token = doctorToken) =>
-    post(`/patients/${patientId}/allergies/none-known`, token);
+    post(
+      `/patients/${patientId}/allergies/none-known`,
+      token,
+      // EN-323. Nursing says who said it; a prescriber need not.
+      token === doctorToken ? undefined : { informant: 'PATIENT' },
+    );
 
   const auditRows = (resourceType: string) =>
     prisma.accessAudit.count({ where: { resourceType } });
@@ -257,7 +262,7 @@ describe('las alergias y la historia de la consulta por HTTP', () => {
        * clínico —DESCARTARLA— queda fuera de enfermería.
        */
       const response = await recordAllergy(
-        { substanceText: 'Penicilina', criticality: 'HIGH' },
+        { substanceText: 'Penicilina', criticality: 'HIGH', informant: 'PATIENT' }, // prettier-ignore
         nurseToken,
       ).expect(201);
       const allergyId = (response.body as AllergyBody).id;

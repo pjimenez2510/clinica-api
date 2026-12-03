@@ -143,6 +143,8 @@ function build(
     allergies?: string[];
     encounter?: Partial<CodingEncounter>;
     transcript?: TranscriptLine[];
+    /** AS-623. The preparation's listening; none unless given. */
+    preparation?: TranscriptLine[];
     /** AS-573. The patient's authorization to record, asked as the service asks it. */
     recording?: RecordingAuthorization;
     pseudonymizer?: Pseudonymizer;
@@ -161,6 +163,7 @@ function build(
     record: (_kind, id) => Promise.resolve(input.records?.[id] ?? null),
   };
   const transcripts = { transcript: () => Promise.resolve(input.transcript ?? LINES) } as unknown as ListeningStore; // prettier-ignore
+  const preparation = { transcript: () => Promise.resolve(input.preparation ?? []) } as unknown as ListeningStore; // prettier-ignore
   const audits: unknown[] = [];
   const exports: AccessAuditEntry[] = [];
   const audit: AccessAuditRecorder & AccessAuditStrictRecorder = {
@@ -191,6 +194,7 @@ function build(
     },
     { standingAbsenceFor: () => Promise.resolve(null) },
     transcripts,
+    preparation,
     input.pseudonymizer ?? pseudonymizer,
     input.llm ?? model().client,
     suggestions.service,
@@ -543,5 +547,98 @@ describe('ChartProposalService — what the chart has or this attention accepted
     expect(count).toBe(1);
     expect(suggestions.proposed.at(-1)).toMatchObject({ aiRunId: 'run-2', kind: 'chart-no-allergy', proposal: expect.objectContaining({ held: true }) }); // prettier-ignore
     expect((await service.overview('enc-1', doctor)).proposals).toEqual([]);
+  });
+});
+
+describe('ChartProposalService — lo dicho en la preparación (AS-623 a AS-626)', () => {
+  const NURSE = 'user-nurse';
+  const nurse = { userId: NURSE, writeSites: ['site-1'] };
+  const PREPARATION: TranscriptLine[] = [
+    { startMs: 0, endMs: 4_000, text: '¿Es alérgica a algún medicamento?', speaker: 'PROFESSIONAL' }, // prettier-ignore
+    { startMs: 4_500, endMs: 7_000, text: 'No, que yo sepa, a ninguno.', speaker: 'PATIENT' }, // prettier-ignore
+    { startMs: 11_500, endMs: 14_000, text: 'Yo no. Mi mamá es hipertensa.', speaker: 'PATIENT' }, // prettier-ignore
+  ];
+
+  it('AS-623 sin líneas de la preparación no llama al modelo ni deja salir nada', async () => {
+    const { client, sent } = model();
+    const { service, exports, suggestions } = build({ llm: client });
+
+    await expect(service.readPreparation(ENCOUNTER.id, nurse)).resolves.toBe(0);
+    expect(sent).toHaveLength(0);
+    expect(exports).toHaveLength(0);
+    expect(suggestions.proposed).toHaveLength(0);
+  });
+
+  it('AS-623 lee sólo la preparación, a nombre de quien prepara, y marca sus propuestas con su ámbito', async () => {
+    const { client, sent } = model();
+    const { service, suggestions, exports } = build({ llm: client, transcript: [], preparation: PREPARATION }); // prettier-ignore
+
+    await expect(service.readPreparation(ENCOUNTER.id, nurse)).resolves.toBe(2);
+
+    expect(sent[0]!.prompt).toContain('No, que yo sepa, a ninguno.');
+    expect(exports[0]).toMatchObject({ userId: NURSE, action: 'EXPORT' });
+    expect(suggestions.proposed.map((each) => each.proposal.scope)).toEqual(['PREPARATION', 'PREPARATION']); // prettier-ignore
+  });
+
+  it('AS-623 rechaza la atención cerrada', async () => {
+    const { service } = build({ preparation: PREPARATION, encounter: { status: 'COMPLETED' } }); // prettier-ignore
+
+    await expect(service.readPreparation(ENCOUNTER.id, nurse)).rejects.toBeInstanceOf(AssistantEncounterClosedError); // prettier-ignore
+  });
+
+  it('AS-624 AS-626 la preparación muestra quién dijo cada línea, y la consulta la incluye con su ámbito', async () => {
+    const { service } = build({ transcript: [], preparation: PREPARATION });
+    await service.readPreparation(ENCOUNTER.id, nurse);
+
+    const ofPreparation = await service.preparationOverview(
+      ENCOUNTER.id,
+      nurse,
+    );
+    expect(ofPreparation.proposals.map((each) => [each.text, each.scope, each.speaker])).toEqual([
+      ['Sin alergias conocidas', 'PREPARATION', 'PROFESSIONAL'],
+      ['Hipertensión arterial · Madre', 'PREPARATION', 'PATIENT'],
+    ]); // prettier-ignore
+
+    const ofConsultation = await service.overview(ENCOUNTER.id, doctor);
+    expect(ofConsultation.proposals.map((each) => each.scope)).toEqual(['PREPARATION', 'PREPARATION']); // prettier-ignore
+  });
+
+  it('AS-626 una lectura de la consulta no sustituye a la de la preparación, y lo propuesto igual se ve una vez', async () => {
+    const onlyHistory = { noKnownAllergies: null, allergies: [], history: ANSWER.history }; // prettier-ignore
+    const { service } = build({ llm: model(onlyHistory).client, preparation: PREPARATION }); // prettier-ignore
+    await service.readPreparation(ENCOUNTER.id, nurse);
+    await service.readFrom({ encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
+
+    const { proposals } = await service.overview(ENCOUNTER.id, doctor);
+
+    expect(proposals.map((each) => [each.text, each.scope])).toEqual([
+      ['Hipertensión arterial · Madre', 'CONSULTATION'],
+    ]);
+  });
+
+  it('AS-625 quien prepara enlaza lo que registró sin ser el profesional, y una propuesta de la consulta no se alcanza por estas rutas', async () => {
+    const { service, suggestions } = build({
+      transcript: LINES,
+      preparation: PREPARATION,
+      records: { r1: record({ authorId: NURSE }) },
+    });
+    await service.readFrom({ encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
+    await service.readPreparation(ENCOUNTER.id, nurse);
+    const consultationId = suggestions.stored.find((each) => each.proposal.scope === undefined)!.id; // prettier-ignore
+    const preparationNone = suggestions.stored.find((each) => each.proposal.scope === 'PREPARATION' && each.kind === 'chart-no-allergy')!.id; // prettier-ignore
+
+    await expect(
+      service.acceptPreparation({ encounterId: ENCOUNTER.id, suggestionId: consultationId, recordId: 'r1' }, nurse), // prettier-ignore
+    ).rejects.toBeInstanceOf(SuggestionNotFoundError);
+    await expect(
+      service.discardPreparation({ encounterId: ENCOUNTER.id, suggestionId: consultationId }, nurse), // prettier-ignore
+    ).rejects.toBeInstanceOf(SuggestionNotFoundError);
+
+    // Control: la de la preparación, sí, aunque no sea la profesional (AS-039 no aplica).
+    await service.acceptPreparation({ encounterId: ENCOUNTER.id, suggestionId: preparationNone, recordId: 'r1' }, nurse); // prettier-ignore
+    expect(suggestions.raw.accept).toHaveBeenCalledWith(
+      { suggestionId: preparationNone, recordId: 'r1' },
+      { userId: NURSE, sites: ['site-1'] },
+    );
   });
 });
