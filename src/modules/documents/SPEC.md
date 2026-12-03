@@ -428,6 +428,14 @@ en las dos sedes y escribe sólo en Norte no anula el PDF de una receta de Sur;
 la de toda la clínica hace las dos cosas.
 **Cubre:** DOC-128, DOC-129.
 
+### H17 — «Sin confirmar» en el resumen y en la copia de la historia (D-399) _(03-12-2026)_
+
+**Prueba independiente:** contra PostgreSQL real, el resumen de una atención
+firmada con una alergia sin confirmar dice «Sulfas (sin confirmar)», y sigue
+diciéndolo tras confirmarla; el de una firmada después de confirmar, no.
+**Cubre:** DOC-130.
+**Solo servidor:** DOC-130. La frase está en el PDF que compone el servidor.
+
 ---
 
 ## Criterios de éxito
@@ -1036,6 +1044,15 @@ la de toda la clínica hace las dos cosas.
   > enteraría durante una inspección. Es el único documento cuyo QR **sí** es
   > obligatorio, con formato rígido del Estado — otra razón para no acercarse.
 
+
+- **DOC-130** — El resumen de la atención (DOC-111) y la copia de la historia
+  (DOC-118) DEBERÁN imprimir, en «Antecedentes», «(sin confirmar)» tras cada
+  alergia y tras «Sin alergias conocidas» que la copia firmada guardó sin
+  confirmar (EN-333), con la marca de la receta (PR-133); y DEBERÁN imprimir
+  sin marca lo que la copia no marca, también la firmada antes de EN-333.
+  > D-399 B: quien recibe el papel lee la misma frase que el farmacéutico. La
+  > referencia y la interconsulta (EN-243) imprimen sólo lo escrito en sus
+  > secciones, y el certificado (117) no nombra alergias: no cambian.
 
 - **DOC-117** — MIENTRAS la ficha de la atención esté **unificada** con otra
   (`patient.merged_into_id`), la receta (DOC-072) y el resumen de la atención
@@ -1735,6 +1752,7 @@ Por qué no se construye hoy:
 | DOC-108, DOC-109 | **Integración por HTTP** (`documents-http.spec.ts`): corregir sin motivo y con él; anular una receta, un certificado y un examen, y corregir una receta, archivan el que sustituye al vigente con su marca y su motivo; sin PDF previo no se archiva nada (control positivo); un fallo forzado de la base al archivar no impide la anulación, y «Corregir…» lo archiva después; cada respuesta lleva `documentArchived` (`true`, `false` con el fallo forzado, `null` sin PDF). Unitario: el motivo de cada causa, el vigente que se sustituye, el puerto que nunca lanza y responde `true`, `false` o `null`, el registro del fallo que sobrevive a la poda sin el mensaje, y que cada servicio lo llama tras anular o corregir y propaga la respuesta |
 | DOC-020 a DOC-025, DOC-070 a DOC-085 | Unitarias sobre los bytes generados: el PDF se inspecciona, no se cree; y veraPDF (`pnpm pdfa:check`) al cerrar |
 | DOC-116 | Unitaria del layout (las tres frases, ninguna en rojo salvo las alergias) e **integración contra PostgreSQL real** del lector: la afirmación en pie, retirada, superada por una alergia posterior, hecha sobre una ficha absorbida, y la receta de una ficha que después se absorbió (no se imprime) |
+| DOC-130 | **Integración contra PostgreSQL real** del lector: el resumen de una atención firmada con una alergia y con un «sin alergias» sin confirmar imprime «(sin confirmar)», y lo sigue imprimiendo tras confirmarlos; control positivo: el de una firmada tras confirmar no lo lleva, ni una copia sin la clave. Unitaria de las líneas |
 | DOC-117 | **Integración contra PostgreSQL real con la fusión real** (`PatientMergeService`): el lector de la receta, el resumen y la orden emitida tras unificar, en la atención de una duplicada sin documento, da nombre, cédula y `mrn` de la vigente con la edad de la atención; control positivo: sin unificar, los de su ficha, y la orden de antes sigue con los suyos; deshecha la unificación, la receta y el resumen vuelven a los suyos |
 | DOC-124, DOC-126 | Unitaria del layout (cada bloque, la bandera en palabras, «Pendiente», «Otros resultados», la corrección, el aviso sin nombre, la leyenda, CONFIDENCIAL y sin firma ni código) y **integración contra PostgreSQL real** del lector: sólo el informe vigente, ni el anulado ni el sustituido, y los avisos dados y no los intentos |
 | DOC-125 | **Integración por HTTP** (`order-results-document-http.spec.ts`): la fila de la bitácora, otra sede y otra orden que existen y no salen (control positivo: la misma orden desde su sede sí), el borrador, la orden sin informe; y un `INSERT` directo de la clase en `document_render`, con control positivo |
