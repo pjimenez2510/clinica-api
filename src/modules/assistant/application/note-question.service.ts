@@ -40,7 +40,7 @@ import {
   chartFacts,
   exportResourceOf,
 } from '../domain/chart-context';
-import type { TranscriptLine } from '../domain/note-draft';
+import { unheardVersion, type TranscriptLine } from '../domain/note-draft';
 import {
   currentQuestions,
   noteDigestInput,
@@ -59,6 +59,7 @@ import {
 } from './conversation.service';
 import { LLM_CLIENT, type LlmClient } from './llm-client.port';
 import { NOTE_DRAFT_CLOCK } from './note-draft.service';
+import { withUnheard } from './placeholder-rule.prompts';
 import {
   NOTE_QUESTION_CHECK_STORE,
   type NoteQuestionCheckStore,
@@ -196,6 +197,8 @@ export class NoteQuestionService {
     const lines = spokenLines(await this.transcripts.transcript(encounter.id));
     if (lines.length === 0) throw new AssistantTranscriptEmptyError();
     const upToMs = lines.reduce((most, line) => Math.max(most, line.endMs), 0);
+    // AS-667. What the pass did not hear: marked for the model, and asked again when it changes.
+    const unheard = await this.transcripts.unheard(encounter.id);
     const template = draftableSections(note.sections);
     // AS-473. What the chart records goes too, read within the attention's
     // site as the draft's (AS-470); a change in it asks again (AS-123).
@@ -211,9 +214,11 @@ export class NoteQuestionService {
             })),
             // AS-475. Nothing in the chart leaves the digest as before.
             ...(recorded === '' ? [] : [{ key: '<ficha>', text: recorded }]),
+            // AS-667. Nothing unheard leaves the digest as before.
+            ...(unheard.length === 0 ? [] : [{ key: '<no-oido>', text: unheardVersion(unheard) }]), // prettier-ignore
           ],
           // AS-543. The version that goes: a switch turned asks again.
-          instructionsFor('questions', carriesSummary(chart)).promptVersion,
+          withUnheard(instructionsFor('questions', carriesSummary(chart)), unheard.length > 0).promptVersion, // prettier-ignore
         ),
       ) // prettier-ignore
       .digest('hex');
@@ -244,6 +249,7 @@ export class NoteQuestionService {
         names: people.patient,
         staff: people.staff,
         lines,
+        unheard,
         template: note.sections,
         written: note.written,
         chart,

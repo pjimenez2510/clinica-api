@@ -246,7 +246,8 @@ export class ChartProposalService {
         encounterId: input.encounter.id,
         aiRunId: runId,
         kind: proposal.kind,
-        proposal: { ...proposal, demo: this.demo, ...(held[at] ? { held: true } : {}), ...(input.scope === 'PREPARATION' ? { scope: 'PREPARATION' } : {}) }, // prettier-ignore
+        // AS-665. The stretches this reading did not hear, kept with it.
+        proposal: { ...proposal, demo: this.demo, ...(held[at] ? { held: true } : {}), ...(input.scope === 'PREPARATION' ? { scope: 'PREPARATION' } : {}), ...(input.unheard.length > 0 ? { unheard: input.unheard.map(({ startMs, endMs }) => ({ startMs, endMs })) } : {}) }, // prettier-ignore
         sources: [{ kind: 'transcript' as const, fromMs: proposal.fromMs, toMs: proposal.toMs }], // prettier-ignore
       })),
       { userId: input.requestedBy, sites: 'all' },
@@ -422,8 +423,8 @@ export class ChartProposalService {
     encounter: CodingEncounter,
     requester: ChartRequester,
   ): Promise<ChartOverview> {
-    const { proposals, demo } = await this.preparationOf(encounter, requester);
-    return { proposals: proposals.filter((each) => isAllergyKind(each.kind)), demo }; // prettier-ignore
+    const { proposals, ...rest } = await this.preparationOf(encounter, requester); // prettier-ignore
+    return { ...rest, proposals: proposals.filter((each) => isAllergyKind(each.kind)) }; // prettier-ignore
   }
 
   /** AS-265, AS-625. The proposal linked to the record just made, or refused. */
@@ -493,10 +494,11 @@ export class ChartProposalService {
     encounter: CodingEncounter,
     requester: ChartRequester,
   ): Promise<ChartOverview> {
-    const { consultation, preparation } = await this.shownBoth(encounter, requester); // prettier-ignore
+    const { consultation, preparation, unheard } = await this.shownBoth(encounter, requester); // prettier-ignore
     return {
       proposals: withPreparation(consultation, preparation),
       demo: this.demo,
+      unheard,
     };
   }
 
@@ -505,20 +507,28 @@ export class ChartProposalService {
     encounter: CodingEncounter,
     requester: ChartRequester,
   ): Promise<ChartOverview> {
-    const { preparation } = await this.shownBoth(encounter, requester);
-    return { proposals: preparation, demo: this.demo };
+    const { preparation, unheard } = await this.shownBoth(encounter, requester);
+    return { proposals: preparation, demo: this.demo, unheard };
   }
 
   /** Each listening's current reading, as its own transcript backs it. */
   private async shownBoth(
     encounter: CodingEncounter,
     requester: ChartRequester,
-  ): Promise<Record<'consultation' | 'preparation', ChartProposalOnScreen[]>> {
-    const [stored, transcript, preparation] = await Promise.all([
-      this.chartSuggestions(encounter, requester),
-      this.transcripts.transcript(encounter.id),
-      this.preparationTranscripts.transcript(encounter.id),
-    ]);
+  ): Promise<
+    Record<'consultation' | 'preparation', ChartProposalOnScreen[]> & {
+      unheard: ChartOverview['unheard'];
+    }
+  > {
+    const [stored, transcript, preparation, unheard, preparationUnheard] =
+      await Promise.all([
+        this.chartSuggestions(encounter, requester),
+        this.transcripts.transcript(encounter.id),
+        this.preparationTranscripts.transcript(encounter.id),
+        // AS-665. Each listening's stretches not heard, read or not, proposed or not.
+        this.transcripts.unheard(encounter.id),
+        this.preparationTranscripts.unheard(encounter.id),
+      ]);
     const now = await this.chartNow(encounter, stored);
     // AS-497. Setting aside a denied one says nothing of a later reading
     // that hears it affirmed: that one is still offered.
@@ -543,6 +553,7 @@ export class ChartProposalService {
     return {
       consultation: shown('CONSULTATION', transcript),
       preparation: shown('PREPARATION', preparation),
+      unheard: { consultation: unheard, preparation: preparationUnheard },
     };
   }
 

@@ -82,6 +82,7 @@ import {
   examsAnswer,
   MOST_EXAMS,
 } from './order-reading.prompts';
+import { withUnheard } from './placeholder-rule.prompts';
 import {
   PSEUDONYMIZER,
   type Pseudonymizer,
@@ -239,7 +240,9 @@ export class OrderProposalService {
 
     const signal = AbortSignal.timeout(ORDER_READING_LIMIT_MS);
     const people = await this.context.people(encounter.id);
-    const text = consultationText(sections, spoken);
+    // AS-667. What the pass did not hear, marked in the conversation it reads.
+    const unheard = spoken.length > 0 ? await this.listening.unheard(encounter.id) : []; // prettier-ignore
+    const text = consultationText(sections, spoken, unheard);
     const cleared = await this.pseudonymizer.pseudonymize(
       { text, subject: encounter.patientId, names: people.patient, staff: people.staff }, // prettier-ignore
       signal,
@@ -259,8 +262,8 @@ export class OrderProposalService {
     const answer = await llm.generate({
       tier: 'quality',
       purpose: EXAMS_PURPOSE,
-      promptVersion: EXAMS_PROMPT_VERSION,
-      system: EXAMS_INSTRUCTIONS,
+      // AS-667. The rule of what was not heard only when the text carries it.
+      ...withUnheard({ promptVersion: EXAMS_PROMPT_VERSION, system: EXAMS_INSTRUCTIONS }, unheard.length > 0), // prettier-ignore
       prompt: withContext(cleared.cleared, catalogueContext(catalogue)),
       answer: examsAnswer,
       maxTokens: EXAMS_MAX_TOKENS,
