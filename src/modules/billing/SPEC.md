@@ -4081,7 +4081,10 @@ lo ve._
   además del paciente (por la fusión, PA-055) y el estado; y SI se pide una
   página de más de 100, ENTONCES DEBERÁ responder 422 sin listar nada.
   > La forma de cada fila no cambia y se añaden `total`, `page` y `pageSize`,
-  > como en `…/invoices`: un cliente que leía `items` sigue leyéndolos.
+  > como en `…/invoices`: un cliente que leía `items` sigue leyéndolos. Lo que
+  > SÍ cambia (BI-325): por paciente ya no llegan todas, sino la página pedida;
+  > quien necesite más lee `total`. La cuenta de una atención se pide por
+  > `encounterId`, que no depende de la fusión de fichas.
 - **BI-370** — CUANDO se busquen facturas o notas de crédito por el nombre
   del comprador, la base DEBERÁ poder resolverlo con un índice trigram de esa
   columna, sin leer la tabla entera.
@@ -4335,7 +4338,7 @@ Todas bajo `/api/v1`. **Toda ruta declara su permiso y su alcance de sede**
 | `PATCH`  | `/billing/payers/{id}`                                                         | `billing:price-manage`                                                                                                                        | `global`       | BI-031, BI-032, BI-034                                 |
 | `GET`    | `/billing/payers/{payerId}/prices`                                             | `billing:read`                                                                                                                                | `global`       | BI-040, BI-041                                         |
 | `POST`   | `/billing/payers/{payerId}/prices`                                             | `billing:price-manage`                                                                                                                        | `global`       | BI-041 a BI-048                                        |
-| `GET`    | `/billing/sites/{siteId}/accounts`                                             | `billing:read`                                                                                                                                | `param:siteId` | BI-070, BI-133, BI-183                                 |
+| `GET`    | `/billing/sites/{siteId}/accounts`                                             | `billing:read`                                                                                                                                | `param:siteId` | BI-070, BI-133, BI-183, BI-369                         |
 | `GET`    | `/billing/sites/{siteId}/encounters/awaiting-checkout`                         | `billing:read`                                                                                                                                | `param:siteId` | BI-181 a BI-183, BI-190                                |
 | `POST`   | `/billing/sites/{siteId}/accounts`                                             | `billing:write`                                                                                                                               | `param:siteId` | BI-070, BI-121                                         |
 | `GET`    | `/billing/sites/{siteId}/accounts/{accountId}`                                 | `billing:read`                                                                                                                                | `param:siteId` | BI-074, BI-135, BI-192                                 |

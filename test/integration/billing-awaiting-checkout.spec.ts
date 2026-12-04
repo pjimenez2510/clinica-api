@@ -640,13 +640,28 @@ describe('caja: lo pendiente de cobro (B10)', () => {
     });
   });
 
-  it('BI-369 las cuentas de la sede salen por páginas, en orden, con su total; más de 100 por página es 422; encounterId da la de esa atención', async () => {
+  it('BI-369 las cuentas de la sede salen por páginas, las abiertas más recientemente primero, con su total; más de 100 por página es 422; encounterId da la de esa atención', async () => {
+    // Opened at known instants, derived from the clock: the newest, then two
+    // opened in THE SAME instant (the id breaks the tie), then the oldest.
+    const sameInstant = new Date(now.getTime() - 2 * HOUR_MS);
+    const openedAt = [
+      new Date(now.getTime() - 3 * HOUR_MS),
+      sameInstant,
+      sameInstant,
+      new Date(now.getTime() - HOUR_MS),
+    ];
     const created: { id: string; encounterId: string }[] = [];
-    for (const hoursAgo of [3, 2, 1]) {
+    for (const instant of openedAt) {
       const patient = await createPatient(prisma);
-      const encounterId = await visit({ patientId: patient.id, status: 'DISCHARGED', endedAt: new Date(now.getTime() - hoursAgo * HOUR_MS) }); // prettier-ignore
-      created.push({ id: await account(encounterId, patient.id, 'OPEN'), encounterId }); // prettier-ignore
+      const encounterId = await visit({ patientId: patient.id, status: 'DISCHARGED', endedAt: instant }); // prettier-ignore
+      const id = await account(encounterId, patient.id, 'OPEN');
+      await prisma.patientAccount.update({ where: { id }, data: { openedAt: instant } }); // prettier-ignore
+      created.push({ id, encounterId });
     }
+    const [oldest, tiedA, tiedB, newest] = created.map((row) => row.id);
+    const tied = [tiedA!, tiedB!].sort().reverse();
+    const expected = [newest!, ...tied, oldest!];
+
     const list = async (query: string, status = 200) =>
       (
         await request(app.getHttpServer())
@@ -659,17 +674,22 @@ describe('caja: lo pendiente de cobro (B10)', () => {
         page: number;
         pageSize: number;
       };
+    const ours = (items: { id: string }[]) =>
+      items.map((item) => item.id).filter((id) => expected.includes(id));
 
     const everything = await list('pageSize=100');
-    const ids = everything.items.map((item) => item.id);
-    expect(everything.total).toBe(ids.length);
-    expect(ids).toEqual(expect.arrayContaining(created.map((row) => row.id)));
+    expect(everything.total).toBe(everything.items.length);
+    expect(ours(everything.items)).toEqual(expected);
 
-    // Two pages of two read the same order as one page of everything.
-    const first = await list('pageSize=2');
-    const second = await list('pageSize=2&page=2');
-    expect(first).toMatchObject({ total: ids.length, page: 1, pageSize: 2 });
-    expect([...first.items, ...second.items].map((item) => item.id)).toEqual(ids.slice(0, 4)); // prettier-ignore
+    // Page by page, the same order: nothing repeated, nothing skipped, the
+    // tie split across the two pages included.
+    const pages: string[] = [];
+    for (let page = 1; page <= Math.ceil(everything.total / 2); page += 1) {
+      const one = await list(`pageSize=2&page=${page}`);
+      expect(one).toMatchObject({ total: everything.total, page, pageSize: 2 });
+      pages.push(...one.items.map((item) => item.id));
+    }
+    expect(pages).toEqual(everything.items.map((item) => item.id));
     expect((await list('')).pageSize).toBe(20);
 
     // Control positivo: 100 por página pasa; 101 no lista nada.

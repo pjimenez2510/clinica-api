@@ -264,7 +264,9 @@ jobs:
             'clinical_note_one_current_per_chain',
             'patient_identifier_active_unique',
             'access_audit_occurred_brin',
-            'user_role_grant_active_unique'
+            'user_role_grant_active_unique',
+            'invoice_buyer_name_trgm',
+            'credit_note_buyer_name_trgm'
           ]) AS expected
           WHERE NOT EXISTS (SELECT 1 FROM pg_indexes WHERE indexname = expected);
           SQL

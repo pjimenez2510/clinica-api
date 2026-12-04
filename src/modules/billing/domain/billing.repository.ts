@@ -610,9 +610,6 @@ export interface DocumentRef {
 }
 
 /**
- * BI-070. The payer and its price list are decided when the account is opened.
- */
-/**
  * BI-369. The accounts of a site, of one chart (through the merge, PA-055)
  * or of one visit, by pages.
  */
@@ -625,6 +622,9 @@ export interface AccountListQuery {
   pageSize: number;
 }
 
+/**
+ * BI-070. The payer and its price list are decided when the account is opened.
+ */
 export interface NewAccount {
   siteId: string;
   patientId: string;
