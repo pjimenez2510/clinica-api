@@ -144,12 +144,13 @@ function ordering(
 function listening(
   transcript: TranscriptLine[] = [],
   settling = false,
+  unheard: { startMs: number; endMs: number }[] = [],
 ): ListeningConversation {
   return {
     transcript: () => Promise.resolve(transcript),
     settled: () => Promise.resolve('whole'),
     settling: () => Promise.resolve(settling),
-    unheard: () => Promise.resolve([]),
+    unheard: () => Promise.resolve(unheard),
   };
 }
 
@@ -231,6 +232,8 @@ function build(input: {
   recording?: RecordingAuthorization;
   /** AS-648. The listening is open, or its transcript still on the way. */
   settling?: boolean;
+  /** AS-667. What the pass did not hear. */
+  unheard?: { startMs: number; endMs: number }[];
 }) {
   const store = input.store ?? suggestions();
   return {
@@ -238,7 +241,7 @@ function build(input: {
     service: new OrderProposalService(
       input.reader ?? context(),
       input.orders ?? ordering(),
-      listening(input.transcript, input.settling),
+      listening(input.transcript, input.settling, input.unheard),
       input.recording ?? recording(input.authorized ?? true),
       input.pseudonymizer ?? new NamesPseudonymizer(),
       input.llm ?? model().client,
@@ -546,6 +549,37 @@ describe('OrderProposalService — the authorization to record (AS-572)', () => 
     await expect(service.read('enc-1', requester())).rejects.toBeInstanceOf(AssistantNoteEmptyError); // prettier-ignore
     expect(cleared.texts).toEqual([]);
     expect(llm.sent).toHaveLength(0);
+  });
+});
+
+describe('OrderProposalService — what the pass did not hear (AS-667)', () => {
+  const SAID = [
+    { startMs: 0, endMs: 5_000, text: 'Le duele el abdomen desde ayer.' },
+    { startMs: 41_000, endMs: 45_000, text: 'Le voy a pedir una radiografía de tórax.' }, // prettier-ignore
+  ];
+  const hole = { startMs: 5_000, endMs: 41_000 };
+
+  it('AS-667 the conversation carries the stretch in its place, with the rule and its own version (d3-exams-4-unheard-1)', async () => {
+    const llm = model([]);
+    await build({ transcript: SAID, unheard: [hole], llm: llm.client }).service.read('enc-1', requester()); // prettier-ignore
+    const sent = llm.sent[0]!;
+    expect(sent.prompt).toMatch(/desde ayer\.\n\[no se oyó: 0:05 a 0:41\]\nLe voy a pedir/u); // prettier-ignore
+    expect(sent.system).toContain('No des por dicho ni por negado');
+    expect(sent.promptVersion).toBe('d3-exams-4-unheard-1');
+  });
+
+  it('AS-667 control: without a stretch, or without the conversation (revoked), the text, the rule and the version are as before', async () => {
+    const heard = model([]);
+    await build({ transcript: SAID, llm: heard.client }).service.read('enc-1', requester()); // prettier-ignore
+    expect(heard.sent[0]!.prompt).not.toContain('no se oyó');
+    expect(heard.sent[0]!.system).not.toContain(
+      'No des por dicho ni por negado',
+    );
+    expect(heard.sent[0]!.promptVersion).toBe('d3-exams-4');
+
+    const revoked = model([]);
+    await build({ transcript: SAID, unheard: [hole], llm: revoked.client, authorized: false }).service.read('enc-1', requester()); // prettier-ignore
+    expect(revoked.sent[0]!.promptVersion).toBe('d3-exams-4');
   });
 });
 

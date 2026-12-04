@@ -1,4 +1,5 @@
 import { DATA_BLOCK_NAMES } from '../domain/data-blocks';
+import { unheardLine, type UnheardStretch } from '../domain/note-draft';
 import { z } from 'zod';
 
 import type { OrderableExam } from '../../../shared/clinical/ordering-context.port';
@@ -76,16 +77,26 @@ export function neutralised(text: string): string {
 
 /**
  * AS-103, AS-113. The conversation as the model reads it: one segment per
- * line, between its tags.
+ * line, between its tags. AS-667: each stretch the pass did not hear in its
+ * place —before the first segment that starts at or after it, or last—, as
+ * the other readers have it (AS-661); without stretches, as before.
  */
 export function conversationText(
-  segments: readonly { text: string }[],
+  segments: readonly { text: string; startMs?: number }[],
+  unheard: readonly UnheardStretch[] = [],
 ): string {
-  const body = segments
-    .map((segment) => neutralised(segment.text.trim()))
-    .filter((text) => text !== '')
-    .join('\n');
-  return body === '' ? '' : `<conversacion>\n${body}\n</conversacion>`;
+  const holes = [...unheard].sort((a, b) => a.startMs - b.startMs);
+  const body: string[] = [];
+  let next = 0;
+  for (const segment of segments) {
+    const text = neutralised(segment.text.trim());
+    if (text === '') continue;
+    while (next < holes.length && holes[next]!.startMs <= (segment.startMs ?? Infinity)) body.push(unheardLine(holes[next++]!)); // prettier-ignore
+    body.push(text);
+  }
+  if (body.length === 0) return '';
+  while (next < holes.length) body.push(unheardLine(holes[next++]!));
+  return `<conversacion>\n${body.join('\n')}\n</conversacion>`;
 }
 
 /**
@@ -95,13 +106,14 @@ export function conversationText(
  */
 export function consultationText(
   sections: readonly { label: string; text: string }[],
-  segments: readonly { text: string }[],
+  segments: readonly { text: string; startMs?: number }[],
+  unheard: readonly UnheardStretch[] = [],
 ): string {
   const note =
     sections.length === 0
       ? ''
       : noteText(sections.map((each) => ({ ...each, text: neutralised(each.text) }))); // prettier-ignore
-  return [note, conversationText(segments)]
+  return [note, conversationText(segments, unheard)]
     .filter((part) => part !== '')
     .join('\n\n');
 }
