@@ -31,6 +31,7 @@ import {
   type ConsultationVitalsProposal,
   type HeardLine,
 } from '../domain/consultation-vitals';
+import type { UnheardStretch } from '../domain/note-draft';
 
 import { whileAuthorized } from './authorized-llm';
 import { ASSISTANT_DEMO } from './diagnosis-proposal.service';
@@ -92,6 +93,8 @@ export interface ConsultationVitalsReading extends Omit<
   reader: 'assistant' | 'rules';
   demo: boolean;
   upToMs: number;
+  /** AS-666. The stretches the reading did not hear: the same the model read marked. */
+  unheard: UnheardStretch[];
 }
 
 /**
@@ -138,6 +141,8 @@ export class ConsultationVitalsReadingService {
       await this.transcripts.transcript(encounter.id)
     ).filter((line) => line.text.trim() !== '');
     if (kept.length === 0) throw new AssistantTranscriptEmptyError();
+    // AS-661, AS-666. What the pass did not hear: marked for the model, and said beside the proposal.
+    const unheard = await this.transcripts.unheard(encounter.id);
     // AS-433. Whoever reads it, the transcript was read: as reading it.
     await this.audit.record({
       userId: requester.userId,
@@ -157,7 +162,8 @@ export class ConsultationVitalsReadingService {
       ? this.keptFor(encounter.id, heard)
       : null;
     const proposal = this.assistant
-      ? (fromMemory ?? (await this.byAssistant(encounter, kept, requester)))
+      ? (fromMemory ??
+        (await this.byAssistant(encounter, kept, unheard, requester)))
       : null;
     if (proposal && !fromMemory) this.keep(encounter.id, heard, proposal);
     // AS-432. The assistant on for this and unable to read: nothing is
@@ -186,6 +192,7 @@ export class ConsultationVitalsReadingService {
       reader: this.assistant ? 'assistant' : 'rules',
       demo: proposal !== null && this.demo,
       upToMs,
+      unheard,
     };
   }
 
@@ -193,6 +200,7 @@ export class ConsultationVitalsReadingService {
   private async byAssistant(
     encounter: CodingEncounter,
     lines: readonly HeardLine[],
+    unheard: readonly UnheardStretch[],
     requester: ConsultationVitalsRequester,
   ): Promise<ConsultationVitalsProposal | null> {
     const deadline = new AbortController();
@@ -216,7 +224,7 @@ export class ConsultationVitalsReadingService {
           staff: people.staff,
           lines,
           // AS-661. What the pass did not hear, marked for the model.
-          unheard: await this.transcripts.unheard(encounter.id),
+          unheard,
           encounterId: encounter.id,
           signal: deadline.signal,
         },

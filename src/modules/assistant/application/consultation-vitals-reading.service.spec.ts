@@ -243,6 +243,13 @@ describe('AS-427 AS-429 AS-431 AS-433 ConsultationVitalsReadingService', () => {
     }
   });
 
+  it('AS-666 gives the stretches it read without hearing them, beside its proposal; also when the rules read; none without', async () => {
+    const hole = { startMs: 41_000, endMs: 72_000 };
+    expect((await scene({ unheard: [hole] }).service.read(ENCOUNTER_ID, REQUESTER)).unheard).toEqual([hole]); // prettier-ignore
+    expect((await scene({ unheard: [hole], assistant: false }).service.read(ENCOUNTER_ID, REQUESTER)).unheard).toEqual([hole]); // prettier-ignore
+    expect((await scene().service.read(ENCOUNTER_ID, REQUESTER)).unheard).toEqual([]); // prettier-ignore
+  });
+
   it('AS-661 sends what the pass did not hear, marked in its place, with the rule (d286-consultation-vitals-5-unheard-1)', async () => {
     const { service, generate } = scene({
       unheard: [{ startMs: 41_000, endMs: 72_000 }],
