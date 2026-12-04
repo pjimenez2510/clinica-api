@@ -10,6 +10,8 @@ export function toChartOverviewResponse(
     demo: overview.demo,
     // AS-665. Each listening's stretches not heard, as its reading kept them.
     unheard: overview.unheard,
+    // AS-674. Each listening's run settled without voices.
+    voiceless: overview.voiceless,
     proposals: overview.proposals.map((each) => ({
       id: each.id,
       kind: each.kind,

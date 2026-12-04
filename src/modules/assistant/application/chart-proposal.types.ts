@@ -18,4 +18,9 @@ export interface ChartOverview {
    * was kept with its proposals; empty without a reading or a stretch.
    */
   unheard: Record<'consultation' | 'preparation', UnheardStretch[]>;
+  /**
+   * AS-674. Each listening's last run settled on the transcript without
+   * voices: who said what it proposes is not known.
+   */
+  voiceless: Record<'consultation' | 'preparation', boolean>;
 }

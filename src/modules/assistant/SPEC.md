@@ -7499,7 +7499,8 @@ propone y las citas por solape.
 - **AS-674** _(solo interfaz; enmienda AS-653)_ — MIENTRAS se escucha o la transcripción se prepara, «Ver la
   conversación» DEBERÁ decir, bajo «Provisional», que lo dicho se escribe por tramos de cerca de un minuto y que quién
   habla se sabe al detener; con `voices` `unavailable`, DEBERÁ decir que no se pudo distinguir quién habla, y lo que
-  se propone sobre la tanda DEBERÁ decir que salió de la transcripción sin voces.
+  se propone sobre la tanda DEBERÁ decir que salió de la transcripción sin voces (la nota, y los antecedentes y alergias
+  de Signos, la atención y la Receta por `voiceless` de su escucha).
 - **AS-675** — Dos escuchas a la vez (dos atenciones, o la preparación y la consulta) DEBERÁN transcribirse sin
   perder ningún tramo: `clinica-ai` las atiende de una en una (CAI-064) y la pasada entera, de una en una en la API
   (AS-634); ninguna DEBERÁ esperar más que su plazo (AS-586, `wholeTimeoutMs`).
@@ -7579,7 +7580,7 @@ propone y las citas por solape.
 | AS-631 | Unitario en `clinica-web` de las propuestas en la Receta + recorrido F-04 |
 | AS-670, AS-671 | Unitario del servicio de la pasada con `clinica-ai` falso (pide al alcanzar `nextAtMs`, desde lo confirmado, fuera de contrato) y del adaptador + **integración contra PostgreSQL y MinIO** con el doble HTTP de CAI-061 (40 s y 130 s, reinicio, caída, revocación) |
 | AS-672, AS-673 | Unitario de `namedWordsOf`, `voicesShownOf` y del servicio de la entera + **integración contra PostgreSQL**: `replaceRun` con otras palabras no reemplaza nada, con las mismas sí (control) |
-| AS-674 | Unitario en `clinica-web` de `TranscriptSheet`, `final-transcript` y `NoteDraftNotice` + recorridos F-04 de la escucha |
+| AS-674 | Unitario en `clinica-api` de `ChartProposalService` (`voiceless` por escucha); en `clinica-web` de `TranscriptSheet`, `final-transcript`, `NoteDraftNotice` y `ChartProposals` + recorridos F-04 de la escucha |
 | AS-677 | **Integración contra PostgreSQL**: la cola de una tanda revocada entra en `unheard_ms`; descartada, solo hasta `forgetFromMs` y lo guardado desde ahí se recorta; sin cola, nada (control). **Unitaria**: detenida, el lector recibe la cola pendiente y la pantalla no; escuchando o hecha, no (controles) |
 | AS-675 | Medición en pantalla con dos escuchas a la vez (`evidencias/feat-escucha-por-tramos/medicion.md`) |
 | AS-627, AS-628 | Unitario en `clinica-web` de las propuestas en Signos y de la etiqueta + recorrido F-03 con el proveedor falso |
