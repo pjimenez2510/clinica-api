@@ -925,6 +925,10 @@ describe('AS-670 AS-671 by stretches, and without voices', () => {
 
   it.each([
     ['nextAtMs before what it confirmed', { nextAtMs: 1_000 }],
+    [
+      'nextAtMs past a stretch from what it confirmed (a wrong unit)',
+      { nextAtMs: 60_000_000 },
+    ],
     ['a resume elsewhere than what it confirmed', { resumeFromMs: 0 }],
   ] as const)(
     'AS-670 an answer with %s is out of contract, and nothing of it is kept',

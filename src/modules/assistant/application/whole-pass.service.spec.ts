@@ -378,6 +378,40 @@ describe('AS-636 AS-637 when the whole pass does not replace the run', () => {
     expect(audio.log).toEqual(['erase-final 3000']);
   });
 
+  it('AS-637 clinica-ai busy or unreachable (a restart): still waiting with its audio, asked again; given up only after GIVE_UP_AFTER', async () => {
+    const recognizer = clinicaAi(() => ({ kind: 'busy' }));
+    const { whole, store, audio } = wholePass({ recognizer });
+    store.waiting(REF, 0, 3_000);
+    const told = host();
+
+    for (let i = 1; i < GIVE_UP_AFTER; i += 1) await whole.ask(REF, told);
+    expect(store.failed).toEqual([]);
+    expect(audio.log).toEqual([]);
+    expect(told.told).toBe(0);
+
+    await whole.ask(REF, told);
+    expect(hearing(recognizer)).toHaveBeenCalledTimes(GIVE_UP_AFTER);
+    expect(store.failed).toEqual([['e1', 'service-unavailable']]);
+    expect(audio.log).toEqual(['erase-final 3000']);
+  });
+
+  it('AS-637 busy once, then heard: replaced, and nothing counted against it', async () => {
+    let calls = 0;
+    const answered = clinicaAi();
+    const recognizer = clinicaAi((ask) =>
+      calls++ === 0 ? { kind: 'busy' } : answered.hear(ask),
+    );
+    const { whole, store } = wholePass({ recognizer });
+    store.waiting(REF, 0, 3_000);
+    const told = host();
+
+    await whole.ask(REF, told);
+    expect(store.failed).toEqual([]);
+    await whole.ask(REF, told);
+    expect(store.replaced).toHaveLength(1);
+    expect(store.failed).toEqual([]);
+  });
+
   it('AS-637 what waits PREPARING is asked again on the retry, which does not wait for it', async () => {
     let answer: (o: WholePassOutcome) => void = () => undefined;
     const recognizer = clinicaAi(() => new Promise((resolve) => (answer = resolve))); // prettier-ignore

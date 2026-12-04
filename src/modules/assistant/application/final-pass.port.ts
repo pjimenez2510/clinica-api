@@ -75,8 +75,12 @@ export interface WholePassAsk {
 }
 
 /** AS-636. `failed`: no answer in time, an error, or an answer out of contract. */
+/**
+ * AS-637. `busy`: clinica-ai did not take it now (503, 429, unreachable —a
+ * restart of either side—); asked again later, never given up at once.
+ */
 export type WholePassOutcome =
-  { kind: 'heard'; words: WholeWord[] } | { kind: 'failed' };
+  { kind: 'heard'; words: WholeWord[] } | { kind: 'busy' } | { kind: 'failed' };
 
 /** AS-634 (CAI-053). `clinica-ai`'s whole pass. */
 export const WHOLE_PASS_RECOGNIZER = Symbol('WHOLE_PASS_RECOGNIZER');

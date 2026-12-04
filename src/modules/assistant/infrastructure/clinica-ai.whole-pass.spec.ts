@@ -70,6 +70,15 @@ describe('AS-634 AS-636 ClinicaAiWholePass', () => {
 
   it.each([
     ['busy', 503, { detail: 'ocupado' }],
+    ['too many', 429, {}],
+  ])(
+    'AS-637 %s is busy: asked again later, never given up at once',
+    async (_, status, body) => {
+      await expect(adapter(answering(status, body)).hear(ASK, signal())).resolves.toEqual({ kind: 'busy' }); // prettier-ignore
+    },
+  );
+
+  it.each([
     ['refused', 422, { detail: 'cuerpo' }],
     ['a secret changed', 401, {}],
     ['a redirect', 307, ''],
@@ -82,9 +91,9 @@ describe('AS-634 AS-636 ClinicaAiWholePass', () => {
     },
   );
 
-  it('AS-636 unreachable, or given up on, is failed', async () => {
+  it('AS-637 AS-636 unreachable (a restart) is busy; cut by the caller is failed', async () => {
     const down = vi.fn<typeof fetch>(() => Promise.reject(new TypeError(SAID)));
-    await expect(adapter(down).hear(ASK, signal())).resolves.toEqual({ kind: 'failed' }); // prettier-ignore
+    await expect(adapter(down).hear(ASK, signal())).resolves.toEqual({ kind: 'busy' }); // prettier-ignore
 
     const stop = new AbortController();
     const waiting = vi.fn<typeof fetch>(

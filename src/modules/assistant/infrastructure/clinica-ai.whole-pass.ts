@@ -55,6 +55,7 @@ export class ClinicaAiWholePass implements WholePassRecognizer {
         : {}),
     });
     const timeoutMs = wholeTimeoutMs(ask.audio.length / BYTES_PER_MS);
+    const started = performance.now();
     let response: Response;
     let body: string;
     try {
@@ -74,9 +75,14 @@ export class ClinicaAiWholePass implements WholePassRecognizer {
       );
       body = await response.text();
     } catch {
-      // The thrown error is not kept: it may quote the request.
-      return { kind: 'failed' };
+      // The thrown error is not kept: it may quote the request. Cut by the
+      // caller or past its time, it failed; unreachable, it is asked again.
+      return signal.aborted || timedOut(timeoutMs, started)
+        ? { kind: 'failed' }
+        : { kind: 'busy' };
     }
+    // AS-637. Busy with another listening, or going down: later.
+    if (response.status === 503 || response.status === 429) return { kind: 'busy' }; // prettier-ignore
     if (response.status !== 200) return { kind: 'failed' };
     const answer = answerSchema.safeParse(parseJson(body));
     if (!answer.success) return { kind: 'failed' };
@@ -94,4 +100,9 @@ function parseJson(body: string): unknown {
   } catch {
     return undefined;
   }
+}
+
+/** Whether the request ran out of its own time (the timeout signal is not kept). */
+function timedOut(timeoutMs: number, started: number): boolean {
+  return performance.now() - started >= timeoutMs;
 }

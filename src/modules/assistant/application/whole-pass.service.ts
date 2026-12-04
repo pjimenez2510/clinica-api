@@ -80,8 +80,11 @@ export class WholePass {
       this.queued.delete(key);
       if (this.stopping) return;
       try {
-        await this.run(listening, host);
-        this.broken.delete(key);
+        if ((await this.run(listening, host)) === 'busy') {
+          await this.broke(key, listening, host);
+        } else {
+          this.broken.delete(key);
+        }
       } catch {
         await this.broke(key, listening, host);
       }
@@ -114,7 +117,7 @@ export class WholePass {
   private async run(
     listening: ListeningRef,
     host: WholePassHost,
-  ): Promise<void> {
+  ): Promise<'busy' | void> {
     // prettier-ignore
     const before = await this.store.progress(listening);
     const whole = before?.whole;
@@ -163,6 +166,9 @@ export class WholePass {
         this.request = null;
       });
     if (this.stopping) return;
+    // AS-637. Not taken now (a restart of either side, another listening):
+    // asked again on the retry, as a run that threw, and given up only then.
+    if (outcome.kind === 'busy') return 'busy';
     const words =
       outcome.kind === 'heard'
         ? namedWordsOf(sent, outcome.words, run.fromMs)
@@ -179,9 +185,9 @@ export class WholePass {
   }
 
   /**
-   * AS-637. A run that threw (storage, database) is asked again on the
-   * retry; one that threw `GIVE_UP_AFTER` times fails, its words kept and
-   * its audio gone.
+   * AS-637. A run that threw (storage, database) or that clinica-ai did not
+   * take (busy, unreachable) is asked again on the retry; past
+   * `GIVE_UP_AFTER` times it fails, its words kept and its audio gone.
    */
   private async broke(
     key: string,

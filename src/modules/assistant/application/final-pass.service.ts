@@ -8,6 +8,7 @@ import {
 import type { LiveEventBus } from '../../../shared/events/live-event-bus';
 import {
   MAX_REQUEST_MS,
+  STRETCH_TARGET_MS,
   continuousAudio,
   type FinalPassMissing,
   type TimedWord,
@@ -331,9 +332,9 @@ export class FinalPassService {
       // AS-584, AS-587. Revoked or closed while it was heard: a stopped
       // listening is told by nobody, so it is asked again here.
       if (!(await this.mayHear(listening, progress))) return;
-      // A slice that is not the last and confirmed nothing —what was said
-      // fell in its held end—: asked again whole, or it would be asked the
-      // same for ever.
+      // A slice that is not the last and confirmed nothing: out of what
+      // CAI-059 does (a slice of `MAX_REQUEST_MS` closes a stretch by 90 s),
+      // but asked again whole rather than the same for ever.
       if (
         !step.jumped &&
         step.reached < progress.heardUntilMs &&
@@ -356,6 +357,9 @@ export class FinalPassService {
       // AS-595. The channel hears each one; the site, a change of state.
       await this.tell(listening, progress);
       if (step.next.phase === 'DONE') {
+        // Done: nothing of it is asked again in this process.
+        this.asked.delete(lane);
+        this.nextAt.delete(lane);
         // AS-634. Its audio waits for the whole pass, which nobody awaits:
         // neither «Detener» nor the signature (AS-639).
         const after = await this.store.progress(listening);
@@ -651,6 +655,10 @@ function inStep(
     (!final || answer.confirmedUntilMs === toMs) &&
     answer.resumeFromMs === answer.confirmedUntilMs &&
     answer.nextAtMs >= answer.confirmedUntilMs &&
+    // Never later than a stretch from what it confirmed, or the audio's end:
+    // a wrong unit would leave the listening unheard until «Detener».
+    answer.nextAtMs <=
+      Math.max(toMs, answer.confirmedUntilMs + STRETCH_TARGET_MS) &&
     // In order, and inside what it confirmed: never a word twice in the order.
     answer.words.every(
       (word, i) =>
