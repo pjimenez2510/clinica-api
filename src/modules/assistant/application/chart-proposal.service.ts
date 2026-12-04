@@ -48,7 +48,6 @@ import {
   scopeOf,
   shownChart,
   speakerAt,
-  unheardOfReadings,
   withPreparation,
   type ChartNow,
   type ChartProposal,
@@ -521,11 +520,15 @@ export class ChartProposalService {
       unheard: ChartOverview['unheard'];
     }
   > {
-    const [stored, transcript, preparation] = await Promise.all([
-      this.chartSuggestions(encounter, requester),
-      this.transcripts.transcript(encounter.id),
-      this.preparationTranscripts.transcript(encounter.id),
-    ]);
+    const [stored, transcript, preparation, unheard, preparationUnheard] =
+      await Promise.all([
+        this.chartSuggestions(encounter, requester),
+        this.transcripts.transcript(encounter.id),
+        this.preparationTranscripts.transcript(encounter.id),
+        // AS-665. Each listening's stretches not heard, read or not, proposed or not.
+        this.transcripts.unheard(encounter.id),
+        this.preparationTranscripts.unheard(encounter.id),
+      ]);
     const now = await this.chartNow(encounter, stored);
     // AS-497. Setting aside a denied one says nothing of a later reading
     // that hears it affirmed: that one is still offered.
@@ -547,13 +550,10 @@ export class ChartProposalService {
     ): ChartProposalOnScreen[] =>
       shownChart(current.filter((each) => scopeOf(each) === scope), discardedIn(scope), now, lines) // prettier-ignore
         .map((view) => ({ ...view, scope, speaker: speakerAt<Speaker>(view, lines) })); // prettier-ignore
-    // AS-665. What each listening's current reading did not hear, as it was kept.
-    const unheardIn = (scope: ChartScope) =>
-      unheardOfReadings(current.filter((each) => each.status === 'PROPOSED' && scopeOf(each) === scope)); // prettier-ignore
     return {
       consultation: shown('CONSULTATION', transcript),
       preparation: shown('PREPARATION', preparation),
-      unheard: { consultation: unheardIn('CONSULTATION'), preparation: unheardIn('PREPARATION') }, // prettier-ignore
+      unheard: { consultation: unheard, preparation: preparationUnheard },
     };
   }
 

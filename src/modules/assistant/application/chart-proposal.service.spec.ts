@@ -384,7 +384,7 @@ describe('ChartProposalService — the stretches each reading did not hear, on s
   const hole = { startMs: 41_000, endMs: 72_000 };
 
   it('AS-664 AS-665 a consultation reading with a stretch not heard: «sin alergias» in ámbar, and the overview says the stretch of its listening', async () => {
-    const { service, suggestions } = build();
+    const { service, suggestions } = build({ unheard: [hole] });
     await service.readFrom({ unheard: [hole], encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
     expect(suggestions.stored.map((row) => row.proposal.unheard)).toEqual([[hole], [hole]]); // prettier-ignore
 
@@ -393,7 +393,31 @@ describe('ChartProposalService — the stretches each reading did not hear, on s
     expect(overview.proposals.find((each) => each.kind === 'chart-no-allergy')).toMatchObject({ doubt: 'unheard', registrable: true }); // prettier-ignore
   });
 
-  it('AS-665 the preparation reading keeps its own stretches: in Signos and in Receta; a stretch marked later is not its', async () => {
+  it('AS-664 «sin alergias» with a stretch not heard is accepted only with the confirmation', async () => {
+    const { service } = build({ unheard: [hole], records: { mine: record() } });
+    await service.readFrom({ unheard: [hole], encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
+    const none = (await service.overview(ENCOUNTER.id, doctor)).proposals.find((each) => each.kind === 'chart-no-allergy')!; // prettier-ignore
+    await expect(service.accept({ encounterId: 'enc-1', suggestionId: none.id, recordId: 'mine' }, doctor)).rejects.toBeInstanceOf(SuggestionInvalidError); // prettier-ignore
+    // Control: asked again, the same way takes it.
+    await expect(service.accept({ encounterId: 'enc-1', suggestionId: none.id, recordId: 'mine', confirmed: true }, doctor)).resolves.toBeDefined(); // prettier-ignore
+  });
+
+  it('AS-665 a listening with a stretch not heard says it in the three views though its reading proposed nothing (D-424)', async () => {
+    const built = build({ transcript: [], preparation: [], unheard: [hole], preparationUnheard: [{ startMs: 1_000, endMs: 2_000 }] }); // prettier-ignore
+    const expected = { consultation: [hole], preparation: [{ startMs: 1_000, endMs: 2_000 }] }; // prettier-ignore
+    for (const view of [
+      built.service.overview(ENCOUNTER.id, doctor),
+      built.service.preparationOverview(ENCOUNTER.id, nurse),
+      built.service.preparationAllergies(ENCOUNTER.id, doctor),
+    ]) {
+      // prettier-ignore
+      const { proposals, unheard } = await view;
+      expect(proposals).toEqual([]);
+      expect(unheard).toEqual(expected);
+    }
+  });
+
+  it('AS-665 the preparation reading keeps its own stretches, and the views give each listening its own: in Signos and in Receta', async () => {
     const built = build({ transcript: [], preparation: LINES, preparationUnheard: [{ startMs: 1_000, endMs: 2_000 }] }); // prettier-ignore
     await built.service.readPreparation(ENCOUNTER.id, nurse);
     const expected = { consultation: [], preparation: [{ startMs: 1_000, endMs: 2_000 }] }; // prettier-ignore

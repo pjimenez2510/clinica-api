@@ -24,7 +24,11 @@ import {
   AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
 import { transcriptVersion } from '../domain/citation';
-import type { TranscriptLine, UnheardStretch } from '../domain/note-draft';
+import {
+  unheardVersion,
+  type TranscriptLine,
+  type UnheardStretch,
+} from '../domain/note-draft';
 import {
   readingLinesOf,
   readPreparationByRules,
@@ -142,7 +146,8 @@ export class PreparationReadingService {
     const upToMs = lines.reduce((most, line) => Math.max(most, line.endMs), 0);
     // AS-245, AS-649. Answered from memory only for the same version of the
     // transcript: C6 moves edges and words without moving the end.
-    const heard = transcriptVersion(lines);
+    // AS-666. And for the same stretches not heard: the model read them marked.
+    const heard = `${transcriptVersion(lines)}|${unheardVersion(unheard)}`;
     const proposal = this.assistant
       ? (this.keptFor(encounter.id, heard) ??
         (await this.byAssistant(encounter, lines, unheard, requester)))

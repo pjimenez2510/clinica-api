@@ -106,6 +106,7 @@ function scene(
   return {
     service,
     transcript: store.transcript as ReturnType<typeof vi.fn>, // eslint-disable-line @typescript-eslint/unbound-method
+    unheard: store.unheard as ReturnType<typeof vi.fn>, // eslint-disable-line @typescript-eslint/unbound-method
     generate: llm.generate as ReturnType<typeof vi.fn>, // eslint-disable-line @typescript-eslint/unbound-method
     pseudonymize: pseudonymizer.pseudonymize as ReturnType<typeof vi.fn>, // eslint-disable-line @typescript-eslint/unbound-method
     record: audit.record as ReturnType<typeof vi.fn>,
@@ -241,6 +242,17 @@ describe('AS-427 AS-429 AS-431 AS-433 ConsultationVitalsReadingService', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('AS-666 a stretch marked after a reading is read again, not from memory: the model read the other one', async () => {
+    const { service, generate, unheard } = scene();
+    await service.read(ENCOUNTER_ID, REQUESTER);
+    await service.read(ENCOUNTER_ID, REQUESTER);
+    // Control: the same stretches again cost nothing.
+    expect(generate).toHaveBeenCalledTimes(1);
+    unheard.mockResolvedValue([{ startMs: 41_000, endMs: 72_000 }]);
+    await service.read(ENCOUNTER_ID, REQUESTER);
+    expect(generate).toHaveBeenCalledTimes(2);
   });
 
   it('AS-666 gives the stretches it read without hearing them, beside its proposal; also when the rules read; none without', async () => {

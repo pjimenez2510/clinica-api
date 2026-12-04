@@ -40,7 +40,7 @@ import {
   chartFacts,
   exportResourceOf,
 } from '../domain/chart-context';
-import type { TranscriptLine } from '../domain/note-draft';
+import { unheardVersion, type TranscriptLine } from '../domain/note-draft';
 import {
   currentQuestions,
   noteDigestInput,
@@ -215,7 +215,7 @@ export class NoteQuestionService {
             // AS-475. Nothing in the chart leaves the digest as before.
             ...(recorded === '' ? [] : [{ key: '<ficha>', text: recorded }]),
             // AS-667. Nothing unheard leaves the digest as before.
-            ...(unheard.length === 0 ? [] : [{ key: '<no-oido>', text: unheard.map((each) => `${each.startMs}-${each.endMs}`).join(',') }]), // prettier-ignore
+            ...(unheard.length === 0 ? [] : [{ key: '<no-oido>', text: unheardVersion(unheard) }]), // prettier-ignore
           ],
           // AS-543. The version that goes: a switch turned asks again.
           withUnheard(instructionsFor('questions', carriesSummary(chart)), unheard.length > 0).promptVersion, // prettier-ignore

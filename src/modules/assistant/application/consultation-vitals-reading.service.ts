@@ -31,7 +31,7 @@ import {
   type ConsultationVitalsProposal,
   type HeardLine,
 } from '../domain/consultation-vitals';
-import type { UnheardStretch } from '../domain/note-draft';
+import { unheardVersion, type UnheardStretch } from '../domain/note-draft';
 
 import { whileAuthorized } from './authorized-llm';
 import { ASSISTANT_DEMO } from './diagnosis-proposal.service';
@@ -157,7 +157,8 @@ export class ConsultationVitalsReadingService {
     const upToMs = kept.reduce((most, line) => Math.max(most, line.endMs), 0);
     // AS-435, AS-649. Answered from memory only for the same version of the
     // transcript: nothing new said, nobody relabelled a turn, C6 moved nothing.
-    const heard = transcriptVersion(kept);
+    // AS-666. And for the same stretches not heard: the model read them marked.
+    const heard = `${transcriptVersion(kept)}|${unheardVersion(unheard)}`;
     const fromMemory = this.assistant
       ? this.keptFor(encounter.id, heard)
       : null;

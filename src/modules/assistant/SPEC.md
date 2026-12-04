@@ -7435,9 +7435,9 @@ el 03-12-2026. **Cubre:** REQ-205.
   que leyó su lectura (`proposal.unheard`, en `startMs`/`endMs`), y las tres
   vistas de la ficha (consulta, preparación y receta, AS-263, AS-627,
   AS-631) DEBERÁN dar `unheard` por escucha —`consultation` y
-  `preparation`— con los de la lectura vigente de cada una: un tramo que la
-  pasada marque después no se le atribuye (como AS-662). Vacíos sin lectura
-  o sin tramos.
+  `preparation`— con los tramos sin oír que esa escucha tiene ahora, haya o
+  no propuestas, aceptadas o pendientes: lo que se perdió puede ser
+  justamente la alergia que no se propuso (D-424). Vacíos sin tramos.
 - **AS-666** — La lectura de Signos de la preparación (AS-245) y la de la
   consulta (AS-430) DEBERÁN dar `unheard`: los tramos sin oír de la escucha
   que leyeron —los mismos que el modelo recibe marcados (AS-661)—, también
@@ -7449,12 +7449,13 @@ el 03-12-2026. **Cubre:** REQ-205.
   texto, instrucción y versión NO DEBERÁN cambiar.
 - **AS-668** _(solo interfaz)_ — CON algún tramo de AS-665 o AS-666, la
   línea de AS-663 («Faltan N s de la conversación (min MM:SS)») DEBERÁ
-  verse junto a las propuestas de Signos (la preparación o la consulta,
-  según la escucha que se leyó) y junto a las propuestas de la ficha de esa
+  verse junto a las propuestas de Signos (las de la preparación: la lectura
+  de signos de la consulta, AS-430, no tiene pantalla) y junto a las propuestas de la ficha de esa
   escucha (alergias en Signos y en Receta, y las de la consulta); una
   propuesta con la duda `unheard` DEBERÁ verse en ámbar con «Falta un tramo
   de la conversación», también entre lo negado, que entonces se abre solo.
-  Sin tramos, nada cambia.
+  La línea se ve aunque esa escucha no deje ninguna propuesta. Sin tramos,
+  nada cambia.
 
 ## Códigos de error nuevos
 

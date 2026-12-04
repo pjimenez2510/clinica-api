@@ -371,8 +371,10 @@ export function chartTask(): EvalTask<ChartCase, ChartAnswerValue> {
     },
     evaluate(item, _arm, value) {
       const { lines, unheard } = heardChartCase(item);
-      // AS-664. The product's own rule: with a stretch not heard, no denial is sure.
-      const { kept } = withUnheardDoubt(
+      // AS-664. The product's own rule: with a stretch not heard, no denial
+      // is sure. What it puts in ámbar the model still affirmed over the
+      // stretch: scored as said, or the case could never fail (D-425 B).
+      const { kept: sure, doubtful } = withUnheardDoubt(
         backedChart({
           answer: value,
           markers: conversationOf(lines, unheard).markers,
@@ -380,6 +382,7 @@ export function chartTask(): EvalTask<ChartCase, ChartAnswerValue> {
         }),
         unheard,
       );
+      const kept = [...sure, ...doubtful.filter((each) => each.doubt === 'unheard')]; // prettier-ignore
       const left = [...kept];
       let found = 0;
       for (const expected of item.expected) {
