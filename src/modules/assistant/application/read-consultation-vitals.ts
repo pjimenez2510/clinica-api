@@ -22,6 +22,7 @@ import type {
   PseudonymizedText,
 } from './llm-client.port';
 import { type Pseudonymizer, restorePlaceholders } from './pseudonymizer.port';
+import { withUnheard } from './placeholder-rule.prompts';
 
 export interface ConsultationVitalsDependencies {
   pseudonymizer: Pseudonymizer;
@@ -59,7 +60,7 @@ export async function readConsultationVitals(
   runId: string | null;
 }> {
   const lines = heardSentencesOf(input.lines);
-  const { text, markers } = conversationOf(lines, input.unheard);
+  const { text, markers, marksUnheard } = conversationOf(lines, input.unheard);
   const cleared = await deps.pseudonymizer.pseudonymize(
     { text, subject: input.subject, names: input.names, staff: input.staff },
     input.signal,
@@ -74,6 +75,7 @@ export async function readConsultationVitals(
     consultationVitalsRequest(cleared.cleared, {
       signal: input.signal,
       encounterId: input.encounterId,
+      marksUnheard,
     }),
   );
 
@@ -96,13 +98,20 @@ export async function readConsultationVitals(
 /** AS-427. The one request of a reading; the harness sends this same one. */
 export function consultationVitalsRequest(
   cleared: PseudonymizedText,
-  extras: { signal?: AbortSignal; encounterId?: string } = {},
+  {
+    marksUnheard = false,
+    ...extras
+  }: {
+    signal?: AbortSignal;
+    encounterId?: string;
+    marksUnheard?: boolean;
+  } = {},
 ) {
   return {
     tier: 'fast',
     purpose: CONSULTATION_VITALS_PURPOSE,
-    promptVersion: CONSULTATION_VITALS_PROMPT_VERSION,
-    system: CONSULTATION_VITALS_INSTRUCTIONS,
+    // AS-661. The rule of what was not heard only when the text carries it.
+    ...withUnheard({ promptVersion: CONSULTATION_VITALS_PROMPT_VERSION, system: CONSULTATION_VITALS_INSTRUCTIONS }, marksUnheard), // prettier-ignore
     prompt: cleared,
     answer: consultationVitalsAnswer,
     maxTokens: CONSULTATION_VITALS_MAX_TOKENS,

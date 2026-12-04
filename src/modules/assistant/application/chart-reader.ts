@@ -23,6 +23,7 @@ import type {
 } from './llm-client.port';
 import { heardLines } from './note-writer';
 import { type Pseudonymizer, restorePlaceholders } from './pseudonymizer.port';
+import { withUnheard } from './placeholder-rule.prompts';
 
 export interface ChartReaderDependencies {
   pseudonymizer: Pseudonymizer;
@@ -86,6 +87,7 @@ export async function readChart(
     chartRequest(cleared.cleared, {
       signal: input.signal,
       encounterId: input.encounterId,
+      marksUnheard: conversation.marksUnheard,
     }),
   );
   const backed = backedChart({
@@ -106,13 +108,20 @@ export async function readChart(
 /** AS-260. The one request of a reading of the chart; the harness sends this same one. */
 export function chartRequest(
   cleared: PseudonymizedText,
-  extras: { signal?: AbortSignal; encounterId?: string } = {},
+  {
+    marksUnheard = false,
+    ...extras
+  }: {
+    signal?: AbortSignal;
+    encounterId?: string;
+    marksUnheard?: boolean;
+  } = {},
 ) {
   return {
     tier: 'quality',
     purpose: CHART_PURPOSE,
-    promptVersion: CHART_PROMPT_VERSION,
-    system: CHART_INSTRUCTIONS,
+    // AS-661. The rule of what was not heard only when the text carries it.
+    ...withUnheard({ promptVersion: CHART_PROMPT_VERSION, system: CHART_INSTRUCTIONS }, marksUnheard), // prettier-ignore
     prompt: cleared,
     answer: chartAnswer,
     maxTokens: CHART_MAX_TOKENS,

@@ -32,6 +32,7 @@ import {
   templateBlock,
 } from './note-draft.prompts';
 import { type Pseudonymizer, restorePlaceholders } from './pseudonymizer.port';
+import { withUnheard } from './placeholder-rule.prompts';
 
 export interface WriterDependencies {
   pseudonymizer: Pseudonymizer;
@@ -121,6 +122,7 @@ export async function writeNoteDraft(
       encounterId: input.encounterId,
       // AS-543. The new instructions only with the summary in the chart.
       withSummary: carriesSummary(chart),
+      marksUnheard: conversation.marksUnheard || preparation.marksUnheard,
     }),
   );
 
@@ -186,13 +188,20 @@ export function draftRequest(
   template: readonly DraftableSection[],
   {
     withSummary = false,
+    marksUnheard = false,
     ...extras
-  }: { signal?: AbortSignal; encounterId?: string; withSummary?: boolean } = {},
+  }: {
+    signal?: AbortSignal;
+    encounterId?: string;
+    withSummary?: boolean;
+    marksUnheard?: boolean;
+  } = {},
 ) {
   return {
     tier: 'quality',
     purpose: DRAFT_PURPOSE,
-    ...instructionsFor('draft', withSummary),
+    // AS-661. The rule of what was not heard only when the text carries it.
+    ...withUnheard(instructionsFor('draft', withSummary), marksUnheard),
     prompt: withContext(cleared, templateBlock(template)),
     answer: draftAnswerFor(template.map((section) => section.key)),
     maxTokens: DRAFT_MAX_TOKENS,

@@ -7396,8 +7396,10 @@ la Nota y marcarlo para el modelo. **Cubre:** REQ-205.
   marcador **«[no se oyó: M:SS a M:SS]»** por cada tramo que la pasada no
   oyó (`unheard` de AS-593, el mismo cálculo que la hoja), y la instrucción
   de NO dar por dicho ni por negado nada de lo que pudo decirse en él. Esa
-  línea NO DEBERÁ poder citarse: una cita a ella no respalda nada. Sin
-  tramos sin oír, lo que el modelo lee NO DEBERÁ cambiar.
+  línea NO DEBERÁ poder citarse: una cita a ella no respalda nada. La
+  instrucción va con su propia versión (`<versión>-unheard-1`). Sin tramos
+  sin oír, lo que el modelo lee —texto, instrucción y versión— NO DEBERÁ
+  cambiar: lo medido sigue valiendo (como AS-537).
 - **AS-662** — El resumen del borrador DEBERÁ dar `unheard`: los tramos de
   AS-593 que leyó el último borrador terminado —los que empiezan antes de la
   primera línea que dejó fuera, también el último aunque nada se dijera

@@ -184,6 +184,13 @@ export function unheardWithin(
  * place: before the first line that starts at or after it, or last. The
  * stretch has no marker, so nothing can cite it.
  */
+/** The lines as the model reads them, and whether a stretch the pass did not hear is among them (AS-661). */
+export interface MarkedText {
+  text: string;
+  markers: ReadonlyMap<string, TranscriptLine>;
+  marksUnheard: boolean;
+}
+
 function markedLines(
   lines: readonly TranscriptLine[],
   unheard: readonly UnheardStretch[],
@@ -216,14 +223,12 @@ function markedLines(
 export function conversationOf(
   lines: readonly TranscriptLine[],
   unheard: readonly UnheardStretch[] = [],
-): {
-  text: string;
-  markers: ReadonlyMap<string, TranscriptLine>;
-} {
+): MarkedText {
   const { body, markers } = markedLines(lines, unheard, 'L');
   return {
     text: ['<conversacion>', ...body, '</conversacion>'].join('\n'),
     markers,
+    marksUnheard: unheard.length > 0,
   };
 }
 
@@ -236,15 +241,13 @@ export function conversationOf(
 export function preparationOf(
   lines: readonly TranscriptLine[],
   unheard: readonly UnheardStretch[] = [],
-): {
-  text: string;
-  markers: ReadonlyMap<string, TranscriptLine>;
-} {
-  if (lines.length === 0) return { text: '', markers: new Map() };
+): MarkedText {
+  if (lines.length === 0) return { text: '', markers: new Map(), marksUnheard: false }; // prettier-ignore
   const { body, markers } = markedLines(lines, unheard, 'P');
   return {
     text: ['<preparacion>', ...body, '</preparacion>'].join('\n'),
     markers,
+    marksUnheard: unheard.length > 0,
   };
 }
 

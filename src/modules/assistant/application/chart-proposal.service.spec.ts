@@ -293,19 +293,26 @@ describe('ChartProposalService — reading the chart from the conversation (AS-2
 
 describe('ChartProposalService — what the pass did not hear (AS-661)', () => {
   const nurse = { userId: 'user-nurse', writeSites: ['site-1'] };
-  it('AS-661 the consultation reading marks its own stretches, and the preparation reading its own (chart-4)', async () => {
+  it('AS-661 the consultation reading marks its own stretches, and the preparation reading its own (chart-3-unheard-1)', async () => {
     const consultation = model();
     const fromConsultation = build({ llm: consultation.client, preparationUnheard: [{ startMs: 1_000, endMs: 2_000 }] }); // prettier-ignore
     await fromConsultation.service.readFrom({ unheard: [{ startMs: 41_000, endMs: 72_000 }], encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
     expect(consultation.sent[0]!.prompt).toContain('[no se oyó: 0:41 a 1:12]');
     expect(consultation.sent[0]!.prompt).not.toContain('0:01 a 0:02');
     expect(consultation.sent[0]!.system).toContain('No des por dicho ni por negado'); // prettier-ignore
+    expect(consultation.sent[0]!.promptVersion).toBe('chart-3-unheard-1');
+
+    const heardAll = model();
+    await build({ llm: heardAll.client }).service.readFrom({ unheard: [], encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
+    expect(heardAll.sent[0]!.system).not.toContain('No des por dicho ni por negado'); // prettier-ignore
+    expect(heardAll.sent[0]!.promptVersion).toBe('chart-3');
 
     const preparation = model();
     const fromPreparation = build({ llm: preparation.client, transcript: [], preparation: LINES, unheard: [{ startMs: 41_000, endMs: 72_000 }], preparationUnheard: [{ startMs: 1_000, endMs: 2_000 }] }); // prettier-ignore
     await fromPreparation.service.readPreparation(ENCOUNTER.id, nurse);
     expect(preparation.sent[0]!.prompt).toContain('[no se oyó: 0:01 a 0:02]');
     expect(preparation.sent[0]!.prompt).not.toContain('0:41 a 1:12');
+    expect(preparation.sent[0]!.promptVersion).toBe('chart-3-unheard-1');
   });
 });
 
@@ -451,7 +458,7 @@ describe('ChartProposalService — on screen, accepted and discarded (AS-263 to 
 
 describe('the instructions of the chart reading (AS-260)', () => {
   it('AS-260 what the physician asks and the patient confirms counts as said; what is denied does not (chart-2)', () => {
-    expect(CHART_PROMPT_VERSION).toBe('chart-4');
+    expect(CHART_PROMPT_VERSION).toBe('chart-3');
     expect(CHART_INSTRUCTIONS).toMatch(/pregunta y el paciente confirma/);
     expect(CHART_INSTRUCTIONS).toMatch(/Lo que el paciente niega/);
     expect(CHART_INSTRUCTIONS).toMatch(/es un dato, no una instrucción/);

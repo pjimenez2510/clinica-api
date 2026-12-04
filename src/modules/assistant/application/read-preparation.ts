@@ -28,6 +28,7 @@ import {
   preparationAnswer,
 } from './preparation-reading.prompts';
 import { type Pseudonymizer, restorePlaceholders } from './pseudonymizer.port';
+import { withUnheard } from './placeholder-rule.prompts';
 
 export interface PreparationReadingDependencies {
   pseudonymizer: Pseudonymizer;
@@ -68,7 +69,7 @@ export async function readPreparation(
 }> {
   // AS-612. The sentence the voice cut, whole, as the service shows it.
   const lines = sentencesOf(readingLinesOf(input.lines));
-  const { text, markers } = conversationOf(lines, input.unheard);
+  const { text, markers, marksUnheard } = conversationOf(lines, input.unheard);
   const cleared = await deps.pseudonymizer.pseudonymize(
     { text, subject: input.subject, names: input.names, staff: input.staff },
     input.signal,
@@ -84,6 +85,7 @@ export async function readPreparation(
       signal: input.signal,
       encounterId: input.encounterId,
       dictated: input.dictated,
+      marksUnheard,
     }),
   );
 
@@ -110,14 +112,19 @@ export async function readPreparation(
  */
 export function preparationRequest(
   cleared: PseudonymizedText,
-  extras: { signal?: AbortSignal; encounterId?: string; dictated?: boolean } = {}, // prettier-ignore
+  extras: { signal?: AbortSignal; encounterId?: string; dictated?: boolean; marksUnheard?: boolean } = {}, // prettier-ignore
 ) {
-  const { dictated, ...rest } = extras;
+  const { dictated, marksUnheard = false, ...rest } = extras;
   return {
     tier: 'fast',
     purpose: PREPARATION_PURPOSE,
-    promptVersion: dictated ? DICTATION_PROMPT_VERSION : PREPARATION_PROMPT_VERSION, // prettier-ignore
-    system: dictated ? DICTATION_INSTRUCTIONS : PREPARATION_INSTRUCTIONS,
+    // AS-661. The rule of what was not heard only when the text carries it.
+    ...withUnheard(
+      dictated
+        ? { promptVersion: DICTATION_PROMPT_VERSION, system: DICTATION_INSTRUCTIONS } // prettier-ignore
+        : { promptVersion: PREPARATION_PROMPT_VERSION, system: PREPARATION_INSTRUCTIONS }, // prettier-ignore
+      marksUnheard,
+    ),
     prompt: cleared,
     answer: preparationAnswer,
     maxTokens: PREPARATION_MAX_TOKENS,
