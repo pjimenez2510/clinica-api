@@ -7503,6 +7503,16 @@ propone y las citas por solape.
 - **AS-675** — Dos escuchas a la vez (dos atenciones, o la preparación y la consulta) DEBERÁN transcribirse sin
   perder ningún tramo: `clinica-ai` las atiende de una en una (CAI-064) y la pasada entera, de una en una en la API
   (AS-634); ninguna DEBERÁ esperar más que su plazo (AS-586, `wholeTimeoutMs`).
+- **AS-677** _(enmienda AS-587 y AS-661; pendiente P2-2 de `fix/hueco-en-propuestas`)_ — CUANDO una tanda termine
+  con motivo (AS-587: revocada, atención cerrada, asistente apagado, sin audio, descartada) y lo confirmado no llegue
+  a lo oído, el sistema DEBERÁ guardar en `listening_final_pass.unheard_ms` el tramo que no se transcribió, desde lo
+  confirmado hasta lo oído —con tramos de cerca de un minuto (AS-670) esa cola puede ser de hasta 90 s—, para que lo
+  que lea esa escucha lo marque (AS-661). Lo que se olvida a propósito (`listening-discarded` con `forgetFromMs`,
+  AS-588) NO DEBERÁ contarse como no oído: el tramo llega solo hasta `forgetFromMs`, y un tramo ya guardado desde ahí
+  DEBERÁ recortarse o quitarse. Sin cola, `unheard_ms` NO DEBERÁ cambiar.
+  MIENTRAS la escucha esté detenida y su pasada de cierre aún deba la cola (`confirmedUntilMs` < `heardUntilMs`), lo
+  que lee la escucha (AS-661: notas, propuestas, preguntas) DEBERÁ recibir esa cola como no oída; la pantalla NO DEBERÁ
+  recibirla en `final.unheard`, porque ahí dice «Terminando la transcripción…».
 
 ## Códigos de error nuevos
 
@@ -7570,6 +7580,7 @@ propone y las citas por solape.
 | AS-670, AS-671 | Unitario del servicio de la pasada con `clinica-ai` falso (pide al alcanzar `nextAtMs`, desde lo confirmado, fuera de contrato) y del adaptador + **integración contra PostgreSQL y MinIO** con el doble HTTP de CAI-061 (40 s y 130 s, reinicio, caída, revocación) |
 | AS-672, AS-673 | Unitario de `namedWordsOf`, `voicesShownOf` y del servicio de la entera + **integración contra PostgreSQL**: `replaceRun` con otras palabras no reemplaza nada, con las mismas sí (control) |
 | AS-674 | Unitario en `clinica-web` de `TranscriptSheet`, `final-transcript` y `NoteDraftNotice` + recorridos F-04 de la escucha |
+| AS-677 | **Integración contra PostgreSQL**: la cola de una tanda revocada entra en `unheard_ms`; descartada, solo hasta `forgetFromMs` y lo guardado desde ahí se recorta; sin cola, nada (control). **Unitaria**: detenida, el lector recibe la cola pendiente y la pantalla no; escuchando o hecha, no (controles) |
 | AS-675 | Medición en pantalla con dos escuchas a la vez (`evidencias/feat-escucha-por-tramos/medicion.md`) |
 | AS-627, AS-628 | Unitario en `clinica-web` de las propuestas en Signos y de la etiqueta + recorrido F-03 con el proveedor falso |
 | AS-013, AS-016, AS-018, AS-019                                 | Unitario (AS-018 sobre `pruneToAllowlist`)                                                                  |

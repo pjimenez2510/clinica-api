@@ -218,6 +218,17 @@ describe('AS-593 AS-596 the edge of a definitive transcript that ended incomplet
     expect(await setup({ words: said, progress: null }).service.unheard(ENCOUNTER)).toEqual([]); // prettier-ignore
   });
 
+  it('AS-677 stopped, a reader is told the tail the closing pass still owes is not heard yet; the screen is not', async () => {
+    const owed = progress({ phase: 'CLOSING', confirmedUntilMs: 120_000, heardUntilMs: 150_000, unheard: [{ fromMs: 30_000, toMs: 40_000 }] }); // prettier-ignore
+    const stopped = setup({ words: said, progress: owed, session: 'STOPPED' });
+    expect(await stopped.service.unheard(ENCOUNTER)).toEqual([{ startMs: 30_000, endMs: 40_000 }, { startMs: 120_000, endMs: 150_000 }]); // prettier-ignore
+    // The screen says «Terminando la transcripción…» instead: it is coming.
+    expect((await stopped.service.final(ENCOUNTER, { open: false }))!.unheard).toEqual([{ startMs: 30_000, endMs: 40_000 }]); // prettier-ignore
+    // Controls: still listening it is only not written yet; done, nothing is owed.
+    expect(await setup({ words: said, progress: owed, session: 'LISTENING' }).service.unheard(ENCOUNTER)).toEqual([{ startMs: 30_000, endMs: 40_000 }]); // prettier-ignore
+    expect(await setup({ words: said, progress: { ...owed, phase: 'DONE', confirmedUntilMs: 150_000 }, session: 'STOPPED' }).service.unheard(ENCOUNTER)).toEqual([{ startMs: 30_000, endMs: 40_000 }]); // prettier-ignore
+  });
+
   it('AS-638 gives the whole pass of the last run apart from the state, which the signature reads (AS-639)', async () => {
     const preparing = progress({ phase: 'DONE', confirmedUntilMs: 30_000, heardUntilMs: 30_000, whole: { state: 'PREPARING', reason: null, fromMs: 0, untilMs: 30_000 } }); // prettier-ignore
     const failed = progress({ phase: 'DONE', confirmedUntilMs: 30_000, heardUntilMs: 30_000, whole: { state: 'FAILED', reason: 'service-unavailable', fromMs: 0, untilMs: 30_000 } }); // prettier-ignore

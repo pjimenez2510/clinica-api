@@ -47,6 +47,12 @@ export const FINAL_PASS_CHUNK_MS = 5_000;
  */
 export const MAX_REQUEST_MS = 150_000;
 /**
+ * AS-670 (CAI-059, CAI-061). How far a stretch aims from what is confirmed:
+ * `clinica-ai` never says to ask again later than this, or the end of the
+ * audio it was sent.
+ */
+export const STRETCH_TARGET_MS = 60_000;
+/**
  * AS-587. A hole the request carries as silence: what AS-049 lets a frame
  * start ahead of the clock. Longer, the audio is missing.
  */
@@ -109,6 +115,30 @@ export function continuousAudio(
     pcm: Buffer.concat(parts),
     gap: null,
   };
+}
+
+/**
+ * AS-677. The stretches not heard once a run ends with something owed: the
+ * ones kept, and what was heard and never transcribed, from `confirmedUntilMs`
+ * to `heardUntilMs`. What is forgotten on purpose (a discarded run from
+ * `forgetFromMs`, AS-588) is not unheard: the tail stops there, and a stretch
+ * kept from there on is cut there or goes.
+ */
+export function unheardAtEnd(
+  unheard: readonly { fromMs: number; toMs: number }[],
+  confirmedUntilMs: number,
+  heardUntilMs: number,
+  forgetFromMs?: number,
+): { fromMs: number; toMs: number }[] {
+  const upTo = (ms: number) =>
+    forgetFromMs === undefined ? ms : Math.min(ms, forgetFromMs);
+  const kept = unheard
+    .filter(({ fromMs }) => fromMs < upTo(Number.POSITIVE_INFINITY))
+    .map(({ fromMs, toMs }) => ({ fromMs, toMs: upTo(toMs) }));
+  const tailTo = upTo(heardUntilMs);
+  return confirmedUntilMs < tailTo
+    ? [...kept, { fromMs: confirmedUntilMs, toMs: tailTo }]
+    : kept;
 }
 
 /**

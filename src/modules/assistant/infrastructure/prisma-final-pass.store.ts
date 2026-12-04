@@ -28,6 +28,7 @@ import type {
 import type { WholeReason, WholeState } from '../domain/whole-pass';
 
 import { turnsOf, voiceByHand } from '../domain/conversation';
+import { unheardAtEnd } from '../domain/final-pass';
 
 import { SIGNED_002 } from './prisma-listening.store';
 
@@ -316,6 +317,27 @@ export class PrismaFinalPassStore implements FinalPassStore, WholePassStore {
   ): Promise<void> {
     const forgetFromMs = ending.forgetFromMs ?? null;
     await this.prisma.$transaction(async (tx) => {
+      // AS-677. Read under the row's lock, so the tail is the one written.
+      const [row] = await tx.$queryRaw<
+        {
+          unheardMs: number[];
+          confirmedUntilMs: number;
+          heardUntilMs: number;
+        }[]
+      >`
+        SELECT "unheard_ms" AS "unheardMs", "confirmed_until_ms" AS "confirmedUntilMs",
+               "heard_until_ms" AS "heardUntilMs"
+        FROM "listening_final_pass"
+        WHERE "encounter_id" = ${listening.encounterId}::uuid
+          AND "scope" = ${listening.scope}
+        FOR UPDATE`;
+      if (!row) return;
+      const unheardMs = unheardAtEnd(
+        pairsOf(row.unheardMs),
+        row.confirmedUntilMs,
+        Math.max(row.heardUntilMs, ending.untilMs),
+        ending.forgetFromMs,
+      ).flatMap(({ fromMs, toMs }) => [fromMs, toMs]);
       await tx.$executeRaw`
         UPDATE "listening_final_pass" SET
           "missing_reason" = CASE
@@ -330,6 +352,7 @@ export class PrismaFinalPassStore implements FinalPassStore, WholePassStore {
                   OR "confirmed_until_ms" < GREATEST("heard_until_ms", ${ending.untilMs}))
              AND (${forgetFromMs}::int IS NULL OR "confirmed_until_ms" < ${forgetFromMs}::int)
             THEN ${ending.missing} ELSE "run_missing_reason" END,
+          "unheard_ms" = ${unheardMs}::int[],
           "phase" = 'DONE',
           "heard_until_ms" = GREATEST("heard_until_ms", ${ending.untilMs}),
           "confirmed_until_ms" = GREATEST("heard_until_ms", ${ending.untilMs}),

@@ -184,6 +184,47 @@ describe('PrismaFinalPassStore (AS-584)', () => {
   });
 });
 
+describe('PrismaFinalPassStore: what an ended run did not transcribe (AS-677)', () => {
+  it('AS-677: a run revoked with a tail heard and not transcribed keeps that tail as unheard (control: with no tail, nothing)', async () => {
+    const { prisma, store } = setup();
+    const { encounter } = await anAttention(prisma);
+    const ref: ListeningRef = { encounterId: encounter.id, scope: 'CONSULTATION' }; // prettier-ignore
+    const done: ListeningRef = { encounterId: encounter.id, scope: 'PREPARATION' }; // prettier-ignore
+    for (const listening of [ref, done]) {
+      await store.heard(listening, 95_000, new Date());
+      await store.confirm(listening, { confirmedUntilMs: 0, resumeFromMs: 0 }, words(1_000), { confirmedUntilMs: 60_000, resumeFromMs: 60_000, phase: 'OPEN', unheard: { fromMs: 30_000, toMs: 33_000 } }, new Date()); // prettier-ignore
+    }
+    // Control: everything heard was transcribed before it ended.
+    await store.confirm(done, { confirmedUntilMs: 60_000, resumeFromMs: 60_000 }, words(70_000), { confirmedUntilMs: 95_000, resumeFromMs: 95_000, phase: 'OPEN' }, new Date()); // prettier-ignore
+
+    for (const listening of [ref, done]) {
+      await store.end(listening, { missing: 'authorization-revoked', untilMs: 95_000 }, new Date()); // prettier-ignore
+    }
+
+    expect((await store.progress(ref))?.unheard).toEqual([
+      { fromMs: 30_000, toMs: 33_000 },
+      { fromMs: 60_000, toMs: 95_000 },
+    ]);
+    expect((await store.progress(done))?.unheard).toEqual([{ fromMs: 30_000, toMs: 33_000 }]); // prettier-ignore
+    // Ended again, nothing is added twice.
+    await store.end(ref, { missing: 'authorization-revoked', untilMs: 95_000 }, new Date()); // prettier-ignore
+    expect((await store.progress(ref))?.unheard).toHaveLength(2);
+  });
+
+  it('AS-677 AS-588: a discarded run is not unheard: the tail stops where it starts, and a stretch kept inside it is cut', async () => {
+    const { prisma, store } = setup();
+    const { encounter } = await anAttention(prisma);
+    const ref: ListeningRef = { encounterId: encounter.id, scope: 'CONSULTATION' }; // prettier-ignore
+    await store.heard(ref, 40_000, new Date());
+    await store.confirm(ref, { confirmedUntilMs: 0, resumeFromMs: 0 }, words(1_000, 22_000), { confirmedUntilMs: 26_000, resumeFromMs: 26_000, phase: 'OPEN', unheard: { fromMs: 8_000, toMs: 12_000 } }, new Date()); // prettier-ignore
+
+    await store.end(ref, { missing: 'listening-discarded', untilMs: 40_000, forgetFromMs: 10_000 }, new Date()); // prettier-ignore
+
+    expect((await store.progress(ref))?.unheard).toEqual([{ fromMs: 8_000, toMs: 10_000 }]); // prettier-ignore
+    expect((await store.words(ref)).map((w) => w.text)).toEqual(['w1000']);
+  });
+});
+
 describe('PrismaFinalPassStore (AS-583, AS-585)', () => {
   it('AS-583: closing a listening confirmed up to there leaves it DONE; with new audio, CLOSING', async () => {
     const { prisma, store } = setup();

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { BYTES_PER_MS } from './listening';
-import { SILENT_GAP_MS, continuousAudio } from './final-pass';
+import { SILENT_GAP_MS, continuousAudio, unheardAtEnd } from './final-pass';
 
 /** `ms` of audio whose every byte says where it is, to check what is sent. */
 function pcm(ms: number, from = 0): Buffer {
@@ -94,5 +94,43 @@ describe('the audio asked for, as one run (AS-582, AS-587)', () => {
     expect(run.pcm.equals(Buffer.concat([pcm(1_000), silence(1_500)]))).toBe(
       true,
     );
+  });
+});
+
+describe('AS-677 unheardAtEnd', () => {
+  it('AS-677 the tail heard and never transcribed is unheard, after what was kept', () => {
+    expect(
+      unheardAtEnd([{ fromMs: 1_000, toMs: 4_000 }], 60_000, 95_000),
+    ).toEqual([
+      { fromMs: 1_000, toMs: 4_000 },
+      { fromMs: 60_000, toMs: 95_000 },
+    ]);
+  });
+
+  it('AS-677 with no tail nothing changes (control)', () => {
+    expect(unheardAtEnd([{ fromMs: 1_000, toMs: 4_000 }], 95_000, 95_000)).toEqual([{ fromMs: 1_000, toMs: 4_000 }]); // prettier-ignore
+    expect(unheardAtEnd([], 95_000, 90_000)).toEqual([]);
+  });
+
+  it('AS-677 AS-588 what is forgotten on purpose is not unheard: the tail stops there, and a kept stretch is cut or goes', () => {
+    // Kept before what was confirmed (26 s), the run forgotten from 10 s.
+    const kept = [
+      { fromMs: 1_000, toMs: 4_000 },
+      { fromMs: 8_000, toMs: 12_000 },
+      { fromMs: 20_000, toMs: 25_000 },
+    ];
+    expect(unheardAtEnd(kept, 26_000, 30_000, 10_000)).toEqual([
+      { fromMs: 1_000, toMs: 4_000 },
+      { fromMs: 8_000, toMs: 10_000 },
+    ]);
+    // Confirmed short of the run: up to where it starts is unheard, no further.
+    expect(
+      unheardAtEnd([{ fromMs: 1_000, toMs: 4_000 }], 6_000, 30_000, 10_000),
+    ).toEqual([
+      // prettier-ignore
+      { fromMs: 1_000, toMs: 4_000 },
+      { fromMs: 6_000, toMs: 10_000 },
+    ]);
+    expect(unheardAtEnd([], 12_000, 30_000, 10_000)).toEqual([]);
   });
 });

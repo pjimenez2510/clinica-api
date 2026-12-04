@@ -149,11 +149,20 @@ export class ConversationService implements ListeningConversation {
     return settlingOf(progress, session, this.now());
   }
 
-  /** AS-593, AS-661. None without the final pass, or with nothing jumped. */
+  /**
+   * AS-593, AS-661. None without the final pass, or with nothing jumped.
+   * AS-677: stopped, the tail the closing pass still owes is not written
+   * yet, and a reader that reads now must not take its silence as said.
+   */
   async unheard(encounterId: string): Promise<UnheardStretch[]> {
     if (!this.store) return [];
     const progress = await this.store.progress({ encounterId, scope: this.scope }); // prettier-ignore
-    return unheardOf(progress);
+    const jumped = unheardOf(progress);
+    if (!progress || progress.phase === 'DONE') return jumped;
+    if (progress.confirmedUntilMs >= progress.heardUntilMs) return jumped;
+    const session = (await this.sessions?.find(encounterId)) ?? null;
+    if (session && session.state !== 'STOPPED') return jumped;
+    return [...jumped, { startMs: progress.confirmedUntilMs, endMs: progress.heardUntilMs }]; // prettier-ignore
   }
 
   /** AS-593. `null` with the final pass off: the field does not exist. */
