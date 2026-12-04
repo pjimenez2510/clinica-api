@@ -1,4 +1,7 @@
-import { TranscriptSignedError } from '../domain/assistant.errors';
+import {
+  TranscriptSignedError,
+  TranscriptTurnMovedError,
+} from '../domain/assistant.errors';
 import {
   linesOfTurn,
   readerTurnsOf,
@@ -70,6 +73,11 @@ export interface FinalTranscript {
   wholeReason: WholeReason | null;
   /** AS-646. Which transcript the last run settled on; null until it settles. */
   settled: SettledSource | null;
+  /**
+   * AS-681. The run settled, `<from>-<until>` in ms of the listening's clock:
+   * a screen that did not stop it knows whether it read it. Null unsettled.
+   */
+  run: string | null;
   /**
    * AS-648. The transcript may still change: what the screen shows as
    * «Preparando…», and what refuses a reading by hand with a 409.
@@ -184,6 +192,7 @@ export class ConversationService implements ListeningConversation {
         whole: null,
         wholeReason: null,
         settled: null,
+        run: null,
         settling,
         turns: [],
       };
@@ -198,6 +207,7 @@ export class ConversationService implements ListeningConversation {
       whole: wholeShownOf(progress),
       wholeReason: progress.whole?.reason ?? null,
       settled: settledOf(progress),
+      run: settledOf(progress) === null ? null : `${progress.runFromMs ?? 0}-${progress.heardUntilMs}`, // prettier-ignore
       settling,
       turns: turnsOf(words, progress.voiceCuts).map((turn) => ({
         order: turn.order,
@@ -227,6 +237,8 @@ export class ConversationService implements ListeningConversation {
       speaker,
     );
     if (outcome === 'signed') throw new TranscriptSignedError();
+    // AS-683. Not a 404: the line is there, inside another one; the screen reads again.
+    if (outcome === 'moved') throw new TranscriptTurnMovedError();
     return outcome === 'labelled';
   }
 }

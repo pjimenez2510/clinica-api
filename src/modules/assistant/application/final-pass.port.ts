@@ -187,12 +187,14 @@ export interface FinalPassStore {
    * AS-594. The turn that starts at `startMs`, as it is when the progress is
    * locked —no confirmation runs meanwhile—, said by hand to be `speaker`'s,
    * but for its «no-se» words (D-342). AS-424: never once the 002 is signed.
+   * AS-683: `moved` when `startMs` is inside a turn and not its start —
+   * another correction merged it—, and nothing changes.
    */
   labelTurn(
     listening: ListeningRef,
     startMs: number,
     speaker: Speaker,
-  ): Promise<'labelled' | 'signed' | 'not-a-turn'>;
+  ): Promise<'labelled' | 'signed' | 'moved' | 'not-a-turn'>;
   /**
    * AS-587, AS-588. Nothing more is owed: confirmed up to what was heard
    * —at least `untilMs`— and `missing` said, if something was still owed.

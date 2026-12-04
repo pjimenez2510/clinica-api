@@ -275,13 +275,16 @@ export class PrismaFinalPassStore implements FinalPassStore, WholePassStore {
     listening: ListeningRef,
     startMs: number,
     speaker: Speaker,
-  ): Promise<'labelled' | 'signed' | 'not-a-turn'> {
+  ): Promise<'labelled' | 'signed' | 'moved' | 'not-a-turn'> {
     return this.prisma.$transaction(async (tx) => {
       const cuts = await lockProgress(tx, listening);
       if (cuts === null) return 'not-a-turn';
       const scoped = new PrismaFinalPassStore(tx as unknown as PrismaService);
       const words = await scoped.words(listening);
-      const turn = turnsOf(words, cuts).find((t) => t.startMs === startMs);
+      const turns = turnsOf(words, cuts);
+      const turn = turns.find((t) => t.startMs === startMs);
+      // AS-683. Inside one now: another correction merged it into it.
+      if (!turn && turns.some((t) => t.startMs < startMs && startMs < t.endMs)) return 'moved'; // prettier-ignore
       if (!turn) return 'not-a-turn';
       // D-342 (recomendación, provisional): the «no-se» words are corrected
       // on their own, not with the turn they were put in. A turn of nothing

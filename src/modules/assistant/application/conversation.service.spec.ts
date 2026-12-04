@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { TranscriptSignedError } from '../domain/assistant.errors';
+import {
+  TranscriptSignedError,
+  TranscriptTurnMovedError,
+} from '../domain/assistant.errors';
 import {
   heardSentencesOf,
   readConsultationAnswer,
@@ -72,7 +75,9 @@ function setup(
         ? ('signed' as const)
         : (options.words ?? []).some((w) => w.startMs === args[1])
           ? ('labelled' as const)
-          : ('not-a-turn' as const),
+          : (options.words ?? []).some((w) => w.startMs < args[1] && args[1] < w.endMs) // prettier-ignore
+            ? ('moved' as const)
+            : ('not-a-turn' as const),
     ),
   );
   const store = {
@@ -289,6 +294,8 @@ describe('AS-593 the definitive transcript for the screen', () => {
       wholeReason: null,
       // AS-646. Still heard: nothing settled.
       settled: null,
+      // AS-681. Nor a run.
+      run: null,
       // AS-648. Its pass still owed: it may change.
       settling: true,
       turns: [
@@ -363,6 +370,11 @@ describe('AS-594 a definitive turn corrected by hand', () => {
     const off = setup({ pass: false });
     expect(await off.service.label(ENCOUNTER, 0, 'PATIENT')).toBe(false);
     expect(off.label).not.toHaveBeenCalled();
+  });
+
+  it('AS-683 a start now inside another turn (another correction merged it) is refused as moved', async () => {
+    const { service } = setup({ words });
+    await expect(service.label(ENCOUNTER, 200, 'PATIENT')).rejects.toThrow(TranscriptTurnMovedError); // prettier-ignore
   });
 
   it('AS-594 AS-424 once the 002 is signed, refused', async () => {
@@ -624,5 +636,25 @@ describe('AS-648 whether the transcript may still change', () => {
     expect(await setup({ session: 'STOPPED', progress: progress({ phase: 'DONE', missing: 'listening-discarded' }) }).service.settling(ENCOUNTER)).toBe(false); // prettier-ignore
     expect(await setup({}).service.settling(ENCOUNTER)).toBe(false);
     expect(await setup({ pass: false, session: 'LISTENING' }).service.settling(ENCOUNTER)).toBe(false); // prettier-ignore
+  });
+});
+
+describe('AS-681 the id of the run settled', () => {
+  const said = [word(0, 'tome', 0, 'professional'), word(1, 'paracetamol', 500, 'professional')]; // prettier-ignore
+
+  it('AS-681 settled, the run is told by where it began and ended', async () => {
+    const done = progress({ phase: 'DONE', confirmedUntilMs: 9_000, heardUntilMs: 9_000, runFromMs: 4_000 }); // prettier-ignore
+    const { service } = setup({ words: said, progress: done });
+    expect(await service.final(ENCOUNTER, { open: false })).toMatchObject({ settled: 'listening', run: '4000-9000' }); // prettier-ignore
+  });
+
+  it('AS-681 control: not settled (listening, C6 being made), no run', async () => {
+    for (const p of [
+      progress({ phase: 'OPEN', confirmedUntilMs: 900, heardUntilMs: 9_000 }),
+      progress({ phase: 'DONE', confirmedUntilMs: 9_000, heardUntilMs: 9_000, whole: { state: 'PREPARING', reason: null, fromMs: 0, untilMs: 9_000 } }), // prettier-ignore
+    ]) {
+      const { service } = setup({ words: said, progress: p });
+      expect((await service.final(ENCOUNTER, { open: false }))?.run).toBeNull();
+    }
   });
 });

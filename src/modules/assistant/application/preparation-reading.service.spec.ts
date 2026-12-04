@@ -365,3 +365,37 @@ describe('PreparationReadingService — not while the transcript settles (AS-648
     expect(generate).not.toHaveBeenCalled();
   });
 });
+
+describe('AS-681 one reading in course per version is shared', () => {
+  it('AS-681 two readings of the same version at once (the server at settle, the screen reloaded): one call to the model, the same proposal', async () => {
+    let answer!: (value: unknown) => void;
+    const { service, generate } = scene({
+      llm: () => new Promise((resolve) => (answer = resolve)),
+    });
+
+    const first = service.read(ENCOUNTER_ID, REQUESTER);
+    const second = service.read(ENCOUNTER_ID, REQUESTER);
+    await vi.waitFor(() => expect(generate).toHaveBeenCalledTimes(1));
+    answer({ value: ANSWER, provider: 'fake', model: 'm', requestId: 'r', runId: 'run-1' }); // prettier-ignore
+
+    const [a, b] = await Promise.all([first, second]);
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(b.values).toEqual(a.values);
+    expect(b.reader).toBe('assistant');
+  });
+
+  it('AS-681 control: another version while one is in course is read on its own', async () => {
+    const answers: ((value: unknown) => void)[] = [];
+    const { service, generate, transcript } = scene({
+      llm: () => new Promise((resolve) => answers.push(resolve)),
+    });
+
+    const first = service.read(ENCOUNTER_ID, REQUESTER);
+    await vi.waitFor(() => expect(generate).toHaveBeenCalledTimes(1));
+    transcript.mockResolvedValue([{ ...LINES[0]!, text: `${LINES[0]!.text} otra` }, ...LINES.slice(1)]); // prettier-ignore
+    const second = service.read(ENCOUNTER_ID, REQUESTER);
+    await vi.waitFor(() => expect(generate).toHaveBeenCalledTimes(2));
+    for (const answer of answers) answer({ value: ANSWER, provider: 'fake', model: 'm', requestId: 'r', runId: 'run-1' }); // prettier-ignore
+    await Promise.all([first, second]);
+  });
+});

@@ -715,7 +715,7 @@ export class NoteDraftService implements OnModuleInit {
       // AS-260. What the same stretch says of the chart, read apart: its
       // failure is logged and never costs the draft already kept.
       const lexicon = await this.lexicon.get();
-      this.quietly(encounter.id, async () => {
+      void this.quietly(encounter.id, async () => {
         const proposed = await this.chart.readFrom({
           encounter,
           lines,
@@ -754,7 +754,7 @@ export class NoteDraftService implements OnModuleInit {
       const waiting = this.again.get(draft.encounterId);
       if (waiting !== undefined) {
         this.again.delete(draft.encounterId);
-        this.quietly(draft.encounterId, () => this.askForOwner(draft.encounterId)); // prettier-ignore
+        void this.quietly(draft.encounterId, () => this.askForOwner(draft.encounterId)); // prettier-ignore
       }
     }
   }

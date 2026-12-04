@@ -465,7 +465,8 @@ describe('PrismaFinalPassStore and the voices (AS-589, AS-590, AS-594)', () => {
     await store.confirm(ref, { confirmedUntilMs: 0, resumeFromMs: 0 }, words(0, 500), { confirmedUntilMs: 900, resumeFromMs: 900, phase: 'OPEN' }, new Date()); // prettier-ignore
     await voiced(prisma, ref, ['professional', 'unsure']);
 
-    expect(await store.labelTurn(ref, 500, 'PATIENT')).toBe('not-a-turn');
+    // AS-683. Inside the turn, not its start: moved, and nothing changes.
+    expect(await store.labelTurn(ref, 500, 'PATIENT')).toBe('moved');
     expect(await store.labelTurn(ref, 0, 'PATIENT')).toBe('labelled');
     expect((await store.words(ref)).map((w) => [w.voice, w.source])).toEqual([
       ['other-1', 'PROFESSIONAL'],
@@ -586,5 +587,31 @@ describe('PrismaFinalPassStore: the proposal of a settled run is marked asked (A
     ).rejects.toThrow(/listening_final_pass_proposed_within_heard/);
     await prisma.$executeRaw`UPDATE "listening_final_pass" SET "proposed_until_ms" = 5000 WHERE "encounter_id" = ${encounter.id}::uuid`;
     expect(await store.progress(ref)).toMatchObject({ proposedUntilMs: 5_000 });
+  });
+});
+
+describe('PrismaFinalPassStore: a turn merged by another correction (AS-683)', () => {
+  it('AS-683: the start of a turn that another correction merged answers moved and changes nothing; past every turn, not-a-turn; a start, labelled (control)', async () => {
+    const { prisma, store } = setup();
+    const { encounter } = await anAttention(prisma);
+    const ref: ListeningRef = { encounterId: encounter.id, scope: 'PREPARATION' }; // prettier-ignore
+    await store.heard(ref, 5_000, new Date());
+    await store.confirm(ref, { confirmedUntilMs: 0, resumeFromMs: 0 }, words(0, 1_000, 2_000), { confirmedUntilMs: 2_400, resumeFromMs: 2_400, phase: 'OPEN' }, new Date()); // prettier-ignore
+    await voiced(prisma, ref, ['professional', 'other-1', 'other-1']);
+
+    // Another screen confirms both turns by hand as the professional's: one turn.
+    expect(await store.labelTurn(ref, 0, 'PROFESSIONAL')).toBe('labelled');
+    expect(await store.labelTurn(ref, 1_000, 'PROFESSIONAL')).toBe('labelled');
+    const merged = await store.words(ref);
+    expect(merged.map((w) => [w.voice, w.source])).toEqual([
+      ['professional', 'PROFESSIONAL'],
+      ['professional', 'PROFESSIONAL'],
+      ['professional', 'PROFESSIONAL'],
+    ]);
+
+    expect(await store.labelTurn(ref, 1_000, 'PATIENT')).toBe('moved');
+    expect(await store.words(ref)).toEqual(merged);
+    expect(await store.labelTurn(ref, 90_000, 'PATIENT')).toBe('not-a-turn');
+    expect(await store.labelTurn(ref, 0, 'PATIENT')).toBe('labelled');
   });
 });

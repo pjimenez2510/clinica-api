@@ -748,12 +748,12 @@ describe('NoteDraftService — asked once the transcript settles (AS-647)', () =
     const world = new World();
     const service = world.service();
     world.note = null;
-    service.transcriptSettled(ENCOUNTER);
+    await service.transcriptSettled(ENCOUNTER);
     await new Promise((resolve) => setImmediate(resolve));
     expect(world.drafts).toHaveLength(0);
 
     world.note = new World().note;
-    service.transcriptSettled(ENCOUNTER);
+    await service.transcriptSettled(ENCOUNTER);
 
     await vi.waitFor(() => expect(world.drafts).toHaveLength(1));
     await service.settled();
@@ -1225,7 +1225,7 @@ describe('NoteDraftService — what the reviews found', () => {
     const service = world.service();
     world.listenedBy = OTHER;
 
-    service.transcriptSettled(ENCOUNTER);
+    await service.transcriptSettled(ENCOUNTER);
     await service.settled();
 
     expect(world.drafts).toHaveLength(0);
@@ -1366,14 +1366,14 @@ describe('NoteDraftService — the site switch and the authorization (A3)', () =
     world.authorized = false;
     world.lines = [{ startMs: 0, endMs: 181_000, text: 'Una consulta larga.' }];
 
-    service.transcriptSettled(ENCOUNTER);
+    await service.transcriptSettled(ENCOUNTER);
     await service.settled();
 
     expect(world.drafts).toHaveLength(0);
     expect(world.prompts).toHaveLength(0);
     // Control: authorized, the same settled transcript asks for one.
     world.authorized = true;
-    service.transcriptSettled(ENCOUNTER);
+    await service.transcriptSettled(ENCOUNTER);
     await vi.waitFor(() => expect(world.drafts).toHaveLength(1));
     await service.settled();
   });
