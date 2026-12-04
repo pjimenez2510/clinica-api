@@ -1,8 +1,11 @@
 import { RequestMethod } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { GEMINI_MODELS } from '../../src/modules/assistant/infrastructure/model-routing';
+import { sayLines } from '../support/transcript-words';
 import { useDatabase } from './setup/database';
 import { closeApp } from './setup/http-server';
 import {
@@ -161,6 +164,8 @@ const NETWORK_ROUTES: readonly string[] = [
   'OrganizationController.saveEstablishment',
   'PatientAllergyController.assertNoKnownAllergies',
   'PatientAllergyController.assertRefuting',
+  'PatientAllergyController.confirm',
+  'PatientAllergyController.confirmNoKnownAllergies',
   'PatientAllergyController.edit',
   'PatientAllergyController.list',
   'PatientAllergyController.reactivate',
@@ -297,6 +302,11 @@ const PARAM_TABLES: Record<string, string> = {
 
 /** A body field whose table the name alone does not tell. Key: `Controller.handler:field`. */
 const BODY_TABLES: Record<string, string> = {
+  // AS-625, AS-630: the chart's record the proposal is linked to, of its
+  // kind (a family history, an allergy).
+  'AssistantPreparationController.acceptChart:recordId': 'patient_history',
+  'AssistantPreparationController.acceptPreparationAllergy:recordId':
+    'patient_allergy',
   'DocumentsController.draft:subjectId': 'prescription',
   'DocumentsController.emit:subjectId': 'prescription',
   'DocumentsController.supersede:subjectId': 'prescription',
@@ -310,6 +320,12 @@ const ROW_WHERE: Record<string, string> = {
   'AgendaController.editBlock:entryId': `kind = 'BLOCK'`,
   'AgendaController.releaseBlock:entryId': `kind = 'BLOCK'`,
   'AgendaController.restoreBlock:entryId': `kind = 'BLOCK'`,
+  // AS-625, AS-630: each its own proposal of the preparation, so the control
+  // of one does not decide the proposal the next one is asked about.
+  'AssistantPreparationController.acceptChart:suggestionId': `kind = 'chart-history'`, // prettier-ignore
+  'AssistantPreparationController.acceptPreparationAllergy:suggestionId': `proposal->>'substance' = 'Penicilina'`, // prettier-ignore
+  'AssistantPreparationController.discardChart:suggestionId': `proposal->>'substance' = 'Ibuprofeno'`, // prettier-ignore
+  'AssistantPreparationController.discardPreparationAllergy:suggestionId': `proposal->>'substance' = 'Sulfas'`, // prettier-ignore
   'InvoiceDocumentsController.content:renderId': `kind = 'INVOICE_RIDE'`,
   'InvoiceDocumentsController.metadata:renderId': `kind = 'INVOICE_RIDE'`,
 };
@@ -427,34 +443,30 @@ const PRESCRIPTION_LINE = {
   durationDays: 3,
 };
 
+/**
+ * AS-623 to AS-630. What the preparation of Sur's open attention heard, and
+ * what its reading proposed of the chart from it: one proposal per route that
+ * decides one (`ROW_WHERE`).
+ */
+const PREPARATION_HEARD = [
+  { startMs: 0, endMs: 3_000, text: 'Soy alérgica a la penicilina.', speaker: 'PATIENT' }, // prettier-ignore
+  { startMs: 3_500, endMs: 6_000, text: 'Mi mamá es hipertensa.', speaker: 'PATIENT' }, // prettier-ignore
+  { startMs: 6_500, endMs: 9_000, text: 'El ibuprofeno me da ronchas.', speaker: 'PATIENT' }, // prettier-ignore
+  { startMs: 9_500, endMs: 12_000, text: 'También soy alérgica a las sulfas.', speaker: 'PATIENT' }, // prettier-ignore
+];
+type HeardProposal = { kind: string; fromMs: number; toMs: number } & Record<
+  string,
+  string | number | null
+>;
+const PREPARATION_PROPOSALS: HeardProposal[] = [
+  { kind: 'chart-allergy', text: 'Alergia a penicilina', substance: 'Penicilina', reaction: null, fromMs: 0, toMs: 3_000 }, // prettier-ignore
+  { kind: 'chart-history', text: 'Hipertensión arterial · Madre', history: 'FAMILY', description: 'Hipertensión arterial', relative: 'Madre', fromMs: 3_500, toMs: 6_000 }, // prettier-ignore
+  { kind: 'chart-allergy', text: 'Alergia a ibuprofeno', substance: 'Ibuprofeno', reaction: 'Ronchas', fromMs: 6_500, toMs: 9_000 }, // prettier-ignore
+  { kind: 'chart-allergy', text: 'Alergia a sulfas', substance: 'Sulfas', reaction: null, fromMs: 9_500, toMs: 12_000 }, // prettier-ignore
+];
+
 /** Hangs off a site, and this data has no row of it at Sur: why. */
 const SIN_DATOS: Record<string, string> = {
-  'AssistantChartController.accept':
-    'asistente: sin sugerencias, transcripciones ni borradores sembrados en Sur',
-  'AssistantChartController.discard':
-    'asistente: sin sugerencias, transcripciones ni borradores sembrados en Sur',
-  'AssistantDiagnosisController.accept':
-    'asistente: sin sugerencias, transcripciones ni borradores sembrados en Sur',
-  'AssistantDiagnosisController.discard':
-    'asistente: sin sugerencias, transcripciones ni borradores sembrados en Sur',
-  'AssistantNoteDraftController.accept':
-    'asistente: sin sugerencias, transcripciones ni borradores sembrados en Sur',
-  'AssistantNoteDraftController.acceptAll':
-    'asistente: sin sugerencias sembradas en Sur para el id de su cuerpo',
-  'AssistantNoteDraftController.discard':
-    'asistente: sin sugerencias, transcripciones ni borradores sembrados en Sur',
-  'AssistantNoteQuestionsController.discard':
-    'asistente: sin sugerencias, transcripciones ni borradores sembrados en Sur',
-  'AssistantOrdersController.discard':
-    'asistente: sin sugerencias, transcripciones ni borradores sembrados en Sur',
-  'AssistantOrdersController.link':
-    'asistente: sin sugerencias sembradas en Sur para el id de su cuerpo',
-  'AssistantPrescriptionController.confirm':
-    'asistente: sin sugerencias sembradas en Sur para el id de su cuerpo',
-  'AssistantPrescriptionController.discard':
-    'asistente: sin sugerencias, transcripciones ni borradores sembrados en Sur',
-  'AssistantPrescriptionController.link':
-    'asistente: sin sugerencias sembradas en Sur para el id de su cuerpo',
   'BillingCatalogueController.correctPrice':
     'tarifario: sin listas de precios por sede ni precios sembrados en Sur',
   'ClinicalCodingController.editProcedure':
@@ -522,8 +534,6 @@ const SIN_CONTROL: Record<string, string> = {
   'ArrivalReferralController.sheet': 'la cita sembrada llega sin referencia',
   'AssistantConsultationVitalsController.read':
     'sin signos dictados al asistente en la atención de Sur',
-  'AssistantTranscriptSpeakerController.preparationLine':
-    'sin transcripción de la preparación en la atención de Sur',
   'AssistantVitalsDictationController.dictate':
     'el control de toda la clínica responde 422 ASSISTANT_DICTATION_NOT_HEARD; con eso no basta para saber que llegó al objeto',
   'BillingController.issueInvoice':
@@ -944,6 +954,79 @@ describe('AU-072 una ruta de objeto o una escritura con el id de otra sede no le
     return out;
   }
 
+  /**
+   * AS-623 to AS-630. The preparation of Sur's open attention, heard and read
+   * into proposals of the chart: without them the routes that decide those
+   * proposals have no row of Sur to be asked about. They join Sur's rows, so
+   * the answers and the trail are searched for them too. The final pass of
+   * that listening, done: its words are the transcript the proposals are
+   * shown against (AS-644). And an allergy and a family history the
+   * clinic-wide account recorded after the reading: the records its controls
+   * link (AS-625 links only a record of whoever links it, one each).
+   */
+  async function preparationReadAtSur(): Promise<void> {
+    const { prisma } = world;
+    const [open] = await prisma.$queryRaw<{ id: string }[]>`
+      SELECT e.id::text AS id FROM encounter e
+        JOIN clinical_note n ON n.encounter_id = e.id AND n.status = 'DRAFT'
+       WHERE e.site_id = ${world.surId}::uuid`;
+    const encounterId = open!.id;
+    const proposedAt = new Date(Date.now() - 10 * 60_000);
+    await sayLines(prisma, encounterId, PREPARATION_HEARD, {
+      scope: 'PREPARATION',
+      createdAt: proposedAt,
+    });
+    await prisma.listeningFinalPass.create({
+      data: { encounterId, scope: 'PREPARATION', phase: 'DONE', confirmedUntilMs: 12_000, resumeFromMs: 12_000, heardUntilMs: 12_000, updatedAt: proposedAt }, // prettier-ignore
+    });
+    const run = await prisma.aiRun.create({
+      data: {
+        requestId: randomUUID(),
+        attempt: 1,
+        provider: 'gemini',
+        model: GEMINI_MODELS.quality,
+        tier: 'quality',
+        purpose: 'chart',
+        promptVersion: 'v1',
+        outcome: 'ok',
+        worstCaseUsd: 0,
+        priceValidFrom: proposedAt,
+        latencyMs: 1,
+        startedAt: proposedAt,
+        encounterId,
+      },
+    });
+    world.surRows.set(run.id, 'ai_run');
+    for (const proposal of PREPARATION_PROPOSALS) {
+      const suggestion = await prisma.aiSuggestion.create({
+        data: {
+          encounterId,
+          aiRunId: run.id,
+          kind: proposal.kind,
+          proposal: { ...proposal, scope: 'PREPARATION' },
+          sources: [{ kind: 'transcript', fromMs: proposal.fromMs, toMs: proposal.toMs }], // prettier-ignore
+          proposedAt,
+        },
+      });
+      world.surRows.set(suggestion.id, 'ai_suggestion');
+    }
+    const words = await prisma.transcriptWord.findMany({
+      where: { encounterId },
+      select: { id: true },
+    });
+    for (const word of words) world.surRows.set(word.id, 'transcript_word');
+    const clinic = await prisma.user.findUniqueOrThrow({
+      where: { email: 'clinica@clinica.ec' },
+    });
+    const recordedAt = new Date(proposedAt.getTime() + 5 * 60_000);
+    await prisma.patientAllergy.create({
+      data: { patientId: world.patientId, substanceText: 'Látex', recordedById: clinic.id, recordedAt }, // prettier-ignore
+    });
+    await prisma.patientHistory.create({
+      data: { patientId: world.patientId, kind: 'FAMILY', description: 'Diabetes mellitus tipo 2', relative: 'Padre', recordedById: clinic.id, recordedAt }, // prettier-ignore
+    });
+  }
+
   /** A digest of every table: what «nothing changed» is checked against. */
   async function digest(): Promise<Map<string, string>> {
     const rows =
@@ -997,6 +1080,7 @@ describe('AU-072 una ruta de objeto o una escritura con el id de otra sede no le
 
   beforeAll(async () => {
     world = await twoSites(db(), { split: true });
+    await preparationReadAtSur();
     const all = await world.prisma.$queryRaw<{ name: string }[]>`
       SELECT tablename AS name FROM pg_tables
        WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
