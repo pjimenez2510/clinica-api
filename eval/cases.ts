@@ -285,6 +285,11 @@ export const chartCaseSchema = z.object({
   lines: z.array(z.string().min(1)).min(2),
   expected: z.array(chartEntrySchema),
   optional: z.array(chartEntrySchema).optional(),
+  /**
+   * AS-664 (D-425 B). A stretch the pass did not hear, just before this line
+   * (1 the first): the conversation goes with it marked, as the product sends it.
+   */
+  unheardBefore: z.number().int().min(1).optional(),
 });
 
 /**

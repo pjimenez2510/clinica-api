@@ -1,5 +1,10 @@
 import { neutralisedData } from './data-blocks';
-import { conversationOf, lineOf, type TranscriptLine } from './note-draft';
+import {
+  conversationOf,
+  lineOf,
+  type TranscriptLine,
+  type UnheardStretch,
+} from './note-draft';
 import { spokenIn } from './order-reading';
 import type { SuggestionStatus } from './suggestion';
 
@@ -247,9 +252,14 @@ export interface WrittenSection {
  * AS-119, AS-124. The conversation as the model reads it: C2's lines with
  * their markers, with the marks of the note's block broken too.
  */
-export function questionsConversation(lines: readonly TranscriptLine[]) {
+export function questionsConversation(
+  lines: readonly TranscriptLine[],
+  /** AS-667. What the pass did not hear, in its place (AS-661). */
+  unheard: readonly UnheardStretch[] = [],
+) {
   return conversationOf(
     lines.map((line) => ({ ...line, text: neutralisedData(line.text) })),
+    unheard,
   );
 }
 

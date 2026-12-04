@@ -588,7 +588,7 @@ describe('every route declares its protection', () => {
     ]);
   });
 
-  it('AU-061 sólo el tarifario de la pared puede quedarse en una caché', () => {
+  it('AU-061 sólo el tarifario de la pared y el canal de avisos pueden quedarse en una caché', () => {
     // Every other response is `no-store` (NoStoreInterceptor). Exempting one
     // is a decision somebody has to write down in this list, in a diff.
     const cacheable = routes
@@ -596,7 +596,10 @@ describe('every route declares its protection', () => {
       .map((r) => r.route)
       .sort();
 
-    expect(cacheable).toEqual(['PublicTariffController.onTheWall']);
+    expect(cacheable).toEqual([
+      'LiveEventsController.stream',
+      'PublicTariffController.onTheWall',
+    ]);
   });
 
   it('AU-061 y ninguna ruta se vuelve cacheable con su propio @Header sin pasar por esa lista', () => {

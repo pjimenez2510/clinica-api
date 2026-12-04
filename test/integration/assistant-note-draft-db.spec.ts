@@ -34,7 +34,7 @@ async function anAttention(prisma: PrismaClient) {
   return { encounter, userId: practitioner.userId };
 }
 
-/** AS-649. A version as the application makes it: SHA-256, in hex. */
+/** AS-649. A version as the application makes it: SHA256, in hex. */
 const version = (of: string) => createHash('sha256').update(of).digest('hex');
 
 function queued(
@@ -129,12 +129,12 @@ describe('note_draft (AS-086)', () => {
     ).rejects.toThrow(/note_draft_once_per_version|Unique constraint/);
   });
 
-  it('AS-649: refuses a version that is not a SHA-256 in hex and a source that is neither C6 nor the listening', async () => {
+  it('AS-649: refuses a version that is not a SHA256 in hex and a source that is neither C6 nor the listening', async () => {
     const prisma = db();
     const { encounter, userId } = await anAttention(prisma);
     const other = await anAttention(prisma);
 
-    // Control: a SHA-256 and `listening` are kept.
+    // Control: a SHA256 and `listening` are kept.
     await prisma.noteDraft.create({
       data: queued(other.encounter.id, other.userId, { source: 'listening' }),
     });

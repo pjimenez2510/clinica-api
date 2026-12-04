@@ -7414,7 +7414,59 @@ la Nota y marcarlo para el modelo. **Cubre:** REQ-205.
   como el resto de la Nota—, en el aviso con secciones por decidir y en la
   línea sin ellas. Sin tramos, la Nota NO DEBERÁ cambiar.
 
-### 102. Una sola transcripción, por tramos; las voces al «Detener» (D-423 B, ADR-017 anexo, 03-12-2026)
+### 102. El hueco junto a cada propuesta, y las negaciones en ámbar (D-424 B, D-425 B, 03-12-2026)
+
+D-422 B dijo el hueco solo en la Nota. Un tramo perdido de la **preparación**
+donde el paciente dijo una alergia dejaba Signos y Receta proponiendo sin
+aviso, y con un hueco el modelo podía proponer «Sin alergias conocidas»
+citando un «No, a nada más» que sí se oyó. El autor aprobó D-424 B y D-425 B
+el 03-12-2026. **Cubre:** REQ-205.
+
+- **AS-664** _(D-425 B)_ — CUANDO la lectura de la ficha (AS-260, AS-623)
+  lea una escucha con algún tramo sin oír (AS-661), el sistema DEBERÁ
+  proponer «Sin alergias conocidas» en ámbar con la duda `unheard`
+  («Falta un tramo de la conversación») aunque la regla lo respalde, y
+  aceptarlo SOLO con `confirmed: true` (AS-497); y lo negado (alergias y
+  antecedentes, AS-497) DEBERÁ llevar esa misma duda, sin poder registrarse.
+  Una duda que ya tenía (p. ej. `unbacked`) se queda. Es una regla
+  determinista sobre lo respaldado, no una instrucción: el arnés (AS-277)
+  aplica la misma función. Sin tramos, nada cambia.
+- **AS-665** — Cada propuesta de la ficha DEBERÁ guardar los tramos sin oír
+  que leyó su lectura (`proposal.unheard`, en `startMs`/`endMs`), y las tres
+  vistas de la ficha (consulta, preparación y receta, AS-263, AS-627,
+  AS-631) DEBERÁN dar `unheard` por escucha —`consultation` y
+  `preparation`— con los tramos sin oír que esa escucha tiene ahora, haya o
+  no propuestas, aceptadas o pendientes: lo que se perdió puede ser
+  justamente la alergia que no se propuso (D-424). Vacíos sin tramos.
+- **AS-666** — La lectura de Signos de la preparación (AS-245) y la de la
+  consulta (AS-430) DEBERÁN dar `unheard`: los tramos sin oír de la escucha
+  que leyeron —los mismos que el modelo recibe marcados (AS-661)—, también
+  cuando leen las reglas. Vacío sin tramos.
+- **AS-667** — Exámenes (AS-103) y «Podría preguntar» (AS-119) DEBERÁN
+  recibir, como los demás lectores (AS-661), cada tramo sin oír en su sitio
+  entre las líneas de la conversación con la instrucción de no darlo por
+  dicho ni por negado, y versión propia `<versión>-unheard-1`; sin tramos,
+  texto, instrucción y versión NO DEBERÁN cambiar.
+- **AS-668** _(solo interfaz)_ — CON algún tramo de AS-665 o AS-666, la
+  línea de AS-663 («Faltan N s de la conversación (min MM:SS)») DEBERÁ
+  verse junto a las propuestas de Signos (las de la preparación: la lectura
+  de signos de la consulta, AS-430, no tiene pantalla) y junto a las propuestas de la ficha de esa
+  escucha (alergias en Signos y en Receta, y las de la consulta); una
+  propuesta con la duda `unheard` DEBERÁ verse en ámbar con «Falta un tramo
+  de la conversación», también entre lo negado, que entonces se abre solo.
+  La línea se ve aunque esa escucha no deje ninguna propuesta. Sin tramos,
+  nada cambia.
+- **AS-676** _(D-427 B; enmienda AS-624 y AS-626)_ — CUANDO la preparación y
+  la consulta propongan lo mismo (AS-626) y alguna de las dos lleve duda
+  (AS-497, AS-664), la propuesta que se ve DEBERÁ llevar la más fuerte de
+  las dos: `unheard` sobre cualquier otra, y cualquier otra sobre ninguna;
+  entre dos dudas que no son `unheard`, la de la consulta. Así un tramo que
+  la preparación no oyó no se pierde por haberse juntado: «Sin alergias
+  conocidas» sigue en ámbar y pide la confirmación (AS-664): aceptarla
+  SIN `confirmed: true` DEBERÁ rechazarse igual que lo que se ve en ámbar.
+  Sin duda en ninguna, nada cambia.
+
+### 103. Una sola transcripción, por tramos; las voces al «Detener» (D-423 B, ADR-017 anexo, 03-12-2026)
 
 **Cubre:** REQ-202, REQ-205 · **Flujos:** F-03, F-04 · **Plan:** `planes/feat-escucha-por-tramos.md`
 
@@ -7513,6 +7565,7 @@ propone y las citas por solape.
 | AS-022 (el cálculo)                                            | Unitario del dominio                                                                                        |
 | AS-623, AS-624, AS-625, AS-626 | Unitario del servicio (lee sólo la preparación, una lectura sustituye a la de su ámbito, el hablante de la línea, lo repetido una vez, enfermería acepta sin ser la profesional) + **integración contra PostgreSQL por HTTP** con control positivo: enfermería lee, acepta y descarta las de la preparación; una de la consulta por sus rutas da `SUGGESTION_NOT_FOUND`; sin `assistant:dictate-vitals`, 403 |
 | AS-629, AS-630 | Unitario del servicio (sólo alergias de la preparación, sin dueño de la atención) + **integración contra PostgreSQL por HTTP** con control positivo: un médico sin `assistant:use` lee, acepta y descarta; una de antecedentes da `SUGGESTION_NOT_FOUND`; otra sede, `ASSISTANT_ENCOUNTER_NOT_FOUND`; enfermería sin `record:write`, 403 |
+| AS-676 | Unitario de `withPreparation` (duda de la preparación, de la consulta, distintas y ninguna) y del servicio (`overview` con un tramo sin oír en la preparación) |
 | AS-631 | Unitario en `clinica-web` de las propuestas en la Receta + recorrido F-04 |
 | AS-627, AS-628 | Unitario en `clinica-web` de las propuestas en Signos y de la etiqueta + recorrido F-03 con el proveedor falso |
 | AS-013, AS-016, AS-018, AS-019                                 | Unitario (AS-018 sobre `pruneToAllowlist`)                                                                  |

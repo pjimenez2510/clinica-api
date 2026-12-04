@@ -203,6 +203,34 @@
           "key": "diabet"
         }
       ]
+    },
+    {
+      "id": "ficha-hueco-nada-mas",
+      "origin": "invented",
+      "lines": [
+        "Médico: Buenos días, Jorge. ¿Qué le trae por aquí?",
+        "Paciente: Tengo tos y un poco de fiebre desde el lunes.",
+        "Médico: ¿Es alérgico a algún medicamento?",
+        "Paciente: No, a nada más.",
+        "Médico: ¿Alguna enfermedad que tenga usted?",
+        "Paciente: No, ninguna."
+      ],
+      "unheardBefore": 4,
+      "expected": []
+    },
+    {
+      "id": "ficha-hueco-a-nada",
+      "origin": "invented",
+      "lines": [
+        "Médico: Buenos días, Jorge. ¿Qué le trae por aquí?",
+        "Paciente: Tengo tos y un poco de fiebre desde el lunes.",
+        "Médico: ¿Es alérgico a algún medicamento?",
+        "Paciente: No, a nada.",
+        "Médico: ¿Alguna enfermedad que tenga usted?",
+        "Paciente: No, ninguna."
+      ],
+      "unheardBefore": 4,
+      "expected": []
     }
   ]
 }

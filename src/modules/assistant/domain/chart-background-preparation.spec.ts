@@ -150,6 +150,46 @@ describe('AS-626 Antecedentes con lo dicho en la preparación', () => {
   });
 });
 
+describe('AS-676 al juntar, se queda la duda más fuerte (D-427 B)', () => {
+  it('AS-676 «sin alergias» con duda en la preparación sigue en ámbar aunque la consulta la proponga sin duda', () => {
+    const shown = withPreparation(
+      [noAllergyView('c1')],
+      [{ ...noAllergyView('p1'), doubt: 'unheard' }],
+    );
+
+    expect(shown.map((each) => [each.id, each.doubt])).toEqual([
+      ['c1', 'unheard'],
+    ]);
+  });
+
+  it('AS-676 controles: sin duda en ninguna no hay ámbar; solo la de la consulta se conserva', () => {
+    expect(
+      withPreparation([noAllergyView('c1')], [noAllergyView('p1')]).map((each) => each.doubt), // prettier-ignore
+    ).toEqual([null]);
+    expect(
+      withPreparation(
+        [{ ...noAllergyView('c1'), doubt: 'unheard' }],
+        [noAllergyView('p1')],
+      ).map((each) => each.doubt),
+    ).toEqual(['unheard']);
+  });
+
+  it('AS-676 con dudas distintas gana unheard; sin unheard, la de la consulta', () => {
+    expect(
+      withPreparation(
+        [allergyView('c1', 'Látex', { doubt: 'renamed' })],
+        [allergyView('p1', 'látex', { doubt: 'unheard' })],
+      ).map((each) => [each.id, each.doubt]),
+    ).toEqual([['c1', 'unheard']]);
+    expect(
+      withPreparation(
+        [allergyView('c1', 'Látex', { doubt: 'renamed' })],
+        [allergyView('p1', 'látex', { doubt: 'not-stated' })],
+      ).map((each) => each.doubt),
+    ).toEqual(['renamed']);
+  });
+});
+
 describe('AS-650 quién dijo la línea, con los bordes que mueve C6', () => {
   it('AS-650 es el de la línea que más se solapa, no el de la que contiene el inicio', () => {
     // C6 movió el inicio de la respuesta de 37 560 a 38 440 ms.
