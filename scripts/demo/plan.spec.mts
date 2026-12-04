@@ -41,6 +41,9 @@ describe('plan de la semilla de demostración', () => {
     for (const c of cedulas) expect(Cedula.isValid(c)).toBe(true);
     const evaluation = new Set(planEvaluationPatients(NOW).map((p) => p.cedula)); // prettier-ignore
     expect(cedulas.filter((c) => evaluation.has(c))).toEqual([]);
+    // The board shows the given name and the first surname: never twice.
+    const shown = patients.map((p) => `${p.givenName} ${p.familyName}`);
+    expect(new Set(shown).size).toBe(DEMO_PATIENTS);
   });
 
   it('DEMO-1 perfiles y edades verosímiles: niños, embarazadas en edad fértil, crónicos adultos', () => {

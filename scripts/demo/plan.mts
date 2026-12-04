@@ -82,9 +82,12 @@ export function planDemoPatients(now: Date): PlannedPatient[] {
       : null; // prettier-ignore
     return {
       index,
-      givenName: names[(index * 7 + 3) % names.length]!,
+      // Name and first surname never repeat: the board shows just those two.
+      // Same surname every FAMILY.length patients, and 7 is prime to 20.
+      givenName:
+        names[(Math.floor(index / FAMILY.length) * 7 + index) % names.length]!,
       secondGivenName: names[(index * 13 + 1) % names.length]!,
-      familyName: FAMILY[(index * 11 + 5) % FAMILY.length]!,
+      familyName: FAMILY[index % FAMILY.length]!,
       secondFamilyName: FAMILY[(index * 19 + 2) % FAMILY.length]!,
       sex,
       birthDate: addDays(today, -Math.round(age * 365.25)),
