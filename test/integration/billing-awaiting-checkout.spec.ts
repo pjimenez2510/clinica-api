@@ -640,6 +640,47 @@ describe('caja: lo pendiente de cobro (B10)', () => {
     });
   });
 
+  it('BI-369 las cuentas de la sede salen por páginas, en orden, con su total; más de 100 por página es 422; encounterId da la de esa atención', async () => {
+    const created: { id: string; encounterId: string }[] = [];
+    for (const hoursAgo of [3, 2, 1]) {
+      const patient = await createPatient(prisma);
+      const encounterId = await visit({ patientId: patient.id, status: 'DISCHARGED', endedAt: new Date(now.getTime() - hoursAgo * HOUR_MS) }); // prettier-ignore
+      created.push({ id: await account(encounterId, patient.id, 'OPEN'), encounterId }); // prettier-ignore
+    }
+    const list = async (query: string, status = 200) =>
+      (
+        await request(app.getHttpServer())
+          .get(`/api/v1/billing/sites/${siteId}/accounts?${query}`)
+          .set('Authorization', `Bearer ${token}`)
+          .expect(status)
+      ).body as {
+        items: { id: string }[];
+        total: number;
+        page: number;
+        pageSize: number;
+      };
+
+    const everything = await list('pageSize=100');
+    const ids = everything.items.map((item) => item.id);
+    expect(everything.total).toBe(ids.length);
+    expect(ids).toEqual(expect.arrayContaining(created.map((row) => row.id)));
+
+    // Two pages of two read the same order as one page of everything.
+    const first = await list('pageSize=2');
+    const second = await list('pageSize=2&page=2');
+    expect(first).toMatchObject({ total: ids.length, page: 1, pageSize: 2 });
+    expect([...first.items, ...second.items].map((item) => item.id)).toEqual(ids.slice(0, 4)); // prettier-ignore
+    expect((await list('')).pageSize).toBe(20);
+
+    // Control positivo: 100 por página pasa; 101 no lista nada.
+    await list('pageSize=100');
+    await list('pageSize=101', 422);
+
+    const ofVisit = await list(`encounterId=${created[1]!.encounterId}`);
+    expect(ofVisit.items.map((item) => item.id)).toEqual([created[1]!.id]);
+    expect(ofVisit.total).toBe(1);
+  });
+
   it('BI-183 BI-133 listar no escribe un acceso a historia clínica por fila; abrir la ficha sí lo escribe', async () => {
     const patient = await patientWithCedula();
     const encounterId = await visit({ patientId: patient.id, status: 'DISCHARGED', endedAt: new Date(now.getTime() - HOUR_MS) }); // prettier-ignore

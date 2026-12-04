@@ -530,7 +530,8 @@ describe('caja: los comprobantes de la sede (B25)', () => {
       api().get(`/api/v1${path}`).set('Authorization', `Bearer ${cashierToken}`).expect(200); // prettier-ignore
     const site = `/billing/sites/${siteId}`;
 
-    expect(Object.keys((await get(`${site}/accounts`)).body as object)).toEqual(['items']); // prettier-ignore
+    // BI-369 pages it: `items` keeps its shape, the paging keys are added.
+    expect(Object.keys((await get(`${site}/accounts`)).body as object).sort()).toEqual(['items', 'page', 'pageSize', 'total']); // prettier-ignore
     expect(Object.keys((await get(`${site}/encounters/awaiting-checkout`)).body as object).sort()).toEqual(['items', 'olderCount']); // prettier-ignore
     const invoices = (await get(`${site}/invoices`)).body as {
       items: unknown[];

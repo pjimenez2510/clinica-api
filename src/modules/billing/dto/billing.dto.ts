@@ -486,9 +486,16 @@ const repricingResponseSchema = z.object({
 export class RepricingDto extends createZodDto(repricingResponseSchema) {}
 export type RepricingResponse = z.infer<typeof repricingResponseSchema>;
 
+/**
+ * BI-369. One patient's (through the merge), one visit's, or the site's, by
+ * pages: never every account of the site with every patient's identity.
+ */
 export const accountQuerySchema = z.object({
   patientId: z.uuid().optional(),
+  encounterId: z.uuid().optional(),
   status: z.enum(['OPEN', 'SETTLED', 'CANCELLED']).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });
 /** Query of GET /billing/sites/:siteId/accounts. */
 export class AccountQueryDto extends createZodDto(accountQuerySchema) {}
@@ -875,8 +882,14 @@ const accountResponseSchema = z.object({
 });
 /** One account, and the list of GET /billing/sites/:siteId/accounts. */
 export class AccountDto extends createZodDto(accountResponseSchema) {}
+/** BI-369. `items` keeps its shape (BI-325); the paging is added. */
 export class AccountListDto extends createZodDto(
-  z.object({ items: z.array(accountResponseSchema) }),
+  z.object({
+    items: z.array(accountResponseSchema),
+    total: z.number().int(),
+    page: z.number().int(),
+    pageSize: z.number().int(),
+  }),
 ) {}
 /** Return type of the account mapper, inferred from the published schema. */
 export type AccountResponse = z.infer<typeof accountResponseSchema>;

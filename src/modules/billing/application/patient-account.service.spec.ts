@@ -150,7 +150,7 @@ function build(
     changeAccountPayer: vi.fn().mockResolvedValue(account({ payerId: 'payer-iess' })), // prettier-ignore
     closeAccount: vi.fn().mockResolvedValue(account({ status: 'SETTLED' })),
     addCharge: vi.fn().mockResolvedValue(charge('charge-1', 'BILLABLE')),
-    listAccounts: vi.fn().mockResolvedValue([]),
+    listAccounts: vi.fn().mockResolvedValue({ items: [], total: 0 }),
     findCharge: vi.fn().mockResolvedValue(charge('charge-1', 'PLANNED')),
     confirmCharge: vi.fn().mockResolvedValue(charge('charge-1', 'BILLABLE')),
     voidCharge: vi.fn().mockResolvedValue(charge('charge-1', 'CANCELLED')),

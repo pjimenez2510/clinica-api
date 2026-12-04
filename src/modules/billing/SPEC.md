@@ -793,6 +793,17 @@ Recorrido `f06-reintento-cobro`.
 **Cubre:** BI-361 a BI-368. **Solo servidor:** BI-361 a BI-367. **Solo
 interfaz:** BI-368.
 
+### B32 — Las listas viejas de caja, acotadas _(P1, 04-12-2026)_
+
+Auditoría de arquitectura A8 (BC-03, BC-04, BT-07).
+`planes/fix-caja-cuentas-paginadas.md`.
+**Prueba independiente:** contra PostgreSQL, por HTTP con `caja@`: tres
+cuentas de la sede salen de dos en dos con su total y en orden, una página de
+101 responde 422, `encounterId` da la de esa atención; y en la base, con
+`enable_seqscan` apagado, buscar por nombre o por dígitos de la clave usa los
+índices trigram (control positivo: sin ellos, Seq Scan).
+**Cubre:** BI-369, BI-370. **Solo servidor:** BI-370.
+
 > Las BI-003, BI-004, BI-007 y BI-130 a BI-135 **no son una entrega**: aplican a
 > todas. Una ruta de B1 sin permiso declarado no pasa la prueba de rutas, y una
 > pantalla de B6 que bloquee una atención por falta de pago es ilegal en B6
@@ -4055,6 +4066,32 @@ lo ve._
   > abono nuevo del mismo importe se respondería con el viejo y no se
   > registraría (revisión clínica G1).
 
+## 35. Las listas viejas de caja, acotadas (B32, auditoría A8)
+
+> Auditoría de arquitectura A8 (BC-03, BC-04, BT-07). Caja lee hoy las listas
+> de B25; `GET …/accounts` quedó para pedir las cuentas de UN paciente o de
+> UNA atención, pero sin `patientId` seguía devolviendo todas las cuentas de
+> la sede con el nombre, el documento y la HC de cada paciente, en una sola
+> respuesta y sin límite (OWASP API3/API4).
+
+- **BI-369** — CUANDO alguien con `billing:read` en la sede pida sus cuentas
+  (`GET …/accounts`), el sistema DEBERÁ devolverlas por páginas —20 por
+  defecto, 100 como mucho—, las abiertas más recientemente primero, con el
+  total ya filtrado; DEBERÁ admitir acotarlas a una atención (`encounterId`),
+  además del paciente (por la fusión, PA-055) y el estado; y SI se pide una
+  página de más de 100, ENTONCES DEBERÁ responder 422 sin listar nada.
+  > La forma de cada fila no cambia y se añaden `total`, `page` y `pageSize`,
+  > como en `…/invoices`: un cliente que leía `items` sigue leyéndolos.
+- **BI-370** — CUANDO se busquen facturas o notas de crédito por el nombre
+  del comprador o por los dígitos del número dentro de la clave de acceso, la
+  base DEBERÁ poder resolverlo con un índice trigram de esa columna, sin leer
+  la tabla entera.
+  > `ILIKE '%…%'` y `LIKE '%…%'` no usan un índice B-tree; con años de
+  > facturación cada búsqueda de Comprobantes era un Seq Scan. Los índices son
+  > `invoice_buyer_name_trgm`, `invoice_access_key_trgm`,
+  > `credit_note_buyer_name_trgm` y `credit_note_access_key_trgm`, en
+  > `PROTECTED` de `check-migrations.mts`: Prisma no los describe.
+
 ## Códigos de error nuevos
 
 Entran en `shared/domain/errors/error-catalogue.ts` (regla de ADR-008 §1):
@@ -4404,6 +4441,7 @@ falla si un requisito no tiene prueba o si una prueba cita un ID inexistente.
 | BI-240 a BI-243                                  | **Integración contra PostgreSQL real** por HTTP, con la atención y la cuenta de verdad: corregir un procedimiento corrige su cargo propuesto y deja la versión; quitarlo lo quita; restaurarlo propone el nuevo; un cargo confirmado o facturado no cambia y el extracto lo señala. Unitario: el aviso nunca falla hacia la atención                                                                                                                                                                            |
 | BI-314 a BI-324                                  | **Integración contra PostgreSQL real** por HTTP con `caja@`: cada filtro con control positivo (la fila que entra y la que no), el orden estable entre dos páginas, los conteos, otra sede fuera, el día de Ecuador a las 21:00, ninguna fila en la bitácora por listar; el cierre ajeno responde 404. Unitario del mapeo de la consulta                                                                                                                                                                         |
 | BI-325                                           | Integración: las rutas de hoy siguen respondiendo con su contrato                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| BI-369, BI-370                                   | **Integración contra PostgreSQL real**: las páginas, el total, el orden, el 422 y `encounterId` por HTTP; los índices trigram con `EXPLAIN` y control positivo. Unitario del esquema de la consulta |
 | BI-326 a BI-334                                  | **Integración contra PostgreSQL real** por HTTP con `admin@` y `caja@`: cada filtro con control positivo; el visto bueno sin nota con diferencia, el propio, el segundo, el `UPDATE` y el `DELETE` **por SQL directo** rechazados por la base, y uno con nota que entra; el resumen con un cobro revertido y un turno abierto de ayer; 403 sin el permiso. Unitario de la antigüedad con el reloj a las 21:00 de Guayaquil                                                                                      |
 | BI-205, BI-335 a BI-338                          | Unitario de la pantalla + recorridos `f06-*`                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | BI-339 a BI-348                                  | **Integración contra PostgreSQL real** por HTTP con `admin@` y `caja@`: una semana de cobros en dos sedes con un revertido, un cierre con diferencia y un cobro abierto de quien consulta (control positivo: el de otro cajero sí cuenta); cuentas liquidada con saldo, pagada, anulada y abierta sin facturar, con la frontera de 30 y 31 días; el filtro de Cuentas con la misma regla; 403 y 422. Unitario del reparto por tramos con el reloj a las 21:00 de Guayaquil y del CSV con una celda `=…`         |
