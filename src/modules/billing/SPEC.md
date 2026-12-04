@@ -800,7 +800,7 @@ Auditoría de arquitectura A8 (BC-03, BC-04, BT-07).
 **Prueba independiente:** contra PostgreSQL, por HTTP con `caja@`: tres
 cuentas de la sede salen de dos en dos con su total y en orden, una página de
 101 responde 422, `encounterId` da la de esa atención; y en la base, con
-`enable_seqscan` apagado, buscar por nombre o por dígitos de la clave usa los
+`enable_seqscan` apagado, buscar por el nombre del comprador usa los
 índices trigram (control positivo: sin ellos, Seq Scan).
 **Cubre:** BI-369, BI-370. **Solo servidor:** BI-370.
 
@@ -4083,14 +4083,14 @@ lo ve._
   > La forma de cada fila no cambia y se añaden `total`, `page` y `pageSize`,
   > como en `…/invoices`: un cliente que leía `items` sigue leyéndolos.
 - **BI-370** — CUANDO se busquen facturas o notas de crédito por el nombre
-  del comprador o por los dígitos del número dentro de la clave de acceso, la
-  base DEBERÁ poder resolverlo con un índice trigram de esa columna, sin leer
-  la tabla entera.
-  > `ILIKE '%…%'` y `LIKE '%…%'` no usan un índice B-tree; con años de
-  > facturación cada búsqueda de Comprobantes era un Seq Scan. Los índices son
-  > `invoice_buyer_name_trgm`, `invoice_access_key_trgm`,
-  > `credit_note_buyer_name_trgm` y `credit_note_access_key_trgm`, en
-  > `PROTECTED` de `check-migrations.mts`: Prisma no los describe.
+  del comprador, la base DEBERÁ poder resolverlo con un índice trigram de esa
+  columna, sin leer la tabla entera.
+  > `ILIKE '%…%'` no usa un índice B-tree; con años de facturación cada
+  > búsqueda de Comprobantes por nombre era un Seq Scan. Los índices son
+  > `invoice_buyer_name_trgm` y `credit_note_buyer_name_trgm`, en `PROTECTED`
+  > de `check-migrations.mts`: Prisma no los describe. La clave de acceso no
+  > lleva trigram: son 49 dígitos y, medido con 50 000 facturas, el índice
+  > era más lento que leer la tabla.
 
 ## Códigos de error nuevos
 

@@ -95,6 +95,11 @@ const PROTECTED = [
   // como mucho UNA contrarreferencia viva (EN-102). Prisma no puede describir
   // el predicado, así que lo lee como sobrante.
   'referral_one_live_response',
+  // BI-370: the trigram indexes that let Comprobantes search by the buyer's
+  // name without reading the table. Prisma cannot describe a GIN operator
+  // class, so it reads them as surplus.
+  'invoice_buyer_name_trgm',
+  'credit_note_buyer_name_trgm',
 ];
 
 /**

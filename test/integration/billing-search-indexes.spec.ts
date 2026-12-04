@@ -1,0 +1,72 @@
+import { Prisma, type PrismaClient } from '@prisma/client';
+import { describe, expect, it } from 'vitest';
+
+import { useDatabase } from './setup/database';
+
+/**
+ * BI-370 (audit A8, BC-04, BT-07). Searching Comprobantes by the buyer's name
+ * (`ILIKE '%…%'`) can be answered by a trigram index, in invoices and in
+ * credit notes.
+ *
+ * Sequential and plain index scans are off: on an empty table any walk is
+ * cheapest, and the plan would say nothing about years of invoices. With only
+ * bitmap scans left, the predicate reaches an index only if one serves it.
+ */
+async function planOf(
+  prisma: PrismaClient,
+  sql: Prisma.Sql,
+  options: { without?: string } = {},
+): Promise<string> {
+  let plan = '';
+  // Rolled back: the control drops the index only inside this transaction.
+  await prisma
+    .$transaction(async (tx) => {
+      await tx.$executeRawUnsafe('SET LOCAL enable_seqscan = off');
+      await tx.$executeRawUnsafe('SET LOCAL enable_indexscan = off');
+      if (options.without) {
+        await tx.$executeRawUnsafe(`DROP INDEX "${options.without}"`);
+      }
+      const [row] = await tx.$queryRaw<[{ 'QUERY PLAN': unknown }]>(
+        Prisma.sql`EXPLAIN (FORMAT JSON) ${sql}`,
+      );
+      plan = JSON.stringify(row['QUERY PLAN']);
+      throw new RolledBack();
+    })
+    .catch((error: unknown) => {
+      if (!(error instanceof RolledBack)) throw error;
+    });
+  return plan;
+}
+
+class RolledBack extends Error {}
+
+describe('BI-370 la búsqueda de comprobantes por sus índices', () => {
+  const db = useDatabase();
+
+  const cases = [
+    {
+      index: 'invoice_buyer_name_trgm',
+      sql: Prisma.sql`SELECT id FROM invoice WHERE buyer_name ILIKE ${'%perez%'}`,
+    },
+    {
+      index: 'credit_note_buyer_name_trgm',
+      sql: Prisma.sql`SELECT id FROM credit_note WHERE buyer_name ILIKE ${'%perez%'}`,
+    },
+  ];
+
+  it.each(cases)(
+    'BI-370 $index resuelve la búsqueda con comodín inicial; sin él, la tabla entera',
+    async ({ index, sql }) => {
+      const prisma = db();
+      const plan = await planOf(prisma, sql);
+      expect(plan).toContain(index);
+      expect(plan).not.toContain('Seq Scan');
+
+      // Control positivo: the same statement without that index walks the
+      // table, so the assertion above is about the index and not the query.
+      const without = await planOf(prisma, sql, { without: index });
+      expect(without).toContain('Seq Scan');
+      expect(without).not.toContain(index);
+    },
+  );
+});
