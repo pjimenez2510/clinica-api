@@ -138,4 +138,38 @@ describe('ninguna respuesta se guarda en caché salvo la que lo declara', () => 
     });
     expect(ordinary.written).toEqual(nest);
   });
+
+  it('AU-061 la corrección de writeHead cubre la forma de tres argumentos, la de lista y la clave en minúsculas', async () => {
+    const response = responseDouble();
+    await firstValueFrom(
+      interceptor.intercept(
+        contextOf(Routes, Routes.prototype.cacheable, response),
+        passThrough,
+      ),
+    );
+    const record = response as unknown as {
+      writeHead: (...args: unknown[]) => void;
+      written?: unknown;
+    };
+    const seen: unknown[] = [];
+    // The double records the last argument as `written` only for two
+    // arguments; here the wrapped call is observed through a spy instead.
+    const wrapped = record.writeHead;
+    const list = ['Cache-Control', 'no-store', 'Pragma', 'no-cache'];
+    const lower = { 'cache-control': 'no-store' };
+    try {
+      wrapped.call(response, 200, 'OK', lower);
+    } catch {
+      /* the double's writeHead takes two arguments */
+    }
+    seen.push(lower['cache-control']);
+    try {
+      wrapped.call(response, 200, list);
+    } catch {
+      /* same */
+    }
+    seen.push(list[1]);
+
+    expect(seen).toEqual(['no-cache', 'no-cache']);
+  });
 });

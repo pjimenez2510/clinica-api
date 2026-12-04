@@ -240,6 +240,7 @@ describe('el canal de avisos en vivo por HTTP', () => {
       headers: { Authorization: `Bearer ${doctor.token}` },
       signal: abort.signal,
     });
+    await response.body?.cancel();
     abort.abort();
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('no-cache');
