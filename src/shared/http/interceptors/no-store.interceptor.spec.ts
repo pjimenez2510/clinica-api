@@ -17,6 +17,15 @@ function responseDouble(preset?: string) {
   if (preset !== undefined) headers.set('cache-control', preset);
   return {
     headers,
+    /** What reached the socket: `writeHead` is where Nest puts an SSE header. */
+    written: undefined as Record<string, string> | undefined,
+    writeHead(
+      this: { written?: Record<string, string> },
+      _status: number,
+      h?: Record<string, string>,
+    ) {
+      this.written = h;
+    },
     hasHeader: (name: string) => headers.has(name.toLowerCase()),
     setHeader: (name: string, value: string) => {
       headers.set(name.toLowerCase(), value);
@@ -101,5 +110,32 @@ describe('ninguna respuesta se guarda en caché salvo la que lo declara', () => 
 
     expect(onHandler.headers.get('cache-control')).toBe('no-cache');
     expect(onController.headers.get('cache-control')).toBe('no-cache');
+  });
+
+  it('AU-061 en una ruta exenta, el Cache-Control que escribe writeHead (el flujo SSE) también es no-cache; en una común no se toca', async () => {
+    const exempt = responseDouble();
+    const ordinary = responseDouble();
+    await firstValueFrom(
+      interceptor.intercept(
+        contextOf(Routes, Routes.prototype.cacheable, exempt),
+        passThrough,
+      ),
+    );
+    await firstValueFrom(
+      interceptor.intercept(
+        contextOf(Routes, Routes.prototype.ordinary, ordinary),
+        passThrough,
+      ),
+    );
+    const nest = { 'Cache-Control': 'private, no-store', Pragma: 'no-cache' };
+
+    exempt.writeHead(200, { ...nest });
+    ordinary.writeHead(200, { ...nest });
+
+    expect(exempt.written).toEqual({
+      'Cache-Control': 'no-cache',
+      Pragma: 'no-cache',
+    });
+    expect(ordinary.written).toEqual(nest);
   });
 });

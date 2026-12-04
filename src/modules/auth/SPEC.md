@@ -177,7 +177,8 @@ a ser común y cerrada por defecto, como el permiso (REQ-118).
 
 **Prueba independiente:** con una sesión real, `GET /encounters/:id/notes`,
 `GET /patients/:id/history` y `POST /auth/login` responden `Cache-Control:
-no-store`; `GET /public/tariff` responde `Cache-Control: no-cache`.
+no-store`; `GET /public/tariff` y `GET /events` responden `Cache-Control:
+no-cache`.
 **Cubre:** AU-061.
 
 **Solo servidor:** AU-061.
@@ -1388,8 +1389,16 @@ enlace que no sirve y con un correo que no sale.
   `@AllowHttpCache()`, que DEBERÁN responder `Cache-Control: no-cache`
   (se puede guardar, pero se revalida cada vez); una ruta que
   declare su propia `Cache-Control` DEBERÁ conservarla, y ésta DEBERÁ incluir
-  `no-store`. La única ruta
-  declarada con `@AllowHttpCache()` DEBERÁ ser `GET /public/tariff`.
+  `no-store`. Las únicas rutas
+  declaradas con `@AllowHttpCache()` DEBERÁN ser `GET /public/tariff` y
+  `GET /events`, y la segunda DEBERÁ llevar `no-cache` también en la cabecera
+  con que se abre el flujo.
+  > Segunda excepción (D-426 B, 03-12-2026): `GET /events` no lleva datos
+  > clínicos ni personales, sólo qué cambió y en qué sede (AU-055), así que
+  > `no-store` no protege nada; y Chromium marca `ERR_ABORTED` el cierre normal
+  > de un flujo respondido con `no-store` (aislado con un servidor mínimo en
+  > `evidencias/fix-peticiones-en-rojo/`). Nest escribe su propia cabecera en
+  > `writeHead`, por eso la excepción también la corrige ahí.
   > Cerrado por defecto y no por prefijo: la consulta, la historia, el
   > paciente y el token de acceso (RFC 6749 §5.1) viajan en respuestas, y una
   > lista de «las rutas que lo necesitan» se queda corta el día que se añade

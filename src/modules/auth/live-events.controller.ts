@@ -37,6 +37,7 @@ import {
   Timeout,
 } from '../../shared/http/interceptors/timeout.interceptor';
 
+import { AllowHttpCache } from '../../shared/http/interceptors/no-store.interceptor';
 import { RefreshTokenService } from './infrastructure/refresh-token.service';
 import { RolePermissionRegistry } from './infrastructure/role-permission.registry';
 import type { AccessTokenClaims } from './infrastructure/token.service';
@@ -84,6 +85,9 @@ export class LiveEventsController implements BeforeApplicationShutdown {
     @Inject(LIVE_HEARTBEAT) private readonly heartbeatMs: number,
   ) {}
 
+  // AU-061: the stream holds no data (AU-055), and `no-store` makes Chromium
+  // report its normal end as ERR_ABORTED.
+  @AllowHttpCache()
   @Sse()
   @RequirePermission(STREAM_PERMISSIONS, 'query')
   @Timeout(NO_TIMEOUT)

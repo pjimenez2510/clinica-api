@@ -24,6 +24,7 @@ import { aTariffConcept, seedExams } from './orders-fixtures';
 import { useDatabase } from './setup/database';
 import { createEncounter, createPatient, createSite } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
+import { expectPublicTariffCacheable } from './setup/no-store';
 import {
   ofKind,
   type OpenStream,
@@ -230,6 +231,27 @@ describe('el canal de avisos en vivo por HTTP', () => {
     expect(stream.status).toBe(200);
     await until(() => ofKind(stream, 'heartbeat').length >= 2);
     expect(stream.events[0]?.type).toBe('ready');
+  });
+
+  it('AU-061: el canal responde no-cache (Chromium marca en rojo el cierre de un flujo no-store) y el resto de la API sigue en no-store', async () => {
+    const doctor = await account('medico.norte@clinica.ec', 'MEDICO', siteA);
+    const abort = new AbortController();
+    const response = await fetch(`${baseUrl}/events`, {
+      headers: { Authorization: `Bearer ${doctor.token}` },
+      signal: abort.signal,
+    });
+    abort.abort();
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-cache');
+
+    // Control positivo: en la misma aplicación, una ruta común sigue en
+    // no-store; el no-cache viene de la excepción y no de otra capa.
+    const ordinary = await request(app.getHttpServer())
+      .post('/api/v1/auth/login')
+      .send({ email: 'medico.norte@clinica.ec', password: PASSWORD })
+      .expect(200);
+    expect(ordinary.headers['cache-control']).toBe('no-store');
+    await expectPublicTariffCacheable(app.getHttpServer());
   });
 
   it('AU-055, AU-056, ORD-164: el crítico de la sede A llega a quien lee A, con su tipo y su sede y nada más, y no a quien lee sólo B', async () => {
