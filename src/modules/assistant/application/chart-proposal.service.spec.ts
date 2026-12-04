@@ -379,6 +379,62 @@ describe('ChartProposalService — its own EXPORT (AS-622)', () => {
   });
 });
 
+describe('ChartProposalService — the stretches each reading did not hear, on screen (AS-664, AS-665)', () => {
+  const nurse = { userId: 'user-nurse', writeSites: ['site-1'] };
+  const hole = { startMs: 41_000, endMs: 72_000 };
+
+  it('AS-664 AS-665 a consultation reading with a stretch not heard: «sin alergias» in ámbar, and the overview says the stretch of its listening', async () => {
+    const { service, suggestions } = build({ unheard: [hole] });
+    await service.readFrom({ unheard: [hole], encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
+    expect(suggestions.stored.map((row) => row.proposal.unheard)).toEqual([[hole], [hole]]); // prettier-ignore
+
+    const overview = await service.overview(ENCOUNTER.id, doctor);
+    expect(overview.unheard).toEqual({ consultation: [hole], preparation: [] });
+    expect(overview.proposals.find((each) => each.kind === 'chart-no-allergy')).toMatchObject({ doubt: 'unheard', registrable: true }); // prettier-ignore
+  });
+
+  it('AS-664 «sin alergias» with a stretch not heard is accepted only with the confirmation', async () => {
+    const { service } = build({ unheard: [hole], records: { mine: record() } });
+    await service.readFrom({ unheard: [hole], encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
+    const none = (await service.overview(ENCOUNTER.id, doctor)).proposals.find((each) => each.kind === 'chart-no-allergy')!; // prettier-ignore
+    await expect(service.accept({ encounterId: 'enc-1', suggestionId: none.id, recordId: 'mine' }, doctor)).rejects.toBeInstanceOf(SuggestionInvalidError); // prettier-ignore
+    // Control: asked again, the same way takes it.
+    await expect(service.accept({ encounterId: 'enc-1', suggestionId: none.id, recordId: 'mine', confirmed: true }, doctor)).resolves.toBeDefined(); // prettier-ignore
+  });
+
+  it('AS-665 a listening with a stretch not heard says it in the three views though its reading proposed nothing (D-424)', async () => {
+    const built = build({ transcript: [], preparation: [], unheard: [hole], preparationUnheard: [{ startMs: 1_000, endMs: 2_000 }] }); // prettier-ignore
+    const expected = { consultation: [hole], preparation: [{ startMs: 1_000, endMs: 2_000 }] }; // prettier-ignore
+    for (const view of [
+      built.service.overview(ENCOUNTER.id, doctor),
+      built.service.preparationOverview(ENCOUNTER.id, nurse),
+      built.service.preparationAllergies(ENCOUNTER.id, doctor),
+    ]) {
+      // prettier-ignore
+      const { proposals, unheard } = await view;
+      expect(proposals).toEqual([]);
+      expect(unheard).toEqual(expected);
+    }
+  });
+
+  it('AS-665 the preparation reading keeps its own stretches, and the views give each listening its own: in Signos and in Receta', async () => {
+    const built = build({ transcript: [], preparation: LINES, preparationUnheard: [{ startMs: 1_000, endMs: 2_000 }] }); // prettier-ignore
+    await built.service.readPreparation(ENCOUNTER.id, nurse);
+    const expected = { consultation: [], preparation: [{ startMs: 1_000, endMs: 2_000 }] }; // prettier-ignore
+    expect((await built.service.preparationOverview(ENCOUNTER.id, nurse)).unheard).toEqual(expected); // prettier-ignore
+    expect((await built.service.preparationAllergies(ENCOUNTER.id, doctor)).unheard).toEqual(expected); // prettier-ignore
+  });
+
+  it('AS-665 control: a reading that heard everything gives no stretch, and its proposals are as before', async () => {
+    const { service, suggestions } = build();
+    await service.readFrom({ unheard: [], encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
+    expect(suggestions.stored.every((row) => !('unheard' in row.proposal))).toBe(true); // prettier-ignore
+    const overview = await service.overview(ENCOUNTER.id, doctor);
+    expect(overview.unheard).toEqual({ consultation: [], preparation: [] });
+    expect(overview.proposals.every((each) => each.doubt === null)).toBe(true);
+  });
+});
+
 describe('ChartProposalService — on screen, accepted and discarded (AS-263 to AS-265)', () => {
   async function read(input: Parameters<typeof build>[0] = {}) {
     const built = build(input);

@@ -150,6 +150,14 @@ export function stretchClock(ms: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
+/**
+ * AS-666, AS-667. The stretches not heard as a version: a reading kept for
+ * the same transcript is not reused once the pass marks another stretch.
+ */
+export function unheardVersion(unheard: readonly UnheardStretch[]): string {
+  return unheard.map((each) => `${each.startMs}-${each.endMs}`).join(',');
+}
+
 /** AS-661. The line, with no marker, that says a stretch was not heard. */
 export function unheardLine(stretch: UnheardStretch): string {
   return `[no se oyó: ${stretchClock(stretch.startMs)} a ${stretchClock(stretch.endMs)}]`; // prettier-ignore

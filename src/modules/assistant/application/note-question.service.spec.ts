@@ -102,6 +102,10 @@ class World {
   audits: { action: string; resourceType: string; userId: string | null }[] =
     [];
   prompts: string[] = [];
+  /** AS-667. The instructions and the version of each call. */
+  calls: { system: string; promptVersion: string }[] = [];
+  /** AS-667. What the pass did not hear. */
+  unheard: { startMs: number; endMs: number }[] = [];
   signals: (AbortSignal | undefined)[] = [];
   answer: unknown = ANSWER;
   llmFails: Error | null = null;
@@ -133,6 +137,7 @@ class World {
   transcripts = {
     transcript: () => Promise.resolve(this.lines),
     settling: () => Promise.resolve(this.settling),
+    unheard: () => Promise.resolve(this.unheard),
   } as unknown as ListeningConversation;
 
   store: NoteQuestionCheckStore = {
@@ -162,6 +167,7 @@ class World {
       request: LlmRequest<Shape>,
     ): Promise<LlmAnswer<z.infer<Shape>>> => {
       this.prompts.push(request.prompt);
+      this.calls.push({ system: String(request.system), promptVersion: request.promptVersion }); // prettier-ignore
       this.signals.push(request.signal);
       if (this.gate) await this.gate;
       if (this.llmFails) throw this.llmFails;
@@ -319,6 +325,29 @@ describe('NoteQuestionService — asking (AS-119, AS-121)', () => {
     expect(pseudonymize).not.toHaveBeenCalled();
     expect(world.prompts).toHaveLength(0);
     expect(world.suggestions).toHaveLength(0);
+  });
+});
+
+describe('NoteQuestionService — what the pass did not hear (AS-667)', () => {
+  it('AS-667 the conversation carries the stretch in its place, with the rule and its own version', async () => {
+    const world = new World();
+    world.unheard = [{ startMs: 6_000, endMs: 6_500 }];
+    await world.service().check(ENCOUNTER, doctor);
+    expect(world.prompts[0]).toMatch(/\[no se oyó: 0:06 a 0:06\]\n\[L2\]/u);
+    expect(world.calls[0]!.system).toContain('No des por dicho ni por negado');
+    expect(world.calls[0]!.promptVersion).toMatch(/-unheard-1$/);
+  });
+
+  it('AS-667 control: without a stretch the text, the rule and the version are as before; a stretch marked later asks again', async () => {
+    const world = new World();
+    await world.service().check(ENCOUNTER, doctor);
+    expect(world.prompts[0]).not.toContain('no se oyó');
+    expect(world.calls[0]!.system).not.toContain('No des por dicho ni por negado'); // prettier-ignore
+    expect(world.calls[0]!.promptVersion).not.toMatch(/unheard/);
+
+    world.unheard = [{ startMs: 6_000, endMs: 6_500 }];
+    await world.service().check(ENCOUNTER, doctor);
+    expect(world.prompts).toHaveLength(2);
   });
 });
 

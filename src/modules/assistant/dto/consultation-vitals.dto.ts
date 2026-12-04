@@ -59,6 +59,11 @@ export const consultationVitalsReadingSchema = z.object({
     }),
   ),
   upToMs: z.number().int(),
+  /**
+   * AS-666. The stretches the reading did not hear, in the listening's clock:
+   * «Faltan N s de la conversación (min MM:SS)» beside the proposal (AS-668).
+   */
+  unheard: z.array(z.object({ startMs: z.number().int(), endMs: z.number().int() })), // prettier-ignore
 });
 
 export class ConsultationVitalsReadingDto extends createZodDto(

@@ -24,7 +24,11 @@ import {
   AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
 import { transcriptVersion } from '../domain/citation';
-import type { TranscriptLine } from '../domain/note-draft';
+import {
+  unheardVersion,
+  type TranscriptLine,
+  type UnheardStretch,
+} from '../domain/note-draft';
 import {
   readingLinesOf,
   readPreparationByRules,
@@ -83,6 +87,8 @@ export interface PreparationReading extends Omit<
   demo: boolean;
   lines: (Pick<TranscriptLine, 'startMs' | 'endMs' | 'text'> & { speaker: Speaker | null })[]; // prettier-ignore
   upToMs: number;
+  /** AS-666. The stretches the reading did not hear: the same the model read marked. */
+  unheard: UnheardStretch[];
 }
 
 /**
@@ -131,6 +137,8 @@ export class PreparationReadingService {
       (line) => line.text.trim() !== '',
     );
     if (lines.length === 0) throw new AssistantTranscriptEmptyError();
+    // AS-661, AS-666. What the pass did not hear: marked for the model, and said beside the proposal.
+    const unheard = await this.transcripts.unheard(encounter.id);
 
     // AS-250. Read by sentence: a line of the recogniser holds more than one
     // turn. AS-612: and a sentence the voice cut is one.
@@ -138,10 +146,11 @@ export class PreparationReadingService {
     const upToMs = lines.reduce((most, line) => Math.max(most, line.endMs), 0);
     // AS-245, AS-649. Answered from memory only for the same version of the
     // transcript: C6 moves edges and words without moving the end.
-    const heard = transcriptVersion(lines);
+    // AS-666. And for the same stretches not heard: the model read them marked.
+    const heard = `${transcriptVersion(lines)}|${unheardVersion(unheard)}`;
     const proposal = this.assistant
       ? (this.keptFor(encounter.id, heard) ??
-        (await this.byAssistant(encounter, lines, requester)))
+        (await this.byAssistant(encounter, lines, unheard, requester)))
       : null;
     if (proposal) this.keep(encounter.id, heard, proposal);
     const read = proposal ?? readPreparationByRules(sentences);
@@ -165,6 +174,7 @@ export class PreparationReadingService {
       // The screen gets the sentence and who said it: nothing of the turn.
       lines: sentences.map((line, at) => ({ startMs: line.startMs, endMs: line.endMs, text: line.text, speaker: speakers[at] ?? null })), // prettier-ignore
       upToMs,
+      unheard,
     };
   }
 
@@ -172,6 +182,7 @@ export class PreparationReadingService {
   private async byAssistant(
     encounter: CodingEncounter,
     lines: readonly TranscriptLine[],
+    unheard: readonly UnheardStretch[],
     requester: PreparationRequester,
   ): Promise<PreparationProposal | null> {
     // AS-251. The deadline of the person waiting, cleared as soon as it is read.
@@ -196,7 +207,7 @@ export class PreparationReadingService {
           staff: people.staff,
           lines,
           // AS-661. What the pass did not hear, marked for the model.
-          unheard: await this.transcripts.unheard(encounter.id),
+          unheard,
           encounterId: encounter.id,
           signal: deadline.signal,
         },

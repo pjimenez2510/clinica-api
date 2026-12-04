@@ -2,7 +2,7 @@ import { PseudonymizerFailedError } from '../domain/assistant.errors';
 import { carriesSummary, type ChartFact } from '../domain/chart-context';
 import { unshiftDates } from '../domain/date-restore';
 import type { Lexicon } from '../domain/lexicon';
-import type { TranscriptLine } from '../domain/note-draft';
+import type { TranscriptLine, UnheardStretch } from '../domain/note-draft';
 import {
   type BackedQuestion,
   backedQuestions,
@@ -19,6 +19,7 @@ import {
 } from './llm-client.port';
 import { instructionsFor } from './history-summary.prompts';
 import { templateBlock } from './note-draft.prompts';
+import { withUnheard } from './placeholder-rule.prompts';
 import {
   QUESTIONS_MAX_TOKENS,
   QUESTIONS_PURPOSE,
@@ -41,6 +42,8 @@ export interface QuestionsInput {
   names: string[];
   staff: string[];
   lines: readonly TranscriptLine[];
+  /** AS-667. What the pass did not hear: marked in its place, never cited. */
+  unheard?: readonly UnheardStretch[];
   template: readonly { key: string; title: string; help: string; kind: 'TEXT' | 'CHOICE' }[]; // prettier-ignore
   /** What the note has written now, by section key. */
   written: Readonly<Record<string, string>>;
@@ -76,7 +79,7 @@ export async function askNoteQuestions(
   deps: QuestionsDependencies,
   input: QuestionsInput,
 ): Promise<AskedQuestions> {
-  const { text, markers, sections } = questionsInput(input, deps.lexicon);
+  const { text, markers, sections, marksUnheard } = questionsInput(input, deps.lexicon); // prettier-ignore
 
   const cleared = await deps.pseudonymizer.pseudonymize(
     {
@@ -99,6 +102,7 @@ export async function askNoteQuestions(
       encounterId: input.encounterId,
       // AS-543. The new instructions only with the summary in the chart.
       withSummary: carriesSummary(input.chart ?? []),
+      marksUnheard,
     }),
   );
 
@@ -124,11 +128,11 @@ export async function askNoteQuestions(
  * function, so what is measured is what runs.
  */
 export function questionsInput(
-  input: Pick<QuestionsInput, 'lines' | 'template' | 'written' | 'chart'>,
+  input: Pick<QuestionsInput, 'lines' | 'unheard' | 'template' | 'written' | 'chart'>, // prettier-ignore
   lexicon: Lexicon | null,
 ) {
   const { heard } = heardLines(input.lines, lexicon);
-  const conversation = questionsConversation(heard);
+  const conversation = questionsConversation(heard, input.unheard);
   const sections = draftableSections(input.template);
   const note = noteBlock(
     sections.map((section) => ({
@@ -142,6 +146,7 @@ export function questionsInput(
     text: withChart(`${conversation.text}\n\n${note}`, input.chart ?? []),
     markers: conversation.markers,
     sections,
+    marksUnheard: conversation.marksUnheard,
   };
 }
 
@@ -155,13 +160,20 @@ export function questionsRequest(
   template: readonly { key: string; title: string; help: string }[],
   {
     withSummary = false,
+    marksUnheard = false,
     ...extras
-  }: { signal?: AbortSignal; encounterId?: string; withSummary?: boolean } = {},
+  }: {
+    signal?: AbortSignal;
+    encounterId?: string;
+    withSummary?: boolean;
+    marksUnheard?: boolean;
+  } = {},
 ) {
   return {
     tier: 'fast',
     purpose: QUESTIONS_PURPOSE,
-    ...instructionsFor('questions', withSummary),
+    // AS-667. The rule of what was not heard only when the text carries it.
+    ...withUnheard(instructionsFor('questions', withSummary), marksUnheard),
     prompt: withContext(cleared, templateBlock(template)),
     answer: questionsAnswer,
     maxTokens: QUESTIONS_MAX_TOKENS,

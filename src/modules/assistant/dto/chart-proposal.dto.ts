@@ -8,6 +8,12 @@ import { CHART_DOUBTS } from '../domain/chart-background';
  * Antecedentes. Responses are schemas so `clinica-web` types them from
  * OpenAPI; every kind carries every field, null where it does not apply.
  */
+/** AS-593, AS-665. A stretch the pass jumped without hearing it. */
+const unheardStretchSchema = z.object({
+  startMs: z.number().int(),
+  endMs: z.number().int(),
+});
+
 const chartProposalSchema = z.object({
   id: z.uuid(),
   kind: z.enum(['chart-no-allergy', 'chart-allergy', 'chart-history']),
@@ -48,6 +54,14 @@ export const chartOverviewSchema = z.object({
   proposals: z.array(chartProposalSchema),
   /** AS-029. The demonstration mode is on: nothing here came from a model. */
   demo: z.boolean(),
+  /**
+   * AS-665. What the current reading of each listening did not hear, in its
+   * own clock: «Faltan N s de la conversación (min MM:SS)» (AS-668).
+   */
+  unheard: z.object({
+    consultation: z.array(unheardStretchSchema),
+    preparation: z.array(unheardStretchSchema),
+  }),
 });
 /** Response of GET and of accepting or discarding a proposal of the chart. */
 export class ChartOverviewDto extends createZodDto(chartOverviewSchema) {}
