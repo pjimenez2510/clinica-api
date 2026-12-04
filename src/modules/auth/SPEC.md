@@ -1662,8 +1662,9 @@ línea como `\n`.
   margen —un cuarto de su vida, como mucho 60 s, contado con el reloj del
   navegador desde que llegó su `expiresIn`—, la interfaz DEBERÁ renovarlo
   antes de enviarla, con una sola renovación para todas las que coincidan
-  (AU-004), y DEBERÁ enviarla con el nuevo; SI la renovación no sale ENTONCES
-  DEBERÁ enviarla con el que tiene y seguir como antes: un 401 renueva o pide
+  (AU-004), y DEBERÁ enviarla con el nuevo; SI la renovación no sale, o no
+  responde en **3 s**, ENTONCES DEBERÁ enviarla con el que tiene —aún vale— y
+  seguir como antes: un 401 renueva o pide
   entrar de nuevo (AU-040, AU-046). El token del segundo factor y las rutas
   anónimas NO DEBERÁN renovarse así.
   > Renovar al recibir el 401 funcionaba, pero cada caducidad dejaba en rojo
@@ -1672,6 +1673,8 @@ línea como `\n`.
   > de la clínica puede ir minutos desfasado, y así sólo cuenta la latencia de
   > esa respuesta. La renovación anticipada rota la cookie igual que la del
   > 401: una vez por vida del token, no más.
+  > Los 3 s: una renovación colgada no debe retener una firma o una receta los
+  > 15 s del tope del refresco (revisión de la rama, P2).
 - **AU-094** — CUANDO el flujo de avisos se corte porque caducó su token
   (AU-057), o la escucha se cierre por sesión vencida (AS-047), la interfaz NO
   DEBERÁ volver a abrir el flujo ni pedir el vale de la escucha con el token
@@ -1681,7 +1684,8 @@ línea como `\n`.
   > ya no vale.
 - **AU-095** — CUANDO un aviso en vivo (D-187) haga releer una consulta que
   tiene una lectura en vuelo, la interfaz NO DEBERÁ cancelarla: SI la lectura
-  empezó después del aviso ENTONCES DEBERÁ usar su respuesta; SI empezó antes
+  empezó después del aviso —del último, cuando varios se agrupan en una sola
+  relectura— ENTONCES DEBERÁ usar su respuesta; SI empezó antes
   ENTONCES DEBERÁ esperar a que termine y leer otra vez, para no quedarse con
   lo de antes del cambio. Con la pestaña oculta, como antes, sólo DEBERÁ
   marcarla obsoleta, también sin cancelarla.
