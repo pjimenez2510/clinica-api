@@ -7462,8 +7462,9 @@ el 03-12-2026. **Cubre:** REQ-205.
   las dos: `unheard` sobre cualquier otra, y cualquier otra sobre ninguna;
   entre dos dudas que no son `unheard`, la de la consulta. Así un tramo que
   la preparación no oyó no se pierde por haberse juntado: «Sin alergias
-  conocidas» sigue en ámbar y pide la confirmación (AS-664). Sin duda en
-  ninguna, nada cambia.
+  conocidas» sigue en ámbar y pide la confirmación (AS-664): aceptarla
+  SIN `confirmed: true` DEBERÁ rechazarse igual que lo que se ve en ámbar.
+  Sin duda en ninguna, nada cambia.
 
 ## Códigos de error nuevos
 

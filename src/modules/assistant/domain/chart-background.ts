@@ -1132,6 +1132,18 @@ export function withPreparation<V extends ChartProposalView>(
     : all;
 }
 
+/**
+ * AS-676. The doubt a proposal of the consultation shows once joined with the
+ * preparation's undecided ones: what the screen shows is what accepting asks.
+ */
+export function joinedDoubt(
+  view: ChartProposalView,
+  preparation: readonly ChartProposalView[],
+): ChartDoubt | null {
+  const twin = preparation.find((each) => sameRecord(view, each));
+  return (twin ? withStrongerDoubt(view, twin) : view).doubt ?? null;
+}
+
 /** AS-676. `unheard` over another doubt over none; between two others, the first. */
 function withStrongerDoubt<V extends ChartProposalView>(view: V, other: V): V {
   const doubt =
