@@ -7414,6 +7414,48 @@ la Nota y marcarlo para el modelo. **Cubre:** REQ-205.
   como el resto de la Nota—, en el aviso con secciones por decidir y en la
   línea sin ellas. Sin tramos, la Nota NO DEBERÁ cambiar.
 
+### 102. El hueco junto a cada propuesta, y las negaciones en ámbar (D-424 B, D-425 B, 03-12-2026)
+
+D-422 B dijo el hueco solo en la Nota. Un tramo perdido de la **preparación**
+donde el paciente dijo una alergia dejaba Signos y Receta proponiendo sin
+aviso, y con un hueco el modelo podía proponer «Sin alergias conocidas»
+citando un «No, a nada más» que sí se oyó. El autor aprobó D-424 B y D-425 B
+el 03-12-2026. **Cubre:** REQ-205.
+
+- **AS-664** _(D-425 B)_ — CUANDO la lectura de la ficha (AS-260, AS-623)
+  lea una escucha con algún tramo sin oír (AS-661), el sistema DEBERÁ
+  proponer «Sin alergias conocidas» en ámbar con la duda `unheard`
+  («Falta un tramo de la conversación») aunque la regla lo respalde, y
+  aceptarlo SOLO con `confirmed: true` (AS-497); y lo negado (alergias y
+  antecedentes, AS-497) DEBERÁ llevar esa misma duda, sin poder registrarse.
+  Una duda que ya tenía (p. ej. `unbacked`) se queda. Es una regla
+  determinista sobre lo respaldado, no una instrucción: el arnés (AS-277)
+  aplica la misma función. Sin tramos, nada cambia.
+- **AS-665** — Cada propuesta de la ficha DEBERÁ guardar los tramos sin oír
+  que leyó su lectura (`proposal.unheard`, en `startMs`/`endMs`), y las tres
+  vistas de la ficha (consulta, preparación y receta, AS-263, AS-627,
+  AS-631) DEBERÁN dar `unheard` por escucha —`consultation` y
+  `preparation`— con los de la lectura vigente de cada una: un tramo que la
+  pasada marque después no se le atribuye (como AS-662). Vacíos sin lectura
+  o sin tramos.
+- **AS-666** — La lectura de Signos de la preparación (AS-245) y la de la
+  consulta (AS-430) DEBERÁN dar `unheard`: los tramos sin oír de la escucha
+  que leyeron —los mismos que el modelo recibe marcados (AS-661)—, también
+  cuando leen las reglas. Vacío sin tramos.
+- **AS-667** — Exámenes (AS-103) y «Podría preguntar» (AS-119) DEBERÁN
+  recibir, como los demás lectores (AS-661), cada tramo sin oír en su sitio
+  entre las líneas de la conversación con la instrucción de no darlo por
+  dicho ni por negado, y versión propia `<versión>-unheard-1`; sin tramos,
+  texto, instrucción y versión NO DEBERÁN cambiar.
+- **AS-668** _(solo interfaz)_ — CON algún tramo de AS-665 o AS-666, la
+  línea de AS-663 («Faltan N s de la conversación (min MM:SS)») DEBERÁ
+  verse junto a las propuestas de Signos (la preparación o la consulta,
+  según la escucha que se leyó) y junto a las propuestas de la ficha de esa
+  escucha (alergias en Signos y en Receta, y las de la consulta); una
+  propuesta con la duda `unheard` DEBERÁ verse en ámbar con «Falta un tramo
+  de la conversación», también entre lo negado, que entonces se abre solo.
+  Sin tramos, nada cambia.
+
 ## Códigos de error nuevos
 
 | Código                                  | Clase base             | HTTP      | Cuándo                                                                                                                                        |
