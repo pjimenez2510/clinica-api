@@ -819,6 +819,22 @@ describe('NoteDraftService — writing it (AS-088 to AS-093, AS-097)', () => {
     expect(world.suggestions).toHaveLength(4);
   });
 
+  it('AS-662 the overview gives the stretches the last finished draft read, and none without one', async () => {
+    const world = new World();
+    world.unheard = [{ startMs: 1_000, endMs: 2_500 }, { startMs: 12_000, endMs: 40_000 }]; // prettier-ignore
+    const service = world.service();
+    expect((await service.overview(ENCOUNTER, doctor)).unheard).toEqual([]);
+
+    await service.request(ENCOUNTER, doctor);
+    await service.settled();
+    expect((await service.overview(ENCOUNTER, doctor)).unheard).toEqual(world.unheard); // prettier-ignore
+
+    // Said afterwards: the draft did not read it, nor a stretch after it.
+    world.lines = [...SAID, { startMs: 45_000, endMs: 48_000, text: 'Y me duele al tragar.' }]; // prettier-ignore
+    world.unheard = [...world.unheard, { startMs: 50_000, endMs: 52_000 }];
+    expect((await service.overview(ENCOUNTER, doctor)).unheard).toEqual([{ startMs: 1_000, endMs: 2_500 }, { startMs: 12_000, endMs: 40_000 }]); // prettier-ignore
+  });
+
   it('AS-093 a provider failure leaves the draft failed with its code, keeps nothing and touches nothing', async () => {
     const world = new World();
     const service = world.service();

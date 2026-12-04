@@ -59,6 +59,7 @@ import {
   type NoteDraftStatus,
   shownSections,
   unheardWithin,
+  type UnheardStretch,
 } from '../domain/note-draft';
 import type { SuggestionStatus, SuggestionView } from '../domain/suggestion';
 import type { SettledSource } from '../domain/whole-pass';
@@ -140,6 +141,8 @@ export interface DraftOverview {
   coveredUpToMs: number;
   /** How far the transcript goes. */
   transcriptUpToMs: number;
+  /** AS-662. The stretches not heard that the last finished draft read. */
+  unheard: UnheardStretch[];
   sections: DraftSectionView[];
   demo: boolean;
 }
@@ -724,13 +727,15 @@ export class NoteDraftService implements OnModuleInit {
     encounter: CodingEncounter,
     requester: DraftRequester,
   ): Promise<DraftOverview> {
-    const [latest, done, doneRunIds, lines, stored] = await Promise.all([
-      this.drafts.latest(encounter.id),
-      this.drafts.latestDone(encounter.id),
-      this.drafts.doneRunIds(encounter.id),
-      this.transcripts.transcript(encounter.id),
-      this.suggestions.ofEncounter(encounter.id, writer(requester), 'note-section'), // prettier-ignore
-    ]);
+    const [latest, done, doneRunIds, lines, unheard, stored] =
+      await Promise.all([
+        this.drafts.latest(encounter.id),
+        this.drafts.latestDone(encounter.id),
+        this.drafts.doneRunIds(encounter.id),
+        this.transcripts.transcript(encounter.id),
+        this.transcripts.unheard(encounter.id),
+        this.suggestions.ofEncounter(encounter.id, writer(requester), 'note-section'), // prettier-ignore
+      ]);
     const views = new Map(stored.map((each) => [each.id, each]));
     const shown = shownSections(
       stored.map(asStoredSection),
@@ -748,6 +753,8 @@ export class NoteDraftService implements OnModuleInit {
       },
       coveredUpToMs: done?.upToMs ?? 0,
       transcriptUpToMs: lines.reduce((most, line) => Math.max(most, line.endMs), 0), // prettier-ignore
+      // AS-662. What the draft shown read without hearing it: the same as the model.
+      unheard: done ? unheardWithin(lines, unheard, done.upToMs) : [],
       sections: shown.map((each) => sectionView(views.get(each.section.id)!, each.acceptedBefore)), // prettier-ignore
       demo: this.demo,
     };

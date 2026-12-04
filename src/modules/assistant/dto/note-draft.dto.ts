@@ -68,6 +68,13 @@ export const noteDraftOverviewSchema = z.object({
   /** How far the sections shown go, in the listening's clock. */
   coveredUpToMs: z.number().int(),
   transcriptUpToMs: z.number().int(),
+  /**
+   * AS-662. The stretches the pass did not hear that the last finished draft
+   * read, in order: the note says what is missing.
+   */
+  unheard: z.array(
+    z.object({ startMs: z.number().int(), endMs: z.number().int() }),
+  ),
   sections: z.array(sectionSchema),
   /** AS-029. The demonstration mode is on. */
   demo: z.boolean(),
