@@ -149,6 +149,7 @@ function listening(
     transcript: () => Promise.resolve(transcript),
     settled: () => Promise.resolve('whole'),
     settling: () => Promise.resolve(settling),
+    unheard: () => Promise.resolve([]),
   };
 }
 

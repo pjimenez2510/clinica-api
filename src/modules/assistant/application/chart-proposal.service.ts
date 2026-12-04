@@ -216,6 +216,8 @@ export class ChartProposalService {
         names: people.patient,
         staff: people.staff,
         lines: input.lines,
+        // AS-661. What the pass did not hear, marked for the model.
+        unheard: await (input.scope === 'PREPARATION' ? this.preparationTranscripts : this.transcripts).unheard(input.encounter.id), // prettier-ignore
         encounterId: input.encounter.id,
         signal: input.signal,
       },

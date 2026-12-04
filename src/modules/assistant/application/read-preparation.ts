@@ -1,6 +1,10 @@
 import { PseudonymizerFailedError } from '../domain/assistant.errors';
 import { unshiftDates } from '../domain/date-restore';
-import { conversationOf, type TranscriptLine } from '../domain/note-draft';
+import {
+  conversationOf,
+  type TranscriptLine,
+  type UnheardStretch,
+} from '../domain/note-draft';
 import {
   readingLinesOf,
   readPreparationAnswer,
@@ -38,6 +42,8 @@ export interface PreparationReadingInput {
   staff: string[];
   /** The preparation's lines with something said, in order. */
   lines: readonly TranscriptLine[];
+  /** AS-661. What the pass did not hear: marked in its place, never cited. */
+  unheard?: readonly UnheardStretch[];
   encounterId?: string;
   signal?: AbortSignal;
   /** AS-457. A dictation of whoever measures, not a conversation. */
@@ -62,7 +68,7 @@ export async function readPreparation(
 }> {
   // AS-612. The sentence the voice cut, whole, as the service shows it.
   const lines = sentencesOf(readingLinesOf(input.lines));
-  const { text, markers } = conversationOf(lines);
+  const { text, markers } = conversationOf(lines, input.unheard);
   const cleared = await deps.pseudonymizer.pseudonymize(
     { text, subject: input.subject, names: input.names, staff: input.staff },
     input.signal,

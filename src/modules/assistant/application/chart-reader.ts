@@ -2,7 +2,11 @@ import { PseudonymizerFailedError } from '../domain/assistant.errors';
 import { backedChart, type ChartProposal } from '../domain/chart-background';
 import { unshiftDates } from '../domain/date-restore';
 import type { Lexicon } from '../domain/lexicon';
-import { conversationOf, type TranscriptLine } from '../domain/note-draft';
+import {
+  conversationOf,
+  type TranscriptLine,
+  type UnheardStretch,
+} from '../domain/note-draft';
 import { carriesAnIdentifier } from '../domain/problem-coding';
 
 import {
@@ -34,6 +38,8 @@ export interface ChartReadingInput {
   names: string[];
   staff: string[];
   lines: readonly TranscriptLine[];
+  /** AS-661. What the pass did not hear: marked in its place, never cited. */
+  unheard?: readonly UnheardStretch[];
   encounterId?: string;
   signal?: AbortSignal;
 }
@@ -62,7 +68,7 @@ export async function readChart(
   input: ChartReadingInput,
 ): Promise<ChartReading> {
   const { heard } = heardLines(input.lines, deps.lexicon);
-  const conversation = conversationOf(heard);
+  const conversation = conversationOf(heard, input.unheard);
   const cleared = await deps.pseudonymizer.pseudonymize(
     {
       text: conversation.text,

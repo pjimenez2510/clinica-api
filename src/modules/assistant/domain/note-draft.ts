@@ -156,6 +156,30 @@ export function unheardLine(stretch: UnheardStretch): string {
 }
 
 /**
+ * AS-596. Whether a draft up to `upToMs` reads the line. A definitive turn
+ * grows as its words are confirmed: one begun within the stretch goes whole,
+ * or the end of a consultation whose last turn grew after the draft was
+ * asked would be left out.
+ */
+export function draftReads(line: TranscriptLine, upToMs: number): boolean {
+  return line.definitive ? line.startMs < upToMs : line.endMs <= upToMs;
+}
+
+/**
+ * AS-661. The stretches not heard that belong to a draft up to `upToMs`:
+ * every one before the first line it leaves out —the last one too, though
+ * nothing was said after it—, none after.
+ */
+export function unheardWithin(
+  lines: readonly TranscriptLine[],
+  unheard: readonly UnheardStretch[],
+  upToMs: number,
+): UnheardStretch[] {
+  const after = lines.find((line) => !draftReads(line, upToMs))?.startMs ?? Infinity; // prettier-ignore
+  return unheard.filter((stretch) => stretch.startMs < after);
+}
+
+/**
  * AS-095, AS-661. Lines behind their markers, each stretch not heard in its
  * place: before the first line that starts at or after it, or last. The
  * stretch has no marker, so nothing can cite it.

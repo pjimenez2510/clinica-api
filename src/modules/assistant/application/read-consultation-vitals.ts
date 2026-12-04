@@ -6,7 +6,7 @@ import {
   type HeardLine,
 } from '../domain/consultation-vitals';
 import { unshiftDates } from '../domain/date-restore';
-import { conversationOf } from '../domain/note-draft';
+import { conversationOf, type UnheardStretch } from '../domain/note-draft';
 import { carriesAnIdentifier } from '../domain/problem-coding';
 
 import {
@@ -36,6 +36,8 @@ export interface ConsultationVitalsInput {
   staff: string[];
   /** The consultation's lines with something said, in order, with their voiceprint label. */
   lines: readonly HeardLine[];
+  /** AS-661. What the pass did not hear: marked in its place, never cited. */
+  unheard?: readonly UnheardStretch[];
   encounterId?: string;
   signal?: AbortSignal;
 }
@@ -57,7 +59,7 @@ export async function readConsultationVitals(
   runId: string | null;
 }> {
   const lines = heardSentencesOf(input.lines);
-  const { text, markers } = conversationOf(lines);
+  const { text, markers } = conversationOf(lines, input.unheard);
   const cleared = await deps.pseudonymizer.pseudonymize(
     { text, subject: input.subject, names: input.names, staff: input.staff },
     input.signal,

@@ -19,6 +19,7 @@ import {
 } from './note-draft.prompts';
 import { DRAFT_HISTORY_INSTRUCTIONS } from './history-summary.prompts';
 import { draftableSections, writeNoteDraft } from './note-writer';
+import { UNHEARD_RULE } from './placeholder-rule.prompts';
 import type { PseudonymizeInput, Pseudonymizer } from './pseudonymizer.port';
 
 /**
@@ -178,7 +179,7 @@ describe('writeNoteDraft', () => {
   });
 
   it('AS-273 writes each medicine of the plan with everything said of it, so the receta can read it (c2-draft-5)', () => {
-    expect(DRAFT_PROMPT_VERSION).toMatch(/^c2-draft-(?:8|9|10|11)$/);
+    expect(DRAFT_PROMPT_VERSION).toMatch(/^c2-draft-(?:8|9|10|11|12)$/);
     expect(DRAFT_INSTRUCTIONS).toMatch(/Cada medicamento que se indica hoy va en una frase propia/); // prettier-ignore
     expect(DRAFT_INSTRUCTIONS).toMatch(/la concentración, la forma, la dosis, la vía, la frecuencia, la duración y la condición/); // prettier-ignore
     expect(DRAFT_INSTRUCTIONS).toMatch(/No añadas lo que no se dijo/);
@@ -319,13 +320,52 @@ describe('writeNoteDraft — the referral of the arrival (AS-536)', () => {
   });
 });
 
+describe('writeNoteDraft — what the pass did not hear (AS-661)', () => {
+  it('AS-661 marks each stretch not heard in the conversation and in Signos, and the instructions say it is neither said nor denied (c2-draft-12)', async () => {
+    const llm = new ScriptedLlm({ sections: [] });
+
+    await writeNoteDraft(
+      { pseudonymizer: new ShiftingPseudonymizer(), llm, lexicon },
+      {
+        ...people,
+        lines,
+        unheard: [{ startMs: 41_000, endMs: 72_000 }],
+        template: draftableSections(template),
+        preparation: [{ startMs: 0, endMs: 4_000, text: 'Vengo al control.' }],
+        preparationUnheard: [{ startMs: 5_000, endMs: 9_000 }],
+      },
+    );
+
+    const { prompt, system } = llm.requests[0]!;
+    expect(prompt).toContain('[no se oyó: 0:41 a 1:12]');
+    expect(prompt).toContain(
+      '[P1] Vengo al control.\n[no se oyó: 0:05 a 0:09]',
+    );
+    expect(DRAFT_INSTRUCTIONS).toContain(UNHEARD_RULE);
+    expect(system).toContain('No des por dicho ni por negado');
+    expect(DRAFT_PROMPT_VERSION).toBe('c2-draft-12');
+  });
+
+  it('AS-661 without stretches not heard the prompt is the one before', async () => {
+    const before = new ScriptedLlm({ sections: [] });
+    const none = new ScriptedLlm({ sections: [] });
+    const input = { ...people, lines, template: draftableSections(template) };
+
+    await writeNoteDraft({ pseudonymizer: new ShiftingPseudonymizer(), llm: before, lexicon }, input); // prettier-ignore
+    await writeNoteDraft({ pseudonymizer: new ShiftingPseudonymizer(), llm: none, lexicon }, { ...input, unheard: [] }); // prettier-ignore
+
+    expect(none.requests[0]!.prompt).toBe(before.requests[0]!.prompt);
+    expect(before.requests[0]!.prompt).not.toContain('no se oyó');
+  });
+});
+
 describe('writeNoteDraft — what was heard in Signos (AS-480)', () => {
   const heardInSignos = [
     { startMs: 0, endMs: 4_000, text: 'Vengo al control de la tiroides.' },
   ];
 
   it('AS-480 the instructions take Signos only as the source of the reason, never its vitals (c2-draft-8)', () => {
-    expect(DRAFT_PROMPT_VERSION).toMatch(/^c2-draft-(?:8|9|10|11)$/);
+    expect(DRAFT_PROMPT_VERSION).toMatch(/^c2-draft-(?:8|9|10|11|12)$/);
     expect(DRAFT_INSTRUCTIONS).toMatch(/entre <preparacion> y <\/preparacion>/);
     expect(DRAFT_INSTRUCTIONS).toMatch(/solo para el motivo de consulta/);
     expect(DRAFT_INSTRUCTIONS).toMatch(/ni los signos/);
@@ -359,14 +399,14 @@ describe('writeNoteDraft — what was heard in Signos (AS-480)', () => {
 
 describe('what the physician withdraws or rules out is written (AS-502, c2-draft-9)', () => {
   it('AS-502 the instructions keep in the plan what is stopped, withdrawn or ruled out, each in its own sentence', () => {
-    expect(DRAFT_PROMPT_VERSION).toBe('c2-draft-11');
+    expect(DRAFT_PROMPT_VERSION).toBe('c2-draft-12');
     expect(DRAFT_INSTRUCTIONS).toMatch(/Lo que el médico suspende, retira o descarta .* no se omite/); // prettier-ignore
   });
 });
 
-describe('the reason of a control and an exam of before (AS-616, AS-617, c2-draft-11)', () => {
+describe('the reason of a control and an exam of before (AS-616, AS-617, c2-draft-12)', () => {
   it('AS-616 the reason of a control is that control, even when nobody says «control» (L07, L22)', () => {
-    expect(DRAFT_PROMPT_VERSION).toBe('c2-draft-11');
+    expect(DRAFT_PROMPT_VERSION).toBe('c2-draft-12');
     expect(DRAFT_INSTRUCTIONS).toMatch(/el motivo de consulta es ese control[^\n]*aunque nadie diga la palabra "control"/); // prettier-ignore
     // Revisión clínica G1: never a diagnosis made today as a control (L22, dislipidemia).
     expect(DRAFT_INSTRUCTIONS).toMatch(/Nunca nombres en el motivo un diagnóstico que el médico hace en esta consulta/); // prettier-ignore
@@ -413,7 +453,7 @@ describe('writeNoteDraft — with the history summary (AS-537, AS-543)', () => {
     const on = await sent(chartFacts({ ...EMPTY_CHART, summary }));
 
     expect(on.system).toBe(DRAFT_HISTORY_INSTRUCTIONS);
-    expect(on.promptVersion).toBe('c2-draft-11-history-1');
+    expect(on.promptVersion).toBe('c2-draft-12-history-1');
     expect(on.prompt).toContain('[F1] Medicamentos activos según las recetas: Losartán 50 mg'); // prettier-ignore
   });
 });

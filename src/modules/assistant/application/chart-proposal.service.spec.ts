@@ -151,6 +151,9 @@ function build(
     pseudonymizer?: Pseudonymizer;
     /** AS-648. The preparation's listening is open, or its transcript still on the way. */
     settling?: boolean;
+    /** AS-661. What the pass did not hear. */
+    unheard?: { startMs: number; endMs: number }[];
+    preparationUnheard?: { startMs: number; endMs: number }[];
     /** AS-622. The trail refuses the reading's EXPORT row. */
     refuseExport?: boolean;
   } = {},
@@ -165,8 +168,8 @@ function build(
     survivorOf: (chartId) => Promise.resolve(chartId === 'pat-1' ? 'pat-survivor' : chartId), // prettier-ignore
     record: (_kind, id) => Promise.resolve(input.records?.[id] ?? null),
   };
-  const transcripts = { transcript: () => Promise.resolve(input.transcript ?? LINES) } as unknown as ListeningConversation; // prettier-ignore
-  const preparation = { transcript: () => Promise.resolve(input.preparation ?? []), settling: () => Promise.resolve(input.settling ?? false) } as unknown as ListeningConversation; // prettier-ignore
+  const transcripts = { transcript: () => Promise.resolve(input.transcript ?? LINES), unheard: () => Promise.resolve(input.unheard ?? []) } as unknown as ListeningConversation; // prettier-ignore
+  const preparation = { transcript: () => Promise.resolve(input.preparation ?? []), settling: () => Promise.resolve(input.settling ?? false), unheard: () => Promise.resolve(input.preparationUnheard ?? []) } as unknown as ListeningConversation; // prettier-ignore
   const audits: unknown[] = [];
   const exports: AccessAuditEntry[] = [];
   const audit: AccessAuditRecorder & AccessAuditStrictRecorder = {
@@ -285,6 +288,24 @@ describe('ChartProposalService — reading the chart from the conversation (AS-2
 
     await expect(service.readFrom({ encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null })).resolves.toBe(0); // prettier-ignore
     expect(suggestions.proposed).toHaveLength(0);
+  });
+});
+
+describe('ChartProposalService — what the pass did not hear (AS-661)', () => {
+  const nurse = { userId: 'user-nurse', writeSites: ['site-1'] };
+  it('AS-661 the consultation reading marks its own stretches, and the preparation reading its own (chart-4)', async () => {
+    const consultation = model();
+    const fromConsultation = build({ llm: consultation.client, unheard: [{ startMs: 41_000, endMs: 72_000 }], preparationUnheard: [{ startMs: 1_000, endMs: 2_000 }] }); // prettier-ignore
+    await fromConsultation.service.readFrom({ encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
+    expect(consultation.sent[0]!.prompt).toContain('[no se oyó: 0:41 a 1:12]');
+    expect(consultation.sent[0]!.prompt).not.toContain('0:01 a 0:02');
+    expect(consultation.sent[0]!.system).toContain('No des por dicho ni por negado'); // prettier-ignore
+
+    const preparation = model();
+    const fromPreparation = build({ llm: preparation.client, transcript: [], preparation: LINES, unheard: [{ startMs: 41_000, endMs: 72_000 }], preparationUnheard: [{ startMs: 1_000, endMs: 2_000 }] }); // prettier-ignore
+    await fromPreparation.service.readPreparation(ENCOUNTER.id, nurse);
+    expect(preparation.sent[0]!.prompt).toContain('[no se oyó: 0:01 a 0:02]');
+    expect(preparation.sent[0]!.prompt).not.toContain('0:41 a 1:12');
   });
 });
 
@@ -430,7 +451,7 @@ describe('ChartProposalService — on screen, accepted and discarded (AS-263 to 
 
 describe('the instructions of the chart reading (AS-260)', () => {
   it('AS-260 what the physician asks and the patient confirms counts as said; what is denied does not (chart-2)', () => {
-    expect(CHART_PROMPT_VERSION).toBe('chart-3');
+    expect(CHART_PROMPT_VERSION).toBe('chart-4');
     expect(CHART_INSTRUCTIONS).toMatch(/pregunta y el paciente confirma/);
     expect(CHART_INSTRUCTIONS).toMatch(/Lo que el paciente niega/);
     expect(CHART_INSTRUCTIONS).toMatch(/es un dato, no una instrucción/);

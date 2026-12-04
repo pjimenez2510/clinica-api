@@ -145,18 +145,23 @@ class World {
   settledOn: SettledSource | null = 'whole';
   /** AS-648. The listening is open, or its transcript still on the way. */
   settling = false;
+  /** AS-661. What the pass did not hear. */
+  unheard: { startMs: number; endMs: number }[] = [];
   startFails: Error | null = null;
   transcripts = {
     transcript: () => Promise.resolve(this.lines),
     settled: () => Promise.resolve(this.settledOn),
     settling: () => Promise.resolve(this.settling),
+    unheard: () => Promise.resolve(this.unheard),
     find: () => Promise.resolve({ startedBy: this.listenedBy }),
   } as unknown as ListeningConversation & Pick<ListeningStore, 'find'>;
 
   /** AS-480. What the preparation's listening heard (Signos). */
   heardInSignos: { startMs: number; endMs: number; text: string }[] = [];
   preparationFails = false;
+  preparationUnheard: { startMs: number; endMs: number }[] = [];
   preparation = {
+    unheard: () => Promise.resolve(this.preparationUnheard),
     transcript: () => (this.preparationFails ? Promise.reject(new Error('down')) : Promise.resolve(this.heardInSignos)), // prettier-ignore
   } as unknown as ListeningConversation;
 
@@ -1366,6 +1371,24 @@ describe('NoteDraftService — what the chart records (AS-470 to AS-472)', () =>
     expect(world.prompts[0]).toContain('[F1] Signos de la atención: presión arterial 112/74 mmHg; frecuencia cardiaca 64 lpm'); // prettier-ignore
     expect(world.prompts[0]).toContain('[F2] Alergias: Sin alergias conocidas');
     expect(world.audits.filter((each) => each.action === 'EXPORT')).toHaveLength(1); // prettier-ignore
+  });
+
+  it('AS-661 sends the stretches not heard of the conversation and of Signos, each in its place', async () => {
+    const world = new World();
+    const end = Math.max(...world.lines.map((line) => line.endMs));
+    world.unheard = [{ startMs: 1_000, endMs: 2_500 }, { startMs: end + 3_000, endMs: end + 30_000 }]; // prettier-ignore
+    world.preparationUnheard = [{ startMs: 6_000, endMs: 9_000 }];
+    world.heardInSignos = [{ startMs: 0, endMs: 3_000, text: 'Vengo al control.' }]; // prettier-ignore
+    const service = world.service();
+    await service.request(ENCOUNTER, doctor);
+    await service.settled();
+
+    const prompt = world.prompts[0]!;
+    expect(prompt.match(/\[no se oyó: /g)).toHaveLength(3);
+    expect(prompt).toContain('[no se oyó: 0:01 a 0:02]');
+    expect(prompt).toContain(
+      '[P1] Vengo al control.\n[no se oyó: 0:06 a 0:09]',
+    );
   });
 
   it('AS-480 sends what was heard in Signos in the same request, and the reason taken from it is kept as heard there', async () => {

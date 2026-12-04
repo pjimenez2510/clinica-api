@@ -32,3 +32,15 @@ export function withPlaceholderRule(
 ): SystemInstruction {
   return extendedInstruction(base, PLACEHOLDER_RULE, DATA_RULE);
 }
+
+/**
+ * AS-661. A stretch the pass did not hear goes in its place as
+ * «[no se oyó: M:SS a M:SS]», with no marker: whatever could have been said
+ * there is neither said nor denied, and nothing cites it.
+ */
+export const UNHEARD_RULE = instruction`- Entre las líneas puede venir una sin marcador, «[no se oyó: 0:41 a 1:12]»: ese tramo de la conversación no se pudo transcribir. No des por dicho ni por negado nada de lo que pudo decirse ahí: si algo depende de ese tramo, no lo completes ni lo supongas. Esa línea no se cita.`;
+
+/** AS-661. The instruction with the unheard rule just before its data rule. */
+export function withUnheardRule(base: SystemInstruction): SystemInstruction {
+  return extendedInstruction(base, UNHEARD_RULE, DATA_RULE);
+}

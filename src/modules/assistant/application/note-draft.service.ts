@@ -54,10 +54,11 @@ import { transcriptVersion } from '../domain/citation';
 import {
   asStoredSection,
   type DraftDoubt,
+  draftReads,
   type DraftPhrase,
   type NoteDraftStatus,
   shownSections,
-  type TranscriptLine,
+  unheardWithin,
 } from '../domain/note-draft';
 import type { SuggestionStatus, SuggestionView } from '../domain/suggestion';
 import type { SettledSource } from '../domain/whole-pass';
@@ -584,14 +585,11 @@ export class NoteDraftService implements OnModuleInit {
       }
       const note = await this.notes.consultationDraft(encounter.id);
       if (!note) throw new AssistantNoteNotOpenError();
-      const lines = (await this.transcripts.transcript(encounter.id)).filter(
-        // AS-596. A definitive turn grows as its words are confirmed: one
-        // begun within the stretch goes whole, or the end of a consultation
-        // whose last turn grew after the draft was asked would be left out.
-        (line: TranscriptLine) =>
-          line.definitive ? line.startMs < draft.upToMs : line.endMs <= draft.upToMs, // prettier-ignore
-      );
+      const heard = await this.transcripts.transcript(encounter.id);
+      const lines = heard.filter((line) => draftReads(line, draft.upToMs));
       if (lines.length === 0) throw new AssistantTranscriptEmptyError();
+      // AS-661. What the pass did not hear within the stretch, marked for the model.
+      const unheard = unheardWithin(heard, await this.transcripts.unheard(encounter.id), draft.upToMs); // prettier-ignore
       const people = await this.context.people(encounter.id);
       // AS-470. What the chart records goes with it, as context only: the
       // note never cites it (AS-472). The earlier diagnoses of this site
@@ -600,12 +598,13 @@ export class NoteDraftService implements OnModuleInit {
       const chart = chartFacts(await this.charts.read(encounter, [encounter.siteId])); // prettier-ignore
       // AS-480. What was heard in Signos, as the source of the reason only.
       // Unreadable, the draft is written as before: it costs nothing else.
-      const heardInSignos = await this.preparation
-        .transcript(encounter.id)
-        .catch((error: unknown) => {
-          this.logger.warn({ encounter_id: encounter.id, error_code: codeOf(error) }, 'assistant draft without the preparation'); // prettier-ignore
-          return [];
-        });
+      const [heardInSignos, unheardInSignos] = await Promise.all([
+        this.preparation.transcript(encounter.id),
+        this.preparation.unheard(encounter.id),
+      ]).catch((error: unknown) => {
+        this.logger.warn({ encounter_id: encounter.id, error_code: codeOf(error) }, 'assistant draft without the preparation'); // prettier-ignore
+        return [[], []] as const;
+      });
       // EN-122. The transcript leaves for a provider: who asked is in the
       // trail first.
       await recordExport(this.audit, {
@@ -627,9 +626,11 @@ export class NoteDraftService implements OnModuleInit {
           names: people.patient,
           staff: people.staff,
           lines,
+          unheard,
           template: draftableSections(note.sections),
           chart,
           preparation: heardInSignos,
+          preparationUnheard: unheardInSignos,
           encounterId: encounter.id,
           signal: AbortSignal.any([AbortSignal.timeout(DRAFT_LIMIT_MS), stop.signal]), // prettier-ignore
         },

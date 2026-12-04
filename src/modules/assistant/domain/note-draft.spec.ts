@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { chartFacts, chartMarkers, EMPTY_CHART } from './chart-context';
 import {
   conversationOf,
+  unheardWithin,
   inventedSection,
   preparationOf,
   readDraft,
@@ -99,6 +100,23 @@ describe('conversationOf — what the pass did not hear (AS-661)', () => {
       ['<preparacion>', '[P1] Buenos días, ¿qué le trae?', '[no se oyó: 0:05 a 0:08]', '</preparacion>'].join('\n'), // prettier-ignore
     );
     expect([...markers.keys()]).toEqual(['P1']);
+  });
+});
+
+describe('unheardWithin (AS-661)', () => {
+  const said = [
+    { startMs: 0, endMs: 4_000, text: 'a' },
+    { startMs: 20_000, endMs: 24_000, text: 'b' },
+  ];
+  const before = { startMs: 5_000, endMs: 9_000 };
+  const last = { startMs: 30_000, endMs: 60_000 };
+
+  it('AS-661 takes every stretch of the draft, the last one too though nothing was said after it', () => {
+    expect(unheardWithin(said, [before, last], 24_000)).toEqual([before, last]);
+  });
+
+  it('AS-661 leaves out a stretch after a line the draft does not read', () => {
+    expect(unheardWithin(said, [before, last], 4_000)).toEqual([before]);
   });
 });
 
