@@ -7558,9 +7558,11 @@ tanda queda terminada en `confirm` (sin pasada entera), `replaceRun` (READY) o `
   terminada (`<desde>-<hasta>`, en ms del reloj de la escucha) CUANDO `settled` no sea nulo, y nada si no. MIENTRAS se
   lee la preparación con el asistente para una versión, otra petición de esa misma versión DEBERÁ recibir esa misma
   lectura, sin una segunda llamada al modelo.
-- **AS-682** _(solo interfaz; enmienda AS-654)_ — CUANDO Signos, con la toma editable, vea una tanda terminada
-  (`final.run`) que esta pantalla no leyó —recargada, detenida por el servidor a los 5 min (AS-651), o detenida en otra
-  pantalla—, DEBERÁ pedir su lectura una vez, sin «Proponer», y mostrar los signos como propuesta.
+- **AS-682** _(solo interfaz; enmienda AS-654)_ — CUANDO Signos, con la toma editable y **aún sin guardar**, vea una
+  tanda terminada (`final.run`) que esta pantalla no leyó —recargada, detenida por el servidor a los 5 min (AS-651), o
+  detenida en otra pantalla—, DEBERÁ pedir su lectura una vez, sin «Proponer», y mostrar los signos como propuesta.
+  Corregir una toma ya guardada NO DEBERÁ traer de nuevo lo que oyó una tanda («Proponer de nuevo» sigue a mano), y
+  la detenida con «Detener» en cualquier copia de la pantalla se lee una sola vez.
 - **AS-683** _(enmienda AS-317 y AS-594)_ — CUANDO se corrija quién dijo un turno cuyo inicio ya no es el de un turno
   pero cae dentro de uno (otra corrección lo fundió), el sistema DEBERÁ responder 409
   `ASSISTANT_TRANSCRIPT_TURN_MOVED` sin cambiar nada. Fuera de todo turno, 404 `ASSISTANT_TRANSCRIPT_LINE_NOT_FOUND`
@@ -7643,7 +7645,7 @@ tanda queda terminada en `confirm` (sin pasada entera), `replaceRun` (READY) o `
 | AS-680 | Unitario del servicio del borrador: versión cambiada → falla sin llamar al modelo y pide la nueva si está terminada; misma versión → escribe (control) |
 | AS-681 | Unitario de la conversación (`run` sólo terminada) y de la lectura de la preparación (dos a la vez → una llamada; otra versión → dos) |
 | AS-683 | Unitario del dominio de turnos y del servicio; contrato del error; **integración contra PostgreSQL** de `labelTurn` (fundido → `moved` sin cambiar nada; inicio de turno → `labelled`, control) |
-| AS-682, AS-684 | Unitario en `clinica-web` de `usePreparationListening` (tanda no leída → una lectura; leída → ninguna; toma no editable → ninguna) y de la hoja ante el 409; recorrido en pantalla con capturas |
+| AS-682, AS-684 | Unitario en `clinica-web` de `usePreparationListening` (tanda no leída → una lectura; leída → ninguna; toma no editable o ya guardada → ninguna; cabecera y tarjeta → una) y de la hoja ante el 409; recorrido en pantalla con capturas |
 | AS-627, AS-628 | Unitario en `clinica-web` de las propuestas en Signos y de la etiqueta + recorrido F-03 con el proveedor falso |
 | AS-013, AS-016, AS-018, AS-019                                 | Unitario (AS-018 sobre `pruneToAllowlist`)                                                                  |
 | AS-025, AS-028, AS-035, AS-036, AS-039, AS-040, AS-041         | Unitario con seudonimizador y proveedor falsos                                                              |
