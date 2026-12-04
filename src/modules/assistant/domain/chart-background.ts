@@ -1115,13 +1115,28 @@ export function withPreparation<V extends ChartProposalView>(
   consultation: readonly V[],
   preparation: readonly V[],
 ): V[] {
+  // AS-676 (D-427 B): what both propose keeps the stronger doubt of the two,
+  // so a stretch the preparation did not hear is not lost by joining.
+  const shown = consultation.map((view) => {
+    const twin = preparation.find((each) => sameRecord(view, each));
+    return twin ? withStrongerDoubt(view, twin) : view;
+  });
   const all = [
-    ...consultation,
+    ...shown,
     ...preparation.filter(
-      (each) => !consultation.some((shown) => sameRecord(shown, each)),
+      (each) => !consultation.some((seen) => sameRecord(seen, each)),
     ),
   ];
   return all.some((view) => view.kind === 'chart-allergy' && !view.withdrawn)
     ? all.filter((view) => view.kind !== 'chart-no-allergy')
     : all;
+}
+
+/** AS-676. `unheard` over another doubt over none; between two others, the first. */
+function withStrongerDoubt<V extends ChartProposalView>(view: V, other: V): V {
+  const doubt =
+    view.doubt === 'unheard' || other.doubt === 'unheard'
+      ? 'unheard'
+      : (view.doubt ?? other.doubt ?? null);
+  return doubt === (view.doubt ?? null) ? view : { ...view, doubt };
 }

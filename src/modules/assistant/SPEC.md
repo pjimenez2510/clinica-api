@@ -7456,6 +7456,14 @@ el 03-12-2026. **Cubre:** REQ-205.
   de la conversación», también entre lo negado, que entonces se abre solo.
   La línea se ve aunque esa escucha no deje ninguna propuesta. Sin tramos,
   nada cambia.
+- **AS-676** _(D-427 B; enmienda AS-624 y AS-626)_ — CUANDO la preparación y
+  la consulta propongan lo mismo (AS-626) y alguna de las dos lleve duda
+  (AS-497, AS-664), la propuesta que se ve DEBERÁ llevar la más fuerte de
+  las dos: `unheard` sobre cualquier otra, y cualquier otra sobre ninguna;
+  entre dos dudas que no son `unheard`, la de la consulta. Así un tramo que
+  la preparación no oyó no se pierde por haberse juntado: «Sin alergias
+  conocidas» sigue en ámbar y pide la confirmación (AS-664). Sin duda en
+  ninguna, nada cambia.
 
 ## Códigos de error nuevos
 
@@ -7518,6 +7526,7 @@ el 03-12-2026. **Cubre:** REQ-205.
 | AS-022 (el cálculo)                                            | Unitario del dominio                                                                                        |
 | AS-623, AS-624, AS-625, AS-626 | Unitario del servicio (lee sólo la preparación, una lectura sustituye a la de su ámbito, el hablante de la línea, lo repetido una vez, enfermería acepta sin ser la profesional) + **integración contra PostgreSQL por HTTP** con control positivo: enfermería lee, acepta y descarta las de la preparación; una de la consulta por sus rutas da `SUGGESTION_NOT_FOUND`; sin `assistant:dictate-vitals`, 403 |
 | AS-629, AS-630 | Unitario del servicio (sólo alergias de la preparación, sin dueño de la atención) + **integración contra PostgreSQL por HTTP** con control positivo: un médico sin `assistant:use` lee, acepta y descarta; una de antecedentes da `SUGGESTION_NOT_FOUND`; otra sede, `ASSISTANT_ENCOUNTER_NOT_FOUND`; enfermería sin `record:write`, 403 |
+| AS-676 | Unitario de `withPreparation` (duda de la preparación, de la consulta, distintas y ninguna) y del servicio (`overview` con un tramo sin oír en la preparación) |
 | AS-631 | Unitario en `clinica-web` de las propuestas en la Receta + recorrido F-04 |
 | AS-627, AS-628 | Unitario en `clinica-web` de las propuestas en Signos y de la etiqueta + recorrido F-03 con el proveedor falso |
 | AS-013, AS-016, AS-018, AS-019                                 | Unitario (AS-018 sobre `pruneToAllowlist`)                                                                  |
