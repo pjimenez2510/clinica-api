@@ -186,6 +186,7 @@ class World {
         requestedAt: input.at,
         startedAt: null,
         finishedAt: null,
+        unheard: [],
       };
       this.drafts.push(draft);
       // A copy, as the database answers: a later attempt does not change it.
@@ -206,10 +207,9 @@ class World {
       if (draft) Object.assign(draft, { status: 'RUNNING', startedAt: at });
       return Promise.resolve(Boolean(draft));
     },
-    succeed: (id, attempt, aiRunId, at) => {
+    succeed: (id, attempt, aiRunId, at, unheard) => {
       const draft = this.drafts.find((d) => d.id === id && d.attempts === attempt && d.status === 'RUNNING'); // prettier-ignore
-      if (draft)
-        Object.assign(draft, { status: 'DONE', aiRunId, finishedAt: at });
+      if (draft) Object.assign(draft, { status: 'DONE', aiRunId, finishedAt: at, unheard: [...unheard] }); // prettier-ignore
       return Promise.resolve(Boolean(draft));
     },
     fail: (id, attempt, failureCode, at) => {
@@ -602,6 +602,7 @@ describe('NoteDraftService — stopping waiting for it (AS-143, AS-147)', () => 
       requestedAt: new Date(world.clock),
       startedAt: null,
       finishedAt: null,
+      unheard: [],
     });
 
     await service.stopWaiting(ENCOUNTER, doctor);
@@ -819,7 +820,7 @@ describe('NoteDraftService — writing it (AS-088 to AS-093, AS-097)', () => {
     expect(world.suggestions).toHaveLength(4);
   });
 
-  it('AS-662 the overview gives the stretches the last finished draft read, and none without one', async () => {
+  it('AS-662 the overview gives the stretches stored with the last finished draft, not ones marked later, and none without one', async () => {
     const world = new World();
     world.unheard = [{ startMs: 1_000, endMs: 2_500 }, { startMs: 12_000, endMs: 40_000 }]; // prettier-ignore
     const service = world.service();
@@ -832,6 +833,11 @@ describe('NoteDraftService — writing it (AS-088 to AS-093, AS-097)', () => {
     // Said afterwards: the draft did not read it, nor a stretch after it.
     world.lines = [...SAID, { startMs: 45_000, endMs: 48_000, text: 'Y me duele al tragar.' }]; // prettier-ignore
     world.unheard = [...world.unheard, { startMs: 50_000, endMs: 52_000 }];
+    expect((await service.overview(ENCOUNTER, doctor)).unheard).toEqual([{ startMs: 1_000, endMs: 2_500 }, { startMs: 12_000, endMs: 40_000 }]); // prettier-ignore
+
+    // A stretch the pass marks later, inside what the draft read: the draft did not
+    // read it with the gap, so the overview keeps what was stored with the draft.
+    world.unheard = [{ startMs: 5_000, endMs: 6_000 }, ...world.unheard];
     expect((await service.overview(ENCOUNTER, doctor)).unheard).toEqual([{ startMs: 1_000, endMs: 2_500 }, { startMs: 12_000, endMs: 40_000 }]); // prettier-ignore
   });
 
@@ -901,6 +907,7 @@ describe('NoteDraftService — writing it (AS-088 to AS-093, AS-097)', () => {
       requestedAt: new Date(0),
       startedAt: new Date(0),
       finishedAt: null,
+      unheard: [],
     });
 
     await world.service().onModuleInit();
@@ -924,6 +931,7 @@ describe('NoteDraftService — writing it (AS-088 to AS-093, AS-097)', () => {
       requestedAt: new Date(0),
       startedAt: new Date(0),
       finishedAt: null,
+      unheard: [],
     });
 
     world.held = false;

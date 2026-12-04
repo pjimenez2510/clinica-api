@@ -1,4 +1,5 @@
 import type { NoteDraftStatus } from '../domain/note-draft';
+import type { UnheardStretch } from '../domain/note-draft';
 import type { SettledSource } from '../domain/whole-pass';
 
 /** AS-086. A draft asked for, as `note_draft` keeps it: no text (AS-095). */
@@ -17,6 +18,8 @@ export interface StoredNoteDraft {
   attempts: number;
   requestedBy: string;
   aiRunId: string | null;
+  /** AS-662. The stretches not heard it read, kept when it is written; none before. */
+  unheard: UnheardStretch[];
   requestedAt: Date;
   startedAt: Date | null;
   finishedAt: Date | null;
@@ -60,7 +63,7 @@ export interface NoteDraftStore {
    */
   start(id: string, attempt: number, at: Date): Promise<boolean>;
   /** False when it was not running any more (it failed meanwhile). */
-  succeed(id: string, attempt: number, aiRunId: string, at: Date): Promise<boolean>; // prettier-ignore
+  succeed(id: string, attempt: number, aiRunId: string, at: Date, unheard: readonly UnheardStretch[]): Promise<boolean>; // prettier-ignore
   fail(id: string, attempt: number, code: string, at: Date): Promise<void>;
   /**
    * AS-143, AS-147. What the attention has queued or being written, failed

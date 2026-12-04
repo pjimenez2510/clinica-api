@@ -671,7 +671,7 @@ export class NoteDraftService implements OnModuleInit {
           { userId: draft.requestedBy, sites: 'all' },
         );
       }
-      if (!(await this.drafts.succeed(draft.id, draft.attempts, runId, this.clock()))) { // prettier-ignore
+      if (!(await this.drafts.succeed(draft.id, draft.attempts, runId, this.clock(), unheard))) { // prettier-ignore
         // It was failed meanwhile (cancelled, or a restart elsewhere): its
         // proposals are not shown, because only those of the run that
         // finished a draft are (AS-090, AS-147), and the chart is not read.
@@ -685,6 +685,8 @@ export class NoteDraftService implements OnModuleInit {
         const proposed = await this.chart.readFrom({
           encounter,
           lines,
+          // AS-661. The same stretches the draft read, never the whole listening's.
+          unheard,
           requestedBy: draft.requestedBy,
           lexicon,
           signal: AbortSignal.timeout(DRAFT_LIMIT_MS),
@@ -727,15 +729,13 @@ export class NoteDraftService implements OnModuleInit {
     encounter: CodingEncounter,
     requester: DraftRequester,
   ): Promise<DraftOverview> {
-    const [latest, done, doneRunIds, lines, unheard, stored] =
-      await Promise.all([
-        this.drafts.latest(encounter.id),
-        this.drafts.latestDone(encounter.id),
-        this.drafts.doneRunIds(encounter.id),
-        this.transcripts.transcript(encounter.id),
-        this.transcripts.unheard(encounter.id),
-        this.suggestions.ofEncounter(encounter.id, writer(requester), 'note-section'), // prettier-ignore
-      ]);
+    const [latest, done, doneRunIds, lines, stored] = await Promise.all([
+      this.drafts.latest(encounter.id),
+      this.drafts.latestDone(encounter.id),
+      this.drafts.doneRunIds(encounter.id),
+      this.transcripts.transcript(encounter.id),
+      this.suggestions.ofEncounter(encounter.id, writer(requester), 'note-section'), // prettier-ignore
+    ]);
     const views = new Map(stored.map((each) => [each.id, each]));
     const shown = shownSections(
       stored.map(asStoredSection),
@@ -753,8 +753,8 @@ export class NoteDraftService implements OnModuleInit {
       },
       coveredUpToMs: done?.upToMs ?? 0,
       transcriptUpToMs: lines.reduce((most, line) => Math.max(most, line.endMs), 0), // prettier-ignore
-      // AS-662. What the draft shown read without hearing it: the same as the model.
-      unheard: done ? unheardWithin(lines, unheard, done.upToMs) : [],
+      // AS-662. What the draft shown read without hearing it, as it was kept.
+      unheard: done?.unheard ?? [],
       sections: shown.map((each) => sectionView(views.get(each.section.id)!, each.acceptedBefore)), // prettier-ignore
       demo: this.demo,
     };

@@ -7401,8 +7401,9 @@ la Nota y marcarlo para el modelo. **Cubre:** REQ-205.
 - **AS-662** — El resumen del borrador DEBERÁ dar `unheard`: los tramos de
   AS-593 que leyó el último borrador terminado —los que empiezan antes de la
   primera línea que dejó fuera, también el último aunque nada se dijera
-  después (AS-661)—, en `startMs`/`endMs` y en orden; vacío sin borrador
-  terminado.
+  después (AS-661)—, guardados con él en `note_draft.unheard_ms`: un tramo
+  que la pasada marque después no se le atribuye. En `startMs`/`endMs` y en
+  orden; vacío sin borrador terminado.
 - **AS-663** _(solo interfaz)_ — CON un borrador terminado y algún tramo de
   AS-662, la Nota DEBERÁ decir, junto a lo propuesto, **«Faltan N s de la
   conversación (min MM:SS)»** con un tramo y **«Faltan N s de la
