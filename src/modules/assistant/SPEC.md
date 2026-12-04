@@ -7567,6 +7567,10 @@ propone y las citas por solape.
 | AS-629, AS-630 | Unitario del servicio (sólo alergias de la preparación, sin dueño de la atención) + **integración contra PostgreSQL por HTTP** con control positivo: un médico sin `assistant:use` lee, acepta y descarta; una de antecedentes da `SUGGESTION_NOT_FOUND`; otra sede, `ASSISTANT_ENCOUNTER_NOT_FOUND`; enfermería sin `record:write`, 403 |
 | AS-676 | Unitario de `withPreparation` (duda de la preparación, de la consulta, distintas y ninguna) y del servicio (`overview` con un tramo sin oír en la preparación) |
 | AS-631 | Unitario en `clinica-web` de las propuestas en la Receta + recorrido F-04 |
+| AS-670, AS-671 | Unitario del servicio de la pasada con `clinica-ai` falso (pide al alcanzar `nextAtMs`, desde lo confirmado, fuera de contrato) y del adaptador + **integración contra PostgreSQL y MinIO** con el doble HTTP de CAI-061 (40 s y 130 s, reinicio, caída, revocación) |
+| AS-672, AS-673 | Unitario de `namedWordsOf`, `voicesShownOf` y del servicio de la entera + **integración contra PostgreSQL**: `replaceRun` con otras palabras no reemplaza nada, con las mismas sí (control) |
+| AS-674 | Unitario en `clinica-web` de `TranscriptSheet`, `final-transcript` y `NoteDraftNotice` + recorridos F-04 de la escucha |
+| AS-675 | Medición en pantalla con dos escuchas a la vez (`evidencias/feat-escucha-por-tramos/medicion.md`) |
 | AS-627, AS-628 | Unitario en `clinica-web` de las propuestas en Signos y de la etiqueta + recorrido F-03 con el proveedor falso |
 | AS-013, AS-016, AS-018, AS-019                                 | Unitario (AS-018 sobre `pruneToAllowlist`)                                                                  |
 | AS-025, AS-028, AS-035, AS-036, AS-039, AS-040, AS-041         | Unitario con seudonimizador y proveedor falsos                                                              |
