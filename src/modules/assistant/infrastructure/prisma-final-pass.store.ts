@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, type ListeningFinalPass } from '@prisma/client';
 
 import { acceptsNewContent } from '../../../shared/clinical/coding-context.port';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
@@ -73,29 +73,31 @@ export class PrismaFinalPassStore implements FinalPassStore, WholePassStore {
     const row = await this.prisma.listeningFinalPass.findUnique({
       where: { encounterId_scope: listening },
     });
-    if (!row) return null;
-    return {
-      encounterId: row.encounterId,
-      scope: row.scope as ListeningScope,
-      phase: row.phase as FinalPassPhase,
-      confirmedUntilMs: row.confirmedUntilMs,
-      resumeFromMs: row.resumeFromMs,
-      heardUntilMs: row.heardUntilMs,
-      missing: row.missingReason as FinalPassMissing | null,
-      runMissing: row.runMissingReason as FinalPassMissing | null,
-      voiceCuts: row.voiceCuts,
-      unheard: pairsOf(row.unheardMs),
-      runFromMs: row.runFromMs,
-      whole:
-        row.wholeState === null
-          ? null
-          : {
-              state: row.wholeState as WholeState,
-              reason: row.wholeReason as WholeReason | null,
-              fromMs: row.wholeFromMs!,
-              untilMs: row.wholeUntilMs!,
-            },
-    };
+    return row ? progressOf(row) : null;
+  }
+
+  /** AS-678. Only while the run is DONE and still ends there. */
+  async proposed(listening: ListeningRef, untilMs: number): Promise<void> {
+    await this.prisma.listeningFinalPass.updateMany({
+      where: { ...listening, phase: 'DONE', heardUntilMs: untilMs },
+      data: { proposedUntilMs: untilMs },
+    });
+  }
+
+  /** AS-678. DONE, and its run's proposal not marked: the service sees which settled. */
+  async proposalsOwed(): Promise<FinalPassProgress[]> {
+    const rows = await this.prisma.$queryRaw<ListeningFinalPass[]>`
+      SELECT "encounter_id"::text AS "encounterId", "scope"
+      FROM "listening_final_pass"
+      WHERE "phase" = 'DONE'
+        AND "proposed_until_ms" IS DISTINCT FROM "heard_until_ms"
+      ORDER BY "updated_at"`;
+    const owed: FinalPassProgress[] = [];
+    for (const { encounterId, scope } of rows) {
+      const progress = await this.progress({ encounterId, scope: scope as ListeningScope }); // prettier-ignore
+      if (progress) owed.push(progress);
+    }
+    return owed;
   }
 
   /** AS-582. Audio heard again opens what a closing pass had finished. */
@@ -354,6 +356,8 @@ export class PrismaFinalPassStore implements FinalPassStore, WholePassStore {
             THEN ${ending.missing} ELSE "run_missing_reason" END,
           "unheard_ms" = ${unheardMs}::int[],
           "phase" = 'DONE',
+          -- AS-678. Ended without its closing pass: nothing is proposed from it.
+          "proposed_until_ms" = GREATEST("heard_until_ms", ${ending.untilMs}),
           "heard_until_ms" = GREATEST("heard_until_ms", ${ending.untilMs}),
           "confirmed_until_ms" = GREATEST("heard_until_ms", ${ending.untilMs}),
           "resume_from_ms" = GREATEST("heard_until_ms", ${ending.untilMs}),
@@ -524,4 +528,30 @@ export class PrismaFinalPassStore implements FinalPassStore, WholePassStore {
       admitsContent: acceptsNewContent(row.status),
     };
   }
+}
+
+function progressOf(row: ListeningFinalPass): FinalPassProgress {
+  return {
+    encounterId: row.encounterId,
+    scope: row.scope as ListeningScope,
+    phase: row.phase as FinalPassPhase,
+    confirmedUntilMs: row.confirmedUntilMs,
+    resumeFromMs: row.resumeFromMs,
+    heardUntilMs: row.heardUntilMs,
+    missing: row.missingReason as FinalPassMissing | null,
+    runMissing: row.runMissingReason as FinalPassMissing | null,
+    voiceCuts: row.voiceCuts,
+    unheard: pairsOf(row.unheardMs),
+    runFromMs: row.runFromMs,
+    whole:
+      row.wholeState === null
+        ? null
+        : {
+            state: row.wholeState as WholeState,
+            reason: row.wholeReason as WholeReason | null,
+            fromMs: row.wholeFromMs!,
+            untilMs: row.wholeUntilMs!,
+          },
+    proposedUntilMs: row.proposedUntilMs,
+  };
 }

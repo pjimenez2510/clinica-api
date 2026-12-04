@@ -42,6 +42,8 @@ class FakeStore implements FinalPassStore {
   wholeAsked: boolean[] = [];
   /** Moves the progress behind the service's back, as another process would. */
   beforeConfirm: (() => void) | null = null;
+  /** AS-678. How many times a run's proposal was marked asked. */
+  marks: number[] = [];
 
   private key(ref: ListeningRef) {
     return `${ref.scope}/${ref.encounterId}`;
@@ -138,12 +140,32 @@ class FakeStore implements FinalPassStore {
       confirmedUntilMs: heard,
       resumeFromMs: heard,
       missing: now.missing ?? (owed ? ending.missing : null),
+      // AS-678. What ends without its closing pass proposes nothing, ever.
+      proposedUntilMs: heard,
     });
     return Promise.resolve();
   }
 
   starter() {
     return Promise.resolve(this.starterOf);
+  }
+
+  /** AS-678. Marked only while the run still ends there. */
+  proposed(ref: ListeningRef, untilMs: number) {
+    const now = this.progresses.get(this.key(ref));
+    if (now?.phase === 'DONE' && now.heardUntilMs === untilMs) {
+      this.marks.push(untilMs);
+      this.progresses.set(this.key(ref), { ...now, proposedUntilMs: untilMs });
+    }
+    return Promise.resolve();
+  }
+
+  proposalsOwed() {
+    return Promise.resolve(
+      [...this.progresses.values()].filter(
+        (p) => p.phase === 'DONE' && p.proposedUntilMs !== p.heardUntilMs,
+      ),
+    );
   }
 
   words() {
@@ -1437,5 +1459,108 @@ describe('AS-646 AS-647 a run settled, told and proposed once', () => {
     await settle(finalPass);
 
     expect(notices.at(-1)).toMatchObject({ state: 'complete', settled: 'listening' }); // prettier-ignore
+  });
+});
+
+describe('AS-678 a run settled is proposed even if the API went down before telling it', () => {
+  const proposals = () => {
+    const told: [ListeningRef, string][] = [];
+    return { told, handler: (listening: ListeningRef, source: string) => void told.push([listening, source]) }; // prettier-ignore
+  };
+  const settledRow = (
+    over: Partial<FinalPassProgress> = {},
+  ): FinalPassProgress => ({
+    ...REF,
+    phase: 'DONE',
+    confirmedUntilMs: 7_000,
+    resumeFromMs: 7_000,
+    heardUntilMs: 7_000,
+    missing: null,
+    whole: null,
+    proposedUntilMs: null,
+    ...over,
+  });
+
+  it('AS-678 kept settled and never told (the API went down): the retry proposes it once and marks it', async () => {
+    const { told, handler } = proposals();
+    const { finalPass, store } = service();
+    finalPass.onSettled(handler);
+    store.progresses.set('CONSULTATION/e1', settledRow());
+
+    await finalPass.retryOwed();
+    await finalPass.retryOwed();
+
+    expect(told).toEqual([[REF, 'listening']]);
+    expect(store.marks).toEqual([7_000]);
+  });
+
+  it('AS-678 control: one already marked, or not settled (C6 being made), is not proposed by the retry', async () => {
+    const { told, handler } = proposals();
+    const { finalPass, store } = service();
+    finalPass.onSettled(handler);
+    store.progresses.set(
+      'CONSULTATION/e1',
+      settledRow({ proposedUntilMs: 7_000 }),
+    );
+    store.progresses.set('PREPARATION/e2', settledRow({ encounterId: 'e2', scope: 'PREPARATION', whole: { state: 'PREPARING', reason: null, fromMs: 0, untilMs: 7_000 } })); // prettier-ignore
+
+    await finalPass.retryOwed();
+
+    expect(told).toEqual([]);
+  });
+
+  it('AS-678 proposed when told, and marked: the retry asks nothing more', async () => {
+    const { told, handler } = proposals();
+    const { finalPass, listening, store } = service();
+    finalPass.onSettled(handler);
+    listening.close(ENCOUNTER, 7_000, DOCTOR);
+    await settle(finalPass);
+    await vi.waitFor(() => expect(store.marks).toEqual([7_000]));
+
+    await finalPass.retryOwed();
+
+    expect(told).toEqual([[REF, 'listening']]);
+  });
+
+  it('AS-678 while its proposal is being asked in this process, the retry does not ask it again', async () => {
+    const told: ListeningRef[] = [];
+    let release: () => void = () => undefined;
+    const { finalPass, listening, store } = service();
+    finalPass.onSettled((ref) => {
+      told.push(ref);
+      return new Promise<void>((resolve) => (release = resolve));
+    });
+    listening.close(ENCOUNTER, 7_000, DOCTOR);
+    await settle(finalPass);
+
+    await finalPass.retryOwed();
+    expect(told).toHaveLength(1);
+    expect(store.marks).toEqual([]);
+
+    release();
+    await vi.waitFor(() => expect(store.marks).toEqual([7_000]));
+  });
+
+  it('AS-678 a listening ended (discarded, revoked) is marked and the retry never proposes it', async () => {
+    const { told, handler } = proposals();
+    const { finalPass, listening } = service();
+    finalPass.onSettled(handler);
+    listening.heard(ENCOUNTER, 5_000);
+    await settle(finalPass);
+    await listening.end(ENCOUNTER, { missing: null, untilMs: 6_000, forgetFromMs: 1_000 }); // prettier-ignore
+
+    await finalPass.retryOwed();
+
+    expect(told).toEqual([]);
+  });
+
+  it('AS-678 what proposes failing is still marked asked: said with its code, never asked for ever', async () => {
+    const { finalPass, store } = service();
+    finalPass.onSettled(() => Promise.reject(new Error('down')));
+    store.progresses.set('CONSULTATION/e1', settledRow());
+
+    await finalPass.retryOwed();
+
+    expect(store.marks).toEqual([7_000]);
   });
 });

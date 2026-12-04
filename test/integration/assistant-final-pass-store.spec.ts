@@ -506,3 +506,85 @@ describe('PrismaFinalPassStore and the voices (AS-589, AS-590, AS-594)', () => {
     ).rejects.toThrow(/listening_final_pass_unheard_in_pairs/);
   });
 });
+
+describe('PrismaFinalPassStore: the proposal of a settled run is marked asked (AS-678)', () => {
+  const closed = async (
+    store: PrismaFinalPassStore,
+    ref: ListeningRef,
+    untilMs: number,
+    from = 0,
+  ) => {
+    // prettier-ignore
+    await store.closing(ref, untilMs, new Date());
+    await store.confirm(ref, { confirmedUntilMs: from, resumeFromMs: from }, words(from + 1_000), { confirmedUntilMs: untilMs, resumeFromMs: untilMs, phase: 'DONE' }, new Date()); // prettier-ignore
+  };
+
+  it('AS-678: a run DONE and not marked is owed (control); marked at its end, it is not', async () => {
+    const { prisma, store } = setup();
+    const { encounter } = await anAttention(prisma);
+    const ref: ListeningRef = { encounterId: encounter.id, scope: 'CONSULTATION' }; // prettier-ignore
+    await closed(store, ref, 5_000);
+
+    const owed = (await store.proposalsOwed()).filter((p) => p.encounterId === encounter.id); // prettier-ignore
+    expect(owed).toHaveLength(1);
+    expect(owed[0]).toMatchObject({ phase: 'DONE', heardUntilMs: 5_000, proposedUntilMs: null }); // prettier-ignore
+
+    await store.proposed(ref, 5_000);
+
+    expect((await store.proposalsOwed()).some((p) => p.encounterId === encounter.id)).toBe(false); // prettier-ignore
+    expect(await store.progress(ref)).toMatchObject({ proposedUntilMs: 5_000 });
+  });
+
+  it('AS-678: a mark for another end, or for a run not DONE, is not kept', async () => {
+    const { prisma, store } = setup();
+    const { encounter } = await anAttention(prisma);
+    const ref: ListeningRef = { encounterId: encounter.id, scope: 'CONSULTATION' }; // prettier-ignore
+    await store.heard(ref, 4_000, new Date());
+
+    await store.proposed(ref, 4_000);
+    expect(await store.progress(ref)).toMatchObject({ proposedUntilMs: null });
+
+    await closed(store, ref, 6_000);
+    await store.proposed(ref, 4_000);
+    expect(await store.progress(ref)).toMatchObject({ proposedUntilMs: null });
+  });
+
+  it('AS-678: a new run of the same listening owes its own proposal again', async () => {
+    const { prisma, store } = setup();
+    const { encounter } = await anAttention(prisma);
+    const ref: ListeningRef = { encounterId: encounter.id, scope: 'PREPARATION' }; // prettier-ignore
+    await closed(store, ref, 5_000);
+    await store.proposed(ref, 5_000);
+
+    await store.heard(ref, 9_000, new Date());
+    await closed(store, ref, 9_000, 5_000);
+
+    const owed = (await store.proposalsOwed()).filter((p) => p.encounterId === encounter.id); // prettier-ignore
+    expect(owed).toEqual([expect.objectContaining({ heardUntilMs: 9_000, proposedUntilMs: 5_000 })]); // prettier-ignore
+  });
+
+  it('AS-678: a listening ended without its closing pass (discarded, revoked) is marked in the same write', async () => {
+    const { prisma, store } = setup();
+    const { encounter } = await anAttention(prisma);
+    const ref: ListeningRef = { encounterId: encounter.id, scope: 'CONSULTATION' }; // prettier-ignore
+    await store.heard(ref, 8_000, new Date());
+
+    await store.end(ref, { missing: 'authorization-revoked', untilMs: 9_000 }, new Date()); // prettier-ignore
+
+    expect(await store.progress(ref)).toMatchObject({ phase: 'DONE', heardUntilMs: 9_000, proposedUntilMs: 9_000 }); // prettier-ignore
+    expect((await store.proposalsOwed()).some((p) => p.encounterId === encounter.id)).toBe(false); // prettier-ignore
+  });
+
+  it('AS-678: the base refuses a mark past what was heard (control: at it, kept)', async () => {
+    const { prisma, store } = setup();
+    const { encounter } = await anAttention(prisma);
+    const ref: ListeningRef = { encounterId: encounter.id, scope: 'CONSULTATION' }; // prettier-ignore
+    await closed(store, ref, 5_000);
+
+    await expect(
+      prisma.$executeRaw`UPDATE "listening_final_pass" SET "proposed_until_ms" = 5001 WHERE "encounter_id" = ${encounter.id}::uuid`,
+    ).rejects.toThrow(/listening_final_pass_proposed_within_heard/);
+    await prisma.$executeRaw`UPDATE "listening_final_pass" SET "proposed_until_ms" = 5000 WHERE "encounter_id" = ${encounter.id}::uuid`;
+    expect(await store.progress(ref)).toMatchObject({ proposedUntilMs: 5_000 });
+  });
+});

@@ -111,6 +111,11 @@ export interface FinalPassProgress extends ListeningRef {
   runFromMs?: number;
   /** AS-634 to AS-638. The whole pass of the last run; null: not asked. */
   whole?: WholeRun | null;
+  /**
+   * AS-678. The `heardUntilMs` of the run whose proposal was asked; null:
+   * none. A run that settles with another end still owes it.
+   */
+  proposedUntilMs?: number | null;
 }
 
 /** AS-587. Whether the attention may still be heard. */
@@ -210,6 +215,13 @@ export interface FinalPassStore {
   owed(): Promise<(ListeningRef & { untilMs: number; done: boolean })[]>;
   /** AS-587. The attention, as the final pass judges it; null if absent. */
   subject(encounterId: string): Promise<FinalPassSubject | null>;
+  /**
+   * AS-678. The proposal of the run that ends at `untilMs` was asked: kept
+   * only while the run is DONE and still ends there.
+   */
+  proposed(listening: ListeningRef, untilMs: number): Promise<void>;
+  /** AS-678. The listenings DONE whose run's proposal is not marked asked. */
+  proposalsOwed(): Promise<FinalPassProgress[]>;
 }
 
 /** AS-576, AS-577, AS-583. The temporary audio, as the final pass uses it. */
@@ -256,14 +268,14 @@ export interface FinalPassNotice {
 }
 
 /**
- * AS-646, AS-647. Told once, when the transcript of a run becomes settled:
- * what proposes from the conversation asks for it then. Never awaited by the
- * final pass.
+ * AS-646, AS-647, AS-678. Told once, when the transcript of a run becomes
+ * settled: what proposes from the conversation asks for it then. Its run is
+ * marked asked once it settles; the final pass's notice never waits for it.
  */
 export type FinalPassSettledHandler = (
   listening: ListeningRef,
   source: SettledSource,
-) => void;
+) => Promise<void> | void;
 
 /** AS-638. The whole pass, as the screen is told. */
 export type WholeShown = 'preparing' | 'ready' | 'failed';
