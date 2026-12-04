@@ -86,7 +86,9 @@ export class PrismaFinalPassStore implements FinalPassStore, WholePassStore {
 
   /** AS-678. DONE, and its run's proposal not marked: the service sees which settled. */
   async proposalsOwed(): Promise<FinalPassProgress[]> {
-    const rows = await this.prisma.$queryRaw<ListeningFinalPass[]>`
+    const rows = await this.prisma.$queryRaw<
+      { encounterId: string; scope: string }[]
+    >`
       SELECT "encounter_id"::text AS "encounterId", "scope"
       FROM "listening_final_pass"
       WHERE "phase" = 'DONE'

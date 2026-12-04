@@ -626,6 +626,12 @@ export class FinalPassService {
     if (this.proposing.has(key)) return;
     this.proposing.add(key);
     try {
+      // AS-678. Read again under the key: the list the retry walks may be
+      // stale —the run proposed by its own notice, ended (`end` marks it) or
+      // moved on while another was being proposed—.
+      const now = await this.store.progress(listening);
+      if (now?.phase !== 'DONE' || now.heardUntilMs !== untilMs) return;
+      if (now.proposedUntilMs === untilMs || settledOf(now) === null) return;
       try {
         await handler(listening, source);
       } catch {

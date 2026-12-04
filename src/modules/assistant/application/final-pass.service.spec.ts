@@ -1494,6 +1494,23 @@ describe('AS-678 a run settled is proposed even if the API went down before tell
     expect(store.marks).toEqual([7_000]);
   });
 
+  it('AS-678 a stale owed list: a run marked (proposed by its own notice, or ended) while the retry was on another is not proposed again', async () => {
+    const { told, handler } = proposals();
+    const { finalPass, store } = service();
+    store.progresses.set('CONSULTATION/e1', settledRow());
+    store.progresses.set('PREPARATION/e2', settledRow({ encounterId: 'e2', scope: 'PREPARATION' })); // prettier-ignore
+    // While e1 is being proposed, e2 is proposed elsewhere (or `end` marks it).
+    finalPass.onSettled((listening, source) => {
+      handler(listening, source);
+      const e2 = store.progresses.get('PREPARATION/e2')!;
+      store.progresses.set('PREPARATION/e2', { ...e2, proposedUntilMs: 7_000 }); // prettier-ignore
+    });
+
+    await finalPass.retryOwed();
+
+    expect(told).toEqual([[REF, 'listening']]);
+  });
+
   it('AS-678 control: one already marked, or not settled (C6 being made), is not proposed by the retry', async () => {
     const { told, handler } = proposals();
     const { finalPass, store } = service();
