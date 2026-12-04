@@ -8,6 +8,8 @@ export function toChartOverviewResponse(
 ): ChartOverviewDto {
   return {
     demo: overview.demo,
+    // AS-665. Each listening's stretches not heard, as its reading kept them.
+    unheard: overview.unheard,
     proposals: overview.proposals.map((each) => ({
       id: each.id,
       kind: each.kind,

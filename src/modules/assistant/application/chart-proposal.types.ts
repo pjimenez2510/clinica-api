@@ -1,5 +1,6 @@
 import type { ChartProposalView, ChartScope } from '../domain/chart-background';
 import type { Speaker } from '../domain/listening';
+import type { UnheardStretch } from '../domain/note-draft';
 
 /** AS-624, AS-626. A proposal on screen: which listening heard it, and who said its line. */
 export type ChartProposalOnScreen = ChartProposalView & {
@@ -12,4 +13,9 @@ export interface ChartOverview {
   proposals: ChartProposalOnScreen[];
   /** AS-029. The demonstration mode is on: nothing here came from a model. */
   demo: boolean;
+  /**
+   * AS-665. What the current reading of each listening did not hear, as it
+   * was kept with its proposals; empty without a reading or a stretch.
+   */
+  unheard: Record<'consultation' | 'preparation', UnheardStretch[]>;
 }

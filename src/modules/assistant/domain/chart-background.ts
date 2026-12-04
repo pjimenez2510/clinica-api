@@ -800,6 +800,27 @@ export function withUnheardDoubt(
   };
 }
 
+/**
+ * AS-665. The stretches the readings of these proposals did not hear, as
+ * each kept them (`proposal.unheard`): once each, in order. What a pass
+ * marks after a reading is not its.
+ */
+export function unheardOfReadings(
+  stored: readonly StoredChartProposal[],
+): UnheardStretch[] {
+  const found = new Map<string, UnheardStretch>();
+  for (const each of stored) {
+    const kept = each.proposal.unheard;
+    if (!Array.isArray(kept)) continue;
+    for (const stretch of kept as unknown[]) {
+      const { startMs, endMs } = (stretch ?? {}) as Partial<UnheardStretch>;
+      if (!Number.isInteger(startMs) || !Number.isInteger(endMs)) continue;
+      found.set(`${startMs}-${endMs}`, { startMs: startMs!, endMs: endMs! });
+    }
+  }
+  return [...found.values()].sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs); // prettier-ignore
+}
+
 /** A stored proposal of the chart, as this module reads it back. */
 export interface StoredChartProposal {
   id: string;

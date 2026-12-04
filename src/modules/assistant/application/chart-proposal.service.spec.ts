@@ -379,6 +379,38 @@ describe('ChartProposalService — its own EXPORT (AS-622)', () => {
   });
 });
 
+describe('ChartProposalService — the stretches each reading did not hear, on screen (AS-664, AS-665)', () => {
+  const nurse = { userId: 'user-nurse', writeSites: ['site-1'] };
+  const hole = { startMs: 41_000, endMs: 72_000 };
+
+  it('AS-664 AS-665 a consultation reading with a stretch not heard: «sin alergias» in ámbar, and the overview says the stretch of its listening', async () => {
+    const { service, suggestions } = build();
+    await service.readFrom({ unheard: [hole], encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
+    expect(suggestions.stored.map((row) => row.proposal.unheard)).toEqual([[hole], [hole]]); // prettier-ignore
+
+    const overview = await service.overview(ENCOUNTER.id, doctor);
+    expect(overview.unheard).toEqual({ consultation: [hole], preparation: [] });
+    expect(overview.proposals.find((each) => each.kind === 'chart-no-allergy')).toMatchObject({ doubt: 'unheard', registrable: true }); // prettier-ignore
+  });
+
+  it('AS-665 the preparation reading keeps its own stretches: in Signos and in Receta; a stretch marked later is not its', async () => {
+    const built = build({ transcript: [], preparation: LINES, preparationUnheard: [{ startMs: 1_000, endMs: 2_000 }] }); // prettier-ignore
+    await built.service.readPreparation(ENCOUNTER.id, nurse);
+    const expected = { consultation: [], preparation: [{ startMs: 1_000, endMs: 2_000 }] }; // prettier-ignore
+    expect((await built.service.preparationOverview(ENCOUNTER.id, nurse)).unheard).toEqual(expected); // prettier-ignore
+    expect((await built.service.preparationAllergies(ENCOUNTER.id, doctor)).unheard).toEqual(expected); // prettier-ignore
+  });
+
+  it('AS-665 control: a reading that heard everything gives no stretch, and its proposals are as before', async () => {
+    const { service, suggestions } = build();
+    await service.readFrom({ unheard: [], encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
+    expect(suggestions.stored.every((row) => !('unheard' in row.proposal))).toBe(true); // prettier-ignore
+    const overview = await service.overview(ENCOUNTER.id, doctor);
+    expect(overview.unheard).toEqual({ consultation: [], preparation: [] });
+    expect(overview.proposals.every((each) => each.doubt === null)).toBe(true);
+  });
+});
+
 describe('ChartProposalService — on screen, accepted and discarded (AS-263 to AS-265)', () => {
   async function read(input: Parameters<typeof build>[0] = {}) {
     const built = build(input);
