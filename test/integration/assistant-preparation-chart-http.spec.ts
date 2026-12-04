@@ -284,6 +284,28 @@ describe('lo dicho en la preparación, por HTTP (AS-623 a AS-626)', () => {
     );
   });
 
+  it('AS-676 lo mismo oído en la consulta conserva la duda unheard de la preparación que perdió un tramo, y sin tramo no hay duda (control)', async () => {
+    const seen = async () =>
+      ((await request(app.getHttpServer()).get(`/api/v1/encounters/${encounterId}/assistant/chart`).set(as(doctor.token)).expect(200)).body as Chart).proposals.map((each) => [each.text, each.scope, (each as { doubt?: string | null }).doubt ?? null]); // prettier-ignore
+    const joined = async () => {
+      await request(app.getHttpServer()).post(`/api/v1/encounters/${encounterId}/assistant/note-draft`).set(as(doctor.token)).expect(202); // prettier-ignore
+      await drafts.settled();
+    };
+
+    // Control: la preparación la oyó entera; juntas, sin duda.
+    await readPreparation();
+    await joined();
+    expect(await seen()).toContainEqual(['Sin alergias conocidas', 'CONSULTATION', null]); // prettier-ignore
+
+    // La preparación perdió un tramo (AS-587): lo mismo, ahora en ámbar.
+    await prisma.listeningFinalPass.create({
+      data: { encounterId, scope: 'PREPARATION', phase: 'DONE', confirmedUntilMs: 0, resumeFromMs: 0, heardUntilMs: 0, unheardMs: [15_000, 46_000], updatedAt: new Date() }, // prettier-ignore
+    });
+    await readPreparation();
+    await joined();
+    expect(await seen()).toContainEqual(['Sin alergias conocidas', 'CONSULTATION', 'unheard']); // prettier-ignore
+  });
+
   describe('AS-629 AS-630 lo de alergias, donde receta el médico, sin el asistente', () => {
     const allergies = (path: string, token: string, body: object = {}) =>
       request(app.getHttpServer()).post(`/api/v1/encounters/${encounterId}/assistant/preparation-allergies${path}`).set(as(token)).send(body); // prettier-ignore
