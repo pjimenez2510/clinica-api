@@ -459,7 +459,8 @@ describe('caja: la lista de cuentas (B25)', () => {
     // Each state today and 40 days ago: across a month boundary, as the
     // cashier's case (the settled ones of last month).
     const longAgo = new Date(startOfClinicalDay(addDays(today, -40)).getTime() + 10 * HOUR_MS); // prettier-ignore
-    const recent = new Date(now.getTime() - HOUR_MS);
+    // Today in Ecuador even just after midnight: an hour ago may be yesterday.
+    const recent = new Date(Math.max(startOfClinicalDay(today).getTime(), now.getTime() - HOUR_MS)); // prettier-ignore
     for (const at of [recent, longAgo]) {
       await visit({ patientId: maria.id, endedAt: at });
       await account({ patientId: maria.id, status: 'OPEN', openedAt: at });
