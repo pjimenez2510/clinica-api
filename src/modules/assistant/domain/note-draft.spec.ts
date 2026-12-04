@@ -65,6 +65,43 @@ describe('conversationOf (AS-095)', () => {
   });
 });
 
+describe('conversationOf — what the pass did not hear (AS-661)', () => {
+  it('AS-661 puts each stretch not heard in its place, as a line with no marker', () => {
+    const { text, markers } = conversationOf(lines, [
+      { startMs: 4_000, endMs: 9_400 },
+      { startMs: 14_000, endMs: 75_000 },
+    ]);
+
+    expect(text).toBe(
+      [
+        '<conversacion>',
+        '[L1] Buenos días, ¿qué le trae?',
+        '[no se oyó: 0:04 a 0:09]',
+        '[L2] Me duele la garganta desde hace tres días.',
+        '[L3] Tengo fiebre en las noches, la última vez el 15 de marzo.',
+        '[no se oyó: 0:14 a 1:15]',
+        '</conversacion>',
+      ].join('\n'),
+    );
+    // Nothing cites it: the markers are the heard lines only.
+    expect([...markers.keys()]).toEqual(['L1', 'L2', 'L3']);
+  });
+
+  it('AS-661 a stretch before every line goes first; none changes nothing', () => {
+    expect(conversationOf(lines, [{ startMs: 0, endMs: 3_000 }]).text.split('\n')[1]).toBe('[no se oyó: 0:00 a 0:03]'); // prettier-ignore
+    expect(conversationOf(lines, []).text).toBe(conversationOf(lines).text);
+  });
+
+  it('AS-661 the preparation marks its own stretches the same way', () => {
+    const { text, markers } = preparationOf(lines.slice(0, 1), [{ startMs: 5_000, endMs: 8_000 }]); // prettier-ignore
+
+    expect(text).toBe(
+      ['<preparacion>', '[P1] Buenos días, ¿qué le trae?', '[no se oyó: 0:05 a 0:08]', '</preparacion>'].join('\n'), // prettier-ignore
+    );
+    expect([...markers.keys()]).toEqual(['P1']);
+  });
+});
+
 describe('conversationOf — the marks of the chart (AS-470)', () => {
   it('AS-470 breaks the marks of the chart when the transcript says them', () => {
     const { text } = conversationOf([
