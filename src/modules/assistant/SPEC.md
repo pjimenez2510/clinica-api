@@ -7405,10 +7405,11 @@ la Nota y marcarlo para el modelo. **Cubre:** REQ-205.
   terminado.
 - **AS-663** _(solo interfaz)_ — CON un borrador terminado y algún tramo de
   AS-662, la Nota DEBERÁ decir, junto a lo propuesto, **«Faltan N s de la
-  conversación (min M:SS)»** con un tramo y **«Faltan N s de la
-  conversación en K tramos (min M:SS, M:SS…)»** con varios —N, los segundos
-  sumados; M:SS, donde empieza cada uno—, en el aviso con secciones por
-  decidir y en la línea sin ellas. Sin tramos, la Nota NO DEBERÁ cambiar.
+  conversación (min MM:SS)»** con un tramo y **«Faltan N s de la
+  conversación en K tramos (min MM:SS, MM:SS…)»** con varios —N, los
+  segundos sumados, al menos uno por tramo; MM:SS, donde empieza cada uno,
+  como el resto de la Nota—, en el aviso con secciones por decidir y en la
+  línea sin ellas. Sin tramos, la Nota NO DEBERÁ cambiar.
 
 ## Códigos de error nuevos
 
