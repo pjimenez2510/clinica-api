@@ -134,6 +134,8 @@ import {
 } from './application/conversation.service';
 import { FinalPassService } from './application/final-pass.service';
 import { SettledProposals } from './application/settled-proposals';
+import { BACKGROUND_PRINCIPAL } from '../../shared/authorisation/background-principal.port';
+import { PrismaBackgroundPrincipals } from '../../shared/infrastructure/authorisation/prisma-background-principal';
 import {
   FINAL_PASS_AUDIO,
   FINAL_PASS_CLOCK,
@@ -466,6 +468,8 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     assistantEnabledProvider,
     // AS-161 (A3). The sites with the assistant on, read on each request.
     { provide: ASSISTANT_SITE_SWITCH, useClass: PrismaAssistantSiteSwitch },
+    // AS-679. Who someone is now, for what proposes in their name in the background.
+    { provide: BACKGROUND_PRINCIPAL, useClass: PrismaBackgroundPrincipals },
     { provide: HISTORY_SUMMARY_SWITCH, useClass: PrismaHistorySummarySwitch },
     // AS-165 to AS-168. The patient's authorization to record (D-221 §3).
     { provide: RECORDING_AUTHORIZATION, useClass: PrismaRecordingAuthorization }, // prettier-ignore
@@ -713,7 +717,8 @@ export class AssistantModule
   onModuleInit(): void {
     // AS-647. Wherever the listenings run: the final pass tells it, once.
     const proposals = this.proposals;
-    if (proposals) this.finalPass?.onSettled((listening) => void proposals.propose(listening)); // prettier-ignore
+    // AS-678. Awaited by the final pass, which marks the run once it is asked.
+    if (proposals) this.finalPass?.onSettled((listening) => proposals.propose(listening)); // prettier-ignore
     // AS-619. Started by the instance holding the assistant's lock — at boot,
     // or when it takes over from one that stopped — and every tick asks
     // again, so a holder that lost its connection does not purge alongside

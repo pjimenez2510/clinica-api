@@ -6868,6 +6868,8 @@ model ListeningFinalPass {
   wholeReason      String?   @map("whole_reason") @db.VarChar(32)
   wholeFromMs      Int?      @map("whole_from_ms")
   wholeUntilMs     Int?      @map("whole_until_ms")
+  /// AS-678. The `heard_until_ms` of the run whose proposal was asked; null: none.
+  proposedUntilMs  Int?      @map("proposed_until_ms")
   /// The application's clock, never `now()`.
   updatedAt        DateTime  @map("updated_at") @db.Timestamptz(6)
 

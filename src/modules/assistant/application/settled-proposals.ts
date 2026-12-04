@@ -14,6 +14,11 @@ import {
   ASSISTANT_SITE_SWITCH,
   type AssistantSiteSwitch,
 } from '../../../shared/clinical/assistant-site-switch.port';
+import {
+  BACKGROUND_PRINCIPAL,
+  type BackgroundPrincipals,
+} from '../../../shared/authorisation/background-principal.port';
+import { withDictation } from '../assistant-sites';
 
 /**
  * AS-647 (retires AS-087). What is proposed from a conversation, once its
@@ -33,24 +38,35 @@ export class SettledProposals {
     private readonly vitals: PreparationReadingService,
     @Inject(ASSISTANT_SITE_SWITCH)
     private readonly sites: AssistantSiteSwitch,
+    // AS-679. Who opened the listening, as the base holds them now.
+    @Inject(BACKGROUND_PRINCIPAL)
+    private readonly principals: BackgroundPrincipals,
   ) {}
 
   /** Never throws: a reading that fails is said with its code. */
   async propose(listening: ListeningRef): Promise<void> {
     if (listening.scope === 'CONSULTATION') {
-      // The same conditions as AS-087's: its professional, the note open.
-      this.drafts.transcriptSettled(listening.encounterId);
+      // The same conditions as AS-087's: its professional, the note open, and
+      // (AS-679) their permission now. Awaited: the run is marked once asked.
+      await this.drafts.transcriptSettled(listening.encounterId);
       return;
     }
     const starter = await this.quietly(listening, () => this.store.starter(listening)); // prettier-ignore
     if (!starter) return;
     // In the name of who opened the listening (AS-651: also when the server
-    // stopped it), only at a site with the assistant on now (clinical review
-    // I4); each reading asks again for the authorization (AS-573). The signs
-    // are read here too, so a screen that did not stop it still finds them
-    // read (AS-654): its own reading is then answered from memory (AS-649).
-    const sites = await this.quietly(listening, () => this.sites.enabledSites()); // prettier-ignore
-    if (!sites) return;
+    // stopped it), with their account and grants as they stand NOW (AS-679,
+    // clinical review I4): only at the sites where they prepare —as the
+    // route asks (AS-623)— with the assistant on now; without any, nothing,
+    // and it is left to the hand. Each reading asks again for the
+    // authorization (AS-573). The signs are read here too, so a screen that
+    // did not stop it still finds them read (AS-654, AS-682): its own reading
+    // is then answered from memory (AS-649, AS-681).
+    const principal = await this.quietly(listening, () => this.principals.of(starter)); // prettier-ignore
+    if (!principal) return;
+    const enabled = await this.quietly(listening, () => this.sites.enabledSites()); // prettier-ignore
+    if (!enabled) return;
+    const sites = withDictation(principal, enabled);
+    if (sites !== 'all' && sites.length === 0) return;
     await this.quietly(listening, () => this.vitals.read(listening.encounterId, { userId: starter, sites })); // prettier-ignore
     await this.quietly(listening, () => this.chart.readPreparation(listening.encounterId, { userId: starter, writeSites: sites })); // prettier-ignore
   }

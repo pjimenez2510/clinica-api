@@ -88,6 +88,12 @@ const listeningSchema = z.object({
        */
       settled: z.enum(['whole', 'listening']).nullable(),
       /**
+       * AS-681. The run settled, `<from>-<until>` in ms of the listening's
+       * clock; null while nothing is settled. A screen that did not press
+       * «Detener» reads what it did not read yet.
+       */
+      run: z.string().nullable(),
+      /**
        * AS-648. It may still change: listening, its closing pass on the way
        * (for 2 minutes at most) or C6 being made. Readings by hand answer 409.
        */

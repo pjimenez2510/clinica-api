@@ -129,6 +129,8 @@ export const DOMAIN_ERROR_CODES = [
   // AS-143, AS-147 (E1): el borrador se canceló al firmar o porque el médico
   // dejó de esperarlo (409).
   'ASSISTANT_DRAFT_CANCELLED',
+  // AS-680: la transcripción cambió entre pedir el borrador y escribirlo (409).
+  'ASSISTANT_DRAFT_TRANSCRIPT_CHANGED',
   // AS-648 (ADR-017): pedir a mano una lectura de la conversación con la
   // escucha abierta o su transcripción sin terminar (409).
   'ASSISTANT_TRANSCRIPT_NOT_SETTLED',
@@ -147,6 +149,8 @@ export const DOMAIN_ERROR_CODES = [
   'ASSISTANT_VOICE_UNAVAILABLE',
   'ASSISTANT_VOICEPRINT_MISSING',
   'ASSISTANT_TRANSCRIPT_LINE_NOT_FOUND',
+  // AS-683: el turno cuya persona se corrige ya es parte de otro (409).
+  'ASSISTANT_TRANSCRIPT_TURN_MOVED',
   // AS-424 (D-269 §3): la etiqueta de una atención con la 002 firmada.
   'ASSISTANT_TRANSCRIPT_SIGNED',
   // AS-405, AS-408, AS-410 (E22, D-270 §6): la hoja para el paciente antes de

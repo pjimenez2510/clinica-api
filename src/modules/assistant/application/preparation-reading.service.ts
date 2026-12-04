@@ -102,6 +102,8 @@ export class PreparationReadingService {
   private readonly logger = new Logger(PreparationReadingService.name);
   /** By attention: the last reading by the assistant, the stretch it read, and when. */
   private readonly kept = new Map<string, { heard: string; at: number; proposal: PreparationProposal }>(); // prettier-ignore
+  /** AS-681. The reading by the assistant in course, by attention and version. */
+  private readonly inCourse = new Map<string, Promise<PreparationProposal | null>>(); // prettier-ignore
 
   constructor(
     @Inject(CODING_CONTEXT_READER) private readonly context: CodingContextReader, // prettier-ignore
@@ -150,7 +152,7 @@ export class PreparationReadingService {
     const heard = `${transcriptVersion(lines)}|${unheardVersion(unheard)}`;
     const proposal = this.assistant
       ? (this.keptFor(encounter.id, heard) ??
-        (await this.byAssistant(encounter, lines, unheard, requester)))
+        (await this.once(encounter.id, heard, () => this.byAssistant(encounter, lines, unheard, requester)))) // prettier-ignore
       : null;
     if (proposal) this.keep(encounter.id, heard, proposal);
     const read = proposal ?? readPreparationByRules(sentences);
@@ -228,6 +230,23 @@ export class PreparationReadingService {
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  /**
+   * AS-681. The same version asked while it is being read —the server at
+   * settle and a screen that reloaded— waits for that reading: one call.
+   */
+  private once(
+    encounterId: string,
+    heard: string,
+    read: () => Promise<PreparationProposal | null>,
+  ): Promise<PreparationProposal | null> {
+    const key = `${encounterId}|${heard}`;
+    const going = this.inCourse.get(key);
+    if (going) return going;
+    const reading = read().finally(() => this.inCourse.delete(key));
+    this.inCourse.set(key, reading);
+    return reading;
   }
 
   private keptFor(

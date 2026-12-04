@@ -662,12 +662,19 @@ describe('la escucha por HTTP y por su canal (AS-045 a AS-057)', () => {
       ).toBe(1);
     });
 
-    it('AS-317 AS-594 refuses another doctor and a speaker outside the list, and where no turn starts is 404', async () => {
+    it('AS-317 AS-594 AS-683 refuses another doctor and a speaker outside the list; inside a turn but not its start is 409, past every turn 404', async () => {
       await line('CONSULTATION');
 
       await relabel('listening', 0, secondDoctor.token).expect(403);
       await relabel('listening', 0, doctor.token, 'NURSE').expect(422);
-      const missing = await relabel('listening', 500, doctor.token).expect(404);
+      // AS-683. Inside the turn (another correction merged it there): 409.
+      const moved = await relabel('listening', 500, doctor.token).expect(409);
+      expect(moved.body).toMatchObject({
+        code: 'ASSISTANT_TRANSCRIPT_TURN_MOVED',
+        title:
+          'La conversación cambió: esa línea ahora es parte de otra. Revise la conversación y vuelva a tocar la línea',
+      });
+      const missing = await relabel('listening', 90_000, doctor.token).expect(404); // prettier-ignore
       expect((missing.body as { code: string }).code).toBe(
         'ASSISTANT_TRANSCRIPT_LINE_NOT_FOUND',
       );

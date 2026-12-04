@@ -1284,6 +1284,16 @@ los 5 min se detiene sola y propone.
 **Cubre:** AS-644 a AS-655.
 **Solo interfaz:** AS-653 a AS-655.
 
+### E59 — La propuesta única no se pierde ni se adelanta _(seguimientos de ADR-017 D y D-423 B, 03-12-2026)_
+
+`planes/fix-propuesta-robusta.md`. Lo que dejó dicho la revisión de `feat/escucha-una-pasada`, sobre el camino de
+por-tramos.
+**Prueba independiente:** la API cae entre guardar la tanda terminada y avisar; al arrancar, la propuesta llega una vez.
+Signos recargada antes de terminar muestra sola los signos leídos. Una cuenta que perdió su permiso no propone en
+segundo plano. Un borrador cuya transcripción cambió no se escribe sobre la vieja.
+**Cubre:** AS-678 a AS-684.
+**Solo interfaz:** AS-682, AS-684.
+
 ## Criterios de éxito
 
 - **SC-089** — Con `ASSISTANT_ALLOW_REMOTE` distinto de `true`, el número de
@@ -7515,6 +7525,51 @@ propone y las citas por solape.
   que lee la escucha (AS-661: notas, propuestas, preguntas) DEBERÁ recibir esa cola como no oída; la pantalla NO DEBERÁ
   recibirla en `final.unheard`, porque ahí dice «Terminando la transcripción…».
 
+### 104. La propuesta única no se pierde ni se adelanta (seguimientos de ADR-017 D, 03-12-2026)
+
+**Cubre:** REQ-205, REQ-202 · **Flujos:** F-03, F-04 · **Plan:** `planes/fix-propuesta-robusta.md`
+
+La revisión de `feat/escucha-una-pasada` dejó dicho que una tanda terminada se avisaba sólo en memoria (una caída
+entre guardar y avisar perdía la propuesta), que lo propuesto en segundo plano no volvía a mirar el permiso de quien
+abrió la escucha, que el borrador releía la transcripción por su fin y no por su versión, que una pantalla que no
+pulsó «Detener» no mostraba los signos leídos y que corregir un turno ya fundido daba 404. Con por-tramos (§103) la
+tanda queda terminada en `confirm` (sin pasada entera), `replaceRun` (READY) o `wholeFailed`.
+
+- **AS-678** _(enmienda AS-646 y AS-647)_ — CUANDO el sistema pida lo que se propone de una tanda terminada (AS-647),
+  DEBERÁ guardar en `listening_final_pass.proposed_until_ms` lo oído de esa tanda (`heard_until_ms`). AL ARRANCAR y en
+  cada reintento de la pasada (AS-585), toda escucha cuya tanda esté terminada (AS-646) y cuya marca no sea lo oído
+  DEBERÁ proponerse entonces, una vez, y marcarse; MIENTRAS su propuesta se pide en este proceso, NO DEBERÁ pedirse
+  otra vez. Una tanda nueva (lo oído crece) DEBERÁ volver a deberse. Una escucha terminada sin pasada de cierre
+  (`end`: descartar, revocar, borrar, atención cerrada) DEBERÁ quedar marcada sin proponer. Lo terminado antes de esta
+  columna se marca como pedido al crearla: nada viejo se propone al arrancar.
+- **AS-679** _(enmienda AS-647 y AS-651)_ — CUANDO una tarea de fondo proponga en nombre de alguien —el borrador de la
+  consulta en el del profesional, la lectura de la preparación en el de quien abrió la escucha—, el sistema DEBERÁ
+  construir su principal **actual** desde la base (cuenta activa, asignaciones de rol no revocadas, roles activos,
+  permisos del catálogo) y pedirla sólo dentro de lo que ese principal puede hacer ahora: la preparación en las sedes
+  donde tiene `vitals:write` y `assistant:dictate-vitals` con el asistente encendido (como su ruta, AS-245 y AS-623);
+  el borrador si tiene `record:write` y `assistant:use` en la sede de la atención (AS-026). SI la cuenta no está activa
+  o le falta el permiso en esa sede, ENTONCES NO DEBERÁ proponerse nada en su nombre ni en el de otro: queda a mano.
+- **AS-680** _(enmienda AS-649 y AS-088)_ — CUANDO se escriba un borrador, el sistema DEBERÁ leer la transcripción
+  entera y escribirlo SOLO SI su versión (AS-649) es la del borrador pedido. SI cambió desde que se pidió (la pasada
+  entera, una corrección a mano, otra tanda), ENTONCES el borrador DEBERÁ fallar con
+  `ASSISTANT_DRAFT_TRANSCRIPT_CHANGED` sin llamar al modelo, y el de la versión nueva DEBERÁ pedirse como en AS-647
+  SÓLO SI la transcripción ya está terminada.
+- **AS-681** _(enmienda AS-593 y AS-649)_ — La lectura de la escucha DEBERÁ dar en `final.run` el id de la tanda
+  terminada (`<desde>-<hasta>`, en ms del reloj de la escucha) CUANDO `settled` no sea nulo, y nada si no. MIENTRAS se
+  lee la preparación con el asistente para una versión, otra petición de esa misma versión DEBERÁ recibir esa misma
+  lectura, sin una segunda llamada al modelo.
+- **AS-682** _(solo interfaz; enmienda AS-654)_ — CUANDO Signos, con la toma editable y **aún sin guardar**, vea una
+  tanda terminada (`final.run`) que esta pantalla no leyó —recargada, detenida por el servidor a los 5 min (AS-651), o
+  detenida en otra pantalla—, DEBERÁ pedir su lectura una vez, sin «Proponer», y mostrar los signos como propuesta.
+  Corregir una toma ya guardada NO DEBERÁ traer de nuevo lo que oyó una tanda («Proponer de nuevo» sigue a mano), y
+  la detenida con «Detener» en cualquier copia de la pantalla se lee una sola vez.
+- **AS-683** _(enmienda AS-317 y AS-594)_ — CUANDO se corrija quién dijo un turno cuyo inicio ya no es el de un turno
+  pero cae dentro de uno (otra corrección lo fundió), el sistema DEBERÁ responder 409
+  `ASSISTANT_TRANSCRIPT_TURN_MOVED` sin cambiar nada. Fuera de todo turno, 404 `ASSISTANT_TRANSCRIPT_LINE_NOT_FOUND`
+  como hasta ahora.
+- **AS-684** _(solo interfaz)_ — Ante `ASSISTANT_TRANSCRIPT_TURN_MOVED` la hoja de la conversación DEBERÁ releerla y
+  decir que la conversación cambió y que se vuelva a tocar la línea.
+
 ## Códigos de error nuevos
 
 | Código                                  | Clase base             | HTTP      | Cuándo                                                                                                                                        |
@@ -7563,6 +7618,8 @@ propone y las citas por solape.
 | `PATIENT_INSTRUCTIONS_STALE` | `ConflictError` | 409 | La hoja cambió en otra pestaña o la cambió otra persona (AS-408) |
 | `PATIENT_INSTRUCTIONS_NOT_DELIVERED` | `NotFoundError` | 404 | Se pidió el PDF de una hoja que no se ha entregado (AS-410). Vive en `documents` |
 | `PATIENT_INSTRUCTIONS_OUTDATED` | `ConflictError` | 409 | Las recetas cambiaron después de entregar la hoja (AS-418). Vive en `documents` |
+| `ASSISTANT_DRAFT_TRANSCRIPT_CHANGED` | `ConflictError` | 409 | La transcripción cambió desde que se pidió el borrador: se pide el de la nueva (AS-680) |
+| `ASSISTANT_TRANSCRIPT_TURN_MOVED` | `ConflictError` | 409 | El turno cuya persona se corrige ya es parte de otro: otra corrección lo fundió (AS-683) |
 
 ## Niveles de prueba
 
@@ -7583,6 +7640,12 @@ propone y las citas por solape.
 | AS-674 | Unitario en `clinica-api` de `ChartProposalService` (`voiceless` por escucha); en `clinica-web` de `TranscriptSheet`, `final-transcript`, `NoteDraftNotice` y `ChartProposals` + recorridos F-04 de la escucha |
 | AS-677 | **Integración contra PostgreSQL**: la cola de una tanda revocada entra en `unheard_ms`; descartada, solo hasta `forgetFromMs` y lo guardado desde ahí se recorta; sin cola, nada (control). **Unitaria**: detenida, el lector recibe la cola pendiente y la pantalla no; escuchando o hecha, no (controles) |
 | AS-675 | Medición en pantalla con dos escuchas a la vez (`evidencias/feat-escucha-por-tramos/medicion.md`) |
+| AS-678 | Unitario del servicio de la pasada con almacén falso (caída entre guardar y avisar → el reintento propone una vez; marcada → nada; en curso → no dos; `end` → nada) + **integración contra PostgreSQL** del almacén (la marca, una tanda nueva vuelve a deberse, `end` marca; control positivo sin marca) |
+| AS-679 | Unitario de `SettledProposals` y del borrador (sin cuenta, inactiva, sin permiso, otra sede → nada; con permiso → se pide, control) + **integración contra PostgreSQL** del adaptador del principal (asignación revocada, rol inactivo, cuenta inactiva; control positivo) |
+| AS-680 | Unitario del servicio del borrador: versión cambiada → falla sin llamar al modelo y pide la nueva si está terminada; misma versión → escribe (control) |
+| AS-681 | Unitario de la conversación (`run` sólo terminada) y de la lectura de la preparación (dos a la vez → una llamada; otra versión → dos) |
+| AS-683 | Unitario del dominio de turnos y del servicio; contrato del error; **integración contra PostgreSQL** de `labelTurn` (fundido → `moved` sin cambiar nada; inicio de turno → `labelled`, control) |
+| AS-682, AS-684 | Unitario en `clinica-web` de `usePreparationListening` (tanda no leída → una lectura; leída → ninguna; toma no editable o ya guardada → ninguna; cabecera y tarjeta → una) y de la hoja ante el 409; recorrido en pantalla con capturas |
 | AS-627, AS-628 | Unitario en `clinica-web` de las propuestas en Signos y de la etiqueta + recorrido F-03 con el proveedor falso |
 | AS-013, AS-016, AS-018, AS-019                                 | Unitario (AS-018 sobre `pruneToAllowlist`)                                                                  |
 | AS-025, AS-028, AS-035, AS-036, AS-039, AS-040, AS-041         | Unitario con seudonimizador y proveedor falsos                                                              |

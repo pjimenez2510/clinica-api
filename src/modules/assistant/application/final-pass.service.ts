@@ -110,6 +110,8 @@ export class FinalPassService {
   private readonly observers = new Map<string, FinalPassObserver>();
   /** AS-647. Who proposes once a run's transcript is settled. */
   private settledHandler: FinalPassSettledHandler | null = null;
+  /** AS-678. The runs (lane and end) whose proposal is being asked in this process. */
+  private readonly proposing = new Set<string>();
   /** The process is going down: no request starts any more. */
   private stopping = false;
   /** AS-634. What the whole pass borrows from this one. */
@@ -292,6 +294,22 @@ export class FinalPassService {
     // AS-637. Queued, not awaited: they take their turn one by one.
     if (this.extras.whole && !this.stopping) {
       await this.extras.whole.retryOwed(this.host);
+    }
+    await this.proposeOwed();
+  }
+
+  /**
+   * AS-678. A run kept settled whose notice never ran —the process went down
+   * between the two— is proposed now, one after another, and marked.
+   */
+  private async proposeOwed(): Promise<void> {
+    if (!this.settledHandler) return;
+    for (const progress of await this.store.proposalsOwed()) {
+      if (this.stopping) return;
+      const settled = settledOf(progress);
+      if (settled === null) continue;
+      const listening = { encounterId: progress.encounterId, scope: progress.scope }; // prettier-ignore
+      await this.propose(listening, settled, progress.heardUntilMs);
     }
   }
 
@@ -569,9 +587,12 @@ export class FinalPassService {
         ...(whole ? { whole } : {}),
         ...(settled ? { settled } : {}),
       };
-      // AS-647. The run settled just now: what proposes asks for it, once.
+      // AS-647, AS-678. Settled and not yet marked asked: what proposes
+      // asks for it, once; marked when asked. Not awaited: the notice goes on.
       const wasSettled = before === null ? null : settledOf(before);
-      if (proposes && settled !== null && wasSettled === null) this.propose(listening, settled); // prettier-ignore
+      if (proposes && settled !== null && after.proposedUntilMs !== after.heardUntilMs) {
+        void this.propose(listening, settled, after.heardUntilMs);
+      } // prettier-ignore
       const observer = this.observers.get(listening.scope);
       if (observer?.(listening.encounterId, notice)) return;
       // AS-638, AS-646. A change of the whole pass, or a run settled, is one too.
@@ -589,12 +610,38 @@ export class FinalPassService {
     }
   }
 
-  /** AS-647. Never awaited and never throws: the notice goes on regardless. */
-  private propose(listening: ListeningRef, source: SettledSource): void {
+  /**
+   * AS-647, AS-678. Asked once per run in this process, and marked asked in
+   * the base once it was —also when it failed: it is said with its code and
+   * left to the hand, never asked for ever. Never throws.
+   */
+  private async propose(
+    listening: ListeningRef,
+    source: SettledSource,
+    untilMs: number,
+  ): Promise<void> {
+    const handler = this.settledHandler;
+    if (!handler) return;
+    const key = `${laneOf(listening)}#${untilMs}`;
+    if (this.proposing.has(key)) return;
+    this.proposing.add(key);
     try {
-      this.settledHandler?.(listening, source);
+      // AS-678. Read again under the key: the list the retry walks may be
+      // stale —the run proposed by its own notice, ended (`end` marks it) or
+      // moved on while another was being proposed—.
+      const now = await this.store.progress(listening);
+      if (now?.phase !== 'DONE' || now.heardUntilMs !== untilMs) return;
+      if (now.proposedUntilMs === untilMs || settledOf(now) === null) return;
+      try {
+        await handler(listening, source);
+      } catch {
+        this.warn(listening, 'final-pass-settled', 'what proposes from a settled transcript could not be asked'); // prettier-ignore
+      }
+      await this.store.proposed(listening, untilMs);
     } catch {
-      this.warn(listening, 'final-pass-settled', 'what proposes from a settled transcript could not be asked'); // prettier-ignore
+      this.warn(listening, 'final-pass-proposed', 'the proposal asked could not be marked; the retry asks it again'); // prettier-ignore
+    } finally {
+      this.proposing.delete(key);
     }
   }
 

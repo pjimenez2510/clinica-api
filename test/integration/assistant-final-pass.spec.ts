@@ -456,6 +456,8 @@ function bind(store: FinalPassStore): FinalPassStore {
     labelTurn: store.labelTurn.bind(store),
     owed: store.owed.bind(store),
     subject: store.subject.bind(store),
+    proposed: store.proposed.bind(store),
+    proposalsOwed: store.proposalsOwed.bind(store),
   };
 }
 
@@ -483,5 +485,42 @@ describe('the final pass by stretches, without voices (ADR-017 annex)', () => {
     expect(rows.every((r) => r.speaker === null)).toBe(true);
     const final = await conversation.final(attention.encounterId, { open: false }); // prettier-ignore
     expect(final).toMatchObject({ state: 'complete', reason: null, confirmedUntilMs: 10_000, voices: 'unavailable' }); // prettier-ignore
+  });
+});
+
+describe('the proposal of a settled run survives the API going down (AS-678)', () => {
+  it('AS-678: kept settled by a process that went down before telling it, the next process proposes it once at its retry; control: nothing more after', async () => {
+    const { bucket, key } = aBucket();
+    // The first process keeps the run settled and goes down before it tells
+    // anyone: nothing of it proposes (no handler ran).
+    const first = await aProcess(bucket, key);
+    const attention = await anAttention(first.prisma);
+    await listen(first, attention.encounterId, attention.userId, 0, 10_000);
+    first.listening.close(attention.encounterId, 10_000, attention.userId);
+    await first.finalPass.drain();
+    const ref = { encounterId: attention.encounterId, scope: 'CONSULTATION' };
+    expect(
+      await first.prisma.listeningFinalPass.findUnique({ where: { encounterId_scope: ref } }), // prettier-ignore
+    ).toMatchObject({ phase: 'DONE', heardUntilMs: 10_000, proposedUntilMs: null }); // prettier-ignore
+
+    const second = await aProcess(bucket, key);
+    const told: [string, string][] = [];
+    second.finalPass.onSettled((listening, source) => {
+      if (listening.encounterId === attention.encounterId) told.push([listening.scope, source]); // prettier-ignore
+    });
+    await second.finalPass.retryOwed();
+    await second.finalPass.retryOwed();
+
+    expect(told).toEqual([['CONSULTATION', 'listening']]);
+    expect(
+      await second.prisma.listeningFinalPass.findUnique({ where: { encounterId_scope: ref } }), // prettier-ignore
+    ).toMatchObject({ proposedUntilMs: 10_000 });
+
+    const third = await aProcess(bucket, key);
+    third.finalPass.onSettled((listening) => {
+      if (listening.encounterId === attention.encounterId) told.push(['again', '']); // prettier-ignore
+    });
+    await third.finalPass.retryOwed();
+    expect(told).toHaveLength(1);
   });
 });
