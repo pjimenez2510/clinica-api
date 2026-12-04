@@ -3,8 +3,8 @@ import type { AudioErasureReason } from './listening-audio';
 
 /**
  * ADR-014 E4a (AS-581 to AS-588). The final pass of `clinica-ai` (CAI-036)
- * as rules without a framework: what goes back to it, and the audio asked
- * for as one run on the clock of the listening.
+ * as rules without a framework: the audio asked for as one run on the
+ * clock of the listening, from where the transcript is confirmed.
  */
 
 /** CAI-036. A word as the final pass answers it, on the clock of the listening. */
@@ -15,9 +15,10 @@ export interface TimedWord {
 }
 
 /**
- * AS-589. Who said a word, as kept: the professional by the voiceprint,
- * another voice in the order it first spoke, or `unsure` (layer C's
- * `no-se`).
+ * AS-589, AS-672. Who said a word, as kept: the professional by the
+ * voiceprint, another voice in the order it first spoke, or `unsure`
+ * (`no-se`). The whole pass names them (CAI-063); the final pass keeps its
+ * words without (AS-671).
  */
 export const WORD_VOICES = [
   'professional',
@@ -34,36 +35,23 @@ export interface VoicedWord extends TimedWord {
   voice: WordVoice | null;
 }
 
-/** AS-590. A word answered before whose voice changed, by its times. */
-export interface VoiceChange {
-  startMs: number;
-  endMs: number;
-  voice: WordVoice;
-}
-
 /**
- * AS-590, AS-593. What layer C said of the voices: whether it gave them, and
- * from where on the clock of the listening they count.
- */
-export interface VoicesHeard {
-  available: boolean;
-  fromMs: number;
-}
-
-/**
- * AS-582. How often the final pass is asked, in audio: the chunks last this
- * much, and CAI-041 measured the pass called every 5 s of audio.
+ * AS-582. How long a chunk of the kept audio lasts. The final pass is asked
+ * with one only once the audio reaches the `nextAtMs` it gave (AS-670).
  */
 export const FINAL_PASS_CHUNK_MS = 5_000;
 /**
- * AS-582. The most audio one request carries. `clinica-ai` takes up to 180 s
- * (CAI-036); its base64 must also fit the 8 MB body it accepts.
+ * AS-582, AS-670. The most audio one request carries: a stretch closes by
+ * 90 s (CAI-059), and `clinica-ai` takes up to 180 s (CAI-036); its base64
+ * must also fit the 8 MB body it accepts.
  */
 export const MAX_REQUEST_MS = 150_000;
-/** AS-582. Of the confirmed text, what goes back as `context` (the bench's). */
-export const CONTEXT_WORDS = 200;
-/** AS-582. The last confirmed words that go back with their times (the bench's). */
-export const LAST_WORDS = 8;
+/**
+ * AS-670 (CAI-059, CAI-061). How far a stretch aims from what is confirmed:
+ * `clinica-ai` never says to ask again later than this, or the end of the
+ * audio it was sent.
+ */
+export const STRETCH_TARGET_MS = 60_000;
 /**
  * AS-587. A hole the request carries as silence: what AS-049 lets a frame
  * start ahead of the clock. Longer, the audio is missing.
@@ -82,19 +70,6 @@ export type FinalPassMissing =
   | 'assistant-off'
   /** AS-588. Discarded before all that was heard before the run was confirmed. */
   | 'listening-discarded';
-
-/** AS-582. The confirmed text that goes back as `context`. */
-export function contextOf(words: readonly TimedWord[]): string {
-  return words
-    .slice(-CONTEXT_WORDS)
-    .map((word) => word.text)
-    .join(' ');
-}
-
-/** AS-582. The last confirmed words, exactly as they were answered. */
-export function lastWordsOf(words: readonly TimedWord[]): TimedWord[] {
-  return words.slice(-LAST_WORDS);
-}
 
 /** AS-587. The audio of a request, and the hole that stopped it, if any. */
 export interface ContinuousAudio {
@@ -140,6 +115,30 @@ export function continuousAudio(
     pcm: Buffer.concat(parts),
     gap: null,
   };
+}
+
+/**
+ * AS-677. The stretches not heard once a run ends with something owed: the
+ * ones kept, and what was heard and never transcribed, from `confirmedUntilMs`
+ * to `heardUntilMs`. What is forgotten on purpose (a discarded run from
+ * `forgetFromMs`, AS-588) is not unheard: the tail stops there, and a stretch
+ * kept from there on is cut there or goes.
+ */
+export function unheardAtEnd(
+  unheard: readonly { fromMs: number; toMs: number }[],
+  confirmedUntilMs: number,
+  heardUntilMs: number,
+  forgetFromMs?: number,
+): { fromMs: number; toMs: number }[] {
+  const upTo = (ms: number) =>
+    forgetFromMs === undefined ? ms : Math.min(ms, forgetFromMs);
+  const kept = unheard
+    .filter(({ fromMs }) => fromMs < upTo(Number.POSITIVE_INFINITY))
+    .map(({ fromMs, toMs }) => ({ fromMs, toMs: upTo(toMs) }));
+  const tailTo = upTo(heardUntilMs);
+  return confirmedUntilMs < tailTo
+    ? [...kept, { fromMs: confirmedUntilMs, toMs: tailTo }]
+    : kept;
 }
 
 /**

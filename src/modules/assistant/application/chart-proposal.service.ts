@@ -499,11 +499,12 @@ export class ChartProposalService {
     encounter: CodingEncounter,
     requester: ChartRequester,
   ): Promise<ChartOverview> {
-    const { consultation, preparation, unheard } = await this.shownBoth(encounter, requester); // prettier-ignore
+    const { consultation, preparation, unheard, voiceless } = await this.shownBoth(encounter, requester); // prettier-ignore
     return {
       proposals: withPreparation(consultation, preparation),
       demo: this.demo,
       unheard,
+      voiceless,
     };
   }
 
@@ -512,8 +513,8 @@ export class ChartProposalService {
     encounter: CodingEncounter,
     requester: ChartRequester,
   ): Promise<ChartOverview> {
-    const { preparation, unheard } = await this.shownBoth(encounter, requester);
-    return { proposals: preparation, demo: this.demo, unheard };
+    const { preparation, unheard, voiceless } = await this.shownBoth(encounter, requester); // prettier-ignore
+    return { proposals: preparation, demo: this.demo, unheard, voiceless };
   }
 
   /** Each listening's current reading, as its own transcript backs it. */
@@ -523,17 +524,28 @@ export class ChartProposalService {
   ): Promise<
     Record<'consultation' | 'preparation', ChartProposalOnScreen[]> & {
       unheard: ChartOverview['unheard'];
+      voiceless: ChartOverview['voiceless'];
     }
   > {
-    const [stored, transcript, preparation, unheard, preparationUnheard] =
-      await Promise.all([
-        this.chartSuggestions(encounter, requester),
-        this.transcripts.transcript(encounter.id),
-        this.preparationTranscripts.transcript(encounter.id),
-        // AS-665. Each listening's stretches not heard, read or not, proposed or not.
-        this.transcripts.unheard(encounter.id),
-        this.preparationTranscripts.unheard(encounter.id),
-      ]);
+    const [
+      stored,
+      transcript,
+      preparation,
+      unheard,
+      preparationUnheard,
+      settled,
+      preparationSettled,
+    ] = await Promise.all([
+      this.chartSuggestions(encounter, requester),
+      this.transcripts.transcript(encounter.id),
+      this.preparationTranscripts.transcript(encounter.id),
+      // AS-665. Each listening's stretches not heard, read or not, proposed or not.
+      this.transcripts.unheard(encounter.id),
+      this.preparationTranscripts.unheard(encounter.id),
+      // AS-674. Settled on the listening's own transcript: without voices.
+      this.transcripts.settled(encounter.id),
+      this.preparationTranscripts.settled(encounter.id),
+    ]);
     const now = await this.chartNow(encounter, stored);
     // AS-497. Setting aside a denied one says nothing of a later reading
     // that hears it affirmed: that one is still offered.
@@ -559,6 +571,10 @@ export class ChartProposalService {
       consultation: shown('CONSULTATION', transcript),
       preparation: shown('PREPARATION', preparation),
       unheard: { consultation: unheard, preparation: preparationUnheard },
+      voiceless: {
+        consultation: settled === 'listening',
+        preparation: preparationSettled === 'listening',
+      },
     };
   }
 

@@ -1,14 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { BYTES_PER_MS } from './listening';
-import {
-  CONTEXT_WORDS,
-  LAST_WORDS,
-  SILENT_GAP_MS,
-  continuousAudio,
-  contextOf,
-  lastWordsOf,
-} from './final-pass';
+import { SILENT_GAP_MS, continuousAudio, unheardAtEnd } from './final-pass';
 
 /** `ms` of audio whose every byte says where it is, to check what is sent. */
 function pcm(ms: number, from = 0): Buffer {
@@ -104,27 +97,40 @@ describe('the audio asked for, as one run (AS-582, AS-587)', () => {
   });
 });
 
-describe('what goes back to the final pass (AS-582)', () => {
-  const words = Array.from({ length: 250 }, (_, i) => ({
-    text: `w${i}`,
-    startMs: i * 100,
-    endMs: i * 100 + 80,
-  }));
-
-  it('AS-582: the context is the text of the last 200 words, as answered', () => {
-    const context = contextOf(words);
-
-    expect(context.split(' ')).toHaveLength(CONTEXT_WORDS);
-    expect(context.startsWith('w50 w51')).toBe(true);
-    expect(context.endsWith('w248 w249')).toBe(true);
+describe('AS-677 unheardAtEnd', () => {
+  it('AS-677 the tail heard and never transcribed is unheard, after what was kept', () => {
+    expect(
+      unheardAtEnd([{ fromMs: 1_000, toMs: 4_000 }], 60_000, 95_000),
+    ).toEqual([
+      { fromMs: 1_000, toMs: 4_000 },
+      { fromMs: 60_000, toMs: 95_000 },
+    ]);
   });
 
-  it('AS-582: the last 8 words go back with their times, unchanged', () => {
-    expect(lastWordsOf(words)).toEqual(words.slice(-LAST_WORDS));
+  it('AS-677 with no tail nothing changes (control)', () => {
+    expect(unheardAtEnd([{ fromMs: 1_000, toMs: 4_000 }], 95_000, 95_000)).toEqual([{ fromMs: 1_000, toMs: 4_000 }]); // prettier-ignore
+    expect(unheardAtEnd([], 95_000, 90_000)).toEqual([]);
   });
 
-  it('AS-582: before any word, nothing goes back (control)', () => {
-    expect(contextOf([])).toBe('');
-    expect(lastWordsOf([])).toEqual([]);
+  it('AS-677 AS-588 what is forgotten on purpose is not unheard: the tail stops there, and a kept stretch is cut or goes', () => {
+    // Kept before what was confirmed (26 s), the run forgotten from 10 s.
+    const kept = [
+      { fromMs: 1_000, toMs: 4_000 },
+      { fromMs: 8_000, toMs: 12_000 },
+      { fromMs: 20_000, toMs: 25_000 },
+    ];
+    expect(unheardAtEnd(kept, 26_000, 30_000, 10_000)).toEqual([
+      { fromMs: 1_000, toMs: 4_000 },
+      { fromMs: 8_000, toMs: 10_000 },
+    ]);
+    // Confirmed short of the run: up to where it starts is unheard, no further.
+    expect(
+      unheardAtEnd([{ fromMs: 1_000, toMs: 4_000 }], 6_000, 30_000, 10_000),
+    ).toEqual([
+      // prettier-ignore
+      { fromMs: 1_000, toMs: 4_000 },
+      { fromMs: 6_000, toMs: 10_000 },
+    ]);
+    expect(unheardAtEnd([], 12_000, 30_000, 10_000)).toEqual([]);
   });
 });

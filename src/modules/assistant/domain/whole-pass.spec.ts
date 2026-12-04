@@ -4,10 +4,10 @@ import {
   SETTLING_GIVES_UP_AFTER_MS,
   settledOf,
   settlingOf,
-  tooThin,
+  namedWordsOf,
+  voicesShownOf,
   wholeReasonOf,
   wholeTimeoutMs,
-  wholeWordsOf,
   type WholeReason,
 } from './whole-pass';
 
@@ -24,45 +24,68 @@ describe('the whole pass as rules (AS-634, AS-635, AS-636)', () => {
     expect(wholeTimeoutMs(15 * 60_000)).toBe(120_000 + 270_000);
   });
 
-  it('AS-635: the words on the clock of the listening, each voice as the API names it', () => {
-    const words = wholeWordsOf(
-      [
-        word('¿Es', 200, 600, 'profesional'),
-        word(' alérgico? ', 700, 3_800, 'profesional'),
-        word('Sí.', 3_900, 4_300, 'otra-1'),
-        word('Mm', 4_300, 4_300, 'otra-4'),
-        word('eh', 5_000, 5_100, 'no-se'),
-      ],
-      10_000,
-      6_000,
-    );
-    expect(words).toEqual([
+  const sent = [
+    { text: '¿Es', startMs: 10_200, endMs: 10_600 },
+    { text: 'alérgico?', startMs: 10_700, endMs: 13_800 },
+    { text: 'Sí.', startMs: 13_900, endMs: 14_300 },
+    { text: 'Mm', startMs: 14_300, endMs: 14_300 },
+    { text: 'eh', startMs: 15_000, endMs: 15_100 },
+  ];
+  const named = [
+    word('¿Es', 200, 600, 'profesional'),
+    word('alérgico?', 700, 3_800, 'profesional'),
+    word('Sí.', 3_900, 4_300, 'otra-1'),
+    word('Mm', 4_300, 4_300, 'otra-4'),
+    word('eh', 5_000, 5_100, 'no-se'),
+  ];
+
+  it('AS-672: the words sent come back with the voices, each voice as the API names it', () => {
+    expect(namedWordsOf(sent, named, 10_000)).toEqual([
       { text: '¿Es', startMs: 10_200, endMs: 10_600, voice: 'professional' },
       { text: 'alérgico?', startMs: 10_700, endMs: 13_800, voice: 'professional' }, // prettier-ignore
       { text: 'Sí.', startMs: 13_900, endMs: 14_300, voice: 'other-1' },
       { text: 'Mm', startMs: 14_300, endMs: 14_300, voice: 'other-4' },
       { text: 'eh', startMs: 15_000, endMs: 15_100, voice: 'unsure' },
     ]);
-    expect(wholeWordsOf([], 0, 1_000)).toEqual([]);
+    expect(namedWordsOf([], [], 0)).toEqual([]);
   });
 
   it.each([
-    ['a voice that is not one', [word('a', 0, 10, 'otra-5')]],
-    ['no text', [word('  ', 0, 10, 'no-se')]],
-    ['text too long', [word('a'.repeat(201), 0, 10, 'no-se')]],
-    ['a time that is not whole', [word('a', 0.5, 10, 'no-se')]],
-    ['backwards', [word('a', 500, 600, 'no-se'), word('b', 400, 600, 'no-se')]],
-    ['an end before its start', [word('a', 500, 400, 'no-se')]],
-    ['past the audio sent', [word('a', 500, 1_001, 'no-se')]],
-  ])('AS-636: an answer with %s is out of contract', (_, words) => {
-    expect(wholeWordsOf(words, 0, 1_000)).toBeNull();
+    [
+      'a voice that is not one',
+      named.map((w, i) => (i === 2 ? { ...w, voice: 'otra-5' } : w)),
+    ],
+    [
+      'another text',
+      named.map((w, i) => (i === 1 ? { ...w, text: 'alérgica?' } : w)),
+    ],
+    [
+      'a word moved',
+      named.map((w, i) => (i === 0 ? { ...w, startMs: 250 } : w)),
+    ],
+    [
+      'an end moved',
+      named.map((w, i) => (i === 4 ? { ...w, endMs: 5_200 } : w)),
+    ],
+    ['a word less', named.slice(1)],
+    ['a word more', [...named, word('ya', 5_200, 5_300, 'no-se')]],
+    ['the order changed', [named[1]!, named[0]!, ...named.slice(2)]],
+  ])('AS-672: an answer with %s is not the words sent', (_, answer) => {
+    expect(namedWordsOf(sent, answer, 10_000)).toBeNull();
   });
 
-  it('AS-636: an answer with less than half the words heard is too thin; half, or nothing heard, is not', () => {
-    expect(tooThin(0, 4)).toBe(true);
-    expect(tooThin(1, 4)).toBe(true);
-    expect(tooThin(2, 4)).toBe(false);
-    expect(tooThin(0, 0)).toBe(false);
+  it('AS-673: who said each word is pending while the run may change, known with C6 ready, unknown without it', () => {
+    const state = (state: 'PREPARING' | 'READY' | 'FAILED', reason: WholeReason | null = null) => ({ state, reason }); // prettier-ignore
+    expect(voicesShownOf(null, true)).toBe('pending');
+    expect(voicesShownOf(null, false)).toBe('unavailable');
+    expect(voicesShownOf({ phase: 'DONE', whole: state('READY') }, true)).toBe('pending'); // prettier-ignore
+    expect(voicesShownOf({ phase: 'CLOSING' }, false)).toBe('pending');
+    expect(voicesShownOf({ phase: 'DONE', whole: state('PREPARING') }, false)).toBe('pending'); // prettier-ignore
+    expect(voicesShownOf({ phase: 'DONE', whole: state('READY') }, false)).toBe('available'); // prettier-ignore
+    expect(voicesShownOf({ phase: 'DONE', whole: state('FAILED', 'service-unavailable') }, false)).toBe('unavailable'); // prettier-ignore
+    expect(voicesShownOf({ phase: 'DONE', whole: null }, false)).toBe(
+      'unavailable',
+    );
   });
 
   it('AS-636: a listening that may no longer be heard, as the whole pass says it', () => {
@@ -111,7 +134,7 @@ describe('the transcript of a run, settled (AS-646)', () => {
     expect(settledOf({ phase: 'DONE', missing: null, whole: run('READY') })).toBe('whole'); // prettier-ignore
   });
 
-  it("AS-646 AS-652: C6 failed because the service could not make it settles on the final pass's words", () => {
+  it("AS-646 AS-672: C6 failed because the service could not name the voices settles on the final pass's words", () => {
     for (const reason of [
       'service-unavailable',
       'too-thin',

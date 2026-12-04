@@ -1,14 +1,15 @@
 import type {
   FinalPassMissing,
   FinalPassPhase,
+  TimedWord,
   VoicedWord,
   WordVoice,
 } from './final-pass';
 
 /**
- * AS-634 to AS-638 (D-413, ADR-014 §10). The definitive transcript over the
- * whole audio of a run (C6, `clinica-ai`'s CAI-053) as rules without a
- * framework.
+ * AS-634 to AS-638, AS-672, AS-673 (D-413, D-423 B, ADR-014 §10). The voices
+ * of a run named over its whole audio (C6, `clinica-ai`'s CAI-063) as rules
+ * without a framework: the words are the final pass's, and stay as they are.
  */
 
 /** AS-634. Asked, its audio kept; replaced; or the final pass's words stay. */
@@ -22,7 +23,10 @@ export type WholeReason =
   | 'assistant-off'
   | 'listening-resumed'
   | 'audio-missing'
-  /** AS-652. It answered with less than half the run's words. */
+  /**
+   * AS-652, retired by AS-672: the whole pass no longer transcribes. Still a
+   * value the base takes, so a run failed so before reads as it was.
+   */
   | 'too-thin';
 
 /** AS-634. The run a whole pass is about, on the clock of the listening. */
@@ -33,7 +37,7 @@ export interface WholeRun {
   untilMs: number;
 }
 
-/** CAI-053. A word as `clinica-ai` answers it, on the clock of the audio sent. */
+/** CAI-063. A word as `clinica-ai` answers it, on the clock of the audio sent. */
 export interface WholeWord {
   text: string;
   startMs: number;
@@ -59,50 +63,60 @@ const VOICES: Record<string, WordVoice> = {
 };
 
 /**
- * AS-635, AS-636. The words of an answer on the clock of the listening, or
- * `null` when the answer is out of contract: backwards, outside the audio
- * sent, without text or with a voice that is not one (CAI-053).
+ * AS-672. The run's words with the voices the answer gave them, or `null`
+ * when the answer is not exactly those words —the same number, text, start
+ * and end, on the clock of the audio sent (`fromMs`), in the same order—,
+ * each with a voice that is one (CAI-063). Only the voices change.
  */
-export function wholeWordsOf(
-  words: readonly WholeWord[],
+export function namedWordsOf(
+  sent: readonly TimedWord[],
+  answer: readonly WholeWord[],
   fromMs: number,
-  audioMs: number,
 ): VoicedWord[] | null {
+  if (answer.length !== sent.length) return null;
   const out: VoicedWord[] = [];
-  let previous = 0;
-  for (const word of words) {
-    const voice = VOICES[word.voice];
-    const text = word.text.trim();
+  for (const [i, word] of sent.entries()) {
+    const named = answer[i]!;
+    const voice = VOICES[named.voice];
     if (
       voice === undefined ||
-      text.length === 0 ||
-      text.length > 200 ||
-      !Number.isInteger(word.startMs) ||
-      !Number.isInteger(word.endMs) ||
-      word.startMs < previous ||
-      word.endMs < word.startMs ||
-      word.endMs > audioMs
+      named.text !== word.text ||
+      named.startMs !== word.startMs - fromMs ||
+      named.endMs !== word.endMs - fromMs
     ) {
       return null;
     }
-    previous = word.startMs;
-    out.push({
-      text,
-      startMs: fromMs + word.startMs,
-      endMs: fromMs + word.endMs,
-      voice,
-    });
+    out.push({ text: word.text, startMs: word.startMs, endMs: word.endMs, voice }); // prettier-ignore
   }
   return out;
 }
 
 /**
- * AS-635, AS-636. An answer that kept less than half the words the final
- * pass heard over the run lost something (voice detection, a dropped
- * repetition, a cut tail): it replaces nothing, the run's words stay.
+ * AS-673. Whether who said each word is known, as the screen is told:
+ * `pending` while the run may still change —listening, its closing pass
+ * owed, its whole pass being made—; `available` once that pass named them;
+ * `unavailable` when the run ended without it.
  */
-export function tooThin(answered: number, heard: number): boolean {
-  return heard > 0 && answered * 2 < heard;
+export type VoicesShown = 'pending' | 'available' | 'unavailable';
+
+export function voicesShownOf(
+  progress: {
+    phase: FinalPassPhase;
+    whole?: Pick<WholeRun, 'state'> | null;
+  } | null,
+  listeningOpen: boolean,
+): VoicesShown {
+  if (listeningOpen) return 'pending';
+  if (progress === null) return 'unavailable';
+  if (progress.phase !== 'DONE') return 'pending';
+  switch (progress.whole?.state) {
+    case 'PREPARING':
+      return 'pending';
+    case 'READY':
+      return 'available';
+    default:
+      return 'unavailable';
+  }
 }
 
 /** AS-636. A listening that may no longer be heard, as the whole pass says it. */
@@ -130,7 +144,7 @@ const HEARD_NO_MORE: readonly FinalPassMissing[] = [
   'listening-discarded',
 ];
 
-/** AS-646, AS-652. C6 could not make it, but the run stands: its words are the final pass's. */
+/** AS-646, AS-672. C6 could not name them, but the run stands: its words without voices. */
 const STANDS_WITHOUT_WHOLE: readonly WholeReason[] = [
   'service-unavailable',
   'too-thin',

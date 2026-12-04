@@ -62,6 +62,11 @@ export const chartOverviewSchema = z.object({
     consultation: z.array(unheardStretchSchema),
     preparation: z.array(unheardStretchSchema),
   }),
+  /**
+   * AS-674. Each listening's last run settled on the transcript without
+   * voices: what it proposes says so.
+   */
+  voiceless: z.object({ consultation: z.boolean(), preparation: z.boolean() }),
 });
 /** Response of GET and of accepting or discarding a proposal of the chart. */
 export class ChartOverviewDto extends createZodDto(chartOverviewSchema) {}

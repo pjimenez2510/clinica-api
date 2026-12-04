@@ -10,6 +10,7 @@ const SAID = 'penicilina';
 const AUDIO = Buffer.from([1, 2, 3, 4, 5, 6]);
 const ASK: WholePassAsk = {
   audio: AUDIO,
+  words: [{ text: SAID, startMs: 100, endMs: 600 }],
   voiceprint: { model: 'speechbrain/spkrec-ecapa-voxceleb', vector: [0.5, -0.25] }, // prettier-ignore
 };
 const ANSWER = {
@@ -33,7 +34,7 @@ const adapter = (fetcher: typeof fetch) =>
 const signal = () => new AbortController().signal;
 
 describe('AS-634 AS-636 ClinicaAiWholePass', () => {
-  it('AS-634 sends one line of JSON with the voiceprint and then the audio, with the secret and no redirect', async () => {
+  it('AS-634 AS-672 sends one line of JSON with the words and the voiceprint and then the audio, with the secret and no redirect', async () => {
     const fetcher = answering(200, ANSWER);
 
     await expect(adapter(fetcher).hear(ASK, signal())).resolves.toEqual({
@@ -53,21 +54,31 @@ describe('AS-634 AS-636 ClinicaAiWholePass', () => {
     const body = init?.body as Buffer;
     const cut = body.indexOf(0x0a);
     expect(JSON.parse(body.subarray(0, cut).toString())).toEqual({
+      words: [{ text: SAID, startMs: 100, endMs: 600 }],
       model: 'speechbrain/spkrec-ecapa-voxceleb',
       voiceprint: [0.5, -0.25],
     });
     expect(body.subarray(cut + 1)).toEqual(AUDIO);
   });
 
-  it('AS-634 without a valid voiceprint, the head is empty', async () => {
+  it('AS-634 without a valid voiceprint, the head carries only the words', async () => {
     const fetcher = answering(200, ANSWER);
     await adapter(fetcher).hear({ ...ASK, voiceprint: null }, signal());
     const body = fetcher.mock.calls[0]![1]?.body as Buffer;
-    expect(body.subarray(0, body.indexOf(0x0a)).toString()).toBe('{}');
+    expect(JSON.parse(body.subarray(0, body.indexOf(0x0a)).toString())).toEqual({ words: ASK.words }); // prettier-ignore
   });
 
   it.each([
     ['busy', 503, { detail: 'ocupado' }],
+    ['too many', 429, {}],
+  ])(
+    'AS-637 %s is busy: asked again later, never given up at once',
+    async (_, status, body) => {
+      await expect(adapter(answering(status, body)).hear(ASK, signal())).resolves.toEqual({ kind: 'busy' }); // prettier-ignore
+    },
+  );
+
+  it.each([
     ['refused', 422, { detail: 'cuerpo' }],
     ['a secret changed', 401, {}],
     ['a redirect', 307, ''],
@@ -80,9 +91,9 @@ describe('AS-634 AS-636 ClinicaAiWholePass', () => {
     },
   );
 
-  it('AS-636 unreachable, or given up on, is failed', async () => {
+  it('AS-637 AS-636 unreachable (a restart) is busy; cut by the caller is failed', async () => {
     const down = vi.fn<typeof fetch>(() => Promise.reject(new TypeError(SAID)));
-    await expect(adapter(down).hear(ASK, signal())).resolves.toEqual({ kind: 'failed' }); // prettier-ignore
+    await expect(adapter(down).hear(ASK, signal())).resolves.toEqual({ kind: 'busy' }); // prettier-ignore
 
     const stop = new AbortController();
     const waiting = vi.fn<typeof fetch>(

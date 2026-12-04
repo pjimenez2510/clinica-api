@@ -6453,7 +6453,7 @@ todavía las palabras: eso es ADR-014 E5; la persona de cada palabra es E4b.
   la API NO DEBERÁ arrancar. MIENTRAS esté apagado, el sistema NO DEBERÁ
   llamar a la pasada definitiva ni escribir en `transcript_word` ni en
   `listening_final_pass`.
-- **AS-582** — CUANDO la escucha guarde un trozo de audio (AS-575), el
+- **AS-582** _(enmendado por AS-670, D-423 B, 03-12-2026: por tramos, sin `context` ni `lastWords`)_ — CUANDO la escucha guarde un trozo de audio (AS-575), el
   sistema DEBERÁ pedir la pasada definitiva sobre el audio guardado desde
   `resumeFromMs` hasta el final de lo oído, con `confirmedUntilMs`, el texto
   de las últimas **200** palabras confirmadas como `context` y las últimas
@@ -6541,7 +6541,7 @@ interruptor `ASSISTANT_FINAL_TURNS_READING` (apagado de fábrica) hace que los
 lectores lean los turnos en vez de las líneas en vivo; se enciende por defecto
 sólo con el resultado de las grabaciones del autor (ADR-014 §6).
 
-- **AS-589** — MIENTRAS `ASSISTANT_FINAL_PASS` esté encendido, cada petición a
+- **AS-589** _(enmendado por AS-671, D-423 B: las palabras de la pasada definitiva llegan sin voz; las pone la pasada entera)_ — MIENTRAS `ASSISTANT_FINAL_PASS` esté encendido, cada petición a
   la pasada definitiva DEBERÁ llevar `voices` con la sesión de la escucha
   —su ámbito y su atención, la misma en todas sus peticiones— y la huella de
   quien abrió la escucha (AS-045) SÓLO MIENTRAS esa huella valga para una
@@ -6549,7 +6549,7 @@ sólo con el resultado de las grabaciones del autor (ADR-014 §6).
   sin ella (D-277). CUANDO la respuesta traiga la voz de una palabra, el
   sistema DEBERÁ guardarla en esa palabra con fuente `MODEL`; sin voz, la
   palabra NO DEBERÁ decir de nadie.
-- **AS-590** — CUANDO la respuesta traiga `voiceChanges`, el sistema DEBERÁ
+- **AS-590** _(retirado por AS-671, D-423 B, 03-12-2026: ya no hay `voiceChanges`)_ — CUANDO la respuesta traiga `voiceChanges`, el sistema DEBERÁ
   cambiar, en la misma transacción que guarda las palabras nuevas, la voz de
   las palabras ya guardadas con ese inicio y ese fin, **salvo** las corregidas
   a mano (AS-594) y las que empiezan antes de `voices.fromMs` (las que
@@ -6557,14 +6557,14 @@ sólo con el resultado de las grabaciones del autor (ADR-014 §6).
   el orden. Con el avance de la escucha terminado (DONE), la base NO DEBERÁ
   admitir que el modelo cambie una voz; y una palabra corregida a mano NO
   DEBERÁ volver a la del modelo.
-- **AS-591** — CUANDO la escucha se cierre por revocar la autorización de
+- **AS-591** _(retirado por AS-671, D-423 B, 03-12-2026: `clinica-ai` no guarda voces que olvidar)_ — CUANDO la escucha se cierre por revocar la autorización de
   grabar (AS-166), se descarte (AS-461, AS-588) o su definitiva termine
   con cualquier otro motivo (sin pasada de cierre que se lo diga), el
   sistema DEBERÁ pedir a
   `clinica-ai` que olvide las voces de esa sesión
   (`DELETE /v1/speech/final-pass/{sessionId}`, CAI-046) sin que la escucha
   lo espere; SI no responde, ENTONCES nada más: caducan allí (D-339 §3).
-- **AS-592** — Los turnos de una escucha DEBERÁN derivarse de sus palabras,
+- **AS-592** _(enmendado por AS-671: el único corte de voces es la reanudación tras una tanda terminada)_ — Los turnos de una escucha DEBERÁN derivarse de sus palabras,
   en orden: una palabra sigue en el turno de la anterior si tienen la misma
   voz y la misma fuente y empieza menos de **1 200 ms** (`TURN_GAP_MS`, el
   del banco) después de que la anterior terminó; si no, abre otro. Una
@@ -7204,7 +7204,7 @@ por defecto—, rige §85 y §86 tal cual. Enmienda ADR-014.
 
 - **AS-633** — SI `ASSISTANT_WHOLE_PASS` está encendido sin
   `ASSISTANT_FINAL_PASS`, ENTONCES la API NO DEBERÁ arrancar.
-- **AS-634** _(enmienda AS-583)_ — CUANDO la pasada de cierre de una tanda
+- **AS-634** _(enmendado por AS-672, D-423 B: manda las palabras de la tanda; `clinica-ai` no vuelve a transcribir)_ _(enmienda AS-583)_ — CUANDO la pasada de cierre de una tanda
   quede guardada sin motivo (`complete`), el sistema NO DEBERÁ borrar todavía
   su audio: en la misma transacción DEBERÁ marcar la tanda **preparando**
   (`whole_state` = `PREPARING`, `whole_from_ms` = su inicio, `whole_until_ms`
@@ -7359,7 +7359,7 @@ líneas en vivo de AS-593, AS-594 y AS-596. Enmienda ADR-014 y §99.
   detenerla como «Detener» —pasada de cierre, C6 y AS-647—, en nombre de
   quien la abrió; también la que quedó así antes de reiniciarse la API. Una
   pausa pedida por el profesional NO DEBERÁ detenerse sola.
-- **AS-652** _(enmienda AS-636)_ — SI C6 responde con menos de la mitad de
+- **AS-652** _(retirado por AS-672, D-423 B, 03-12-2026: la pasada entera responde las mismas palabras o se rechaza)_ _(enmienda AS-636)_ — SI C6 responde con menos de la mitad de
   las palabras de la tanda, ENTONCES DEBERÁ quedar `failed` con el motivo
   `too-thin`, no `service-unavailable`: el servicio respondió.
 - **AS-653** _(solo interfaz; retira AS-640)_ — MIENTRAS se escucha, la
@@ -7466,6 +7466,55 @@ el 03-12-2026. **Cubre:** REQ-205.
   SIN `confirmed: true` DEBERÁ rechazarse igual que lo que se ve en ámbar.
   Sin duda en ninguna, nada cambia.
 
+### 103. Una sola transcripción, por tramos; las voces al «Detener» (D-423 B, ADR-017 anexo, 03-12-2026)
+
+**Cubre:** REQ-202, REQ-205 · **Flujos:** F-03, F-04 · **Plan:** `planes/feat-escucha-por-tramos.md`
+
+La pasada definitiva de `clinica-ai` deja de oír cada 5 s tramos de 15–30 s con solape (②): corta el audio guardado
+en la pausa más cercana a un minuto y transcribe cada tramo una sola vez (CAI-059 a CAI-061). Lo que guarda es la
+transcripción, sin voces. Al «Detener», la pasada de cierre transcribe el último tramo, y la pasada entera (AS-634)
+pone las voces a esas mismas palabras con el audio entero (CAI-063). `clinica-ai` no guarda nada de una escucha entre
+peticiones (CAI-062). Lo demás de §85, §86, §99 y §100 no cambia: el avance, sus reintentos, los huecos, cuándo se
+propone y las citas por solape.
+
+- **AS-670** _(enmienda AS-582)_ — MIENTRAS se escucha, CUANDO la escucha guarde un trozo de audio, el sistema
+  DEBERÁ pedir la pasada definitiva SOLO SI lo oído alcanza el `nextAtMs` de la última respuesta de esa escucha (sin
+  respuesta aún en este proceso, enseguida), con el audio desde lo confirmado (`resumeFromMs` = `confirmedUntilMs`)
+  hasta lo oído, como mucho 150 s, `final` en el cierre, y sin `context`, `lastWords` ni `voices`. Una respuesta
+  cuyo `nextAtMs` quede antes de su `confirmedUntilMs` o cuyo `resumeFromMs` no sea su `confirmedUntilMs` DEBERÁ
+  tomarse como fuera de contrato (AS-586). En el cierre se pide siempre, hasta confirmar todo lo oído.
+- **AS-671** _(enmienda AS-589 y AS-592; retira AS-590 y AS-591)_ — Las palabras de la pasada definitiva DEBERÁN
+  guardarse sin voz, y la pasada definitiva NO DEBERÁ llevar la huella ni pedir a `clinica-ai` que olvide nada.
+  Los turnos de una tanda sin pasada entera son turnos sin voz (AS-592); los cortes de voces DEBERÁN ser solo
+  donde la escucha se reanuda tras una tanda terminada.
+- **AS-672** _(enmienda AS-634 y AS-635; retira AS-652)_ — La pasada entera DEBERÁ mandar, con el audio de la
+  tanda y la huella (AS-589), las palabras guardadas de la tanda en el reloj de ese audio. SI la respuesta no trae
+  **exactamente** esas palabras —mismo número, texto, inicio y fin, en el mismo orden— con una voz válida cada una,
+  ENTONCES DEBERÁ tratarse como un fallo del servicio (`service-unavailable`, AS-636): las palabras se quedan sin
+  voces y la tanda queda terminada (AS-646). Con la respuesta buena, DEBERÁ cambiar solo las voces —nunca el texto,
+  los tiempos ni el orden— y conservar las corregidas a mano (AS-594).
+- **AS-673** _(enmienda AS-593)_ — La lectura de la escucha DEBERÁ dar `voices`: `pending` MIENTRAS la tanda puede
+  cambiar todavía (se escucha, falta su pasada de cierre, o su pasada entera está `PREPARING`); `available` con la
+  pasada entera `READY`; `unavailable` CUANDO la tanda terminó sin ella (falló, o no se pidió).
+- **AS-674** _(solo interfaz; enmienda AS-653)_ — MIENTRAS se escucha o la transcripción se prepara, «Ver la
+  conversación» DEBERÁ decir, bajo «Provisional», que lo dicho se escribe por tramos de cerca de un minuto y que quién
+  habla se sabe al detener; con `voices` `unavailable`, DEBERÁ decir que no se pudo distinguir quién habla, y lo que
+  se propone sobre la tanda DEBERÁ decir que salió de la transcripción sin voces (la nota, y los antecedentes y alergias
+  de Signos, la atención y la Receta por `voiceless` de su escucha).
+- **AS-675** — Dos escuchas a la vez (dos atenciones, o la preparación y la consulta) DEBERÁN transcribirse sin
+  perder ningún tramo: `clinica-ai` las atiende de una en una (CAI-064) y la pasada entera, de una en una en la API
+  (AS-634); ninguna DEBERÁ esperar más que su plazo (AS-586, `wholeTimeoutMs`).
+- **AS-677** _(enmienda AS-587 y AS-661; pendiente P2-2 de `fix/hueco-en-propuestas`)_ — CUANDO una tanda termine
+  con motivo (AS-587: revocada, atención cerrada, asistente apagado, sin audio, descartada) y lo confirmado no llegue
+  a lo oído, el sistema DEBERÁ guardar en `listening_final_pass.unheard_ms` el tramo que no se transcribió, desde lo
+  confirmado hasta lo oído —con tramos de cerca de un minuto (AS-670) esa cola puede ser de hasta 90 s—, para que lo
+  que lea esa escucha lo marque (AS-661). Lo que se olvida a propósito (`listening-discarded` con `forgetFromMs`,
+  AS-588) NO DEBERÁ contarse como no oído: el tramo llega solo hasta `forgetFromMs`, y un tramo ya guardado desde ahí
+  DEBERÁ recortarse o quitarse. Sin cola, `unheard_ms` NO DEBERÁ cambiar.
+  MIENTRAS la escucha esté detenida y su pasada de cierre aún deba la cola (`confirmedUntilMs` < `heardUntilMs`), lo
+  que lee la escucha (AS-661: notas, propuestas, preguntas) DEBERÁ recibir esa cola como no oída; la pantalla NO DEBERÁ
+  recibirla en `final.unheard`, porque ahí dice «Terminando la transcripción…».
+
 ## Códigos de error nuevos
 
 | Código                                  | Clase base             | HTTP      | Cuándo                                                                                                                                        |
@@ -7529,6 +7578,11 @@ el 03-12-2026. **Cubre:** REQ-205.
 | AS-629, AS-630 | Unitario del servicio (sólo alergias de la preparación, sin dueño de la atención) + **integración contra PostgreSQL por HTTP** con control positivo: un médico sin `assistant:use` lee, acepta y descarta; una de antecedentes da `SUGGESTION_NOT_FOUND`; otra sede, `ASSISTANT_ENCOUNTER_NOT_FOUND`; enfermería sin `record:write`, 403 |
 | AS-676 | Unitario de `withPreparation` (duda de la preparación, de la consulta, distintas y ninguna) y del servicio (`overview` con un tramo sin oír en la preparación) |
 | AS-631 | Unitario en `clinica-web` de las propuestas en la Receta + recorrido F-04 |
+| AS-670, AS-671 | Unitario del servicio de la pasada con `clinica-ai` falso (pide al alcanzar `nextAtMs`, desde lo confirmado, fuera de contrato) y del adaptador + **integración contra PostgreSQL y MinIO** con el doble HTTP de CAI-061 (40 s y 130 s, reinicio, caída, revocación) |
+| AS-672, AS-673 | Unitario de `namedWordsOf`, `voicesShownOf` y del servicio de la entera + **integración contra PostgreSQL**: `replaceRun` con otras palabras no reemplaza nada, con las mismas sí (control) |
+| AS-674 | Unitario en `clinica-api` de `ChartProposalService` (`voiceless` por escucha); en `clinica-web` de `TranscriptSheet`, `final-transcript`, `NoteDraftNotice` y `ChartProposals` + recorridos F-04 de la escucha |
+| AS-677 | **Integración contra PostgreSQL**: la cola de una tanda revocada entra en `unheard_ms`; descartada, solo hasta `forgetFromMs` y lo guardado desde ahí se recorta; sin cola, nada (control). **Unitaria**: detenida, el lector recibe la cola pendiente y la pantalla no; escuchando o hecha, no (controles) |
+| AS-675 | Medición en pantalla con dos escuchas a la vez (`evidencias/feat-escucha-por-tramos/medicion.md`) |
 | AS-627, AS-628 | Unitario en `clinica-web` de las propuestas en Signos y de la etiqueta + recorrido F-03 con el proveedor falso |
 | AS-013, AS-016, AS-018, AS-019                                 | Unitario (AS-018 sobre `pruneToAllowlist`)                                                                  |
 | AS-025, AS-028, AS-035, AS-036, AS-039, AS-040, AS-041         | Unitario con seudonimizador y proveedor falsos                                                              |

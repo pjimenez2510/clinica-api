@@ -154,6 +154,9 @@ function build(
     /** AS-661. What the pass did not hear. */
     unheard?: { startMs: number; endMs: number }[];
     preparationUnheard?: { startMs: number; endMs: number }[];
+    /** AS-674. Which transcript each listening's last run settled on. */
+    settled?: 'whole' | 'listening' | null;
+    preparationSettled?: 'whole' | 'listening' | null;
     /** AS-622. The trail refuses the reading's EXPORT row. */
     refuseExport?: boolean;
   } = {},
@@ -168,8 +171,8 @@ function build(
     survivorOf: (chartId) => Promise.resolve(chartId === 'pat-1' ? 'pat-survivor' : chartId), // prettier-ignore
     record: (_kind, id) => Promise.resolve(input.records?.[id] ?? null),
   };
-  const transcripts = { transcript: () => Promise.resolve(input.transcript ?? LINES), unheard: () => Promise.resolve(input.unheard ?? []) } as unknown as ListeningConversation; // prettier-ignore
-  const preparation = { transcript: () => Promise.resolve(input.preparation ?? []), settling: () => Promise.resolve(input.settling ?? false), unheard: () => Promise.resolve(input.preparationUnheard ?? []) } as unknown as ListeningConversation; // prettier-ignore
+  const transcripts = { transcript: () => Promise.resolve(input.transcript ?? LINES), unheard: () => Promise.resolve(input.unheard ?? []), settled: () => Promise.resolve(input.settled ?? null) } as unknown as ListeningConversation; // prettier-ignore
+  const preparation = { transcript: () => Promise.resolve(input.preparation ?? []), settling: () => Promise.resolve(input.settling ?? false), unheard: () => Promise.resolve(input.preparationUnheard ?? []), settled: () => Promise.resolve(input.preparationSettled ?? null) } as unknown as ListeningConversation; // prettier-ignore
   const audits: unknown[] = [];
   const exports: AccessAuditEntry[] = [];
   const audit: AccessAuditRecorder & AccessAuditStrictRecorder = {
@@ -391,6 +394,18 @@ describe('ChartProposalService — the stretches each reading did not hear, on s
     const overview = await service.overview(ENCOUNTER.id, doctor);
     expect(overview.unheard).toEqual({ consultation: [hole], preparation: [] });
     expect(overview.proposals.find((each) => each.kind === 'chart-no-allergy')).toMatchObject({ doubt: 'unheard', registrable: true }); // prettier-ignore
+  });
+
+  it('AS-674 the overview says which listening settled without voices; with voices, or not settled, neither', async () => {
+    const voiceless = build({
+      settled: 'listening',
+      preparationSettled: 'whole',
+    });
+    await voiceless.service.readFrom({ unheard: [], encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
+    expect((await voiceless.service.overview(ENCOUNTER.id, doctor)).voiceless).toEqual({ consultation: true, preparation: false }); // prettier-ignore
+    expect((await voiceless.service.preparationOverview(ENCOUNTER.id, nurse)).voiceless).toEqual({ consultation: true, preparation: false }); // prettier-ignore
+    // Controls: settled with voices, and not settled yet.
+    expect((await build({ settled: 'whole', preparationSettled: null }).service.overview(ENCOUNTER.id, doctor)).voiceless).toEqual({ consultation: false, preparation: false }); // prettier-ignore
   });
 
   it('AS-676 «sin alergias» heard whole in the consultation keeps the ámbar of the preparation that missed a stretch (D-427 B)', async () => {

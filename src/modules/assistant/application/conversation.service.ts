@@ -11,7 +11,9 @@ import type { ListeningScope, Speaker } from '../domain/listening';
 import {
   settledOf,
   settlingOf,
+  voicesShownOf,
   type SettledSource,
+  type VoicesShown,
   type WholeReason,
 } from '../domain/whole-pass';
 
@@ -58,7 +60,8 @@ export interface FinalTranscript {
   confirmedUntilMs: number;
   /** AS-593. Stretches the pass jumped (audio missing, refused): never heard. */
   unheard: { startMs: number; endMs: number }[];
-  voices: 'available' | 'unavailable';
+  /** AS-673. Whether who said each word is known yet. */
+  voices: VoicesShown;
   /**
    * AS-638. The whole pass of the last run; `state` stays the final pass's,
    * so the signature does not wait for this (AS-639).
@@ -146,11 +149,20 @@ export class ConversationService implements ListeningConversation {
     return settlingOf(progress, session, this.now());
   }
 
-  /** AS-593, AS-661. None without the final pass, or with nothing jumped. */
+  /**
+   * AS-593, AS-661. None without the final pass, or with nothing jumped.
+   * AS-677: stopped, the tail the closing pass still owes is not written
+   * yet, and a reader that reads now must not take its silence as said.
+   */
   async unheard(encounterId: string): Promise<UnheardStretch[]> {
     if (!this.store) return [];
     const progress = await this.store.progress({ encounterId, scope: this.scope }); // prettier-ignore
-    return unheardOf(progress);
+    const jumped = unheardOf(progress);
+    if (!progress || progress.phase === 'DONE') return jumped;
+    if (progress.confirmedUntilMs >= progress.heardUntilMs) return jumped;
+    const session = (await this.sessions?.find(encounterId)) ?? null;
+    if (session && session.state !== 'STOPPED') return jumped;
+    return [...jumped, { startMs: progress.confirmedUntilMs, endMs: progress.heardUntilMs }]; // prettier-ignore
   }
 
   /** AS-593. `null` with the final pass off: the field does not exist. */
@@ -168,7 +180,7 @@ export class ConversationService implements ListeningConversation {
         reason: null,
         confirmedUntilMs: 0,
         unheard: [],
-        voices: 'unavailable',
+        voices: voicesShownOf(null, listening.open),
         whole: null,
         wholeReason: null,
         settled: null,
@@ -182,7 +194,7 @@ export class ConversationService implements ListeningConversation {
       confirmedUntilMs: edgeOf(progress, words),
       // AS-593. What the pass jumped: the screen says it was not heard.
       unheard: unheardOf(progress),
-      voices: progress.voicesAvailable ? 'available' : 'unavailable',
+      voices: voicesShownOf(progress, listening.open),
       whole: wholeShownOf(progress),
       wholeReason: progress.whole?.reason ?? null,
       settled: settledOf(progress),

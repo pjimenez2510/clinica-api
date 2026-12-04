@@ -8,6 +8,7 @@ import type {
   FinalPassAudio,
   FinalPassProgress,
   ListeningRef,
+  StoredWord,
   WholePassAsk,
   WholePassOutcome,
   WholePassRecognizer,
@@ -25,9 +26,16 @@ class FakeStore implements WholePassStore {
   progresses = new Map<string, FinalPassProgress>();
   replaced: { ref: ListeningRef; run: unknown; words: readonly VoicedWord[] }[] = []; // prettier-ignore
   failed: [string, WholeReason][] = [];
-  answer: 'replaced' | 'moved' | 'thin' = 'replaced';
+  answer: 'replaced' | 'moved' = 'replaced';
+  /** The words the final pass kept, one a second; a word before the run. */
+  stored: StoredWord[] = [];
 
   waiting(ref: ListeningRef, fromMs: number, untilMs: number) {
+    this.stored = [{ seq: 0, text: 'antes', startMs: Math.max(0, fromMs - 1_000), endMs: Math.max(0, fromMs - 500), voice: 'professional', source: 'MODEL' }]; // prettier-ignore
+    if (fromMs === 0) this.stored = [];
+    for (let s = fromMs; s + 500 <= untilMs; s += 1_000) {
+      this.stored.push({ seq: this.stored.length, text: `w${s - fromMs}`, startMs: s, endMs: s + 500, voice: null, source: null }); // prettier-ignore
+    }
     this.progresses.set(`${ref.scope}/${ref.encounterId}`, {
       ...ref,
       phase: 'DONE',
@@ -53,6 +61,9 @@ class FakeStore implements WholePassStore {
   }
   starter() {
     return Promise.resolve('u1');
+  }
+  words() {
+    return Promise.resolve(this.stored);
   }
   replaceRun(
     ref: ListeningRef,
@@ -108,7 +119,7 @@ class FakeAudio implements FinalPassAudio {
   }
 }
 
-/** clinica-ai: one word a second of what it is sent, the first the professional's. */
+/** clinica-ai: the words it is sent, the first the professional's, the rest another voice's. */
 function clinicaAi(
   answer?: (ask: WholePassAsk) => WholePassOutcome | Promise<WholePassOutcome>,
 ) {
@@ -121,10 +132,7 @@ function clinicaAi(
     await Promise.resolve();
     try {
       if (answer) return await answer(ask);
-      const words: WholeWord[] = [];
-      for (let s = 0; s + 500 <= ask.audio.length / BYTES_PER_MS; s += 1_000) {
-        words.push({ text: `n${s}`, startMs: s, endMs: s + 500, voice: s === 0 ? 'profesional' : 'otra-1' }); // prettier-ignore
-      }
+      const words: WholeWord[] = ask.words.map((w, i) => ({ ...w, voice: i === 0 ? 'profesional' : 'otra-1' })); // prettier-ignore
       return { kind: 'heard', words };
     } finally {
       running -= 1;
@@ -169,7 +177,7 @@ function wholePass(
 }
 
 describe('AS-634 AS-635 the whole pass of a run', () => {
-  it('AS-634 AS-635 asks with the audio of the run and the voiceprint, replaces its words on the clock of the listening, and only then erases its audio', async () => {
+  it('AS-634 AS-672 asks with the audio of the run, its words on its clock and the voiceprint; gives them their voices, and only then erases its audio', async () => {
     const { whole, store, audio, recognizer } = wholePass();
     store.waiting(REF, 10_000, 13_000);
     audio.overrunMs = 400;
@@ -181,11 +189,17 @@ describe('AS-634 AS-635 the whole pass of a run', () => {
     // The run, not what the last chunk had past it.
     expect(ask.audio.length).toBe(3_000 * BYTES_PER_MS);
     expect(ask.voiceprint).toEqual(PRINT);
+    // Only the run's words, on the clock of its audio.
+    expect(ask.words).toEqual([
+      { text: 'w0', startMs: 0, endMs: 500 },
+      { text: 'w1000', startMs: 1_000, endMs: 1_500 },
+      { text: 'w2000', startMs: 2_000, endMs: 2_500 },
+    ]);
     expect(store.replaced[0]!.run).toEqual({ fromMs: 10_000, untilMs: 13_000 });
     expect(store.replaced[0]!.words).toEqual([
-      { text: 'n0', startMs: 10_000, endMs: 10_500, voice: 'professional' },
-      { text: 'n1000', startMs: 11_000, endMs: 11_500, voice: 'other-1' },
-      { text: 'n2000', startMs: 12_000, endMs: 12_500, voice: 'other-1' },
+      { text: 'w0', startMs: 10_000, endMs: 10_500, voice: 'professional' },
+      { text: 'w1000', startMs: 11_000, endMs: 11_500, voice: 'other-1' },
+      { text: 'w2000', startMs: 12_000, endMs: 12_500, voice: 'other-1' },
     ]);
     expect(audio.log).toEqual(['erase-final 13000']);
     expect(told.told).toBe(1);
@@ -224,7 +238,8 @@ describe('AS-634 AS-635 the whole pass of a run', () => {
 describe('AS-636 AS-637 when the whole pass does not replace the run', () => {
   it.each<[string, WholePassOutcome]>([
     ['clinica-ai fails', { kind: 'failed' }],
-    ['its answer is out of contract', { kind: 'heard', words: [{ text: 'x', startMs: 0, endMs: 9_000, voice: 'otra-1' }] }], // prettier-ignore
+    ['its answer is not the words sent (AS-672)', { kind: 'heard', words: [{ text: 'x', startMs: 0, endMs: 500, voice: 'otra-1' }] }], // prettier-ignore
+    ['its answer drops the words (AS-672)', { kind: 'heard', words: [] }],
   ])(
     'AS-636 %s: FAILED as service-unavailable, the words stay and the audio of the run goes',
     async (_, outcome) => {
@@ -309,11 +324,11 @@ describe('AS-636 AS-637 when the whole pass does not replace the run', () => {
     async (_, heardUntilMs, reason) => {
       // prettier-ignore
       const { whole, store, audio } = wholePass({
-      recognizer: clinicaAi(() => {
+      recognizer: clinicaAi((ask) => {
         const now = store.progresses.get('CONSULTATION/e1')!;
         store.progresses.set('CONSULTATION/e1', { ...now, heardUntilMs });
         store.answer = 'moved';
-        return { kind: 'heard', words: [] };
+        return { kind: 'heard', words: ask.words.map((w) => ({ ...w, voice: 'otra-1' })) }; // prettier-ignore
       }),
     });
       store.waiting(REF, 0, 3_000);
@@ -324,17 +339,6 @@ describe('AS-636 AS-637 when the whole pass does not replace the run', () => {
       expect(audio.log).toEqual(['erase-final 3000']);
     },
   );
-
-  it('AS-652 an answer that lost most of the run replaces nothing: FAILED as too-thin, not service-unavailable, its audio erased', async () => {
-    const { whole, store, audio } = wholePass({});
-    store.waiting(REF, 0, 3_000);
-    store.answer = 'thin';
-
-    await whole.ask(REF, host());
-
-    expect(store.failed).toEqual([['e1', 'too-thin']]);
-    expect(audio.log).toEqual(['erase-final 3000']);
-  });
 
   it('AS-637 with the switch off it asks nothing new, and what was left waiting fails on the retry and its audio goes', async () => {
     const store = new FakeStore();
@@ -374,6 +378,40 @@ describe('AS-636 AS-637 when the whole pass does not replace the run', () => {
     expect(audio.log).toEqual(['erase-final 3000']);
   });
 
+  it('AS-637 clinica-ai busy or unreachable (a restart): still waiting with its audio, asked again; given up only after GIVE_UP_AFTER', async () => {
+    const recognizer = clinicaAi(() => ({ kind: 'busy' }));
+    const { whole, store, audio } = wholePass({ recognizer });
+    store.waiting(REF, 0, 3_000);
+    const told = host();
+
+    for (let i = 1; i < GIVE_UP_AFTER; i += 1) await whole.ask(REF, told);
+    expect(store.failed).toEqual([]);
+    expect(audio.log).toEqual([]);
+    expect(told.told).toBe(0);
+
+    await whole.ask(REF, told);
+    expect(hearing(recognizer)).toHaveBeenCalledTimes(GIVE_UP_AFTER);
+    expect(store.failed).toEqual([['e1', 'service-unavailable']]);
+    expect(audio.log).toEqual(['erase-final 3000']);
+  });
+
+  it('AS-637 busy once, then heard: replaced, and nothing counted against it', async () => {
+    let calls = 0;
+    const answered = clinicaAi();
+    const recognizer = clinicaAi((ask) =>
+      calls++ === 0 ? { kind: 'busy' } : answered.hear(ask),
+    );
+    const { whole, store } = wholePass({ recognizer });
+    store.waiting(REF, 0, 3_000);
+    const told = host();
+
+    await whole.ask(REF, told);
+    expect(store.failed).toEqual([]);
+    await whole.ask(REF, told);
+    expect(store.replaced).toHaveLength(1);
+    expect(store.failed).toEqual([]);
+  });
+
   it('AS-637 what waits PREPARING is asked again on the retry, which does not wait for it', async () => {
     let answer: (o: WholePassOutcome) => void = () => undefined;
     const recognizer = clinicaAi(() => new Promise((resolve) => (answer = resolve))); // prettier-ignore
@@ -386,7 +424,7 @@ describe('AS-636 AS-637 when the whole pass does not replace the run', () => {
     );
     expect(store.replaced).toEqual([]);
 
-    answer({ kind: 'heard', words: [] });
+    answer({ kind: 'heard', words: store.stored.map((w) => ({ text: w.text, startMs: w.startMs, endMs: w.endMs, voice: 'no-se' })) }); // prettier-ignore
     await whole.idle();
     expect((await store.progress(REF))!.whole?.state).toBe('READY');
   });
