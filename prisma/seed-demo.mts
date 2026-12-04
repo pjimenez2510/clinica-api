@@ -38,6 +38,8 @@ const { values } = parseArgs({
   options: {
     dias: { type: 'string', default: '120' },
     'sin-hoy': { type: 'boolean', default: false },
+    // Seconds to wait for the SRI to authorise the invoices to credit.
+    'espera-sri': { type: 'string', default: '90' },
     [ALLOW_SHARED_FLAG.slice(2)]: { type: 'boolean', default: false },
   },
   strict: true,
@@ -114,6 +116,7 @@ try {
     days,
     clock,
     today: !values['sin-hoy'],
+    authorisationWaitMs: Math.max(0, Number(values['espera-sri']) || 0) * 1000,
     log: (line) => console.log(`  · ${line} (${elapsed()})`),
   });
   const list = (record: Record<string, number>) =>
