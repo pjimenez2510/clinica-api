@@ -6993,6 +6993,8 @@ model NoteDraft {
   requestedAt       DateTime  @map("requested_at") @db.Timestamptz(6)
   startedAt         DateTime? @map("started_at") @db.Timestamptz(6)
   finishedAt        DateTime? @map("finished_at") @db.Timestamptz(6)
+  /// AS-662. The stretches not heard that it read: start and end, in pairs.
+  unheardMs         Int[]     @default([]) @map("unheard_ms")
 
   @@unique([encounterId, transcriptVersion], map: "note_draft_once_per_version")
   @@map("note_draft")

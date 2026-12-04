@@ -6,6 +6,7 @@ import {
   type TurnVoice,
 } from '../domain/conversation';
 import type { FinalPassMissing } from '../domain/final-pass';
+import type { UnheardStretch } from '../domain/note-draft';
 import type { ListeningScope, Speaker } from '../domain/listening';
 import {
   settledOf,
@@ -34,6 +35,11 @@ export interface ListeningConversation {
   settled(encounterId: string): Promise<SettledSource | null>;
   /** AS-648. The listening is open, or its last run's transcript may still change. */
   settling(encounterId: string): Promise<boolean>;
+  /**
+   * AS-593, AS-661. The stretches the pass jumped without hearing them, in
+   * order: the same the screen is told in `final.unheard`.
+   */
+  unheard(encounterId: string): Promise<UnheardStretch[]>;
 }
 
 export const LISTENING_CONVERSATION = Symbol('LISTENING_CONVERSATION');
@@ -74,6 +80,13 @@ export interface FinalTranscript {
     text: string;
     unsure: { startMs: number; endMs: number; from: number; to: number }[];
   }[];
+}
+
+/** AS-593, AS-661. One calculation for the screen and for every reader. */
+function unheardOf(progress: FinalPassProgress | null): UnheardStretch[] {
+  return (progress?.unheard ?? [])
+    .map((u) => ({ startMs: u.fromMs, endMs: u.toMs }))
+    .sort((a, b) => a.startMs - b.startMs);
 }
 
 const REASONS: Record<FinalPassMissing, FinalReason> = {
@@ -133,6 +146,13 @@ export class ConversationService implements ListeningConversation {
     return settlingOf(progress, session, this.now());
   }
 
+  /** AS-593, AS-661. None without the final pass, or with nothing jumped. */
+  async unheard(encounterId: string): Promise<UnheardStretch[]> {
+    if (!this.store) return [];
+    const progress = await this.store.progress({ encounterId, scope: this.scope }); // prettier-ignore
+    return unheardOf(progress);
+  }
+
   /** AS-593. `null` with the final pass off: the field does not exist. */
   async final(
     encounterId: string,
@@ -161,7 +181,7 @@ export class ConversationService implements ListeningConversation {
       reason: progress.missing ? REASONS[progress.missing] : null,
       confirmedUntilMs: edgeOf(progress, words),
       // AS-593. What the pass jumped: the screen says it was not heard.
-      unheard: (progress.unheard ?? []).map((u) => ({ startMs: u.fromMs, endMs: u.toMs })), // prettier-ignore
+      unheard: unheardOf(progress),
       voices: progress.voicesAvailable ? 'available' : 'unavailable',
       whole: wholeShownOf(progress),
       wholeReason: progress.whole?.reason ?? null,

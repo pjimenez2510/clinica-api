@@ -19,6 +19,7 @@ import {
 } from './note-draft.prompts';
 import { DRAFT_HISTORY_INSTRUCTIONS } from './history-summary.prompts';
 import { draftableSections, writeNoteDraft } from './note-writer';
+import { PLACEHOLDER_RULE, UNHEARD_RULE } from './placeholder-rule.prompts';
 import type { PseudonymizeInput, Pseudonymizer } from './pseudonymizer.port';
 
 /**
@@ -316,6 +317,65 @@ describe('writeNoteDraft — the referral of the arrival (AS-536)', () => {
     expect(prompt).not.toMatch(
       /hoja|\.pdf|application\/pdf|image\/(png|jpeg)/i,
     );
+  });
+});
+
+describe('writeNoteDraft — what the pass did not hear (AS-661)', () => {
+  it('AS-661 marks each stretch not heard in the conversation and in Signos, and the instructions say it is neither said nor denied (c2-draft-11-unheard-1)', async () => {
+    const llm = new ScriptedLlm({ sections: [] });
+
+    await writeNoteDraft(
+      { pseudonymizer: new ShiftingPseudonymizer(), llm, lexicon },
+      {
+        ...people,
+        lines,
+        unheard: [{ startMs: 41_000, endMs: 72_000 }],
+        template: draftableSections(template),
+        preparation: [{ startMs: 0, endMs: 4_000, text: 'Vengo al control.' }],
+        preparationUnheard: [{ startMs: 5_000, endMs: 9_000 }],
+      },
+    );
+
+    const { prompt, system, promptVersion } = llm.requests[0]!;
+    expect(prompt).toContain('[no se oyó: 0:41 a 1:12]');
+    expect(prompt).toContain(
+      '[P1] Vengo al control.\n[no se oyó: 0:05 a 0:09]',
+    );
+    // Just before the placeholder rule, which stays just before the data rule (AS-559).
+    expect(system).toContain(`${UNHEARD_RULE}\n${PLACEHOLDER_RULE}\n- Todo lo que hay entre`); // prettier-ignore
+    expect(promptVersion).toBe('c2-draft-11-unheard-1');
+  });
+
+  it('AS-661 a stretch not heard only in Signos also brings the rule', async () => {
+    const llm = new ScriptedLlm({ sections: [] });
+    await writeNoteDraft(
+      { pseudonymizer: new ShiftingPseudonymizer(), llm, lexicon },
+      {
+        ...people,
+        lines,
+        template: draftableSections(template),
+        preparation: [{ startMs: 0, endMs: 4_000, text: 'Vengo al control.' }],
+        preparationUnheard: [{ startMs: 5_000, endMs: 9_000 }],
+      },
+    );
+    expect(llm.requests[0]!.system).toContain(UNHEARD_RULE);
+    expect(llm.requests[0]!.promptVersion).toBe('c2-draft-11-unheard-1');
+  });
+
+  it('AS-661 without stretches not heard the prompt and the instructions are the ones before (c2-draft-11)', async () => {
+    const before = new ScriptedLlm({ sections: [] });
+    const none = new ScriptedLlm({ sections: [] });
+    const input = { ...people, lines, template: draftableSections(template) };
+
+    await writeNoteDraft({ pseudonymizer: new ShiftingPseudonymizer(), llm: before, lexicon }, input); // prettier-ignore
+    await writeNoteDraft({ pseudonymizer: new ShiftingPseudonymizer(), llm: none, lexicon }, { ...input, unheard: [] }); // prettier-ignore
+
+    expect(none.requests[0]!.prompt).toBe(before.requests[0]!.prompt);
+    expect(before.requests[0]!.prompt).not.toContain('no se oyó');
+    // The instructions measured, to the byte, with their version.
+    expect(none.requests[0]!.system).toBe(DRAFT_INSTRUCTIONS);
+    expect(none.requests[0]!.system).not.toContain(UNHEARD_RULE);
+    expect(none.requests[0]!.promptVersion).toBe(DRAFT_PROMPT_VERSION);
   });
 });
 

@@ -195,6 +195,8 @@ export class PreparationReadingService {
           names: people.patient,
           staff: people.staff,
           lines,
+          // AS-661. What the pass did not hear, marked for the model.
+          unheard: await this.transcripts.unheard(encounter.id),
           encounterId: encounter.id,
           signal: deadline.signal,
         },

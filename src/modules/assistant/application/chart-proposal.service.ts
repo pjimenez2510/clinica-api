@@ -57,7 +57,7 @@ import {
 import type { Speaker } from '../domain/listening';
 import { foldText } from '../domain/problem-coding';
 import type { Lexicon } from '../domain/lexicon';
-import type { TranscriptLine } from '../domain/note-draft';
+import type { TranscriptLine, UnheardStretch } from '../domain/note-draft';
 import type { SuggestionKind, SuggestionView } from '../domain/suggestion';
 
 import { whileAuthorized } from './authorized-llm';
@@ -152,6 +152,8 @@ export class ChartProposalService {
   async readFrom(input: {
     encounter: CodingEncounter;
     lines: readonly TranscriptLine[];
+    /** AS-661. The stretches not heard within those lines: the draft's. */
+    unheard: readonly UnheardStretch[];
     requestedBy: string;
     lexicon: Lexicon | null;
     signal?: AbortSignal;
@@ -178,6 +180,8 @@ export class ChartProposalService {
     return this.readInto({
       encounter,
       lines,
+      // AS-661. The preparation's own stretches not heard.
+      unheard: await this.preparationTranscripts.unheard(encounter.id),
       requestedBy: requester.userId,
       // The physician's lexicon is the note's; the preparation has none.
       lexicon: null,
@@ -189,6 +193,7 @@ export class ChartProposalService {
   private async readInto(input: {
     encounter: CodingEncounter;
     lines: readonly TranscriptLine[];
+    unheard: readonly UnheardStretch[];
     requestedBy: string;
     lexicon: Lexicon | null;
     signal?: AbortSignal;
@@ -216,6 +221,8 @@ export class ChartProposalService {
         names: people.patient,
         staff: people.staff,
         lines: input.lines,
+        // AS-661. What the pass did not hear, marked for the model.
+        unheard: input.unheard,
         encounterId: input.encounter.id,
         signal: input.signal,
       },
