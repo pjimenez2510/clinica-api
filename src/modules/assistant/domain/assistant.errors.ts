@@ -593,6 +593,21 @@ export class AssistantDraftCancelledError extends ConflictError {
 }
 
 /**
+ * AS-680. The transcript changed between asking for the draft and writing it
+ * (the whole pass, a voice corrected by hand, another run): it is never
+ * written over a version it was not asked for; the new one is asked for.
+ */
+export class AssistantDraftTranscriptChangedError extends ConflictError {
+  readonly code = 'ASSISTANT_DRAFT_TRANSCRIPT_CHANGED';
+  override readonly userTitle =
+    'La conversación cambió mientras se preparaba el borrador. Se pide de nuevo con la conversación actual';
+
+  constructor() {
+    super('The transcript changed since the draft was asked for');
+  }
+}
+
+/**
  * AS-200. The chart whose history was asked for does not exist or was
  * absorbed by a merge: its history is read from the survivor. Same answer for
  * both, so an identifier that names nothing reveals nothing (PA-024).
@@ -756,6 +771,20 @@ export class TranscriptLineNotFoundError extends NotFoundError {
 
   constructor() {
     super('Transcript line not found');
+  }
+}
+
+/**
+ * AS-683. The turn whose speaker is corrected is now inside another one:
+ * another correction merged it. Nothing is changed; the screen reads again.
+ */
+export class TranscriptTurnMovedError extends ConflictError {
+  readonly code = 'ASSISTANT_TRANSCRIPT_TURN_MOVED';
+  override readonly userTitle =
+    'La conversación cambió: esa línea ahora es parte de otra. Revise la conversación y vuelva a tocar la línea';
+
+  constructor() {
+    super('The turn was merged into another one');
   }
 }
 

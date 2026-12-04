@@ -48,7 +48,14 @@ import {
   SuggestionNotFoundError,
   AssistantRecordingNotAuthorizedError,
   AssistantTranscriptNotSettledError,
+  AssistantDraftTranscriptChangedError,
 } from '../domain/assistant.errors';
+import {
+  BACKGROUND_PRINCIPAL,
+  type BackgroundPrincipals,
+} from '../../../shared/authorisation/background-principal.port';
+import { sitesWithin } from '../../../shared/authorisation/site-scope';
+import { withAssistant } from '../assistant-sites';
 import { chartFacts, exportResourceOf } from '../domain/chart-context';
 import { transcriptVersion } from '../domain/citation';
 import {
@@ -217,6 +224,9 @@ export class NoteDraftService implements OnModuleInit {
     // AS-619. Only the instance holding it fails the drafts in flight.
     @Inject(ASSISTANT_INSTANCE_LOCK)
     private readonly lock: AssistantInstanceLock,
+    // AS-679. The professional as the base holds them now.
+    @Inject(BACKGROUND_PRINCIPAL)
+    private readonly principals: BackgroundPrincipals,
   ) {
     this.lexicon = new LexiconCache(notes, clock, this.logger, codeOf);
   }
@@ -411,8 +421,8 @@ export class NoteDraftService implements OnModuleInit {
    * AS-647. The consultation's transcript settled (AS-646): its draft, once,
    * for its professional, on the conditions AS-087 had.
    */
-  transcriptSettled(encounterId: string): void {
-    this.quietly(encounterId, () => this.askForOwner(encounterId));
+  transcriptSettled(encounterId: string): Promise<void> {
+    return this.quietly(encounterId, () => this.askForOwner(encounterId));
   }
 
   /** Every draft this process is writing, has queued or was asked to ask for, settled. For tests. */
@@ -515,12 +525,28 @@ export class NoteDraftService implements OnModuleInit {
     // else, or an attention handed over since, asks for nothing (review).
     const listening = await this.sessions.find(encounterId);
     if (listening?.startedBy !== encounter.practitionerUserId) return;
+    // AS-679. In their name only with what they may do NOW: the account
+    // active, writing the record with the assistant at the attention's site
+    // (AS-026). Otherwise nothing, and «Proponer» is there for whoever may.
+    if (!(await this.ownerMayAsk(encounter))) return;
+    // AS-647, AS-680. Never while the transcript may still change: what
+    // settles later asks for itself.
+    if (await this.transcripts.settling(encounterId)) return;
     try {
       await this.ask(encounter, encounter.practitionerUserId);
     } catch (error) {
       if (error instanceof AssistantTranscriptEmptyError) return;
       throw error;
     }
+  }
+
+  /** AS-679. The professional's principal now, at the attention's site. */
+  private async ownerMayAsk(encounter: CodingEncounter): Promise<boolean> {
+    const principal = await this.principals.of(encounter.practitionerUserId);
+    if (!principal) return false;
+    const enabled = await this.siteSwitch.enabledSites();
+    const sites = withAssistant(principal, 'record:write', enabled);
+    return sitesWithin(sites, [encounter.siteId]).length > 0;
   }
 
   private enqueue(draft: StoredNoteDraft, siteId: string): StoredNoteDraft {
@@ -589,6 +615,14 @@ export class NoteDraftService implements OnModuleInit {
       const note = await this.notes.consultationDraft(encounter.id);
       if (!note) throw new AssistantNoteNotOpenError();
       const heard = await this.transcripts.transcript(encounter.id);
+      // AS-680 (clinical review M1). Written over the version it was asked
+      // for, or not at all: the whole pass, a voice by hand or another run
+      // change it without moving its end. The new one is asked for, once
+      // settled, behind this one (`again`).
+      if (transcriptVersion(heard) !== draft.transcriptVersion) {
+        this.again.set(draft.encounterId, draft.requestedBy);
+        throw new AssistantDraftTranscriptChangedError();
+      }
       const lines = heard.filter((line) => draftReads(line, draft.upToMs));
       if (lines.length === 0) throw new AssistantTranscriptEmptyError();
       // AS-661. What the pass did not hear within the stretch, marked for the model.
@@ -832,7 +866,10 @@ export class NoteDraftService implements OnModuleInit {
   }
 
   /** AS-087. What the listening asked for runs apart, and its failure stays in the log. */
-  private quietly(encounterId: string, work: () => Promise<void>): void {
+  private quietly(
+    encounterId: string,
+    work: () => Promise<void>,
+  ): Promise<void> {
     const done: Promise<void> = work()
       .catch((error: unknown) => {
         this.logger.warn(
@@ -842,6 +879,7 @@ export class NoteDraftService implements OnModuleInit {
       })
       .finally(() => this.inProgress.delete(done));
     this.inProgress.add(done);
+    return done;
   }
 }
 

@@ -53,6 +53,7 @@ import type { Pseudonymizer } from './pseudonymizer.port';
 import type { NewSuggestion } from './suggestion.store';
 import type { SuggestionService } from './suggestion.service';
 import { withStrictTrail } from './export-trail.fixtures';
+import { Principal } from '../../../shared/authorisation/principal';
 
 /**
  * AS-086, AS-087, AS-090, AS-093 to AS-097. The draft of the note with every
@@ -148,6 +149,12 @@ class World {
   /** AS-661. What the pass did not hear. */
   unheard: { startMs: number; endMs: number }[] = [];
   startFails: Error | null = null;
+  /** AS-680. What happens to the transcript between asking and writing. */
+  beforeStart: (() => void) | null = null;
+  /** AS-679. The professional as the base holds them now. */
+  principalNow: Principal | null = new Principal(DOCTOR, [
+    { roleCode: 'MEDICO', siteId: null, permissions: ['record:write', 'assistant:use'] }, // prettier-ignore
+  ]);
   transcripts = {
     transcript: () => Promise.resolve(this.lines),
     settled: () => Promise.resolve(this.settledOn),
@@ -200,6 +207,8 @@ class World {
       return Promise.resolve({ ...draft });
     },
     start: (id, attempt, at) => {
+      this.beforeStart?.();
+      this.beforeStart = null;
       if (this.startFails) return Promise.reject(this.startFails);
       const draft = this.drafts.find(
         (d) => d.id === id && d.attempts === attempt && d.status === 'QUEUED',
@@ -386,6 +395,7 @@ class World {
       this.noteWriter,
       this.transcripts,
       this.lock,
+      { of: () => Promise.resolve(this.principalNow) },
     );
   }
 
@@ -493,27 +503,21 @@ describe('NoteDraftService — asking for it (AS-086)', () => {
     expect(world.drafts.every((d) => d.status === 'DONE')).toBe(true);
   });
 
-  it.each([
-    ['a definitive turn that grew after it was asked goes whole', true, true],
-    [
-      'a live line that ends after it does not (control, as before)',
-      false,
-      false,
-    ],
-  ])('AS-596 the stretch of a draft: %s', async (_, definitive, sent) => {
+  it('AS-680 (retires the AS-596 stretch by end): a turn that grew after the draft was asked is never read under the old version; the grown one is drafted', async () => {
     const world = new World();
     const service = world.service();
     const asked = [...SAID, { startMs: 11_000, endMs: 15_000, text: 'Y me duele.' }]; // prettier-ignore
-    // The closing pass lengthens the last turn once the stretch is fixed.
-    const grown = [...SAID, { startMs: 11_000, endMs: 19_000, text: 'Y me duele al tragar.', ...(definitive ? { definitive: true as const } : {}) }]; // prettier-ignore
+    // The closing pass lengthens the last turn once the draft was asked.
+    const grown = [...SAID, { startMs: 11_000, endMs: 19_000, text: 'Y me duele al tragar.', definitive: true as const }]; // prettier-ignore
     let reads = 0;
     world.transcripts.transcript = () => Promise.resolve(reads++ === 0 ? asked : grown); // prettier-ignore
 
     await service.request(ENCOUNTER, doctor);
     await service.settled();
 
-    expect(world.drafts.map((d) => d.upToMs)).toEqual([15_000]);
-    expect(world.prompts[0]!.includes('tragar')).toBe(sent);
+    expect(world.drafts.map((d) => [d.upToMs, d.status])).toEqual([[15_000, 'FAILED'], [19_000, 'DONE']]); // prettier-ignore
+    expect(world.prompts).toHaveLength(1);
+    expect(world.prompts[0]!.includes('tragar')).toBe(true);
   });
 
   it('AS-086 refuses without transcript and without the note open, calling nobody', async () => {
@@ -1588,5 +1592,76 @@ describe('NoteDraftService — not while the transcript settles (AS-648)', () =>
     await service.request(ENCOUNTER, doctor);
     await service.settled();
     expect(world.drafts).toHaveLength(1);
+  });
+});
+
+describe("NoteDraftService — in the professional's name as they stand now (AS-679)", () => {
+  it('AS-679 a settled transcript asks nothing for a professional whose account is no longer active, or who lost the assistant at the site; with them, it asks (control)', async () => {
+    for (const now of [
+      null,
+      new Principal(DOCTOR, [{ roleCode: 'MEDICO', siteId: null, permissions: ['record:write'] }]), // prettier-ignore
+      new Principal(DOCTOR, [{ roleCode: 'MEDICO', siteId: 'other-site', permissions: ['record:write', 'assistant:use'] }]), // prettier-ignore
+    ]) {
+      const world = new World();
+      world.principalNow = now;
+      const service = world.service();
+      await service.transcriptSettled(ENCOUNTER);
+      await service.settled();
+      expect(world.drafts).toHaveLength(0);
+    }
+
+    const world = new World();
+    world.principalNow = new Principal(DOCTOR, [{ roleCode: 'MEDICO', siteId: SITE, permissions: ['record:write', 'assistant:use'] }]); // prettier-ignore
+    const service = world.service();
+    await service.transcriptSettled(ENCOUNTER);
+    await service.settled();
+    expect(world.drafts).toEqual([expect.objectContaining({ requestedBy: DOCTOR, status: 'DONE' })]); // prettier-ignore
+  });
+});
+
+describe('NoteDraftService — written over the version it was asked for (AS-680)', () => {
+  const another = (lines: TranscriptLine[]) =>
+    lines.map((line, i) => (i === 0 ? { ...line, speaker: 'PATIENT' as const } : line)); // prettier-ignore
+
+  it('AS-680 the transcript changed between asking and writing: it fails without the model, and the new version is asked for once settled', async () => {
+    const world = new World();
+    const service = world.service();
+    const before = transcriptVersion(world.lines);
+    world.beforeStart = () => (world.lines = another(world.lines));
+
+    await service.request(ENCOUNTER, doctor);
+    await service.settled();
+
+    expect(world.drafts[0]).toMatchObject({ transcriptVersion: before, status: 'FAILED', failureCode: 'ASSISTANT_DRAFT_TRANSCRIPT_CHANGED' }); // prettier-ignore
+    expect(world.drafts[1]).toMatchObject({ transcriptVersion: transcriptVersion(world.lines), status: 'DONE', requestedBy: DOCTOR }); // prettier-ignore
+    // The model was called once: for the new version only.
+    expect(world.prompts).toHaveLength(1);
+  });
+
+  it('AS-680 changed while the transcript still settles (another run): it fails and asks for nothing yet', async () => {
+    const world = new World();
+    const service = world.service();
+    world.beforeStart = () => {
+      world.lines = another(world.lines);
+      world.settling = true;
+    };
+
+    await service.request(ENCOUNTER, doctor);
+    await service.settled();
+
+    expect(world.drafts).toHaveLength(1);
+    expect(world.drafts[0]).toMatchObject({ status: 'FAILED', failureCode: 'ASSISTANT_DRAFT_TRANSCRIPT_CHANGED' }); // prettier-ignore
+    expect(world.prompts).toHaveLength(0);
+  });
+
+  it('AS-680 control: the same version is written', async () => {
+    const world = new World();
+    const service = world.service();
+
+    await service.request(ENCOUNTER, doctor);
+    await service.settled();
+
+    expect(world.drafts).toEqual([expect.objectContaining({ status: 'DONE' })]);
+    expect(world.prompts).toHaveLength(1);
   });
 });
