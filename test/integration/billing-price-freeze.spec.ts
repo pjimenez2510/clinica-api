@@ -606,9 +606,13 @@ describe('PA-055 la cuenta sigue el enlace de una fusión de fichas', () => {
         })
       ).siteId,
       patientId: survivor.id,
+      page: 1,
+      pageSize: 100,
     });
 
-    expect(accounts.map((account) => account.id)).toContain(context.accountId);
+    expect(accounts.items.map((account) => account.id)).toContain(
+      context.accountId,
+    );
   });
 
   it('BI-070 abre una cuenta nueva sobre la ficha SUPERVIVIENTE, no sobre la absorbida', async () => {

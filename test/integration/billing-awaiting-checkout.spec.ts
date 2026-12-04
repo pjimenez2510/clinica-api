@@ -640,6 +640,67 @@ describe('caja: lo pendiente de cobro (B10)', () => {
     });
   });
 
+  it('BI-369 las cuentas de la sede salen por páginas, las abiertas más recientemente primero, con su total; más de 100 por página es 422; encounterId da la de esa atención', async () => {
+    // Opened at known instants, derived from the clock: the newest, then two
+    // opened in THE SAME instant (the id breaks the tie), then the oldest.
+    const sameInstant = new Date(now.getTime() - 2 * HOUR_MS);
+    const openedAt = [
+      new Date(now.getTime() - 3 * HOUR_MS),
+      sameInstant,
+      sameInstant,
+      new Date(now.getTime() - HOUR_MS),
+    ];
+    const created: { id: string; encounterId: string }[] = [];
+    for (const instant of openedAt) {
+      const patient = await createPatient(prisma);
+      const encounterId = await visit({ patientId: patient.id, status: 'DISCHARGED', endedAt: instant }); // prettier-ignore
+      const id = await account(encounterId, patient.id, 'OPEN');
+      await prisma.patientAccount.update({ where: { id }, data: { openedAt: instant } }); // prettier-ignore
+      created.push({ id, encounterId });
+    }
+    const [oldest, tiedA, tiedB, newest] = created.map((row) => row.id);
+    const tied = [tiedA!, tiedB!].sort().reverse();
+    const expected = [newest!, ...tied, oldest!];
+
+    const list = async (query: string, status = 200) =>
+      (
+        await request(app.getHttpServer())
+          .get(`/api/v1/billing/sites/${siteId}/accounts?${query}`)
+          .set('Authorization', `Bearer ${token}`)
+          .expect(status)
+      ).body as {
+        items: { id: string }[];
+        total: number;
+        page: number;
+        pageSize: number;
+      };
+    const ours = (items: { id: string }[]) =>
+      items.map((item) => item.id).filter((id) => expected.includes(id));
+
+    const everything = await list('pageSize=100');
+    expect(everything.total).toBe(everything.items.length);
+    expect(ours(everything.items)).toEqual(expected);
+
+    // Page by page, the same order: nothing repeated, nothing skipped, the
+    // tie split across the two pages included.
+    const pages: string[] = [];
+    for (let page = 1; page <= Math.ceil(everything.total / 2); page += 1) {
+      const one = await list(`pageSize=2&page=${page}`);
+      expect(one).toMatchObject({ total: everything.total, page, pageSize: 2 });
+      pages.push(...one.items.map((item) => item.id));
+    }
+    expect(pages).toEqual(everything.items.map((item) => item.id));
+    expect((await list('')).pageSize).toBe(20);
+
+    // Control positivo: 100 por página pasa; 101 no lista nada.
+    await list('pageSize=100');
+    await list('pageSize=101', 422);
+
+    const ofVisit = await list(`encounterId=${created[1]!.encounterId}`);
+    expect(ofVisit.items.map((item) => item.id)).toEqual([created[1]!.id]);
+    expect(ofVisit.total).toBe(1);
+  });
+
   it('BI-183 BI-133 listar no escribe un acceso a historia clínica por fila; abrir la ficha sí lo escribe', async () => {
     const patient = await patientWithCedula();
     const encounterId = await visit({ patientId: patient.id, status: 'DISCHARGED', endedAt: new Date(now.getTime() - HOUR_MS) }); // prettier-ignore

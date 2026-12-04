@@ -10,7 +10,7 @@ import type { ClinicalDate } from '../../../shared/domain/clinic-time';
 import {
   BILLING_ACCOUNT_REPOSITORY,
   BILLING_CATALOGUE_REPOSITORY,
-  type AccountStatus,
+  type AccountListQuery,
   type AccountView,
   type BillingAccountRepository,
   type BillingCatalogueRepository,
@@ -210,11 +210,9 @@ export class PatientAccountService {
   }
 
   /** BI-133. The cashier's list, and it audits NOTHING per row. */
-  async listAccounts(query: {
-    siteId: string;
-    patientId?: string;
-    status?: AccountStatus;
-  }): Promise<AccountView[]> {
+  async listAccounts(
+    query: AccountListQuery,
+  ): Promise<{ items: AccountView[]; total: number }> {
     return this.accounts.listAccounts(query);
   }
 

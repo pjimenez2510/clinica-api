@@ -233,7 +233,8 @@ export class BillingController {
   }
 
   /**
-   * BI-070, BI-133. The cashier's list of the day.
+   * BI-070, BI-133, BI-369. One patient's or one visit's accounts, or the
+   * site's by pages (A8: never the whole site with every identity at once).
    *
    * NOT AUDITED PER ROW (BI-133, REQ-111). Burying the accesses that matter
    * under the day's cashier listing is the most effective way to make the
@@ -247,13 +248,26 @@ export class BillingController {
   async listAccounts(
     @Param('siteId', ParseUUIDPipe) siteId: string,
     @Query() query: AccountQueryDto,
-  ): Promise<{ items: AccountResponse[] }> {
-    const items = await this.accounts.listAccounts({
+  ): Promise<{
+    items: AccountResponse[];
+    total: number;
+    page: number;
+    pageSize: number;
+  }> {
+    const { items, total } = await this.accounts.listAccounts({
       siteId,
       patientId: query.patientId,
+      encounterId: query.encounterId,
       status: query.status,
+      page: query.page,
+      pageSize: query.pageSize,
     });
-    return { items: items.map(toAccountResponse) };
+    return {
+      items: items.map(toAccountResponse),
+      total,
+      page: query.page,
+      pageSize: query.pageSize,
+    };
   }
 
   /** BI-070. Opens the account with its payer already decided. */

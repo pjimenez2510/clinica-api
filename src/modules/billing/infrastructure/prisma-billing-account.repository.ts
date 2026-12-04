@@ -12,6 +12,7 @@ import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.serv
 import { chartScope } from '../../../shared/infrastructure/prisma/patient-chart-scope';
 
 import type {
+  AccountListQuery,
   AccountPatientIdentification,
   AccountStatus,
   AccountView,
@@ -192,21 +193,28 @@ export class PrismaBillingAccountRepository implements BillingAccountRepository 
    * where a newborn stopped being reachable once the mother's charts merged,
    * and money is the version of it nobody reports as a defect.
    */
-  async listAccounts(query: {
-    siteId: string;
-    patientId?: string;
-    status?: AccountStatus;
-  }): Promise<AccountView[]> {
-    const rows = await this.prisma.patientAccount.findMany({
-      where: {
-        siteId: query.siteId,
-        status: query.status,
-        ...(query.patientId === undefined ? {} : chartScope(query.patientId)),
-      },
-      orderBy: { openedAt: 'desc' },
-      include: ACCOUNT_INCLUDE,
-    });
-    return rows.map(toAccountView);
+  async listAccounts(
+    query: AccountListQuery,
+  ): Promise<{ items: AccountView[]; total: number }> {
+    const where: Prisma.PatientAccountWhereInput = {
+      siteId: query.siteId,
+      status: query.status,
+      encounterId: query.encounterId,
+      ...(query.patientId === undefined ? {} : chartScope(query.patientId)),
+    };
+    // BI-369. The order of `patient_account_by_site`, the id breaking ties so
+    // two pages never repeat or skip a row opened in the same instant.
+    const [rows, total] = await Promise.all([
+      this.prisma.patientAccount.findMany({
+        where,
+        orderBy: [{ openedAt: 'desc' }, { id: 'desc' }],
+        skip: (query.page - 1) * query.pageSize,
+        take: query.pageSize,
+        include: ACCOUNT_INCLUDE,
+      }),
+      this.prisma.patientAccount.count({ where }),
+    ]);
+    return { items: rows.map(toAccountView), total };
   }
 
   /**

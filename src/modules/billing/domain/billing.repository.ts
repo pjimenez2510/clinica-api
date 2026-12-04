@@ -610,6 +610,19 @@ export interface DocumentRef {
 }
 
 /**
+ * BI-369. The accounts of a site, of one chart (through the merge, PA-055)
+ * or of one visit, by pages.
+ */
+export interface AccountListQuery {
+  siteId: string;
+  patientId?: string;
+  encounterId?: string;
+  status?: AccountStatus;
+  page: number;
+  pageSize: number;
+}
+
+/**
  * BI-070. The payer and its price list are decided when the account is opened.
  */
 export interface NewAccount {
@@ -794,11 +807,11 @@ export interface BillingAccountRepository {
     accountId: string;
     siteId: string;
   }): Promise<AccountView | null>;
-  listAccounts(query: {
-    siteId: string;
-    patientId?: string;
-    status?: AccountStatus;
-  }): Promise<AccountView[]>;
+  /** BI-369. A page, and the total the filters leave. */
+  listAccounts(query: AccountListQuery): Promise<{
+    items: AccountView[];
+    total: number;
+  }>;
   /** BI-033. Refused by the caller when the account already holds charges. */
   /**
    * BI-198. The payer and its list change, and every OPEN line is repriced
