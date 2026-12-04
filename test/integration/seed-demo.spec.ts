@@ -76,6 +76,11 @@ describe('db:seed:demo', () => {
       expect(board).toContain('IN_CONSULTATION');
     }
 
+    // The demo cashes with its own account, never the author's caja@.
+    const cashiers = await db().$queryRaw<{ email: string }[]>`
+      SELECT DISTINCT u.email FROM payment p JOIN app_user u ON u.id = p.received_by_id`; // prettier-ignore
+    expect(cashiers).toEqual([{ email: 'caja-demo@clinica.ec' }]);
+
     const second = await pnpm('db:seed:demo', '--dias', '7', '--espera-sri', '0'); // prettier-ignore
     expect(second.stdout).toContain('Pacientes nuevos: 0');
     expect((await counts())[0]).toEqual(after);
@@ -93,7 +98,7 @@ describe('db:seed:demo', () => {
                WHERE a.status IN ('CHECKED_IN', 'IN_PROGRESS')
                  AND (a.starts_at AT TIME ZONE 'America/Guayaquil')::date < (${tomorrow}::timestamptz AT TIME ZONE 'America/Guayaquil')::date) AS waiting,
              (SELECT count(*) FROM payment p JOIN app_user u ON u.id = p.received_by_id
-               WHERE u.email = 'caja2@clinica.ec' AND p.cash_session_id IS NULL
+               WHERE u.email = 'caja-demo@clinica.ec' AND p.cash_session_id IS NULL
                  AND (p.received_at AT TIME ZONE 'America/Guayaquil')::date < (${tomorrow}::timestamptz AT TIME ZONE 'America/Guayaquil')::date) AS unclosed`; // prettier-ignore
     expect(leftOpen[0]).toEqual({ encounters: 0n, waiting: 0n, unclosed: 0n });
   }); // prettier-ignore
@@ -126,5 +131,33 @@ describe('db:seed:demo', () => {
     expect(past.code).not.toBe(0);
     expect(past.stderr).not.toContain('db:seed:demo:');
     expect(past.stderr).toContain('clinica_dev');
+  });
+
+  it('DEMO-5 no firma facturas inventadas con un certificado activo que no es el de desarrollo, salvo que se confirme', async () => {
+    const user = await db().user.create({ data: { email: 'quien-subio@clinica.ec', firstName: 'Quien', lastName: 'Subió', passwordHash: '!' } }); // prettier-ignore
+    const certificate = await db().signingCertificate.create({
+      data: { subject: 'CN=PERSONA REAL', issuer: 'CN=AUTORIDAD REAL, O=EMISOR', serialNumber: '1', notBefore: new Date(Date.now() - 86_400_000), notAfter: new Date(Date.now() + 86_400_000), encryptedPkcs12: Buffer.alloc(32), encryptedPassword: Buffer.alloc(32), kdfSalt: Buffer.alloc(16), uploadedById: user.id }, // prettier-ignore
+    });
+    const attempt = (...extra: string[]) =>
+      pnpm('db:seed:demo', '--dias', '1', ...extra).then(
+        () => ({ code: 0, stderr: '' }),
+        (error: { code: number; stderr: string }) => error,
+      );
+    const refused = await attempt();
+    expect(refused.code).not.toBe(0);
+    expect(refused.stderr).toContain('no es el de desarrollo');
+    // Positive control: confirmed, it gets past that check (and stops at the
+    // next one: this database has no development seed).
+    const confirmed = await attempt('--firmar-con-el-certificado-activo');
+    expect(confirmed.code).not.toBe(0);
+    expect(confirmed.stderr).not.toContain('no es el de desarrollo');
+    expect(confirmed.stderr).toContain('corra antes pnpm db:seed');
+    // And the development one is signed with, without asking.
+    await db().signingCertificate.update({ where: { id: certificate.id }, data: { active: false, deactivatedAt: new Date() } }); // prettier-ignore
+    await db().signingCertificate.create({
+      data: { subject: 'CN=FIRMANTE DE DESARROLLO', issuer: 'CN=FIRMANTE DE DESARROLLO, C=EC, O=ENTIDAD DE PRUEBA', serialNumber: '2', notBefore: new Date(Date.now() - 86_400_000), notAfter: new Date(Date.now() + 86_400_000), encryptedPkcs12: Buffer.alloc(32), encryptedPassword: Buffer.alloc(32), kdfSalt: Buffer.alloc(16), uploadedById: user.id }, // prettier-ignore
+    });
+    const development = await attempt();
+    expect(development.stderr).not.toContain('no es el de desarrollo');
   });
 });

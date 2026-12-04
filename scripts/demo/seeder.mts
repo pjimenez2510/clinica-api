@@ -99,6 +99,10 @@ export interface DemoOptions {
   /** Seed today's board too. */
   today?: boolean;
   log?: (line: string) => void;
+  /** The hash no password produces (auth's `UNUSABLE_PASSWORD_HASH`). */
+  passwordHashing: { UNUSABLE_PASSWORD_HASH: string };
+  /** Sign the invented invoices with an active certificate that is not the development one. */
+  signWithActiveCertificate?: boolean;
   /** Only for the integration: «now» this far from the real clock. */
   shiftMs?: number;
   /** How long to wait for the SRI to authorise the invoices to credit. */
@@ -167,19 +171,37 @@ export async function seedDemo(
   const userId = async (email: string) =>
     (await prisma.user.findUnique({ where: { email }, select: { id: true } }))?.id; // prettier-ignore
   const RECEPTION = await userId('recepcion@clinica.ec');
-  // The demo's own cashier: `caja@` is the author's, and an open turn mixes
-  // every payment in it (BI-251). The second cashier of the seed is the walk's,
-  // which runs on its own database.
-  const CASHIER = await userId('caja2@clinica.ec');
-  const NURSE = (await userId('enfermeria@clinica.ec')) ?? RECEPTION;
-  if (!RECEPTION || !CASHIER || !NURSE) {
-    throw new Error('Faltan recepcion@ y caja2@: corra antes pnpm db:seed.');
+  async function demoCashier(): Promise<string> {
+    const email = 'caja-demo@clinica.ec';
+    const found = await userId(email);
+    if (found) return found;
+    const role = await prisma.role.findUnique({ where: { code: 'CAJA' }, select: { id: true } }); // prettier-ignore
+    if (!role) throw new Error('Falta el rol CAJA: corra antes pnpm db:seed.');
+    const { UNUSABLE_PASSWORD_HASH } = options.passwordHashing;
+    const user = await prisma.user.create({ data: { email, firstName: 'Lucía', lastName: 'Andrade (demostración)', passwordHash: UNUSABLE_PASSWORD_HASH }, select: { id: true } }); // prettier-ignore
+    await prisma.userRoleGrant.create({ data: { userId: user.id, roleId: role.id, siteId: null } }); // prettier-ignore
+    return user.id;
   }
-  const foreignPayments = await prisma.payment.count({
-    where: { receivedById: CASHIER, invoice: { account: { patient: { identifiers: { none: { type: 'CEDULA', value: { in: planDemoPatients(new Date()).map((p) => p.cedula) } } } } } } }, // prettier-ignore
-  });
-  if (foreignPayments > 0) {
-    throw new Error(`caja2@ ya cobró ${foreignPayments} pago(s) a pacientes ajenos a la demostración: la semilla no mezcla su caja con la de nadie.`); // prettier-ignore
+  // The invoices' vouchers are signed with the active certificate. One that
+  // is not the disposable one of `db:seed:sri-demo` is somebody's real
+  // electronic signature: it does not sign invented invoices unless asked.
+  const signer = await prisma.signingCertificate.findFirst({ where: { active: true }, select: { subject: true, issuer: true } }); // prettier-ignore
+  if (
+    signer &&
+    !signer.issuer.includes('O=ENTIDAD DE PRUEBA') &&
+    !options.signWithActiveCertificate
+  ) {
+    throw new Error('El certificado de firma activo no es el de desarrollo (db:seed:sri-demo): las facturas de la demostración se firmarían con él. Active el de desarrollo en Administración → Firma electrónica, o confirme con --firmar-con-el-certificado-activo.'); // prettier-ignore
+  }
+  // The demo's own cashier. An open turn takes every payment of its cashier
+  // at the site (BI-251): with the author's `caja@` —or the walk's `caja2@`,
+  // which a development database may have used too— the demo's money would
+  // land in somebody's drawer. Created as `pnpm db:seed` creates accounts,
+  // with a password nobody can type and the CAJA role.
+  const CASHIER = await demoCashier();
+  const NURSE = (await userId('enfermeria@clinica.ec')) ?? RECEPTION;
+  if (!RECEPTION || !NURSE) {
+    throw new Error('Falta recepcion@: corra antes pnpm db:seed.');
   }
   const ruleRows = await prisma.practitionerScheduleRule.findMany({
     where: { active: true },
@@ -591,7 +613,7 @@ export async function seedDemo(
   /** Caja: the account, its invoice and how it is paid. */
   async function settle(visit: DemoVisit | (TodayAppointment & { payer: PayerKind; payment: DemoVisit['payment']; creditNote: boolean }), encounterId: string, p: PlannedPatient, at: Date) {
     moveTo(at);
-    const sent = await s.checkout.sendToCashier({ siteId: visit.siteId, encounterId, payerId: PAYERS[visit.payer], userId: CASHIER! }); // prettier-ignore
+    const sent = await s.checkout.sendToCashier({ siteId: visit.siteId, encounterId, payerId: PAYERS[visit.payer], userId: CASHIER }); // prettier-ignore
     const accountId = sent.statement.account.id;
     for (const charge of sent.statement.charges.filter((c) => c.status === 'PLANNED')) {
       await s.accounts.confirmCharge({ accountId, siteId: visit.siteId, chargeId: charge.id }); // prettier-ignore
@@ -605,7 +627,7 @@ export async function seedDemo(
     const method = paidNow ? METHODS[visit.payment as 'CASH' | 'CARD' | 'TRANSFER'] : visit.payment === 'PARTIAL' ? METHODS.CASH : METHODS.TRANSFER; // prettier-ignore
     const invoice = await s.invoicing.issueInvoice(
       { accountId, siteId: visit.siteId, emissionPointId, receiver: { identificationType: '05', identification: p.cedula, name: `${p.familyName} ${p.secondFamilyName} ${p.givenName} ${p.secondGivenName}` }, paymentMethod: method.sri, ...(paidNow ? { payment: { paymentMethodId: method.id } } : {}) }, // prettier-ignore
-      { userId: CASHIER! },
+      { userId: CASHIER },
     );
     summary.invoices += 1;
     if (paidNow) {
@@ -615,7 +637,7 @@ export async function seedDemo(
     if (visit.payment === 'PARTIAL') {
       moveTo(new Date(at.getTime() + 2 * MINUTE));
       const half = s.money.parse(invoice.totals.total.toString()).dividedBy(2);
-      await s.cash.collect({ siteId: visit.siteId, invoiceId: invoice.id, paymentMethodId: METHODS.CASH.id, amount: half }, { userId: CASHIER! }); // prettier-ignore
+      await s.cash.collect({ siteId: visit.siteId, invoiceId: invoice.id, paymentMethodId: METHODS.CASH.id, amount: half }, { userId: CASHIER }); // prettier-ignore
       summary.payments += 1;
       openTurns.add(visit.siteId);
     }
@@ -625,7 +647,7 @@ export async function seedDemo(
     if (visit.creditNote) toCredit.push({ siteId: visit.siteId, invoiceId: invoice.id }); // prettier-ignore
     const account = await prisma.patientAccount.findUniqueOrThrow({ where: { id: accountId }, select: { status: true } }); // prettier-ignore
     if (account.status === 'OPEN') {
-      await s.accounts.closeAccount({ accountId, siteId: visit.siteId, closedById: CASHIER! }); // prettier-ignore
+      await s.accounts.closeAccount({ accountId, siteId: visit.siteId, closedById: CASHIER }); // prettier-ignore
     }
   } // prettier-ignore
 
@@ -651,7 +673,7 @@ export async function seedDemo(
       const pay = laterPayments.shift()!;
       moveTo(pay.at);
       await extra('pago diferido', async () => {
-        await s.cash.collect({ siteId: pay.siteId, invoiceId: pay.invoiceId, paymentMethodId: METHODS.TRANSFER.id, reference: `TRF-${pay.invoiceId.slice(-6).toUpperCase()}` }, { userId: CASHIER! }); // prettier-ignore
+        await s.cash.collect({ siteId: pay.siteId, invoiceId: pay.invoiceId, paymentMethodId: METHODS.TRANSFER.id, reference: `TRF-${pay.invoiceId.slice(-6).toUpperCase()}` }, { userId: CASHIER }); // prettier-ignore
         summary.payments += 1;
         openTurns.add(pay.siteId);
       });
@@ -664,7 +686,7 @@ export async function seedDemo(
       moveTo(new Date(`${date}T20:30:00-05:00`));
       let turn: Awaited<ReturnType<typeof s.cash.openTurn>>;
       try {
-        turn = await s.cash.openTurn({ siteId }, { userId: CASHIER! });
+        turn = await s.cash.openTurn({ siteId }, { userId: CASHIER });
       } catch (error) {
         bump(summary.omitted, `cierre de caja: ${why(error)}`);
         continue;
@@ -682,7 +704,7 @@ export async function seedDemo(
       const short = s.money.parse(date.endsWith('5') ? '2' : '0');
       const declared = expected.isGreaterThan(short) ? expected.minus(short) : expected; // prettier-ignore
       try {
-        await s.cash.close({ siteId, declaredCash: declared, previousSessionId: turn.previousSession?.id ?? null, seenExpectedCash: expected, note: declared.equals(expected) ? null : 'Faltaron dos dólares de vuelto' }, { userId: CASHIER! }); // prettier-ignore
+        await s.cash.close({ siteId, declaredCash: declared, previousSessionId: turn.previousSession?.id ?? null, seenExpectedCash: expected, note: declared.equals(expected) ? null : 'Faltaron dos dólares de vuelto' }, { userId: CASHIER }); // prettier-ignore
         summary.cashCloses += 1;
       } catch (error) {
         bump(summary.omitted, `cierre de caja: ${why(error)}`);

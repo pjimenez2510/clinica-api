@@ -41,6 +41,7 @@ const { values } = parseArgs({
   options: {
     dias: { type: 'string', default: '120' },
     'sin-hoy': { type: 'boolean', default: false },
+    'firmar-con-el-certificado-activo': { type: 'boolean', default: false },
     // Seconds to wait for the SRI to authorise the invoices to credit.
     'espera-sri': { type: 'string', default: '90' },
     [ALLOW_SHARED_FLAG.slice(2)]: { type: 'boolean', default: false },
@@ -136,6 +137,8 @@ try {
     days,
     clock,
     today: !values['sin-hoy'],
+    signWithActiveCertificate: values['firmar-con-el-certificado-activo'],
+    passwordHashing: { UNUSABLE_PASSWORD_HASH: load<string>('modules/auth/domain/password-hashing', 'UNUSABLE_PASSWORD_HASH') }, // prettier-ignore
     // Test-only (test/integration/seed-demo.spec.ts): run as if on a later day.
     shiftMs: Number(process.env.DEMO_SHIFT_DAYS ?? 0) * 86_400_000,
     authorisationWaitMs: Math.max(0, Number(values['espera-sri']) || 0) * 1000,
