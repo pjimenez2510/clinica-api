@@ -101,9 +101,9 @@ export type Scenario =
   | 'GASTRITIS'
   | 'GASTROENTERITIS';
 
-const GIVEN_F = ['María', 'Ana', 'Gabriela', 'Daniela', 'Carmen', 'Rosa', 'Lucía', 'Paola', 'Verónica', 'Andrea', 'Fernanda', 'Mónica', 'Patricia', 'Sofía', 'Valentina', 'Camila', 'Isabel', 'Martha', 'Teresa', 'Elena'] as const; // prettier-ignore
-const GIVEN_M = ['José', 'Luis', 'Carlos', 'Jorge', 'Juan', 'Diego', 'Andrés', 'Fernando', 'Miguel', 'Pablo', 'Santiago', 'Mateo', 'Ricardo', 'Édison', 'Patricio', 'Wilson', 'Galo', 'Marco', 'Francisco', 'Héctor'] as const; // prettier-ignore
-const FAMILY = ['Guamán', 'Andrade', 'Quishpe', 'Cevallos', 'Zambrano', 'Paredes', 'Chávez', 'Morales', 'Vera', 'Mendoza', 'Pazmiño', 'Toapanta', 'Salazar', 'Villacís', 'Cárdenas', 'Rivadeneira', 'Loor', 'Moreira', 'Tapia', 'Benítez', 'Jácome', 'Ortiz', 'Calderón', 'Yépez', 'Espinosa', 'Naranjo', 'Herrera', 'Proaño', 'Castillo', 'Ulloa'] as const; // prettier-ignore
+export const GIVEN_F = ['María', 'Ana', 'Gabriela', 'Daniela', 'Carmen', 'Rosa', 'Lucía', 'Paola', 'Verónica', 'Andrea', 'Fernanda', 'Mónica', 'Patricia', 'Sofía', 'Valentina', 'Camila', 'Isabel', 'Martha', 'Teresa', 'Elena'] as const; // prettier-ignore
+export const GIVEN_M = ['José', 'Luis', 'Carlos', 'Jorge', 'Juan', 'Diego', 'Andrés', 'Fernando', 'Miguel', 'Pablo', 'Santiago', 'Mateo', 'Ricardo', 'Édison', 'Patricio', 'Wilson', 'Galo', 'Marco', 'Francisco', 'Héctor'] as const; // prettier-ignore
+export const FAMILY = ['Guamán', 'Andrade', 'Quishpe', 'Cevallos', 'Zambrano', 'Paredes', 'Chávez', 'Morales', 'Vera', 'Mendoza', 'Pazmiño', 'Toapanta', 'Salazar', 'Villacís', 'Cárdenas', 'Rivadeneira', 'Loor', 'Moreira', 'Tapia', 'Benítez', 'Jácome', 'Ortiz', 'Calderón', 'Yépez', 'Espinosa', 'Naranjo', 'Herrera', 'Proaño', 'Castillo', 'Ulloa'] as const; // prettier-ignore
 
 /**
  * The 40 patients: profile, sex and age in years (months for infants are
@@ -122,11 +122,11 @@ const ROSTER: readonly [Profile, 'MALE' | 'FEMALE', number][] = [
   ['AGUDO', 'FEMALE', 60], ['AGUDO', 'MALE', 43],
 ]; // prettier-ignore
 
-const PENICILLIN: PlannedAllergy = { substance: 'Penicilina', reaction: 'Urticaria generalizada', criticality: 'HIGH' }; // prettier-ignore
-const SULFA: PlannedAllergy = { substance: 'Sulfametoxazol', reaction: 'Exantema', criticality: 'LOW' }; // prettier-ignore
-const NSAID: PlannedAllergy = { substance: 'Ácido acetilsalicílico', reaction: 'Broncoespasmo', criticality: 'HIGH' }; // prettier-ignore
+export const PENICILLIN: PlannedAllergy = { substance: 'Penicilina', reaction: 'Urticaria generalizada', criticality: 'HIGH' }; // prettier-ignore
+export const SULFA: PlannedAllergy = { substance: 'Sulfametoxazol', reaction: 'Exantema', criticality: 'LOW' }; // prettier-ignore
+export const NSAID: PlannedAllergy = { substance: 'Ácido acetilsalicílico', reaction: 'Broncoespasmo', criticality: 'HIGH' }; // prettier-ignore
 
-const HISTORY_OF: Record<Profile, PlannedPatient['history']> = {
+export const HISTORY_OF: Record<Profile, PlannedPatient['history']> = {
   HTA: [{ kind: 'PERSONAL', description: 'Hipertensión arterial esencial en tratamiento' }, { kind: 'FAMILY', description: 'Hipertensión arterial', relative: 'Madre' }], // prettier-ignore
   DM2: [{ kind: 'PERSONAL', description: 'Diabetes mellitus tipo 2' }, { kind: 'FAMILY', description: 'Diabetes mellitus tipo 2', relative: 'Padre' }], // prettier-ignore
   HTA_DM2: [{ kind: 'PERSONAL', description: 'Hipertensión arterial y diabetes mellitus tipo 2' }, { kind: 'PERSONAL', description: 'Dislipidemia' }, { kind: 'FAMILY', description: 'Infarto agudo de miocardio', relative: 'Hermano' }], // prettier-ignore
