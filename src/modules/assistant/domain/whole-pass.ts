@@ -1,4 +1,9 @@
-import type { FinalPassMissing, VoicedWord, WordVoice } from './final-pass';
+import type {
+  FinalPassMissing,
+  FinalPassPhase,
+  VoicedWord,
+  WordVoice,
+} from './final-pass';
 
 /**
  * AS-634 to AS-638 (D-413, ADR-014 §10). The definitive transcript over the
@@ -16,7 +21,9 @@ export type WholeReason =
   | 'revoked'
   | 'assistant-off'
   | 'listening-resumed'
-  | 'audio-missing';
+  | 'audio-missing'
+  /** AS-652. It answered with less than half the run's words. */
+  | 'too-thin';
 
 /** AS-634. The run a whole pass is about, on the clock of the listening. */
 export interface WholeRun {
@@ -110,4 +117,90 @@ export function wholeReasonOf(missing: FinalPassMissing): WholeReason {
     default:
       return 'service-unavailable';
   }
+}
+
+/** AS-646. Which transcript a settled run is: C6's, or the final pass's. */
+export type SettledSource = 'whole' | 'listening';
+
+/** AS-646. The run may no longer be heard: nothing is proposed from it. */
+const HEARD_NO_MORE: readonly FinalPassMissing[] = [
+  'attention-closed',
+  'authorization-revoked',
+  'assistant-off',
+  'listening-discarded',
+];
+
+/** AS-646, AS-652. C6 could not make it, but the run stands: its words are the final pass's. */
+const STANDS_WITHOUT_WHOLE: readonly WholeReason[] = [
+  'service-unavailable',
+  'too-thin',
+  'audio-missing',
+];
+
+/**
+ * AS-646. Whether the transcript of the last run is settled —nothing will
+ * change it any more—, and which one it is: its closing pass kept with C6
+ * not asked, C6 ready, or C6 failed because the service could not make it.
+ * A run that may no longer be heard (the attention closed, the
+ * authorization went, the assistant went off, another run began) is never
+ * settled: nothing is proposed from it.
+ */
+export function settledOf(progress: {
+  phase: FinalPassPhase;
+  missing: FinalPassMissing | null;
+  /** AS-646. Of the last run only; absent, `missing` is taken. */
+  runMissing?: FinalPassMissing | null;
+  whole?: Pick<WholeRun, 'state' | 'reason'> | null;
+}): SettledSource | null {
+  if (progress.phase !== 'DONE') return null;
+  const whole = progress.whole ?? null;
+  if (whole === null) {
+    const missing = progress.runMissing === undefined ? progress.missing : progress.runMissing; // prettier-ignore
+    const heardNoMore = missing !== null && HEARD_NO_MORE.includes(missing);
+    return heardNoMore ? null : 'listening';
+  }
+  switch (whole.state) {
+    case 'READY':
+      return 'whole';
+    case 'FAILED':
+      return whole.reason !== null && STANDS_WITHOUT_WHOLE.includes(whole.reason) ? 'listening' : null; // prettier-ignore
+    default:
+      return null;
+  }
+}
+
+/**
+ * AS-648. How long a stopped listening's closing pass is waited for: past it
+ * —clinica-ai down, the pass retried every 5 minutes— a reading by hand reads
+ * the words already confirmed, as before (code review I1). C6 has its own
+ * limit (`wholeTimeoutMs`) and is waited for while it is being made.
+ */
+export const SETTLING_GIVES_UP_AFTER_MS = 120_000;
+
+/**
+ * AS-648. Whether the transcript may still change: listening or paused; the
+ * stop not yet taken by its closing pass —the earlier run's state says
+ * nothing of this one (clinical review I3)—, or that pass in course, for
+ * `SETTLING_GIVES_UP_AFTER_MS` after the stop; or C6 being made.
+ */
+export function settlingOf(
+  progress: {
+    phase: FinalPassPhase;
+    heardUntilMs: number;
+    whole?: Pick<WholeRun, 'state'> | null;
+  } | null,
+  session: { state: string; offsetMs: number; updatedAt: Date } | null,
+  now: Date,
+): boolean {
+  if (session && session.state !== 'STOPPED') return true;
+  if (progress?.whole?.state === 'PREPARING') return true;
+  if (!session) return progress !== null && progress.phase !== 'DONE';
+  const owed =
+    progress === null
+      ? session.offsetMs > 0
+      : progress.phase !== 'DONE' || session.offsetMs > progress.heardUntilMs;
+  return (
+    owed &&
+    now.getTime() - session.updatedAt.getTime() < SETTLING_GIVES_UP_AFTER_MS
+  );
 }

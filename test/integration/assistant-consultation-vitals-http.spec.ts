@@ -46,6 +46,7 @@ import {
   enableAssistant,
 } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
+import { sayLines } from '../support/transcript-words';
 
 /**
  * AS-427 to AS-433 (D-286) by HTTP, with real sessions, the seed's roles and
@@ -187,9 +188,7 @@ describe('la lectura de la consulta para Signos (AS-427 a AS-433)', () => {
     { text: 'La presión está en 130 sobre 85.', speaker: 'PROFESSIONAL' },
   ];
   const heard = (scope = 'CONSULTATION', said = SAID) =>
-    prisma.transcriptSegment.createMany({
-      data: said.map(({ text, speaker }, at) => ({ encounterId, scope, startMs: at * 3_000, endMs: at * 3_000 + 2_500, text, speaker, speakerSource: speaker ? 'MODEL' : null, createdAt: new Date() })), // prettier-ignore
-    });
+    sayLines(prisma, encounterId, said.map(({ text, speaker }, at) => ({ startMs: at * 3_000, endMs: at * 3_000 + 2_500, text, speaker })), { scope }); // prettier-ignore
   const readFor = (id: string, token: string) =>
     request(app.getHttpServer()).post(`/api/v1/encounters/${id}/assistant/consultation-vitals-reading`).set('Authorization', `Bearer ${token}`); // prettier-ignore
 
@@ -286,7 +285,7 @@ describe('la lectura de la consulta para Signos (AS-427 a AS-433)', () => {
 
     // Control: the same reading with the phrase as it was said is proposed.
     // Something new heard, so the reading is not the one kept (AS-435).
-    await prisma.transcriptSegment.create({ data: { encounterId, scope: 'CONSULTATION', startMs: 9_000, endMs: 9_500, text: 'Bien.', createdAt: new Date() } }); // prettier-ignore
+    await sayLines(prisma, encounterId, [{ startMs: 9_000, endMs: 9_500, text: 'Bien.' }]); // prettier-ignore
     llm.current = answering('La presión está en 130 sobre 85', 130);
     const kept = await readFor(encounterId, doctor.token).expect(200);
     expect(kept.body).toMatchObject({ values: { systolicBp: { value: 130 } } });

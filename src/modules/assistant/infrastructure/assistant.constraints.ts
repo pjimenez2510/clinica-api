@@ -13,11 +13,4 @@ registerConstraintMeanings({
     message:
       'Su cuenta ya no puede registrar su voz. Si lo necesita, pídalo a administración',
   },
-  /** AS-424. The net under both stores: the 002 was signed meanwhile. */
-  transcript_segment_label_closes_with_signature: {
-    code: 'ASSISTANT_TRANSCRIPT_SIGNED',
-    field: 'speaker',
-    message:
-      'La atención ya está firmada: quién dijo cada línea ya no se corrige',
-  },
 });

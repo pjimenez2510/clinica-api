@@ -15,10 +15,11 @@ import {
   createSite,
   createUser,
 } from './setup/fixtures';
+import { sayLines } from '../support/transcript-words';
 
 /**
  * E33 (AS-520, AS-521, AS-523 to AS-525, AS-530) against PostgreSQL:
- * «Borrar ahora las transcripciones» of a site takes the phrases and the
+ * «Borrar ahora las transcripciones» of a site takes the words and the
  * exchanges of its closed attentions and nothing else, and leaves a trail the
  * base will not let anybody rewrite. Every deletion is checked against what
  * must stay: the other site, an attention still in progress, the note, the
@@ -31,7 +32,7 @@ const store = (prisma: PrismaClient) =>
 
 /**
  * An attention at `siteId` with a signed note, a run, its exchange, a
- * proposal and two phrases; discharged unless `open`.
+ * proposal and two words (AS-644); discharged unless `open`.
  */
 async function aHeardAttention(
   prisma: PrismaClient,
@@ -80,26 +81,9 @@ async function aHeardAttention(
       proposedAt: new Date(),
     },
   });
-  await prisma.transcriptSegment.createMany({
-    data: [
-      {
-        encounterId: encounter.id,
-        scope: 'CONSULTATION',
-        startMs: 0,
-        endMs: 4_000,
-        text: 'Me duele la garganta desde hace tres días.',
-        createdAt: new Date(),
-      },
-      {
-        encounterId: encounter.id,
-        scope: 'PREPARATION',
-        startMs: 0,
-        endMs: 3_000,
-        text: 'Presión ciento veinte sobre ochenta.',
-        createdAt: new Date(),
-      },
-    ],
-  });
+  // AS-644. One word in each listening: the consultation's and the preparation's.
+  await sayLines(prisma, encounter.id, [{ startMs: 0, endMs: 4_000, text: 'Garganta.' }]); // prettier-ignore
+  await sayLines(prisma, encounter.id, [{ startMs: 0, endMs: 3_000, text: 'Presión.' }], { scope: 'PREPARATION' }); // prettier-ignore
   if (!open) {
     await prisma.encounter.update({
       where: { id: encounter.id },
@@ -157,7 +141,7 @@ async function whatStays(prisma: PrismaClient, encounterId: string) {
 
 async function textOf(prisma: PrismaClient, encounterId: string) {
   return {
-    segments: await prisma.transcriptSegment.count({ where: { encounterId } }),
+    words: await prisma.transcriptWord.count({ where: { encounterId } }),
     exchanges: await prisma.aiExchange.count({
       where: { aiRun: { encounterId } },
     }),
@@ -182,7 +166,7 @@ async function twoSites(prisma: PrismaClient) {
 }
 
 describe('transcript_erasure (AS-520, AS-521, AS-523 a AS-525, AS-530)', () => {
-  it('AS-520 AS-523 erases the phrases of both listenings and the exchanges of one site only, and keeps the note, the runs and the proposals as they were', async () => {
+  it('AS-520 AS-523 erases the words of both listenings and the exchanges of one site only, and keeps the note, the runs and the proposals as they were', async () => {
     const prisma = db();
     const { north, south, adminId } = await twoSites(prisma);
     const stayed = await whatStays(prisma, north.encounterId);
@@ -196,17 +180,17 @@ describe('transcript_erasure (AS-520, AS-521, AS-523 a AS-525, AS-530)', () => {
 
     expect(erasure).toMatchObject({
       encounters: 1,
-      segments: 2,
+      words: 2,
       exchanges: 1,
       erasedAt: at,
     });
     expect(await textOf(prisma, north.encounterId)).toEqual({
-      segments: 0,
+      words: 0,
       exchanges: 0,
     });
     // Positive control: the other site keeps every phrase and exchange.
     expect(await textOf(prisma, south.encounterId)).toEqual({
-      segments: 2,
+      words: 2,
       exchanges: 1,
     });
     expect(await whatStays(prisma, north.encounterId)).toEqual(stayed);
@@ -233,7 +217,7 @@ describe('transcript_erasure (AS-520, AS-521, AS-523 a AS-525, AS-530)', () => {
 
     expect(await store(prisma).stored(north.siteId)).toMatchObject({
       encounters: 1,
-      segments: 2,
+      words: 2,
       exchanges: 1,
       inProgress: 2,
     });
@@ -242,21 +226,21 @@ describe('transcript_erasure (AS-520, AS-521, AS-523 a AS-525, AS-530)', () => {
       userId: adminId,
     });
 
-    expect(erasure).toMatchObject({ encounters: 1, segments: 2, exchanges: 1 });
+    expect(erasure).toMatchObject({ encounters: 1, words: 2, exchanges: 1 });
     // Positive control: the discharged one, at the same site, was erased.
     expect(await textOf(prisma, north.encounterId)).toEqual({
-      segments: 0,
+      words: 0,
       exchanges: 0,
     });
     for (const kept of [open, held]) {
       expect(await textOf(prisma, kept.encounterId)).toEqual({
-        segments: 2,
+        words: 2,
         exchanges: 1,
       });
     }
     expect(await store(prisma).stored(north.siteId)).toMatchObject({
       encounters: 0,
-      segments: 0,
+      words: 0,
       inProgress: 2,
     });
 
@@ -264,7 +248,7 @@ describe('transcript_erasure (AS-520, AS-521, AS-523 a AS-525, AS-530)', () => {
     await store(prisma).erase(null, new Date(), { userId: adminId });
     for (const kept of [open, held]) {
       expect(await textOf(prisma, kept.encounterId)).toEqual({
-        segments: 2,
+        words: 2,
         exchanges: 1,
       });
     }
@@ -288,7 +272,7 @@ describe('transcript_erasure (AS-520, AS-521, AS-523 a AS-525, AS-530)', () => {
       erasedBy: adminId,
       erasedAt: at,
       encounters: 1,
-      segments: 2,
+      words: 2,
       exchanges: 1,
     });
     expect(row.touched.map((t) => t.encounterId)).toEqual([north.encounterId]);
@@ -309,7 +293,7 @@ describe('transcript_erasure (AS-520, AS-521, AS-523 a AS-525, AS-530)', () => {
     ).rejects.toThrow();
 
     expect(await textOf(prisma, north.encounterId)).toEqual({
-      segments: 2,
+      words: 2,
       exchanges: 1,
     });
     expect(await prisma.transcriptErasure.count()).toBe(0);
@@ -326,7 +310,7 @@ describe('transcript_erasure (AS-520, AS-521, AS-523 a AS-525, AS-530)', () => {
       userId: adminId,
     });
 
-    expect(again).toMatchObject({ id: null, encounters: 0, segments: 0 });
+    expect(again).toMatchObject({ id: null, encounters: 0, words: 0 });
     expect(await prisma.transcriptErasure.count()).toBe(1);
     expect(await prisma.accessAudit.count({ where: { resourceType: 'transcript_erasure' } })).toBe(1); // prettier-ignore
   });
@@ -349,11 +333,11 @@ describe('transcript_erasure (AS-520, AS-521, AS-523 a AS-525, AS-530)', () => {
 
     expect(erasure).toMatchObject({
       encounters: 1,
-      segments: 2,
+      words: 2,
       exchanges: 2,
     });
     expect(await textOf(prisma, south.encounterId)).toEqual({
-      segments: 0,
+      words: 0,
       exchanges: 0,
     });
     expect(await prisma.aiExchange.count()).toBe(0);
@@ -369,15 +353,14 @@ describe('transcript_erasure (AS-520, AS-521, AS-523 a AS-525, AS-530)', () => {
 
     expect(await store(prisma).stored(north.siteId)).toEqual({
       encounters: 1,
-      segments: 2,
+      words: 2,
       exchanges: 1,
-      words: 0,
       inProgress: 0,
       lastErasedAt: null,
     });
     expect(await store(prisma).stored(null)).toMatchObject({
       encounters: 2,
-      segments: 4,
+      words: 4,
       exchanges: 2,
     });
 
@@ -386,15 +369,14 @@ describe('transcript_erasure (AS-520, AS-521, AS-523 a AS-525, AS-530)', () => {
 
     expect(await store(prisma).stored(north.siteId)).toEqual({
       encounters: 0,
-      segments: 0,
-      exchanges: 0,
       words: 0,
+      exchanges: 0,
       inProgress: 0,
       lastErasedAt: at,
     });
     // The other site was not erased: nothing reached it.
     expect(await store(prisma).stored(south.siteId)).toMatchObject({
-      segments: 2,
+      words: 2,
       lastErasedAt: null,
     });
     // One site erased is not «every site erased».
@@ -420,17 +402,9 @@ describe('transcript_erasure (AS-520, AS-521, AS-523 a AS-525, AS-530)', () => {
 
     expect(await store(prisma).erasedAt(north.encounterId)).toEqual(at);
     expect(await store(prisma).erasedAt(south.encounterId)).toBeNull();
-    await prisma.transcriptSegment.create({
-      data: {
-        encounterId: north.encounterId,
-        startMs: 10_000,
-        endMs: 12_000,
-        text: 'Ahora le reviso la garganta.',
-        createdAt: new Date(),
-      },
-    });
+    await sayLines(prisma, north.encounterId, [{ startMs: 10_000, endMs: 12_000, text: 'Garganta.' }]); // prettier-ignore
     expect(await textOf(prisma, north.encounterId)).toMatchObject({
-      segments: 1,
+      words: 1,
     });
   });
 
@@ -446,7 +420,7 @@ describe('transcript_erasure (AS-520, AS-521, AS-523 a AS-525, AS-530)', () => {
     await expect(
       prisma.transcriptErasure.update({
         where: { id: erasure.id! },
-        data: { segments: 0 },
+        data: { words: 0 },
       }),
     ).rejects.toThrow(/transcript_erasure_is_kept/);
     await expect(

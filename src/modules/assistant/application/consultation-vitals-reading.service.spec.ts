@@ -14,12 +14,13 @@ import {
   AssistantRecordingNotAuthorizedError,
   AssistantTranscriptEmptyError,
   LlmCallFailed,
+  AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
 import type { HeardLine } from '../domain/consultation-vitals';
 
 import { ConsultationVitalsReadingService } from './consultation-vitals-reading.service';
 import type { LlmClient, PseudonymizedText } from './llm-client.port';
-import type { ListeningStore } from './listening.store';
+import type { ListeningConversation } from './conversation.service';
 import type { Pseudonymizer } from './pseudonymizer.port';
 import { withStrictTrail } from './export-trail.fixtures';
 
@@ -67,13 +68,15 @@ function scene(
     llm?: () => Promise<unknown>;
     /** AS-621. What the trail answers to the EXPORT row. */
     refuseExport?: boolean;
+    /** AS-648. The listening is open, or its transcript still on the way. */
+    settling?: boolean;
   } = {},
 ) {
   const context = {
     encounter: vi.fn(() => Promise.resolve(over.found === undefined ? encounter() : over.found)), // prettier-ignore
     people: vi.fn(() => Promise.resolve({ patient: ['Rosa Quishpe'], staff: [] })), // prettier-ignore
   } as unknown as CodingContextReader;
-  const store = { transcript: vi.fn(() => Promise.resolve(over.lines ?? LINES)) } as unknown as ListeningStore; // prettier-ignore
+  const store = { transcript: vi.fn(() => Promise.resolve(over.lines ?? LINES)), settling: vi.fn(() => Promise.resolve(over.settling ?? false)) } as unknown as ListeningConversation; // prettier-ignore
   const pseudonymizer = {
     pseudonymize: vi.fn((input: { text: string }) =>
       Promise.resolve({
@@ -246,5 +249,14 @@ describe('AS-427 AS-429 AS-431 AS-433 ConsultationVitalsReadingService', () => {
     expect(request.system).toContain('"kind"');
     expect(request.answer.safeParse(ANSWER).success).toBe(true);
     expect(request.answer.safeParse({ ...ANSWER, values: [{ ...ANSWER.values[0], kind: 'maybe' }] }).success).toBe(false); // prettier-ignore
+  });
+});
+
+describe('ConsultationVitalsReadingService — not while the transcript settles (AS-648)', () => {
+  it('AS-648 read by hand with the listening open or its transcript on the way answers 409 and calls no provider', async () => {
+    const { service, generate } = scene({ settling: true });
+
+    await expect(service.read(ENCOUNTER_ID, REQUESTER)).rejects.toBeInstanceOf(AssistantTranscriptNotSettledError); // prettier-ignore
+    expect(generate).not.toHaveBeenCalled();
   });
 });

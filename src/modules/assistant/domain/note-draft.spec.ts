@@ -3,11 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { chartFacts, chartMarkers, EMPTY_CHART } from './chart-context';
 import {
   conversationOf,
-  draftDue,
   inventedSection,
   preparationOf,
   readDraft,
-  REDRAFT_EVERY_MS,
   shownSections,
   type StoredDraftSection,
 } from './note-draft';
@@ -653,16 +651,6 @@ describe('readDraft — the chart is context only (AS-472, segunda revisión cl�
     expect(phraseOf('examenFisico', 'FC 64 lpm.', 'L4', [])).toMatchObject({ unsaid: false }); // prettier-ignore
     // Without the chart a marker of the chart is no citation: «Nadie lo dijo», as any unknown marker.
     expect(phraseOf('examenFisico', 'PA 112/74 mmHg.', 'F1', [])).toMatchObject({ unsaid: true }); // prettier-ignore
-  });
-});
-
-describe('draftDue (AS-087)', () => {
-  it('asks for a draft once the transcript passes the last one by three minutes of conversation', () => {
-    expect(REDRAFT_EVERY_MS).toBe(180_000);
-    expect(draftDue(179_999, null)).toBe(false);
-    expect(draftDue(180_000, null)).toBe(true);
-    expect(draftDue(300_000, 180_000)).toBe(false);
-    expect(draftDue(360_000, 180_000)).toBe(true);
   });
 });
 

@@ -42,6 +42,7 @@ import {
 } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
 import { withReadRevision } from './setup/read-revision';
+import { sayLines } from '../support/transcript-words';
 
 /**
  * AS-119 to AS-125 by HTTP against PostgreSQL, with real sessions and the
@@ -53,9 +54,9 @@ import { withReadRevision } from './setup/read-revision';
  */
 const PASSWORD = 'el caballo come alfalfa';
 const SAID = [
-  { startMs: 0, endMs: 12_048, text: 'Buenos días, cuénteme qué le pasa. Desde hace tres días me duele la garganta y tengo fiebre.' }, // prettier-ignore
-  { startMs: 12_049, endMs: 16_254, text: 'solo para acetamol de 500 miligramos cada 8 horas.' }, // prettier-ignore
-  { startMs: 16_254, endMs: 24_018, text: 'Vamos a revisarle la garganta y tomarle la temperatura. Le indico control en 15 días.' }, // prettier-ignore
+  { startMs: 0, endMs: 12_048, speaker: 'PROFESSIONAL', text: 'Buenos días, cuénteme qué le pasa. Desde hace tres días me duele la garganta y tengo fiebre.' }, // prettier-ignore
+  { startMs: 12_049, endMs: 16_254, speaker: 'PATIENT', text: 'solo para acetamol de 500 miligramos cada 8 horas.' }, // prettier-ignore
+  { startMs: 16_254, endMs: 24_018, speaker: 'PROFESSIONAL', text: 'Vamos a revisarle la garganta y tomarle la temperatura. Le indico control en 15 días.' }, // prettier-ignore
 ];
 
 const demoConfig = {
@@ -176,9 +177,7 @@ describe('las preguntas para completar la nota por HTTP (AS-119 a AS-125)', () =
           authorId: practitionerId,
         },
       });
-    await prisma.transcriptSegment.createMany({
-      data: SAID.map((line) => ({ ...line, encounterId: encounter.id, createdAt: new Date() })), // prettier-ignore
-    });
+    await sayLines(prisma, encounter.id, SAID);
     return { encounterId: encounter.id, noteId: id };
   }
 
@@ -316,7 +315,7 @@ describe('las preguntas para completar la nota por HTTP (AS-119 a AS-125)', () =
   });
 
   it('AS-119 without transcript, without the note open or with the attention closed, nothing is asked', async () => {
-    await prisma.transcriptSegment.deleteMany({ where: { encounterId } });
+    await prisma.transcriptWord.deleteMany({ where: { encounterId } });
     expect(codeOf(await post(encounterId, '', doctor.token).expect(422))).toBe('ASSISTANT_TRANSCRIPT_EMPTY'); // prettier-ignore
 
     const second = await attentionHeard(doctor.practitionerId, siteId, false);
@@ -327,7 +326,7 @@ describe('las preguntas para completar la nota por HTTP (AS-119 a AS-125)', () =
     expect(codeOf(await post(third.encounterId, '', doctor.token).expect(409))).toBe('ASSISTANT_ENCOUNTER_CLOSED'); // prettier-ignore
     expect(await prisma.aiRun.count()).toBe(0);
     // Positive control: the first attention, with its transcript back, is reviewed.
-    await prisma.transcriptSegment.createMany({ data: SAID.map((line) => ({ ...line, encounterId, createdAt: new Date() })) }); // prettier-ignore
+    await sayLines(prisma, encounterId, SAID);
     await post(encounterId, '', doctor.token).expect(200);
   });
 

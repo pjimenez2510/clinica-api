@@ -17,10 +17,8 @@ const eraseSchema = z.strictObject({ siteId: z.uuid().nullable() });
 
 /** AS-524. Numbers only: no text of the conversation. */
 const storedSchema = z.object({
-  /** Attentions with phrases or exchanges. */
+  /** Attentions with words or exchanges. */
   encounters: z.number().int(),
-  /** Phrases of the consultation and of the preparation. */
-  segments: z.number().int(),
   /** What the assistant sent and received. */
   exchanges: z.number().int(),
   /** AS-598. Words of the definitive transcript. */
@@ -37,7 +35,8 @@ const erasureSchema = z.object({
   id: z.uuid().nullable(),
   erasedAt: z.iso.datetime(),
   encounters: z.number().int(),
-  segments: z.number().int(),
+  /** AS-644. Words of the transcript taken. */
+  words: z.number().int(),
   exchanges: z.number().int(),
 });
 

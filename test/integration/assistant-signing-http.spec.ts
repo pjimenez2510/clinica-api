@@ -58,6 +58,7 @@ import {
 } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
 import { withReadRevision } from './setup/read-revision';
+import { sayLines } from '../support/transcript-words';
 
 /**
  * EN-313. The note that discharges carries «primera vez o subsecuente» and
@@ -215,9 +216,7 @@ describe('la revisión al firmar por HTTP (AS-140 a AS-147)', () => {
     });
     await createDiagnosis(prisma, encounter.id, 'J02.9');
     await answerScreening(prisma, encounter.id, practitionerId);
-    await prisma.transcriptSegment.createMany({
-      data: SAID.map((line) => ({ ...line, encounterId: encounter.id, createdAt: new Date() })), // prettier-ignore
-    });
+    await sayLines(prisma, encounter.id, SAID);
     return { encounterId: encounter.id, noteId: id };
   }
 
@@ -341,11 +340,13 @@ describe('la revisión al firmar por HTTP (AS-140 a AS-147)', () => {
   });
 
   it('AS-143 AS-144 the signature stops the listening and reviews each section shown against the signed note', async () => {
+    await postDraft('').expect(202);
+    await drafts.settled();
+    // AS-648. Drafted from a settled transcript; the listening was opened
+    // again after, and paused.
     await prisma.listeningSession.create({
       data: { encounterId, state: 'PAUSED', offsetMs: 24_018, device: 'computador', startedBy: doctor.userId, startedAt: new Date(), updatedAt: new Date() }, // prettier-ignore
     });
-    await postDraft('').expect(202);
-    await drafts.settled();
     const shown = ((await request(app.getHttpServer()).get(draftUrl()).set('Authorization', `Bearer ${doctor.token}`).expect(200)).body as Overview).sections; // prettier-ignore
     const plan = shown.find((each) => each.section === 'planTratamiento')!;
     const exam = shown.find((each) => each.section === 'examenFisico')!;
@@ -428,12 +429,14 @@ describe('la revisión al firmar por HTTP (AS-140 a AS-147)', () => {
   });
 
   it('AS-142 AS-143 interrupting is not refused while drafting: it signs, cancels the draft and stops the listening', async () => {
-    await prisma.listeningSession.create({
-      data: { encounterId, state: 'PAUSED', offsetMs: 24_018, device: 'computador', startedBy: doctor.userId, startedAt: new Date(), updatedAt: new Date() }, // prettier-ignore
-    });
     const { held, release } = heldPseudonymizer();
     pseudonymizer.current = held;
     await postDraft('').expect(202);
+    // AS-648. Drafted from a settled transcript; the listening was opened
+    // again after, and paused.
+    await prisma.listeningSession.create({
+      data: { encounterId, state: 'PAUSED', offsetMs: 24_018, device: 'computador', startedBy: doctor.userId, startedAt: new Date(), updatedAt: new Date() }, // prettier-ignore
+    });
 
     await request(app.getHttpServer())
       .post(`/api/v1/encounters/${encounterId}/discontinue`)
@@ -476,12 +479,14 @@ describe('la revisión al firmar por HTTP (AS-140 a AS-147)', () => {
   });
 
   it('AS-143 annulling the attention cancels the draft being written and stops the listening', async () => {
-    await prisma.listeningSession.create({
-      data: { encounterId, state: 'PAUSED', offsetMs: 24_018, device: 'computador', startedBy: doctor.userId, startedAt: new Date(), updatedAt: new Date() }, // prettier-ignore
-    });
     const { held, release } = heldPseudonymizer();
     pseudonymizer.current = held;
     await postDraft('').expect(202);
+    // AS-648. Drafted from a settled transcript; the listening was opened
+    // again after, and paused.
+    await prisma.listeningSession.create({
+      data: { encounterId, state: 'PAUSED', offsetMs: 24_018, device: 'computador', startedBy: doctor.userId, startedAt: new Date(), updatedAt: new Date() }, // prettier-ignore
+    });
 
     await request(app.getHttpServer())
       .post(`/api/v1/encounters/${encounterId}/enter-in-error`)

@@ -68,7 +68,6 @@ const OWNERS: Readonly<Record<string, readonly string[]>> = {
     'AiSuggestion',
     'AiSuggestionReview',
     'ListeningSession',
-    'TranscriptSegment',
     'TranscriptErasure',
     'TranscriptErasureEncounter',
     'ListeningAudioChunk',

@@ -23,6 +23,7 @@ import {
   createSite,
 } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
+import { sayLines } from '../support/transcript-words';
 
 /**
  * AS-520 to AS-524 by HTTP, against PostgreSQL, with real sessions and the
@@ -118,29 +119,8 @@ describe('borrar ahora las transcripciones por HTTP (AS-520 a AS-524, AS-598)', 
       practitionerId: practitioner.id,
       patientId: patient.id,
     });
-    await prisma.transcriptSegment.create({
-      data: {
-        encounterId: encounter.id,
-        startMs: 0,
-        endMs: 2_000,
-        text: 'Tengo fiebre desde ayer.',
-        createdAt: new Date(),
-      },
-    });
-    // AS-598: a word of the final pass, counted and erased with the lines.
-    await prisma.transcriptWord.create({
-      data: {
-        encounterId: encounter.id,
-        scope: 'CONSULTATION',
-        seq: 0,
-        startMs: 0,
-        endMs: 600,
-        text: 'fiebre',
-        speaker: 'other-1',
-        speakerSource: 'MODEL',
-        createdAt: new Date(),
-      },
-    });
+    // AS-598, AS-644. A word of the final pass: the transcript, counted and erased.
+    await sayLines(prisma, encounter.id, [{ startMs: 0, endMs: 600, text: 'fiebre', speaker: 'PATIENT' }]); // prettier-ignore
     // AS-530: only an attention that no longer admits content is erased.
     await prisma.encounter.update({
       where: { id: encounter.id },
@@ -164,8 +144,6 @@ describe('borrar ahora las transcripciones por HTTP (AS-520 a AS-524, AS-598)', 
       .post(`${URL}/erase`)
       .set('Authorization', `Bearer ${token}`)
       .send({ siteId });
-  const phrasesAt = (siteId: string) =>
-    prisma.transcriptSegment.count({ where: { encounter: { siteId } } });
   const wordsAt = (siteId: string) =>
     prisma.transcriptWord.count({ where: { encounter: { siteId } } });
 
@@ -174,7 +152,6 @@ describe('borrar ahora las transcripciones por HTTP (AS-520 a AS-524, AS-598)', 
     expect(before.headers['cache-control']).toBe('no-store');
     expect(before.body).toEqual({
       encounters: 1,
-      segments: 1,
       exchanges: 0,
       words: 1,
       inProgress: 0,
@@ -183,14 +160,11 @@ describe('borrar ahora las transcripciones por HTTP (AS-520 a AS-524, AS-598)', 
 
     const erased = await erase(siteAdmin, north).expect(200);
 
-    expect(erased.body).toMatchObject({ encounters: 1, segments: 1, exchanges: 0 }); // prettier-ignore
-    expect(await phrasesAt(north)).toBe(0);
-    expect(await phrasesAt(south)).toBe(1);
+    expect(erased.body).toMatchObject({ encounters: 1, words: 1, exchanges: 0 }); // prettier-ignore
     expect(await wordsAt(north)).toBe(0);
     expect(await wordsAt(south)).toBe(1);
     const after = await count(siteAdmin, north).expect(200);
     expect(after.body).toMatchObject({
-      segments: 0,
       words: 0,
       lastErasedAt: (erased.body as { erasedAt: string }).erasedAt,
     });
@@ -203,7 +177,7 @@ describe('borrar ahora las transcripciones por HTTP (AS-520 a AS-524, AS-598)', 
     await count(doctor, north).expect(403);
     await erase(doctor, north).expect(403);
     await erase(doctor).expect(403);
-    expect(await phrasesAt(north)).toBe(1);
+    expect(await wordsAt(north)).toBe(1);
   });
 
   it('AS-522 refuses a site out of reach with SITE_SCOPE_DENIED, and nothing is erased', async () => {
@@ -211,22 +185,20 @@ describe('borrar ahora las transcripciones por HTTP (AS-520 a AS-524, AS-598)', 
     expect((counted.body as Problem).code).toBe('SITE_SCOPE_DENIED');
     const refused = await erase(siteAdmin, south).expect(403);
     expect((refused.body as Problem).code).toBe('SITE_SCOPE_DENIED');
-    expect(await phrasesAt(south)).toBe(1);
+    expect(await wordsAt(south)).toBe(1);
   });
 
   it('AS-521 without a site, the administrator of one site is refused and the clinic-wide one erases every site', async () => {
     const refused = await erase(siteAdmin).expect(403);
     expect((refused.body as Problem).code).toBe('SITE_SCOPE_DENIED');
     expect((await count(siteAdmin).expect(403).then((r) => r.body as Problem)).code).toBe('SITE_SCOPE_DENIED'); // prettier-ignore
-    expect(await phrasesAt(north)).toBe(1);
+    expect(await wordsAt(north)).toBe(1);
 
     const everything = await count(clinicAdmin).expect(200);
-    expect(everything.body).toMatchObject({ encounters: 2, segments: 2, words: 2 }); // prettier-ignore
+    expect(everything.body).toMatchObject({ encounters: 2, words: 2 }); // prettier-ignore
     const erased = await erase(clinicAdmin).expect(200);
 
-    expect(erased.body).toMatchObject({ encounters: 2, segments: 2 });
-    expect(await phrasesAt(north)).toBe(0);
-    expect(await phrasesAt(south)).toBe(0);
+    expect(erased.body).toMatchObject({ encounters: 2, words: 2 });
     expect(await wordsAt(north)).toBe(0);
     expect(await wordsAt(south)).toBe(0);
   });
@@ -242,10 +214,10 @@ describe('borrar ahora las transcripciones por HTTP (AS-520 a AS-524, AS-598)', 
     await post({ siteId: north, extra: true }).expect(422);
     await erase(clinicAdmin, 'norte').expect(422);
     await request(app.getHttpServer()).get(URL).set('Authorization', `Bearer ${clinicAdmin}`).expect(422); // prettier-ignore
-    expect(await phrasesAt(north)).toBe(1);
-    expect(await phrasesAt(south)).toBe(1);
+    expect(await wordsAt(north)).toBe(1);
+    expect(await wordsAt(south)).toBe(1);
     // Positive control: the same administrator, the site said, erases it.
     await post({ siteId: north }).expect(200);
-    expect(await phrasesAt(north)).toBe(0);
+    expect(await wordsAt(north)).toBe(0);
   });
 });

@@ -39,6 +39,7 @@ import {
 } from './setup/fixtures';
 import { expectPublicTariffCacheable } from './setup/no-store';
 import { closeApp, listenForTests } from './setup/http-server';
+import { sayLines } from '../support/transcript-words';
 
 /**
  * AS-103 to AS-112 by HTTP, against PostgreSQL, with real sessions and the
@@ -436,12 +437,15 @@ describe('los exámenes propuestos por HTTP (AS-103 a AS-112)', () => {
 
   it('AS-103 AS-106 an exam asked for aloud carries its stretch of the conversation, and only its professional sees it', async () => {
     const quiet = await attentionWithNote(doctor.practitionerId, { motivoConsulta: 'Dolor abdominal' }); // prettier-ignore
-    await prisma.transcriptSegment.createMany({
-      data: [
-        { encounterId: quiet.id, startMs: 0, endMs: 6_000, text: 'Me duele aquí arriba, doctor.', createdAt: new Date() }, // prettier-ignore
-        { encounterId: quiet.id, startMs: 6_000, endMs: 11_000, text: 'Le voy a pedir una ecografía abdominal.', createdAt: new Date() }, // prettier-ignore
-      ],
-    });
+    await sayLines(prisma, quiet.id, [
+      {
+        startMs: 0,
+        endMs: 6_000,
+        speaker: 'PATIENT',
+        text: 'Me duele aquí arriba, doctor.',
+      },
+      { startMs: 6_000, endMs: 11_000, speaker: 'PROFESSIONAL', text: 'Le voy a pedir una ecografía abdominal.' }, // prettier-ignore
+    ]);
     // AS-572. The conversation is read only with the patient's authorization.
     await authorizeRecording(prisma, patientId, doctor.userId);
 
@@ -467,11 +471,7 @@ describe('los exámenes propuestos por HTTP (AS-103 a AS-112)', () => {
 
   it('AS-572 AS-169 with the authorization revoked only the note is read: the exam said aloud is no longer proposed', async () => {
     const both = await attentionWithNote(doctor.practitionerId, { planTratamiento: 'Se solicita biometría hemática.' }); // prettier-ignore
-    await prisma.transcriptSegment.createMany({
-      data: [
-        { encounterId: both.id, startMs: 0, endMs: 6_000, text: 'Le voy a pedir una ecografía abdominal.', createdAt: new Date() }, // prettier-ignore
-      ],
-    });
+    await sayLines(prisma, both.id, [{ startMs: 0, endMs: 6_000, text: 'Le voy a pedir una ecografía abdominal.' }]); // prettier-ignore
     const authorization = await authorizeRecording(prisma, patientId, doctor.userId); // prettier-ignore
 
     // Control: standing, the same request reads the note and the conversation.
@@ -493,11 +493,7 @@ describe('los exámenes propuestos por HTTP (AS-103 a AS-112)', () => {
 
   it('AS-572 AS-103 without the authorization and with no note, the conversation does not make it readable: nothing is called', async () => {
     const said = await attentionWithNote(doctor.practitionerId, {});
-    await prisma.transcriptSegment.createMany({
-      data: [
-        { encounterId: said.id, startMs: 0, endMs: 6_000, text: 'Le voy a pedir una ecografía abdominal.', createdAt: new Date() }, // prettier-ignore
-      ],
-    });
+    await sayLines(prisma, said.id, [{ startMs: 0, endMs: 6_000, text: 'Le voy a pedir una ecografía abdominal.' }]); // prettier-ignore
 
     const refused = await post(said.id, '/read', doctor.token).expect(422);
 

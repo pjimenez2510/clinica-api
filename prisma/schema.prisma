@@ -271,7 +271,6 @@ model User {
 
   aiSuggestionsDecided         AiSuggestion[]          @relation("AiSuggestionDecidedBy")
   listeningsStarted            ListeningSession[]
-  transcriptSegmentsHeard      TranscriptSegment[]
   transcriptErasures           TranscriptErasure[]
   listeningAudioActed          ListeningAudioEvent[]
   listeningAudioErasures       ListeningAudioChunk[]   @relation("ListeningAudioEraseRequestedBy")
@@ -3066,7 +3065,6 @@ model Encounter {
   aiRuns              AiRun[]
   aiSuggestions       AiSuggestion[]
   listeningSessions   ListeningSession[]
-  transcriptSegments  TranscriptSegment[]
   transcriptErasures  TranscriptErasureEncounter[]
   listeningAudio      ListeningAudioChunk[]
   listeningFinalPass  ListeningFinalPass[]
@@ -6777,31 +6775,6 @@ model ListeningSession {
   @@map("listening_session")
 }
 
-/// C1. What the recogniser confirmed, once per start (AS-052), purged 45 days
-/// after the note is signed (AS-057).
-model TranscriptSegment {
-  id            String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  encounterId   String    @map("encounter_id") @db.Uuid
-  encounter     Encounter @relation(fields: [encounterId], references: [id], onDelete: Restrict)
-  /// AS-241. Whose listening heard it; the consultation's readers never see the preparation's.
-  scope         String    @default("CONSULTATION") @db.VarChar(16)
-  startMs       Int       @map("start_ms")
-  endMs         Int       @map("end_ms")
-  text          String
-  /// AS-315. `PROFESSIONAL` or `PATIENT`, by the voiceprint; null without one.
-  speaker       String?   @db.VarChar(16)
-  /// AS-316, AS-317. `MODEL`, or `PROFESSIONAL` once corrected by hand.
-  speakerSource String?   @map("speaker_source") @db.VarChar(16)
-  /// AS-321, AS-529. Who was listening —whose voiceprint labelled it—; null before it was kept.
-  heardBy       String?   @map("heard_by") @db.Uuid
-  listener      User?     @relation(fields: [heardBy], references: [id], onDelete: Restrict)
-  createdAt     DateTime  @map("created_at") @db.Timestamptz(6)
-
-  @@unique([encounterId, scope, startMs], map: "transcript_segment_once")
-  @@index([createdAt])
-  @@map("transcript_segment")
-}
-
 /// AS-520 to AS-525 (D-294 §3). One «Borrar ahora las transcripciones»: who,
 /// when, the site (null = every site, AS-521) and how much. Numbers only, no
 /// text of the conversation; a trigger refuses UPDATE, DELETE and TRUNCATE
@@ -6815,7 +6788,8 @@ model TranscriptErasure {
   /// The application's clock, never `now()`.
   erasedAt   DateTime                     @map("erased_at") @db.Timestamptz(6)
   encounters Int
-  segments   Int
+  /// AS-644. The words of the final pass it took (`transcript_word`).
+  words      Int
   exchanges  Int
   touched    TranscriptErasureEncounter[]
 
@@ -6878,6 +6852,8 @@ model ListeningFinalPass {
   heardUntilMs     Int       @map("heard_until_ms")
   /// AS-586, AS-587. A code; null while nothing was missing.
   missingReason    String?   @map("missing_reason") @db.VarChar(32)
+  /// AS-646. The same, of the last run only: a new run starts without it.
+  runMissingReason String?   @map("run_missing_reason") @db.VarChar(32)
   /// AS-593. Whether the last answer had the voices; null until one says.
   voicesAvailable  Boolean?  @map("voices_available")
   /// AS-592. Where `other-N` were named again: no turn crosses one.
@@ -6989,32 +6965,36 @@ model ProfessionalVoiceprint {
   @@map("professional_voiceprint")
 }
 
-/// C2. Each draft of the consultation note asked for, by the stretch of the
-/// transcript it covers (AS-086). Its sections are `ai_suggestion` rows; this
+/// C2. Each draft of the consultation note asked for, one per version of the
+/// transcript it read (AS-086, AS-649). Its sections are `ai_suggestion` rows; this
 /// table holds no text (AS-095). `note_draft_one_in_flight`, a partial unique
 /// index on `encounter_id` of the queued and running ones, lives in SQL only.
 model NoteDraft {
-  id          String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
-  encounterId String    @map("encounter_id") @db.Uuid
-  encounter   Encounter @relation(fields: [encounterId], references: [id], onDelete: Restrict)
-  /// The end of the last segment the draft reads, in the listening's clock.
-  upToMs      Int       @map("up_to_ms")
+  id                String    @id @default(dbgenerated("uuidv7()")) @db.Uuid
+  encounterId       String    @map("encounter_id") @db.Uuid
+  encounter         Encounter @relation(fields: [encounterId], references: [id], onDelete: Restrict)
+  /// The end of the last line the draft reads, in the listening's clock.
+  upToMs            Int       @map("up_to_ms")
+  /// AS-649. SHA-256, in hex, of the transcript it read (`transcriptVersion`).
+  transcriptVersion String    @map("transcript_version") @db.Char(64)
+  /// AS-649. `whole` (C6) or `listening` (the final pass), as `final.settled`; null on a draft from before AS-649.
+  source            String?   @db.VarChar(16)
   /// `QUEUED`, `RUNNING`, `DONE`, `FAILED`.
-  status      String    @db.VarChar(16)
+  status            String    @db.VarChar(16)
   /// The error code of a failed draft, and only of one.
-  failureCode String?   @map("failure_code") @db.VarChar(64)
+  failureCode       String?   @map("failure_code") @db.VarChar(64)
   /// AS-093. How many times this stretch was asked for, 1 to 3.
-  attempts    Int       @default(1) @db.SmallInt
-  requestedBy String    @map("requested_by") @db.Uuid
-  requester   User      @relation(fields: [requestedBy], references: [id], onDelete: Restrict)
-  aiRunId     String?   @map("ai_run_id") @db.Uuid
-  aiRun       AiRun?    @relation(fields: [aiRunId], references: [id], onDelete: Restrict)
+  attempts          Int       @default(1) @db.SmallInt
+  requestedBy       String    @map("requested_by") @db.Uuid
+  requester         User      @relation(fields: [requestedBy], references: [id], onDelete: Restrict)
+  aiRunId           String?   @map("ai_run_id") @db.Uuid
+  aiRun             AiRun?    @relation(fields: [aiRunId], references: [id], onDelete: Restrict)
   /// The application's clock, never `now()`.
-  requestedAt DateTime  @map("requested_at") @db.Timestamptz(6)
-  startedAt   DateTime? @map("started_at") @db.Timestamptz(6)
-  finishedAt  DateTime? @map("finished_at") @db.Timestamptz(6)
+  requestedAt       DateTime  @map("requested_at") @db.Timestamptz(6)
+  startedAt         DateTime? @map("started_at") @db.Timestamptz(6)
+  finishedAt        DateTime? @map("finished_at") @db.Timestamptz(6)
 
-  @@unique([encounterId, upToMs], map: "note_draft_once_per_stretch")
+  @@unique([encounterId, transcriptVersion], map: "note_draft_once_per_version")
   @@map("note_draft")
 }
 

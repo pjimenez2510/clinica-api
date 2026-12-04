@@ -4,8 +4,6 @@ import {
   TURN_GAP_MS,
   UNSURE_JOIN_WORDS,
   linesOfTurn,
-  liveTail,
-  liveWithin,
   turnsOf,
   type Turn,
   type TurnWord,
@@ -231,44 +229,5 @@ describe('linesOfTurn (AS-596)', () => {
   it("AS-596 «unsure» words of a patient's turn stay in it: it is not the professional either way", () => {
     const [turn] = turnsOf([w('me', 0, 'other-1'), w('duele', 500, 'unsure')]);
     expect(linesOfTurn(turn!).map((l) => [l.text, l.speaker])).toEqual([['me duele', 'PATIENT']]); // prettier-ignore
-  });
-});
-
-describe('liveTail and liveWithin: numbers are never split (AS-596)', () => {
-  const line = (startMs: number, endMs: number, text: string) => ({ startMs, endMs, text }); // prettier-ignore
-  const confirmed = (...words: [string, number][]) =>
-    words.map(([text, startMs]) => ({ text, startMs, endMs: startMs + 300 }));
-
-  it('AS-596 cut by its clock, the tail goes back to where the number began: «setenta y cinco», never «y cinco»', () => {
-    const tail = liveTail(
-      line(0, 4_000, 'peso setenta y cinco kilos'),
-      confirmed(['el', 0], ['peso', 300], ['es', 600]),
-      1_300,
-    );
-    expect(tail).toBe('setenta y cinco kilos');
-  });
-
-  it('AS-596 a pressure is kept whole: «ciento cuarenta sobre noventa»', () => {
-    expect(
-      liveTail(line(0, 4_000, 'presión arterial ciento cuarenta sobre noventa'), confirmed(['tensión', 0], ['arterial', 600]), 1_700), // prettier-ignore
-    ).toBe('ciento cuarenta sobre noventa');
-  });
-
-  it('AS-596 the same words, taken off by the words; nothing left, nothing', () => {
-    expect(liveTail(line(0, 2_000, 'Peso, 80.'), confirmed(['peso', 0], ['80', 500]), 900)).toBeNull(); // prettier-ignore
-  });
-
-  it('AS-587 AS-596 inside a stretch not heard again, the words placed there, each number whole', () => {
-    const said = line(
-      0,
-      5_000,
-      'temperatura treinta y ocho y saturación noventa',
-    );
-    // «treinta» falls in the stretch, «y ocho» just after it: kept whole.
-    expect(liveWithin(said, [{ fromMs: 1_200, toMs: 1_800 }])).toBe(
-      'treinta y ocho y',
-    );
-    expect(liveWithin(said, [])).toBeNull();
-    expect(liveWithin(said, [{ fromMs: 0, toMs: 5_000 }])).toBe(said.text);
   });
 });

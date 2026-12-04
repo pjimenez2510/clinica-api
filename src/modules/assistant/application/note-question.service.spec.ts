@@ -24,6 +24,7 @@ import {
   AssistantTranscriptEmptyError,
   LlmCallFailed,
   SuggestionNotFoundError,
+  AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
 import { type ChartContext, EMPTY_CHART } from '../domain/chart-context';
 import type { TranscriptLine } from '../domain/note-draft';
@@ -35,7 +36,7 @@ import {
 } from '../domain/suggestion';
 
 import type { ChartContextService } from './chart-context.service';
-import type { ListeningStore } from './listening.store';
+import type { ListeningConversation } from './conversation.service';
 import type {
   LlmAnswer,
   LlmClient,
@@ -127,9 +128,12 @@ class World {
     vocabulary: () => Promise.resolve({ principles: ['Paracetamol'], protectedWords: [] }), // prettier-ignore
   };
 
+  /** AS-648. The listening is open, or its transcript still on the way. */
+  settling = false;
   transcripts = {
     transcript: () => Promise.resolve(this.lines),
-  } as unknown as ListeningStore;
+    settling: () => Promise.resolve(this.settling),
+  } as unknown as ListeningConversation;
 
   store: NoteQuestionCheckStore = {
     // As the database: the review and its questions together, or neither.
@@ -574,5 +578,16 @@ describe('NoteQuestionService — what the chart records (AS-473)', () => {
     expect(world.prompts).toHaveLength(2);
     expect(world.checks.at(-1)!.noteDigest).not.toBe(world.checks[0]!.noteDigest); // prettier-ignore
     expect(world.audits.filter((each) => each.action === 'EXPORT').map((each) => each.resourceType)).toEqual(['assistant_note_questions_reading', 'assistant_note_questions_reading_with_history']); // prettier-ignore
+  });
+});
+
+describe('NoteQuestionService — not while the transcript settles (AS-648)', () => {
+  it('AS-648 «Sugerir preguntas» with the listening open or its transcript on the way answers 409 and asks nothing', async () => {
+    const world = new World();
+    const service = world.service();
+    world.settling = true;
+
+    await expect(service.check(ENCOUNTER, doctor)).rejects.toBeInstanceOf(AssistantTranscriptNotSettledError); // prettier-ignore
+    expect(world.prompts).toHaveLength(0);
   });
 });

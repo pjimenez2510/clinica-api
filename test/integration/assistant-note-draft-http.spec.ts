@@ -67,6 +67,7 @@ import {
 import { expectPublicTariffCacheable } from './setup/no-store';
 import { closeApp, listenForTests } from './setup/http-server';
 import { withReadRevision } from './setup/read-revision';
+import { sayLines } from '../support/transcript-words';
 
 /**
  * AS-086 to AS-097 by HTTP against PostgreSQL, with real sessions and the
@@ -77,9 +78,9 @@ import { withReadRevision } from './setup/read-revision';
  */
 const PASSWORD = 'el caballo come alfalfa';
 const SAID = [
-  { startMs: 0, endMs: 12_048, text: 'Buenos días, cuénteme qué le pasa. Desde hace tres días me duele la garganta y tengo fiebre.' }, // prettier-ignore
-  { startMs: 12_049, endMs: 16_254, text: 'solo para acetamol de 500 miligramos cada 8 horas.' }, // prettier-ignore
-  { startMs: 16_254, endMs: 24_018, text: 'Vamos a revisarle la garganta y tomarle la temperatura. Le indico control en 15 días.' }, // prettier-ignore
+  { startMs: 0, endMs: 12_048, speaker: 'PROFESSIONAL', text: 'Buenos días, cuénteme qué le pasa. Desde hace tres días me duele la garganta y tengo fiebre.' }, // prettier-ignore
+  { startMs: 12_049, endMs: 16_254, speaker: 'PATIENT', text: 'solo para acetamol de 500 miligramos cada 8 horas.' }, // prettier-ignore
+  { startMs: 16_254, endMs: 24_018, speaker: 'PROFESSIONAL', text: 'Vamos a revisarle la garganta y tomarle la temperatura. Le indico control en 15 días.' }, // prettier-ignore
 ];
 
 const demoConfig = {
@@ -236,9 +237,7 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
           authorId: practitionerId,
         },
       });
-    await prisma.transcriptSegment.createMany({
-      data: SAID.map((line) => ({ ...line, encounterId: encounter.id, createdAt: new Date() })), // prettier-ignore
-    });
+    await sayLines(prisma, encounter.id, SAID);
     return { encounterId: encounter.id, noteId: id };
   }
 
@@ -447,7 +446,7 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
   });
 
   it('AS-086 without the note open, without transcript or with the attention closed, nothing is asked for', async () => {
-    await prisma.transcriptSegment.deleteMany({ where: { encounterId } });
+    await prisma.transcriptWord.deleteMany({ where: { encounterId } });
     const empty = await post(encounterId, '', doctor.token).expect(422);
     expect((empty.body as { code: string }).code).toBe('ASSISTANT_TRANSCRIPT_EMPTY'); // prettier-ignore
 
@@ -462,6 +461,26 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
     const closed = await post(third.encounterId, '', doctor.token).expect(409);
     expect((closed.body as { code: string }).code).toBe('ASSISTANT_ENCOUNTER_CLOSED'); // prettier-ignore
     expect(await prisma.noteDraft.count()).toBe(0);
+  });
+
+  it('AS-648 while the listening is open, or its pass still runs, the draft answers 409 and nothing is asked', async () => {
+    const now = new Date();
+    await prisma.listeningSession.create({
+      data: { encounterId, state: 'PAUSED', offsetMs: 4_000, device: 'computador', startedBy: doctor.userId, startedAt: now, updatedAt: now }, // prettier-ignore
+    });
+
+    const open = await post(encounterId, '', doctor.token).expect(409);
+
+    expect((open.body as { code: string }).code).toBe('ASSISTANT_TRANSCRIPT_NOT_SETTLED'); // prettier-ignore
+    expect(await prisma.noteDraft.count({ where: { encounterId } })).toBe(0);
+    // Positive control: stopped, with nothing owed to its pass (this
+    // attention's words were seeded without one), the same request is taken.
+    await prisma.listeningSession.update({
+      where: { encounterId_scope: { encounterId, scope: 'CONSULTATION' } },
+      data: { state: 'STOPPED', offsetMs: 0, updatedAt: new Date() },
+    });
+    await post(encounterId, '', doctor.token).expect(202);
+    await drafts.settled();
   });
 
   it('AS-094 accepting links the section to the note saved with If-Match, at distance 0, and the note stays a draft without signature', async () => {

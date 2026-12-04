@@ -430,15 +430,6 @@ export const envSchema = z.object({
     .default('false')
     .transform((value) => value === 'true'),
   /**
-   * AS-596 (ADR-014 E5). The readers —vitals, draft, questions, orders,
-   * preparation— read the definitive turns instead of the live lines; off by
-   * default, and off they read as before. Needs `ASSISTANT_FINAL_PASS`.
-   */
-  ASSISTANT_FINAL_TURNS_READING: z
-    .enum(['true', 'false'])
-    .default('false')
-    .transform((value) => value === 'true'),
-  /**
    * AS-633 (D-413). At «Detener», the transcript of the run is made again
    * over its whole audio by `clinica-ai` (C6) and replaces the final pass's;
    * off by default, and off nothing changes. Needs `ASSISTANT_FINAL_PASS`.
@@ -684,14 +675,6 @@ export function validateEnv(raw: Record<string, unknown>): Env {
           path: ['ASSISTANT_WHOLE_PASS'],
           message:
             'con ASSISTANT_WHOLE_PASS=true hace falta ASSISTANT_FINAL_PASS=true',
-        });
-      }
-      if (env.ASSISTANT_FINAL_TURNS_READING && !env.ASSISTANT_FINAL_PASS) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['ASSISTANT_FINAL_TURNS_READING'],
-          message:
-            'con ASSISTANT_FINAL_TURNS_READING=true hace falta ASSISTANT_FINAL_PASS=true',
         });
       }
       // AS-580. The audio is kept only encrypted, in its own bucket. The

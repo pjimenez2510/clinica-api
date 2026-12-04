@@ -4,12 +4,15 @@ import { PrismaClient } from '@prisma/client';
 /**
  * E33 (AS-520 to AS-530). Something to erase by hand in Parámetros ›
  * «Transcripciones»: two attentions of `medico@` at the site of his first
- * grant, each with phrases kept as the listening keeps them. One discharged,
- * which «Borrar ahora» erases; one still open, which it counts apart and
- * leaves (AS-530). Once: a second run finds the first phrase.
+ * grant, each with phrases kept as the final pass keeps them: word by word
+ * (AS-644). One discharged, which «Borrar ahora» erases; one still open,
+ * which it counts apart and leaves (AS-530). Once: a second run finds the
+ * first word.
  */
 const MINUTE = 60_000;
 const MARK = 'Doctor, me duele la garganta desde el lunes.';
+/** The first word of `MARK`, as it is kept: what a second run finds. */
+const FIRST_WORD = 'Doctor,';
 const PHRASES = [
   MARK,
   '¿Ha tenido fiebre?',
@@ -23,8 +26,8 @@ async function main() {
   const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
   const prisma = new PrismaClient({ adapter });
   try {
-    const already = await prisma.transcriptSegment.findFirst({
-      where: { text: MARK },
+    const already = await prisma.transcriptWord.findFirst({
+      where: { text: FIRST_WORD, seq: 0 },
       select: { id: true },
     });
     if (already) {
@@ -69,13 +72,23 @@ async function main() {
             : {}),
         },
       });
-      await prisma.transcriptSegment.createMany({
-        data: PHRASES.map((text, i) => ({
-          encounterId: encounter.id,
-          startMs: i * 4_000,
-          endMs: i * 4_000 + 3_000,
+      // Each phrase over 3 s from 4 s apart, its words evenly in it.
+      const words = PHRASES.flatMap((phrase, i) => {
+        const said = phrase.split(' ');
+        const each = Math.floor(3_000 / said.length);
+        return said.map((text, k) => ({
+          startMs: i * 4_000 + k * each,
+          endMs: i * 4_000 + (k + 1) * each,
           text,
-          createdAt: new Date(startedAt.getTime() + i * 4_000),
+        }));
+      });
+      await prisma.transcriptWord.createMany({
+        data: words.map((word, seq) => ({
+          encounterId: encounter.id,
+          scope: 'CONSULTATION',
+          seq,
+          ...word,
+          createdAt: new Date(startedAt.getTime() + word.startMs),
         })),
       });
     };

@@ -14,9 +14,14 @@ import type {
   VoicesHeard,
 } from '../domain/final-pass';
 
-import type { WholeReason, WholeRun, WholeWord } from '../domain/whole-pass';
+import type {
+  SettledSource,
+  WholeReason,
+  WholeRun,
+  WholeWord,
+} from '../domain/whole-pass';
 
-import type { ListeningVoiceprint } from './speech-recognizer.port';
+import type { ListeningVoiceprint } from './voiceprint.port';
 
 /**
  * AS-582 to AS-587 (ADR-014 E4a). `clinica-ai`'s final pass
@@ -105,6 +110,8 @@ export interface FinalPassProgress extends ListeningRef {
   resumeFromMs: number;
   heardUntilMs: number;
   missing: FinalPassMissing | null;
+  /** AS-646. What the last run missed; a new run starts without it. Absent: as `missing`. */
+  runMissing?: FinalPassMissing | null;
   /** AS-593. Whether the last answer had the voices; null until one says. */
   voicesAvailable?: boolean | null;
   /** AS-592. Where `other-N` were named again: no turn crosses one. */
@@ -203,14 +210,6 @@ export interface FinalPassStore {
     speaker: Speaker,
   ): Promise<'labelled' | 'signed' | 'not-a-turn'>;
   /**
-   * AS-594. The words heard during a live line labelled by hand say the
-   * same; AS-424: not once the 002 is signed.
-   */
-  labelSpan(
-    listening: ListeningRef,
-    span: { startMs: number; endMs: number },
-  ): Promise<void>;
-  /**
    * AS-587, AS-588. Nothing more is owed: confirmed up to what was heard
    * —at least `untilMs`— and `missing` said, if something was still owed.
    * `forgetFromMs`: the words from there on are deleted (a discarded run).
@@ -275,7 +274,19 @@ export interface FinalPassNotice {
   state: FinalState;
   /** AS-638. The whole pass of the last run; absent when it was not asked. */
   whole?: WholeShown;
+  /** AS-646. Which transcript the last run settled on; absent until it settles. */
+  settled?: SettledSource;
 }
+
+/**
+ * AS-646, AS-647. Told once, when the transcript of a run becomes settled:
+ * what proposes from the conversation asks for it then. Never awaited by the
+ * final pass.
+ */
+export type FinalPassSettledHandler = (
+  listening: ListeningRef,
+  source: SettledSource,
+) => void;
 
 /** AS-638. The whole pass, as the screen is told. */
 export type WholeShown = 'preparing' | 'ready' | 'failed';

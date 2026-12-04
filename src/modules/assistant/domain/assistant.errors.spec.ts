@@ -35,6 +35,7 @@ import {
   ListeningNotOpenError,
   ListeningUnavailableError,
   AssistantTranscriptEmptyError,
+  AssistantTranscriptNotSettledError,
   AssistantNoteNotOpenError,
   AssistantDraftInterruptedError,
   AssistantDraftFailedError,
@@ -216,6 +217,13 @@ describe('assistant errors', () => {
       'ASSISTANT_LISTENING_NOT_OPEN',
       ConflictError,
       /Escuchar/,
+    ],
+    [
+      'AS-648',
+      () => new AssistantTranscriptNotSettledError(),
+      'ASSISTANT_TRANSCRIPT_NOT_SETTLED',
+      ConflictError,
+      /se está preparando/,
     ],
     [
       'AS-086',

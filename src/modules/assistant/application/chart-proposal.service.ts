@@ -40,6 +40,7 @@ import {
   SuggestionChartMismatchError,
   SuggestionInvalidError,
   SuggestionNotFoundError,
+  AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
 import {
   currentChartReadings,
@@ -68,6 +69,10 @@ import {
   PREPARATION_LISTENING_CONVERSATION,
   type ListeningConversation,
 } from './conversation.service';
+import type {
+  ChartOverview,
+  ChartProposalOnScreen,
+} from './chart-proposal.types';
 import { LLM_CLIENT, type LlmClient } from './llm-client.port';
 import { PSEUDONYMIZER, type Pseudonymizer } from './pseudonymizer.port';
 import {
@@ -101,18 +106,6 @@ export interface ChartRequester {
   writeSites: 'all' | readonly string[];
   ip?: string;
   userAgent?: string;
-}
-
-/** AS-624, AS-626. A proposal on screen: which listening heard it, and who said its line. */
-export type ChartProposalOnScreen = ChartProposalView & {
-  scope: ChartScope;
-  speaker: Speaker | null;
-};
-
-export interface ChartOverview {
-  proposals: ChartProposalOnScreen[];
-  /** AS-029. The demonstration mode is on: nothing here came from a model. */
-  demo: boolean;
 }
 
 /**
@@ -176,6 +169,8 @@ export class ChartProposalService {
     requester: ChartRequester,
   ): Promise<number> {
     const encounter = await this.liveEncounter(encounterId, requester);
+    // AS-648. Listening, or its transcript still on the way: proposed once it settles.
+    if (await this.preparationTranscripts.settling(encounter.id)) throw new AssistantTranscriptNotSettledError(); // prettier-ignore
     const lines = (
       await this.preparationTranscripts.transcript(encounter.id)
     ).filter((line) => line.text.trim() !== '');

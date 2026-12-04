@@ -63,15 +63,6 @@ async function lockProgress(
 }
 
 /**
- * AS-594. A live line's label by hand as a word's voice: the professional's,
- * or —the patient— the other voice the word had, or the first other voice.
- */
-const BY_HAND = Prisma.sql`CASE
-  WHEN s."speaker" = 'PROFESSIONAL' THEN 'professional'
-  WHEN w."speaker" IN ('other-1', 'other-2', 'other-3', 'other-4') THEN w."speaker"
-  ELSE 'other-1' END`;
-
-/**
  * AS-582 to AS-588 (ADR-014 E4a). The progress of the final pass
  * (`listening_final_pass`) and the words it confirmed (`transcript_word`).
  * What the tables guarantee —a word never rewritten, one per place of the
@@ -95,6 +86,7 @@ export class PrismaFinalPassStore implements FinalPassStore, WholePassStore {
       resumeFromMs: row.resumeFromMs,
       heardUntilMs: row.heardUntilMs,
       missing: row.missingReason as FinalPassMissing | null,
+      runMissing: row.runMissingReason as FinalPassMissing | null,
       voicesAvailable: row.voicesAvailable,
       voiceCuts: row.voiceCuts,
       unheard: pairsOf(row.unheardMs),
@@ -131,6 +123,17 @@ export class PrismaFinalPassStore implements FinalPassStore, WholePassStore {
           THEN array_append(p."voice_cuts", p."heard_until_ms") ELSE p."voice_cuts" END,
         -- AS-634. The run begins where the completed one ended.
         "run_from_ms" = CASE WHEN p."phase" = 'DONE' THEN p."heard_until_ms" ELSE p."run_from_ms" END,
+        -- AS-646 (clinical review I1). A new run starts with nothing missing
+        -- of its own —what the listening missed stays said (AS-587)—, and
+        -- the earlier run's finished whole pass is not this one's: kept, a
+        -- run revoked once would never settle again, and one stale READY
+        -- would settle the next run before its own pass. A whole pass still
+        -- PREPARING is left to fail as resumed (AS-637).
+        "run_missing_reason" = CASE WHEN p."phase" = 'DONE' THEN NULL ELSE p."run_missing_reason" END,
+        "whole_state" = CASE WHEN p."phase" = 'DONE' AND p."whole_state" <> 'PREPARING' THEN NULL ELSE p."whole_state" END,
+        "whole_reason" = CASE WHEN p."phase" = 'DONE' AND p."whole_state" <> 'PREPARING' THEN NULL ELSE p."whole_reason" END,
+        "whole_from_ms" = CASE WHEN p."phase" = 'DONE' AND p."whole_state" <> 'PREPARING' THEN NULL ELSE p."whole_from_ms" END,
+        "whole_until_ms" = CASE WHEN p."phase" = 'DONE' AND p."whole_state" <> 'PREPARING' THEN NULL ELSE p."whole_until_ms" END,
         "heard_until_ms" = GREATEST(p."heard_until_ms", EXCLUDED."heard_until_ms"),
         "updated_at" = EXCLUDED."updated_at"`;
   }
@@ -181,6 +184,7 @@ export class PrismaFinalPassStore implements FinalPassStore, WholePassStore {
           "resume_from_ms" = ${step.resumeFromMs},
           "phase" = CASE WHEN ${done} THEN "phase" ELSE ${step.phase} END,
           "missing_reason" = COALESCE("missing_reason", ${step.missing ?? null}),
+          "run_missing_reason" = COALESCE("run_missing_reason", ${step.missing ?? null}),
           "voices_available" = COALESCE(${voices?.heard?.available ?? null}::boolean, "voices_available"),
           "unheard_ms" = CASE WHEN ${step.unheard?.fromMs ?? null}::int IS NULL THEN "unheard_ms"
             ELSE "unheard_ms" || ARRAY[${step.unheard?.fromMs ?? null}::int, ${step.unheard?.toMs ?? null}::int] END,
@@ -236,20 +240,6 @@ export class PrismaFinalPassStore implements FinalPassStore, WholePassStore {
             createdAt: at,
           })),
         });
-        // AS-594. Said by hand on the live line it was heard in (AS-317):
-        // the professional's word stands over the model's voice. «In» by the
-        // middle of the word: a word on the edge of two lines is one line's.
-        await tx.$executeRaw`
-          UPDATE "transcript_word" AS w
-          SET "speaker" = ${BY_HAND}, "speaker_source" = 'PROFESSIONAL'
-          FROM "transcript_segment" AS s
-          WHERE w."encounter_id" = ${listening.encounterId}::uuid
-            AND w."scope" = ${listening.scope}
-            AND w."seq" >= ${first}
-            AND s."encounter_id" = w."encounter_id" AND s."scope" = w."scope"
-            AND s."speaker_source" = 'PROFESSIONAL' AND s."speaker" IS NOT NULL
-            AND s."start_ms" <= (w."start_ms" + w."end_ms") / 2
-            AND (w."start_ms" + w."end_ms") / 2 < s."end_ms"`;
       }
       if (done) {
         // AS-634. A run completed without a reason waits for its whole pass;
@@ -257,12 +247,12 @@ export class PrismaFinalPassStore implements FinalPassStore, WholePassStore {
         await tx.$executeRaw`
           UPDATE "listening_final_pass" SET "phase" = 'DONE',
             "whole_state" = CASE WHEN NOT ${whole} THEN "whole_state"
-              WHEN "missing_reason" IS NULL THEN 'PREPARING' END,
+              WHEN "run_missing_reason" IS NULL THEN 'PREPARING' END,
             "whole_reason" = CASE WHEN NOT ${whole} THEN "whole_reason" END,
             "whole_from_ms" = CASE WHEN NOT ${whole} THEN "whole_from_ms"
-              WHEN "missing_reason" IS NULL THEN "run_from_ms" END,
+              WHEN "run_missing_reason" IS NULL THEN "run_from_ms" END,
             "whole_until_ms" = CASE WHEN NOT ${whole} THEN "whole_until_ms"
-              WHEN "missing_reason" IS NULL THEN "confirmed_until_ms" END
+              WHEN "run_missing_reason" IS NULL THEN "confirmed_until_ms" END
           WHERE "encounter_id" = ${listening.encounterId}::uuid
             AND "scope" = ${listening.scope}`;
       }
@@ -313,36 +303,6 @@ export class PrismaFinalPassStore implements FinalPassStore, WholePassStore {
       voice: row.speaker as WordVoice | null,
       source: row.speakerSource as SpeakerSource | null,
     }));
-  }
-
-  /**
-   * AS-594. A live line labelled by hand (AS-317): the definitive words heard
-   * during it say the same. After the progress is locked, as `confirm` locks
-   * it first: a confirmation in course lands before, and its words are
-   * labelled too. AS-424: never once the 002 is signed.
-   */
-  labelSpan(
-    listening: ListeningRef,
-    span: { startMs: number; endMs: number },
-  ): Promise<void> {
-    return this.prisma.$transaction(async (tx) => {
-      await lockProgress(tx, listening);
-      await tx.$executeRaw`
-        UPDATE "transcript_word" AS w
-        SET "speaker" = ${BY_HAND}, "speaker_source" = 'PROFESSIONAL'
-        FROM "transcript_segment" AS s
-        WHERE w."encounter_id" = ${listening.encounterId}::uuid
-          AND w."scope" = ${listening.scope}
-          AND s."encounter_id" = w."encounter_id" AND s."scope" = w."scope"
-          AND s."start_ms" = ${span.startMs}
-          AND s."speaker_source" = 'PROFESSIONAL' AND s."speaker" IS NOT NULL
-          AND ${span.startMs} <= (w."start_ms" + w."end_ms") / 2
-          AND (w."start_ms" + w."end_ms") / 2 < ${span.endMs}
-          AND NOT EXISTS (
-            SELECT 1 FROM "clinical_note" AS n
-            WHERE n."encounter_id" = w."encounter_id"
-              AND n."form_code" = '002' AND n."signed_at" IS NOT NULL)`;
-    });
   }
 
   labelTurn(
@@ -401,6 +361,12 @@ export class PrismaFinalPassStore implements FinalPassStore, WholePassStore {
                   OR "confirmed_until_ms" < GREATEST("heard_until_ms", ${ending.untilMs}))
              AND (${forgetFromMs}::int IS NULL OR "confirmed_until_ms" < ${forgetFromMs}::int)
             THEN ${ending.missing} ELSE "missing_reason" END,
+          "run_missing_reason" = CASE
+            WHEN "run_missing_reason" IS NULL
+             AND ("phase" <> 'DONE'
+                  OR "confirmed_until_ms" < GREATEST("heard_until_ms", ${ending.untilMs}))
+             AND (${forgetFromMs}::int IS NULL OR "confirmed_until_ms" < ${forgetFromMs}::int)
+            THEN ${ending.missing} ELSE "run_missing_reason" END,
           "phase" = 'DONE',
           "heard_until_ms" = GREATEST("heard_until_ms", ${ending.untilMs}),
           "confirmed_until_ms" = GREATEST("heard_until_ms", ${ending.untilMs}),
@@ -534,18 +500,6 @@ export class PrismaFinalPassStore implements FinalPassStore, WholePassStore {
             AND h."start_ms" <= (w."start_ms" + w."end_ms") / 2
             AND (w."start_ms" + w."end_ms") / 2 < GREATEST(h."end_ms", h."start_ms" + 1)`;
       }
-      await tx.$executeRaw`
-        UPDATE "transcript_word" AS w
-        SET "speaker" = ${BY_HAND}, "speaker_source" = 'PROFESSIONAL'
-        FROM "transcript_segment" AS s
-        WHERE w."encounter_id" = ${listening.encounterId}::uuid
-          AND w."scope" = ${listening.scope}
-          AND w."seq" >= ${first}
-          AND w."speaker_source" IS DISTINCT FROM 'PROFESSIONAL'
-          AND s."encounter_id" = w."encounter_id" AND s."scope" = w."scope"
-          AND s."speaker_source" = 'PROFESSIONAL' AND s."speaker" IS NOT NULL
-          AND s."start_ms" <= (w."start_ms" + w."end_ms") / 2
-          AND (w."start_ms" + w."end_ms") / 2 < s."end_ms"`;
       await tx.$executeRaw`
         UPDATE "listening_final_pass" SET "whole_state" = 'READY', "updated_at" = ${at}
         WHERE "encounter_id" = ${listening.encounterId}::uuid

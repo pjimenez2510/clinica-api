@@ -17,6 +17,7 @@ import {
   type VoicedWord,
 } from '../domain/final-pass';
 import type { ListeningScope } from '../domain/listening';
+import { settledOf, type SettledSource } from '../domain/whole-pass';
 
 import {
   FINAL_PASS_AUDIO,
@@ -28,6 +29,7 @@ import {
   type FinalPassClock,
   type FinalPassNotice,
   type FinalPassObserver,
+  type FinalPassSettledHandler,
   type FinalPassProgress,
   type FinalPassVoices,
   type FinalState,
@@ -39,11 +41,8 @@ import {
   type WholeShown,
 } from './final-pass.port';
 import type { ListeningVoiceprints } from './voiceprint.port';
-import type {
-  HeardNoMore,
-  WholePass,
-  WholePassHost,
-} from './whole-pass.service';
+import type { WholePass } from './whole-pass.service';
+import type { HeardNoMore, WholePassHost } from './whole-pass.types';
 
 /**
  * AS-589, AS-595, AS-598. What the final pass uses when the module gives it:
@@ -109,6 +108,8 @@ export class FinalPassService {
   private retrying: Promise<void> | null = null;
   /** AS-595. One per scope: the listening that holds the channels. */
   private readonly observers = new Map<string, FinalPassObserver>();
+  /** AS-647. Who proposes once a run's transcript is settled. */
+  private settledHandler: FinalPassSettledHandler | null = null;
   /** The process is going down: no request starts any more. */
   private stopping = false;
   /** AS-634. What the whole pass borrows from this one. */
@@ -127,6 +128,11 @@ export class FinalPassService {
     private readonly authorization: RecordingAuthorization,
     private readonly extras: FinalPassExtras = {},
   ) {}
+
+  /** AS-646, AS-647. Told once per run, when its transcript settles. */
+  onSettled(handler: FinalPassSettledHandler): void {
+    this.settledHandler = handler;
+  }
 
   /** AS-582, AS-583, AS-587. The final pass as one listening sees it. */
   of(scope: ListeningScope): ListeningFinalPass {
@@ -264,7 +270,8 @@ export class FinalPassService {
       this.forget(listening);
       void this.lanes.get(lane)?.then(() => this.forget(listening), () => this.forget(listening)); // prettier-ignore
     }
-    await this.tell(listening, before);
+    // AS-647. An end is no closing pass: a run discarded or cut proposes nothing.
+    await this.tell(listening, before, false);
   }
 
   private generation(lane: string): number {
@@ -591,29 +598,45 @@ export class FinalPassService {
   private async tell(
     listening: ListeningRef,
     before: FinalPassProgress | null,
+    proposes = true,
   ): Promise<void> {
     try {
       const after = await this.store.progress(listening);
       if (!after) return;
       const whole = wholeShownOf(after);
+      const settled = settledOf(after);
       const notice: FinalPassNotice = {
         confirmedUntilMs: after.confirmedUntilMs,
         state: finalStateOf(after),
         ...(whole ? { whole } : {}),
+        ...(settled ? { settled } : {}),
       };
+      // AS-647. The run settled just now: what proposes asks for it, once.
+      const wasSettled = before === null ? null : settledOf(before);
+      if (proposes && settled !== null && wasSettled === null) this.propose(listening, settled); // prettier-ignore
       const observer = this.observers.get(listening.scope);
       if (observer?.(listening.encounterId, notice)) return;
-      // AS-638. A change of the whole pass is one too.
+      // AS-638, AS-646. A change of the whole pass, or a run settled, is one too.
       const changed =
         before === null ||
         finalStateOf(before) !== notice.state ||
-        wholeShownOf(before) !== whole;
+        wholeShownOf(before) !== whole ||
+        wasSettled !== settled;
       if (!changed) return;
       if (!this.extras.events) return;
       const subject = await this.store.subject(listening.encounterId);
       if (subject) this.extras.events.publish({ kind: 'encounter', siteId: subject.siteId }); // prettier-ignore
     } catch {
       this.warn(listening, 'final-pass-notice', 'the progress of the final pass could not be told'); // prettier-ignore
+    }
+  }
+
+  /** AS-647. Never awaited and never throws: the notice goes on regardless. */
+  private propose(listening: ListeningRef, source: SettledSource): void {
+    try {
+      this.settledHandler?.(listening, source);
+    } catch {
+      this.warn(listening, 'final-pass-settled', 'what proposes from a settled transcript could not be asked'); // prettier-ignore
     }
   }
 

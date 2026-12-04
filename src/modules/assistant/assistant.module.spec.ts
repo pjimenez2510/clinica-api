@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AiRunStore } from './application/ai-run.store';
 import type { ListeningStore } from './application/listening.store';
+import type { ListeningService } from './application/listening.service';
 import type { SigningReviewService } from './application/signing-review.service';
 import type { ConfigService } from '@nestjs/config';
 
@@ -53,14 +54,11 @@ function transcripts(purge: () => Promise<number> = () => Promise.resolve(0)) {
   const purgeTranscripts = vi.fn(purge);
   const store: ListeningStore = {
     find: vi.fn(),
-    listener: vi.fn(),
     save: vi.fn(),
     advance: vi.fn(),
-    append: vi.fn(),
-    relabel: vi.fn(),
-    label: vi.fn(),
-    transcript: vi.fn(),
     purge: purgeTranscripts,
+    abandoned: vi.fn(),
+    stopAbandoned: vi.fn(),
     forget: vi.fn(),
   };
   return { store, purgeTranscripts };
@@ -192,6 +190,74 @@ describe('the purge of transcripts (AS-057)', () => {
     await module.onModuleDestroy();
 
     expect(JSON.stringify(warn.mock.calls)).not.toContain('garganta');
+  });
+});
+
+describe('the sweep of the abandoned listenings (AS-651)', () => {
+  const sweeper = () => ({ stopAbandoned: vi.fn(() => Promise.resolve(0)) });
+
+  const build = (
+    lock: ReturnType<typeof heldLock>,
+    consultation: unknown,
+    preparation: unknown,
+  ) =>
+    // prettier-ignore
+    new AssistantModule(
+      storeWith(() => Promise.resolve(0)).store,
+      transcripts().store,
+      signing().service,
+      lock,
+      null,
+      undefined,
+      null,
+      null,
+      consultation as ListeningService,
+      preparation as ListeningService,
+    );
+
+  it('AS-651 both scopes are swept at start and every minute, until it is destroyed', async () => {
+    vi.useFakeTimers();
+    const consultation = sweeper();
+    const preparation = sweeper();
+    const module = build(heldLock(), consultation, preparation);
+
+    module.onModuleInit();
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    await module.onModuleDestroy();
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+
+    expect(consultation.stopAbandoned).toHaveBeenCalledTimes(3);
+    expect(preparation.stopAbandoned).toHaveBeenCalledTimes(3);
+  });
+
+  it('AS-651 AS-619 without the assistant lock nothing is swept, and it starts when the lock is taken', async () => {
+    vi.useFakeTimers();
+    const consultation = sweeper();
+    const lock = heldLock(false);
+    const module = build(lock, consultation, sweeper());
+
+    module.onModuleInit();
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    expect(consultation.stopAbandoned).not.toHaveBeenCalled();
+
+    for (const work of lock.later) await work();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(consultation.stopAbandoned).toHaveBeenCalledTimes(1);
+    await module.onModuleDestroy();
+  });
+
+  it('AS-651 a failed sweep does not stop the API, and the other scope is still swept', async () => {
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined); // prettier-ignore
+    const consultation = { stopAbandoned: vi.fn(() => Promise.reject(new Error('down'))) }; // prettier-ignore
+    const preparation = sweeper();
+    const module = build(heldLock(), consultation, preparation);
+
+    expect(() => module.onModuleInit()).not.toThrow();
+    await vi.waitFor(() =>
+      expect(preparation.stopAbandoned).toHaveBeenCalled(),
+    );
+    await vi.waitFor(() => expect(warn).toHaveBeenCalled());
+    await module.onModuleDestroy();
   });
 });
 

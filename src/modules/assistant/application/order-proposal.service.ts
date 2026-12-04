@@ -32,6 +32,7 @@ import {
   SuggestionInvalidError,
   SuggestionNotFoundError,
   SuggestionOrderMismatchError,
+  AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
 import {
   readCertificate,
@@ -342,6 +343,8 @@ export class OrderProposalService {
     encounter: CodingEncounter,
   ): Promise<SpokenSegment[]> {
     if (!(await this.recording.isAuthorized(encounter.patientId))) return [];
+    // AS-648. Listening, or its transcript still on the way: proposed once it settles.
+    if (await this.listening.settling(encounter.id)) throw new AssistantTranscriptNotSettledError(); // prettier-ignore
     return this.listening.transcript(encounter.id);
   }
 

@@ -13,9 +13,14 @@ import { syncAuthorisation } from '../../prisma/seed-authorisation.mts';
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/bootstrap';
 import {
-  SPEECH_RECOGNIZER,
-  type SpeechRecognizer,
-} from '../../src/modules/assistant/application/speech-recognizer.port';
+  LISTENING_FINAL_PASS,
+  type ListeningFinalPass,
+} from '../../src/modules/assistant/application/final-pass.port';
+import {
+  LISTENING_AUDIO,
+  type ListeningAudio,
+} from '../../src/modules/assistant/application/listening-audio.port';
+import type { FinalPassMissing } from '../../src/modules/assistant/domain/final-pass';
 import { ASSISTANT_ENABLED } from '../../src/shared/config/assistant-enabled';
 import {
   LISTENING_GATEWAY_OPTIONS,
@@ -38,20 +43,29 @@ import { closeApp, listenForTests } from './setup/http-server';
 
 /**
  * A3 (AS-160 to AS-169) with real sessions, the seed's roles and PostgreSQL:
- * the per-site switch and the patient's authorization to record. The
- * recogniser is a fake that never confirms a segment — the switch and the
- * authorization decide before anything is heard.
+ * the per-site switch and the patient's authorization to record. AS-644:
+ * the temporary audio and the final pass are fakes; the final pass records
+ * only how it was ended — the switch and the authorization decide before
+ * anything is heard.
  */
 const PASSWORD = 'el caballo come alfalfa';
 const ORIGIN = 'http://localhost:3261';
 
-const silentRecognizer: SpeechRecognizer = {
-  open: () =>
-    Promise.resolve({
-      send: () => true,
-      end: () => Promise.resolve(),
-      abort: () => undefined,
-    }),
+const noAudio: ListeningAudio = {
+  keep: () => undefined,
+  erase: () => undefined,
+  settled: () => Promise.resolve(),
+};
+
+/** AS-587. Why the final pass was ended, as the listening told it. */
+const endings: { encounterId: string; missing: FinalPassMissing | null }[] = [];
+const finalPass: ListeningFinalPass = {
+  heard: () => undefined,
+  close: () => undefined,
+  end: (encounterId, ending) => {
+    endings.push({ encounterId, missing: ending.missing });
+    return Promise.resolve();
+  },
 };
 
 describe('el asistente por sede y la autorización de grabar (A3)', () => {
@@ -71,6 +85,7 @@ describe('el asistente por sede y la autorización de grabar (A3)', () => {
   beforeEach(async () => {
     enableBigIntSerialisation();
     prisma = db();
+    endings.length = 0;
 
     if (!app) {
       const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
@@ -83,8 +98,10 @@ describe('el asistente por sede y la autorización de grabar (A3)', () => {
         })
         .overrideProvider(ASSISTANT_ENABLED)
         .useValue(true)
-        .overrideProvider(SPEECH_RECOGNIZER)
-        .useValue(silentRecognizer)
+        .overrideProvider(LISTENING_AUDIO)
+        .useValue(noAudio)
+        .overrideProvider(LISTENING_FINAL_PASS)
+        .useValue(finalPass)
         .overrideProvider(LISTENING_GATEWAY_OPTIONS)
         .useValue({ origins: [ORIGIN], helloWaitMs: 300, liveCheckMs: 200 })
         .compile();
@@ -269,6 +286,8 @@ describe('el asistente por sede y la autorización de grabar (A3)', () => {
       expect(await ch.closing).toBe(4409);
       const session = await prisma.listeningSession.findUnique({ where: { encounterId_scope: { encounterId, scope: 'CONSULTATION' } } }); // prettier-ignore
       expect(session?.state).toBe('STOPPED');
+      // AS-587. The final pass is ended with the assistant switched off.
+      expect(endings).toEqual([{ encounterId, missing: 'assistant-off' }]);
     });
   });
 
@@ -335,6 +354,8 @@ describe('el asistente por sede y la autorización de grabar (A3)', () => {
 
       expect(await ch.next('stopped')).toMatchObject({ reason: 'ASSISTANT_RECORDING_NOT_AUTHORIZED' }); // prettier-ignore
       expect(await ch.closing).toBe(4409);
+      // AS-587. The final pass is ended with the authorization revoked.
+      expect(endings).toEqual([{ encounterId, missing: 'authorization-revoked' }]); // prettier-ignore
     });
 
     it('AS-168 the attention own professional records it once, trailed', async () => {

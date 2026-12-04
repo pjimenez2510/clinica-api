@@ -16,6 +16,7 @@ import {
   type ChartHistoryEntry,
 } from '../../../shared/clinical/chart-background.port';
 
+import { citedLine } from './citation';
 import { lineOf, type TranscriptLine } from './note-draft';
 import { spokenIn } from './order-reading';
 import { foldText } from './problem-coding';
@@ -1044,15 +1045,15 @@ export function currentChartReadings<
   ];
 }
 
-/** AS-624. Who said the line a proposal comes from, as the listening heard it. */
+/**
+ * AS-624, AS-650. Who said the line a proposal comes from, as the listening
+ * heard it: the line its stretch overlaps the most.
+ */
 export function speakerAt<Speaker>(
   stretch: Stretch,
   transcript: readonly (Pick<TranscriptLine, 'startMs' | 'endMs'> & { speaker?: Speaker | null })[], // prettier-ignore
 ): Speaker | null {
-  const line = transcript.find(
-    (each) => each.startMs <= stretch.fromMs && stretch.fromMs < each.endMs,
-  );
-  return line?.speaker ?? null;
+  return citedLine(stretch, transcript)?.speaker ?? null;
 }
 
 /** AS-626. Two proposals that would become the same record. */

@@ -41,6 +41,7 @@ import {
   authorizeRecording,
 } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
+import { sayLines } from '../support/transcript-words';
 
 /**
  * AS-623 to AS-626 by HTTP against PostgreSQL: the preparation's
@@ -148,16 +149,8 @@ describe('lo dicho en la preparación, por HTTP (AS-623 a AS-626)', () => {
     await prisma.clinicalNote.create({
       data: { id: noteId, chainId: noteId, encounterId, formCode: '002', formVersion: '1', content: {}, authorId: doctor.practitionerId }, // prettier-ignore
     });
-    await prisma.transcriptSegment.createMany({
-      data: [
-        ...SAID.map((line) => ({
-          ...line,
-          encounterId,
-          createdAt: new Date(),
-        })),
-        ...PREPARED.map((line) => ({ ...line, speakerSource: 'MODEL', scope: 'PREPARATION', encounterId, createdAt: new Date() })), // prettier-ignore
-      ],
-    });
+    await sayLines(prisma, encounterId, SAID);
+    await sayLines(prisma, encounterId, PREPARED, { scope: 'PREPARATION' });
   });
 
   afterAll(async () => {

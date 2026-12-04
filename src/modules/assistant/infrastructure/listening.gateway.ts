@@ -105,8 +105,8 @@ interface Connection {
  * Messages in: `hello {ticket}`, then `start {device}`, `pause`, `stop`, and
  * binary frames of a 4-byte offset (little endian) and PCM16 at 16 kHz. Out:
  * `ready {offsetMs, state}`, `listening {offsetMs}`, `paused {offsetMs,
- * reason?}`, `stopped {offsetMs}`, `segment {startMs, endMs, text, speaker?, heardBy}`,
- * `taken-over`, and `error {code}`. Audio is binary and everything else short
+ * reason?}`, `stopped {offsetMs}`, `final {…}` (AS-595), `taken-over`, and
+ * `error {code}`. AS-644: no lines; the words come from the final pass. Audio is binary and everything else short
  * JSON, which keeps the frames out of any text path that might log them; a
  * frame lives here for one function call (AS-053).
  */
@@ -190,14 +190,9 @@ export class ListeningGateway
       address,
       grant: null,
       channel: {
-        onSegment: (segment) => send(socket, { type: 'segment', ...segment }),
         onPaused: (reason, offsetMs) =>
           send(socket, { type: 'paused', offsetMs, reason }),
         onTakenOver: () => send(socket, { type: 'taken-over' }),
-        // AS-316, AS-318 (E17). Only labels and a sentence: never a vector.
-        onSpeakers: (changes) => send(socket, { type: 'speakers', changes }),
-        onAttributionUnavailable: (reason) =>
-          send(socket, { type: 'attribution', available: false, reason }),
         // AS-595. The definitive transcript moved: the screen reads it again.
         onFinal: (notice) => send(socket, { type: 'final', ...notice }),
       },

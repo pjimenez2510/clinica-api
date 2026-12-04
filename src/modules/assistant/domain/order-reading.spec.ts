@@ -6,6 +6,7 @@ import {
   offeredCandidates,
   ofTheSpecimenSaid,
   spanIn,
+  spokenIn,
   type ReadExam,
 } from './order-reading';
 import { decisionOf, type SuggestionView } from './suggestion';
@@ -632,5 +633,19 @@ describe('the specimen said (AS-104, consulta del 26-10-2026)', () => {
     expect(ofTheSpecimenSaid([serum, urine], 'Se solicita creatinina.')).toEqual([serum, urine]); // prettier-ignore
     expect(ofTheSpecimenSaid([serum, urine], 'Exámenes de sangre y orina: creatinina.')).toEqual([serum, urine]); // prettier-ignore
     expect(ofTheSpecimenSaid([urine], 'Exámenes de sangre: creatinina.')).toEqual([urine]); // prettier-ignore
+  });
+});
+
+describe('AS-650 lo dicho en una cita, tras C6', () => {
+  it('AS-650 se lee aunque C6 deje la línea un poco fuera de la cita', () => {
+    const afterC6 = [
+      { startMs: 0, endMs: 5_490, text: 'Buenos días, don Luis.' },
+      { startMs: 5_490, endMs: 15_970, text: 'Me hicieron una glucosa la semana pasada.' }, // prettier-ignore
+    ];
+    // Control: la línea cabe entera en la cita original.
+    expect(spokenIn({ fromMs: 5_470, toMs: 17_150 }, afterC6)).toBe('Me hicieron una glucosa la semana pasada.'); // prettier-ignore
+    // C6 corrió el fin: con «línea entera dentro» desaparecía sin aviso.
+    expect(spokenIn({ fromMs: 5_470, toMs: 15_900 }, afterC6)).toBe('Me hicieron una glucosa la semana pasada.'); // prettier-ignore
+    expect(spokenIn({ fromMs: 20_000, toMs: 21_000 }, afterC6)).toBe('');
   });
 });

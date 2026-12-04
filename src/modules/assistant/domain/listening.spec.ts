@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  ABANDONED_AFTER_MS,
   BYTES_PER_MS,
+  abandoned,
   MAX_FRAME_BYTES,
   frameEndMs,
   unheardPart,
@@ -42,5 +44,28 @@ describe('the clock of the listening (AS-049)', () => {
 
   it('AS-053: one second of audio is the largest frame', () => {
     expect(MAX_FRAME_BYTES).toBe(1_000 * BYTES_PER_MS);
+  });
+});
+
+describe('a listening left paused when its device was lost (AS-651)', () => {
+  const at = (ms: number) => new Date(ms);
+  const paused = (reason: 'device-lost' | null, updatedAt: Date) => ({ state: 'PAUSED' as const, reason, updatedAt }); // prettier-ignore
+
+  it('AS-651 lost for 5 minutes of the clock it is abandoned; at 4:59, not yet', () => {
+    expect(ABANDONED_AFTER_MS).toBe(5 * 60_000);
+    expect(abandoned(paused('device-lost', at(0)), at(ABANDONED_AFTER_MS - 1))).toBe(false); // prettier-ignore
+    expect(abandoned(paused('device-lost', at(0)), at(ABANDONED_AFTER_MS))).toBe(true); // prettier-ignore
+  });
+
+  it('AS-651 left LISTENING by a process that died, unwritten for 5 minutes, it is too', () => {
+    const listening = { state: 'LISTENING' as const, reason: null, updatedAt: at(0) }; // prettier-ignore
+    expect(abandoned(listening, at(ABANDONED_AFTER_MS - 1))).toBe(false);
+    expect(abandoned(listening, at(ABANDONED_AFTER_MS))).toBe(true);
+  });
+
+  it('AS-651 paused by the professional, or stopped, it never is', () => {
+    const late = at(60 * 60_000);
+    expect(abandoned(paused(null, at(0)), late)).toBe(false);
+    expect(abandoned({ state: 'STOPPED', reason: null, updatedAt: at(0) }, late)).toBe(false); // prettier-ignore
   });
 });

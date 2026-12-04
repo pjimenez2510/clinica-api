@@ -30,32 +30,13 @@ const sessionSchema = z.object({
 
 const listeningSchema = z.object({
   session: sessionSchema.nullable(),
-  segments: z.array(
-    z.object({
-      startMs: z.number().int(),
-      endMs: z.number().int(),
-      text: z.string(),
-      /** AS-315. Who said it, by the voiceprint; null without one. */
-      speaker: z.enum(['PROFESSIONAL', 'PATIENT']).nullable().optional(),
-      /** AS-317. `PROFESSIONAL` once corrected by hand. */
-      speakerSource: z.enum(['MODEL', 'PROFESSIONAL']).nullable().optional(),
-      /**
-       * AS-529. Who was listening when it was heard —whose voiceprint labels
-       * it «PROFESSIONAL»—, by name; null on lines kept before it was known.
-       */
-      heardBy: z
-        .object({ firstName: z.string(), lastName: z.string() })
-        .nullable()
-        .optional(),
-    }),
-  ),
   /** AS-167. The patient has the authorization to record standing. */
   recordingAuthorized: z.boolean(),
   /** AS-525. When its transcript was last erased by hand; null if never. */
   erasedAt: z.iso.datetime().nullable(),
   /**
-   * AS-593. The definitive transcript, in turns: only with
-   * `ASSISTANT_FINAL_PASS` on; off, absent.
+   * AS-593, AS-644. The transcript, in turns: only with
+   * `ASSISTANT_FINAL_PASS` on; off, absent (and nothing is listened to).
    */
   final: z
     .object({
@@ -92,9 +73,20 @@ const listeningSchema = z.object({
           'revoked',
           'assistant-off',
           'listening-resumed',
+          'too-thin',
           'audio-missing',
         ])
         .nullable(),
+      /**
+       * AS-646. Which transcript the last run settled on: C6's (`whole`) or
+       * the final pass's (`listening`); null until nothing will change it.
+       */
+      settled: z.enum(['whole', 'listening']).nullable(),
+      /**
+       * AS-648. It may still change: listening, its closing pass on the way
+       * (for 2 minutes at most) or C6 being made. Readings by hand answer 409.
+       */
+      settling: z.boolean(),
       turns: z.array(
         z.object({
           order: z.number().int(),

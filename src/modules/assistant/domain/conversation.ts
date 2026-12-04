@@ -1,12 +1,10 @@
-import type { TimedWord, VoicedWord, WordVoice } from './final-pass';
+import type { VoicedWord, WordVoice } from './final-pass';
 import type { Speaker, SpeakerSource } from './listening';
-import { foldText } from './problem-coding';
-import { spokenNumberRuns } from './vitals-dictation';
 
 /**
  * ADR-014 capa D (AS-592, AS-596). The turns of a listening, derived from the
  * words the final pass confirmed with who said them, and the one conversation
- * every reader reads: those turns, and after them what is still live.
+ * every reader reads: those turns (AS-645; nothing is live any more, AS-644).
  */
 
 /**
@@ -199,33 +197,6 @@ export function readerTurnsOf(
   return joined.map((turn, order) => ({ ...turn, order }));
 }
 
-/**
- * AS-596 (D-343 §1). Whether the live line read right after the last confirmed
- * turn goes on it —«temperatura» confirmed, «36.5» still live—: a turn of the
- * professional and a line the live label gives the professional, with no pause
- * of `READER_JOIN_GAP_MS`, cut of voices nor stretch the pass could not hear
- * between them. It stays a live line —who said it is still the model's to
- * say, never the turn's voice (AS-431)—; only the readers read the turn's last
- * piece as the start of its sentence, even when that piece is `unsure`.
- * `atMs` is where the line is read from: the edge, for one across it, so a
- * cut between its start and the edge counts. A cut inside the turn cannot
- * be (turns are split at cuts): counting from its start only errs apart.
- */
-export function goesOnTurn(
-  turn: Turn,
-  line: { atMs: number; endMs: number; speaker: Speaker | null },
-  cuts: readonly number[] = [],
-  unheard: readonly { fromMs: number; toMs: number }[] = [],
-): boolean {
-  return (
-    turn.voice === 'professional' &&
-    line.speaker === 'PROFESSIONAL' &&
-    line.atMs - turn.endMs < READER_JOIN_GAP_MS &&
-    !cuts.some((cut) => turn.startMs < cut && cut <= line.atMs) &&
-    !unheard.some((u) => u.fromMs < line.endMs && turn.endMs < u.toMs)
-  );
-}
-
 /** AS-596. A line of the one conversation, as every reader reads it. */
 export interface ConversationLine {
   startMs: number;
@@ -292,118 +263,6 @@ export function linesOfTurn(turn: Turn): ConversationLine[] {
   const rest = turn.text.slice(at).trim();
   if (rest !== '') lines.push(whole(rest, atMs, turn.endMs, speaker));
   return lines;
-}
-
-/** A live line's word, placed on its clock by where its letters fall. */
-interface PlacedToken {
-  text: string;
-  atMs: number;
-}
-
-function placed(line: {
-  startMs: number;
-  endMs: number;
-  text: string;
-}): PlacedToken[] {
-  // prettier-ignore
-  const span = line.endMs - line.startMs;
-  const length = Math.max(line.text.length, 1);
-  return [...line.text.matchAll(/\S+/gu)].map((t) => ({
-    text: t[0],
-    atMs: line.startMs + (span * t.index) / length,
-  }));
-}
-
-/** AS-596. How near a confirmed word a live one is taken for the same. */
-const SAME_WORD_MS = 1_500;
-
-/** Words that join the numbers of one reading: «setenta y cinco», «140 sobre 90». */
-const NUMBER_JOINS = new Set(['y', 'e', 'sobre', 'punto', 'coma', 'con', 'entre', '/']); // prettier-ignore
-
-function numeric(token: string): boolean {
-  const word = bare(token);
-  return /\d/u.test(token) || NUMBER_JOINS.has(word) || spokenNumberRuns(word).length > 0; // prettier-ignore
-}
-
-/**
- * AS-596. A cut never falls inside a number said: it moves back to where the
- * number began («setenta y cinco» is never read «y cinco»), so what is read
- * twice is the whole number —a doubt at worst—, never part of it.
- */
-function backToNumberStart(
-  tokens: readonly PlacedToken[],
-  from: number,
-): number {
-  // prettier-ignore
-  let at = from;
-  while (at > 0 && at < tokens.length && numeric(tokens[at]!.text) && numeric(tokens[at - 1]!.text)) at -= 1; // prettier-ignore
-  return at;
-}
-
-/**
- * AS-596. What a live line across the edge says that the definitive words do
- * not. First by its words: those of its start that the confirmed ones end with
- * —compared without case, accents nor punctuation— go. Written otherwise by
- * the recogniser (a number in figures here, in words there), by its clock:
- * each of its words is placed where its letters fall in the line, the ones
- * before the edge go, and the cut moves back to the start of a number it
- * would split. `null` when nothing is left.
- */
-export function liveTail(
-  line: { startMs: number; endMs: number; text: string },
-  confirmed: readonly TimedWord[],
-  edgeMs: number,
-): string | null {
-  const heard = confirmed
-    .filter((w) => w.endMs > line.startMs && w.startMs < line.endMs)
-    .map((w) => bare(w.text))
-    .filter((w) => w !== '');
-  const tokens = placed(line);
-  const said = tokens.map((t) => bare(t.text));
-  let from = -1;
-  for (let k = Math.min(heard.length, said.length); k > 0 && from < 0; k--) {
-    const end = heard.slice(heard.length - k);
-    if (end.every((w, i) => w === said[i])) from = k;
-  }
-  if (from < 0) {
-    from = tokens.findIndex((t) => t.atMs >= edgeMs);
-    if (from < 0) return null;
-    from = backToNumberStart(tokens, from);
-  }
-  const rest = tokens
-    .slice(from)
-    .map((t) => t.text)
-    .join(' ');
-  return rest === '' ? null : rest;
-}
-
-/**
- * AS-587, AS-596. What a live line says inside the stretches the final pass
- * could not hear again (audio missing, refused): its words placed there by
- * their clock, each number whole. `null` when none is.
- */
-export function liveWithin(
-  line: { startMs: number; endMs: number; text: string },
-  unheard: readonly { fromMs: number; toMs: number }[],
-  confirmed: readonly TimedWord[] = [],
-): string | null {
-  const tokens = placed(line);
-  // A word the confirmed ones already say beside it is theirs: the clock of
-  // the letters is only an estimate.
-  const theirs = (t: PlacedToken) => confirmed.some((w) => bare(w.text) === bare(t.text) && Math.abs(w.startMs - t.atMs) < SAME_WORD_MS); // prettier-ignore
-  const inside = tokens.map((t) => !theirs(t) && unheard.some((u) => u.fromMs <= t.atMs && t.atMs < u.toMs)); // prettier-ignore
-  // Each number whole: a word of a number inside takes the rest of it.
-  for (let at = 0; at < tokens.length; at++) {
-    if (!inside[at] || !numeric(tokens[at]!.text)) continue;
-    for (let b = at - 1; b >= 0 && numeric(tokens[b]!.text) && !theirs(tokens[b]!); b--) inside[b] = true; // prettier-ignore
-    for (let f = at + 1; f < tokens.length && numeric(tokens[f]!.text) && !theirs(tokens[f]!); f++) inside[f] = true; // prettier-ignore
-  }
-  const kept = tokens.filter((_, at) => inside[at]).map((t) => t.text);
-  return kept.length === 0 ? null : kept.join(' ');
-}
-
-function bare(text: string): string {
-  return foldText(text).replace(/[^\p{L}\p{N}]+/gu, '');
 }
 
 /**

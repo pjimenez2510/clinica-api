@@ -5,10 +5,6 @@ import type {
   SpeakerSource,
 } from '../domain/listening';
 
-import type {
-  RecognizedSegment,
-  SpeakerChange,
-} from './speech-recognizer.port';
 import type { WriteAudit } from '../../../shared/audit/access-audit.port';
 
 /** AS-049. The listening of an attention as it is written down. */
@@ -27,16 +23,6 @@ export interface StoredListening {
 export interface PersonName {
   firstName: string;
   lastName: string;
-}
-
-/** AS-529. Who is listening: whose voiceprint labels what is heard. */
-export interface Listener extends PersonName {
-  userId: string;
-}
-
-/** AS-529. A segment as it is kept: with who was listening when it was heard. */
-export interface HeardSegment extends RecognizedSegment {
-  heardBy?: Listener | null;
 }
 
 export interface TranscriptLine {
@@ -60,13 +46,8 @@ export interface TranscriptLine {
   turnStartMs?: number;
 }
 
-/** AS-317, AS-424. What came of labelling a line by hand. */
-export type LabelOutcome = 'labelled' | 'not-found' | 'signed';
-
 export interface ListeningStore {
   find(encounterId: string): Promise<StoredListening | null>;
-  /** AS-529. The account listening, as it is named; null if it is not there. */
-  listener(userId: string): Promise<Listener | null>;
   /** Writes the listening down, replacing the one the attention had. */
   save(listening: StoredListening): Promise<void>;
   /**
@@ -74,37 +55,26 @@ export interface ListeningStore {
    * nothing else: a pause written meanwhile is not overwritten.
    */
   advance(encounterId: string, offsetMs: number, at: Date): Promise<void>;
-  /**
-   * AS-052. Keeps what the recogniser confirmed; a segment already kept (same
-   * attention, same start) is left as it was, never duplicated.
-   */
-  append(
-    encounterId: string,
-    segments: readonly HeardSegment[],
-    at: Date,
-  ): Promise<void>;
-  /**
-   * AS-316. The model's corrections, except on lines the professional
-   * labelled by hand; answers the ones that changed.
-   */
-  relabel(
-    encounterId: string,
-    changes: readonly SpeakerChange[],
-  ): Promise<SpeakerChange[]>;
-  /** AS-317. The professional's label; AS-424: never once the 002 is signed. */
-  label(
-    encounterId: string,
-    startMs: number,
-    speaker: Speaker,
-  ): Promise<LabelOutcome>;
-  /** AS-056. The transcript, in order of start. */
-  transcript(encounterId: string): Promise<TranscriptLine[]>;
   /** AS-057. Deletes what outlived its days; answers how many. */
   purge(now: Date): Promise<number>;
   /**
-   * AS-461. «Cancelar»: deletes the lines heard from `fromMs` of the clock
-   * on —the run that was cancelled—, and its words (AS-588); answers how
-   * many lines. AS-620: with `audit`, the deletion's trail row goes in the
+   * AS-651. Of this store's scope, the listenings paused with `device-lost`,
+   * or left `LISTENING`, and not written since `before`.
+   */
+  abandoned(before: Date): Promise<StoredListening[]>;
+  /**
+   * AS-651 (code review I5). Stops it only if it is still as `abandoned`
+   * found it —a resume in another process wins—; answers it as it was, or
+   * null when it was not stopped.
+   */
+  stopAbandoned(
+    encounterId: string,
+    before: Date,
+    at: Date,
+  ): Promise<StoredListening | null>;
+  /**
+   * AS-461, AS-588. «Cancelar»: deletes the words heard from `fromMs` of
+   * the clock on —the run that was cancelled—; answers how many. AS-620: with `audit`, the deletion's trail row goes in the
    * same transaction, and refused, nothing is deleted.
    */
   forget(

@@ -12,13 +12,9 @@ import type {
 /**
  * AS-087 to AS-090, AS-095. The draft of the consultation note, without any
  * model: how the transcript is put to it, what backs each phrase it writes,
- * what nobody said, which sections are on screen, and when the listening asks
- * for the next draft. Adapted from SigmAI `note-writer.adapter.ts`
+ * what nobody said and which sections are on screen. Adapted from SigmAI `note-writer.adapter.ts`
  * (`sourceRefOf`, `withoutLabel`, `closed`) and `drafting.service.ts`.
  */
-
-/** AS-087. A new draft every three minutes of conversation (D-249 §3). */
-export const REDRAFT_EVERY_MS = 180_000;
 
 /** The states of `note_draft.status`. */
 export type NoteDraftStatus = 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED';
@@ -377,14 +373,6 @@ function chartOf(
 /** SC-091. A section none of whose phrases anybody said. */
 export function inventedSection(section: DraftSection): boolean {
   return section.phrases.every((phrase) => phrase.unsaid);
-}
-
-/** AS-087. Whether the transcript passed the last draft asked for by 3 min. */
-export function draftDue(
-  transcriptUpToMs: number,
-  lastRequestedUpToMs: number | null,
-): boolean {
-  return transcriptUpToMs - (lastRequestedUpToMs ?? 0) >= REDRAFT_EVERY_MS;
 }
 
 /** A section of a draft as it was kept, with what the physician did with it. */

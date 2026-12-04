@@ -2,6 +2,7 @@ import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
 import { PrismaListeningStore } from '../../src/modules/assistant/infrastructure/prisma-listening.store';
+import { ABANDONED_AFTER_MS } from '../../src/modules/assistant/domain/listening';
 import { PrismaVoiceprintStore } from '../../src/modules/assistant/infrastructure/prisma-voiceprint.store';
 import { actingUser } from '../../src/shared/infrastructure/prisma/acting-user';
 
@@ -17,8 +18,10 @@ import {
 
 /**
  * C1. What the database guarantees about the listening, against PostgreSQL:
- * a segment once per start (AS-052), never rewritten, and no binary column in
- * any table of the listening (AS-053). Each refusal with its positive control.
+ * its clock (AS-049, AS-051), no binary column in any table of the listening
+ * (AS-053), and its scope (AS-241). AS-644: there are no live lines; the
+ * words of the final pass are the transcript. Each refusal with its positive
+ * control.
  */
 const db = useDatabase();
 
@@ -34,92 +37,18 @@ async function anAttention(prisma: PrismaClient) {
   return { encounter, userId: practitioner.userId };
 }
 
-function segment(
-  encounterId: string,
-  over: Partial<{ startMs: number; endMs: number; text: string }> = {},
-) {
+/** One word of the final pass, as `transcript_word` keeps it (AS-644). */
+function word(encounterId: string, seq: number, text = 'garganta') {
   return {
     encounterId,
-    startMs: 0,
-    endMs: 4_000,
-    text: 'Me duele la garganta desde hace tres días.',
+    scope: 'CONSULTATION',
+    seq,
+    startMs: seq * 500,
+    endMs: seq * 500 + 400,
+    text,
     createdAt: new Date(),
-    ...over,
   };
 }
-
-describe('transcript_segment (AS-052)', () => {
-  it('AS-052: keeps a confirmed segment (positive control)', async () => {
-    const prisma = db();
-    const { encounter } = await anAttention(prisma);
-
-    await prisma.transcriptSegment.create({ data: segment(encounter.id) });
-
-    expect(
-      await prisma.transcriptSegment.count({
-        where: { encounterId: encounter.id },
-      }),
-    ).toBe(1);
-  });
-
-  it('AS-052: refuses a second segment of the same attention with the same start', async () => {
-    const prisma = db();
-    const { encounter } = await anAttention(prisma);
-    const other = await anAttention(prisma);
-    await prisma.transcriptSegment.create({ data: segment(encounter.id) });
-
-    // Positive control: the same start in ANOTHER attention is fine.
-    await prisma.transcriptSegment.create({
-      data: segment(other.encounter.id),
-    });
-
-    await expect(
-      prisma.transcriptSegment.create({
-        data: segment(encounter.id, { text: 'Otra frase en el mismo inicio.' }),
-      }),
-    ).rejects.toThrow(/transcript_segment_once|Unique constraint/);
-  });
-
-  it('AS-052: refuses a segment that does not end after it starts', async () => {
-    const prisma = db();
-    const { encounter } = await anAttention(prisma);
-
-    await expect(
-      prisma.transcriptSegment.create({
-        data: segment(encounter.id, { startMs: 5_000, endMs: 5_000 }),
-      }),
-    ).rejects.toThrow(/transcript_segment_ends_after_start/);
-  });
-
-  it('AS-052: refuses a segment without text', async () => {
-    const prisma = db();
-    const { encounter } = await anAttention(prisma);
-
-    await expect(
-      prisma.transcriptSegment.create({
-        data: segment(encounter.id, { text: '   ' }),
-      }),
-    ).rejects.toThrow(/transcript_segment_has_text/);
-  });
-
-  it('AS-052: refuses to rewrite a stored segment, and lets the purge delete it', async () => {
-    const prisma = db();
-    const { encounter } = await anAttention(prisma);
-    const stored = await prisma.transcriptSegment.create({
-      data: segment(encounter.id),
-    });
-
-    await expect(
-      prisma.transcriptSegment.update({
-        where: { id: stored.id },
-        data: { text: 'Lo que nadie dijo.' },
-      }),
-    ).rejects.toThrow(/transcript_segment_is_kept_as_heard/);
-
-    await prisma.transcriptSegment.delete({ where: { id: stored.id } });
-    expect(await prisma.transcriptSegment.count()).toBe(0);
-  });
-});
 
 describe('listening_session (AS-049, AS-051)', () => {
   it('AS-049: keeps the clock of a paused listening with its reason (positive control)', async () => {
@@ -191,11 +120,11 @@ describe('the audio is stored nowhere (AS-053)', () => {
       SELECT table_name, data_type
       FROM information_schema.columns
       WHERE table_schema = 'public'
-        AND table_name IN ('listening_session', 'transcript_segment')`;
+        AND table_name IN ('listening_session', 'transcript_word')`;
 
     // Positive control: the query does see both tables.
     expect(new Set(columns.map((c) => c.table_name))).toEqual(
-      new Set(['listening_session', 'transcript_segment']),
+      new Set(['listening_session', 'transcript_word']),
     );
     expect(columns.filter((c) => c.data_type === 'bytea')).toEqual([]);
   });
@@ -252,9 +181,12 @@ describe('the scope of a listening (AS-241, B3)', () => {
     ).rejects.toThrow(/listening_session_pkey|Unique constraint/);
   });
 
-  it('AS-241: refuses a scope it does not know, on a listening and on a segment', async () => {
+  it('AS-241: refuses a scope it does not know, on a listening and on a word', async () => {
     const prisma = db();
     const { encounter, userId } = await anAttention(prisma);
+
+    // Positive control: a word of a known scope is kept.
+    await prisma.transcriptWord.create({ data: word(encounter.id, 0) });
 
     await expect(
       prisma.listeningSession.create({
@@ -262,129 +194,91 @@ describe('the scope of a listening (AS-241, B3)', () => {
       }),
     ).rejects.toThrow(/listening_session_scope_known/);
     await expect(
-      prisma.transcriptSegment.create({
-        data: { ...segment(encounter.id), scope: 'WAITING_ROOM' },
+      prisma.transcriptWord.create({
+        data: { ...word(encounter.id, 1), scope: 'WAITING_ROOM' },
       }),
-    ).rejects.toThrow(/transcript_segment_scope_known/);
+    ).rejects.toThrow(/transcript_word_scope/);
   });
 
-  it('AS-241: takes the same start in the other scope, and refuses it twice in the same one', async () => {
+  it('AS-241: takes the same word position in the other scope, and refuses it twice in the same one', async () => {
     const prisma = db();
     const { encounter } = await anAttention(prisma);
-    await prisma.transcriptSegment.create({ data: segment(encounter.id) });
+    await prisma.transcriptWord.create({ data: word(encounter.id, 0) });
 
-    // Positive control: the preparation starts its own clock at zero.
-    await prisma.transcriptSegment.create({
-      data: { ...segment(encounter.id), scope: 'PREPARATION' },
+    // Positive control: the preparation counts its own words from zero.
+    await prisma.transcriptWord.create({
+      data: { ...word(encounter.id, 0), scope: 'PREPARATION' },
     });
 
     await expect(
-      prisma.transcriptSegment.create({
-        data: {
-          ...segment(encounter.id, { text: 'Otra frase en el mismo inicio.' }),
-          scope: 'PREPARATION',
-        },
+      prisma.transcriptWord.create({
+        data: { ...word(encounter.id, 0, 'otra'), scope: 'PREPARATION' },
       }),
-    ).rejects.toThrow(/transcript_segment_once|Unique constraint/);
+    ).rejects.toThrow(/transcript_word_once|Unique constraint/);
   });
 });
 
-describe('transcript_segment speaker (AS-315, AS-316)', () => {
-  it('AS-316: lets only the label and its source change; every other column is kept as heard', async () => {
+describe('the listenings left without their device (AS-651)', () => {
+  it('AS-651: finds only the ones lost before the cut, of its own scope; a pause asked for, a recent one and the other scope are left', async () => {
     const prisma = db();
-    const { encounter } = await anAttention(prisma);
-    const stored = await prisma.transcriptSegment.create({
-      data: {
-        ...segment(encounter.id),
-        speaker: 'PATIENT',
-        speakerSource: 'MODEL',
-      },
-    });
+    const now = Date.now();
+    const lost = new Date(now - ABANDONED_AFTER_MS);
+    const recent = new Date(now - ABANDONED_AFTER_MS + 1_000);
+    const cut = new Date(now - ABANDONED_AFTER_MS);
+    const listening = async (
+      scope: string,
+      reason: string | null,
+      updatedAt: Date,
+    ) => {
+      // prettier-ignore
+      const { encounter, userId } = await anAttention(prisma);
+      await prisma.listeningSession.create({
+        data: { encounterId: encounter.id, scope, state: 'PAUSED', reason, offsetMs: 4_000, device: 'computador', startedBy: userId, startedAt: lost, updatedAt }, // prettier-ignore
+      });
+      return { encounterId: encounter.id, userId };
+    };
+    const abandoned = await listening('CONSULTATION', 'device-lost', lost);
+    await listening('CONSULTATION', null, lost);
+    await listening('CONSULTATION', 'device-lost', recent);
+    const preparation = await listening('PREPARATION', 'device-lost', lost);
 
-    // Positive control: the label and its source change.
-    await prisma.transcriptSegment.update({
-      where: { id: stored.id },
-      data: { speaker: 'PROFESSIONAL', speakerSource: 'PROFESSIONAL' },
-    });
-    expect(
-      await prisma.transcriptSegment.findUniqueOrThrow({
-        where: { id: stored.id },
-        select: { speaker: true, speakerSource: true },
-      }),
-    ).toEqual({ speaker: 'PROFESSIONAL', speakerSource: 'PROFESSIONAL' });
+    const consultation = await new PrismaListeningStore(prisma as never, 'CONSULTATION').abandoned(cut); // prettier-ignore
+    const prepared = await new PrismaListeningStore(prisma as never, 'PREPARATION').abandoned(cut); // prettier-ignore
 
-    for (const data of [
-      { text: 'Lo que nadie dijo.' },
-      { startMs: 1 },
-      { endMs: 9_000 },
-      { scope: 'PREPARATION' },
-      { text: 'Lo que nadie dijo.', speaker: 'PATIENT' },
-    ]) {
-      await expect(
-        prisma.transcriptSegment.update({ where: { id: stored.id }, data }),
-      ).rejects.toThrow(/transcript_segment_is_kept_as_heard/);
-    }
+    // Positive control: the one lost long enough is found, whole.
+    expect(consultation).toEqual([
+      expect.objectContaining({ encounterId: abandoned.encounterId, state: 'PAUSED', reason: 'device-lost', offsetMs: 4_000, startedBy: abandoned.userId }), // prettier-ignore
+    ]);
+    expect(prepared.map((each) => each.encounterId)).toEqual([preparation.encounterId]); // prettier-ignore
   });
 
-  it("AS-317: a line labelled by hand stays the professional's: the model cannot take it back", async () => {
+  it('AS-651: left LISTENING by a process that died is found too, and the stop only takes a listening still as it was found', async () => {
     const prisma = db();
-    const { encounter } = await anAttention(prisma);
-    const stored = await prisma.transcriptSegment.create({
-      data: {
-        ...segment(encounter.id),
-        speaker: 'PATIENT',
-        speakerSource: 'PROFESSIONAL',
-      },
+    const now = Date.now();
+    const cut = new Date(now - ABANDONED_AFTER_MS);
+    const store = new PrismaListeningStore(prisma as never, 'CONSULTATION');
+    const { encounter, userId } = await anAttention(prisma);
+    const old = new Date(now - ABANDONED_AFTER_MS - 1_000);
+    await prisma.listeningSession.create({
+      data: { encounterId: encounter.id, state: 'LISTENING', offsetMs: 9_000, device: 'computador', startedBy: userId, startedAt: old, updatedAt: old }, // prettier-ignore
     });
+    expect((await store.abandoned(cut)).map((each) => each.encounterId)).toContain(encounter.id); // prettier-ignore
 
-    // Positive control: the professional changes it again.
-    await prisma.transcriptSegment.update({
-      where: { id: stored.id },
-      data: { speaker: 'PROFESSIONAL' },
+    // Resumed elsewhere after it was found: written again, it is not stopped.
+    await prisma.listeningSession.update({
+      where: { encounterId_scope: { encounterId: encounter.id, scope: 'CONSULTATION' } }, // prettier-ignore
+      data: { updatedAt: new Date(now) },
     });
+    expect(await store.stopAbandoned(encounter.id, cut, new Date(now))).toBeNull(); // prettier-ignore
+    expect((await store.find(encounter.id))!.state).toBe('LISTENING');
 
-    for (const data of [
-      { speakerSource: 'MODEL' },
-      { speaker: null, speakerSource: null },
-    ]) {
-      await expect(
-        prisma.transcriptSegment.update({ where: { id: stored.id }, data }),
-      ).rejects.toThrow(/transcript_segment_label_by_hand_is_kept/);
-    }
-  });
-
-  it('AS-316 AS-426: refuses a label or a source outside its list, and a label without its source', async () => {
-    const prisma = db();
-    const { encounter } = await anAttention(prisma);
-
-    // Positive controls: a line without a label, as without a voiceprint;
-    // and one the model heard and could not decide (AS-426).
-    await prisma.transcriptSegment.create({ data: segment(encounter.id) });
-    await prisma.transcriptSegment.create({
-      data: {
-        ...segment(encounter.id, { startMs: 50_000, endMs: 51_000 }),
-        speaker: null,
-        speakerSource: 'MODEL',
-      },
+    // Positive control: left as it was found, it is stopped, and answered as it was.
+    await prisma.listeningSession.update({
+      where: { encounterId_scope: { encounterId: encounter.id, scope: 'CONSULTATION' } }, // prettier-ignore
+      data: { updatedAt: old },
     });
-
-    for (const [startMs, speaker, speakerSource] of [
-      [10_000, 'DOCTOR', 'MODEL'],
-      [20_000, 'PATIENT', 'NURSE'],
-      [30_000, 'PATIENT', null],
-      [40_000, null, 'PROFESSIONAL'],
-      [60_000, null, 'NURSE'],
-    ] as const) {
-      await expect(
-        prisma.transcriptSegment.create({
-          data: {
-            ...segment(encounter.id, { startMs, endMs: startMs + 1_000 }),
-            speaker,
-            speakerSource,
-          },
-        }),
-      ).rejects.toThrow(/transcript_segment_speaker_known/);
-    }
+    expect(await store.stopAbandoned(encounter.id, cut, new Date(now))).toMatchObject({ state: 'LISTENING', offsetMs: 9_000, startedBy: userId }); // prettier-ignore
+    expect(await store.find(encounter.id)).toMatchObject({ state: 'STOPPED', reason: null }); // prettier-ignore
   });
 });
 
@@ -459,49 +353,6 @@ describe('professional_voiceprint (AS-310, AS-312)', () => {
 
     // Positive control: the same row, well formed, is kept.
     await prisma.professionalVoiceprint.create({ data: voiceprint(userId) });
-  });
-});
-
-describe('PrismaListeningStore speakers (AS-315 to AS-317)', () => {
-  it('AS-316 the model relabels its own lines and never one the professional labelled', async () => {
-    const prisma = db();
-    const { encounter } = await anAttention(prisma);
-    const store = new PrismaListeningStore(prisma as never, 'CONSULTATION');
-    const at = new Date();
-    await store.append(
-      encounter.id,
-      [
-        { startMs: 0, endMs: 900, text: '¿Le duele?', speaker: 'PROFESSIONAL' },
-        {
-          startMs: 900,
-          endMs: 1_500,
-          text: 'Sí, aquí.',
-          speaker: 'PROFESSIONAL',
-        },
-        { startMs: 1_500, endMs: 2_000, text: 'Sin voz.' },
-      ],
-      at,
-    );
-    expect(await store.label(encounter.id, 900, 'PATIENT')).toBe('labelled');
-
-    const changed = await store.relabel(encounter.id, [
-      { startMs: 0, speaker: 'PATIENT' },
-      { startMs: 900, speaker: 'PROFESSIONAL' },
-      { startMs: 1_500, speaker: 'PATIENT' },
-    ]);
-
-    expect(changed).toEqual([{ startMs: 0, speaker: 'PATIENT' }]);
-    expect(
-      (await store.transcript(encounter.id)).map((l) => [
-        l.speaker,
-        l.speakerSource,
-      ]),
-    ).toEqual([
-      ['PATIENT', 'MODEL'],
-      ['PATIENT', 'PROFESSIONAL'],
-      [null, null],
-    ]);
-    expect(await store.label(encounter.id, 7_000, 'PATIENT')).toBe('not-found');
   });
 });
 
@@ -732,137 +583,5 @@ describe('the voiceprint follows the permission (AS-420 to AS-423)', () => {
     expect(await voiceprintOf(prisma, userId)).toBe(1);
 
     expect(await store.forListening(userId)).toBeNull();
-  });
-});
-
-describe('the label closes with the signature (AS-424) and a doubtful line (AS-426)', () => {
-  it('AS-424: a line of an attention whose 002 is signed keeps its label, by hand, by the model or by any path', async () => {
-    const prisma = db();
-    const { encounter } = await anAttention(prisma);
-    const store = new PrismaListeningStore(prisma as never, 'CONSULTATION');
-    await store.append(
-      encounter.id,
-      [{ startMs: 0, endMs: 900, text: '¿Le duele?', speaker: 'PROFESSIONAL' }],
-      new Date(),
-    );
-
-    // Positive control: before the signature, the label changes.
-    expect(await store.label(encounter.id, 0, 'PATIENT')).toBe('labelled');
-
-    const noteId = crypto.randomUUID();
-    await prisma.clinicalNote.create({ data: { id: noteId, chainId: noteId, encounterId: encounter.id, formCode: '002', formVersion: '1', content: {}, authorId: encounter.practitionerId, status: 'SIGNED', signedById: encounter.practitionerId, contentHash: 'a'.repeat(64), signedAt: new Date() } }); // prettier-ignore
-
-    expect(await store.label(encounter.id, 0, 'PROFESSIONAL')).toBe('signed');
-    // Nor the model, correcting itself while a listening finishes.
-    expect(
-      await store.relabel(encounter.id, [
-        { startMs: 0, speaker: 'PROFESSIONAL' },
-      ]),
-    ).toEqual([]);
-    // And the base, whatever path writes.
-    await expect(
-      prisma.transcriptSegment.updateMany({
-        where: { encounterId: encounter.id },
-        data: { speaker: 'PROFESSIONAL' },
-      }),
-    ).rejects.toThrow(/transcript_segment_label_closes_with_signature/);
-    expect((await store.transcript(encounter.id))[0]?.speaker).toBe('PATIENT');
-    // A line that is not there is still not there.
-    expect(await store.label(encounter.id, 7_000, 'PATIENT')).toBe('not-found');
-  });
-
-  it('AS-426: the model may leave a line of its own without a label, and label it again; never a line labelled by hand', async () => {
-    const prisma = db();
-    const { encounter } = await anAttention(prisma);
-    const store = new PrismaListeningStore(prisma as never, 'CONSULTATION');
-    await store.append(
-      encounter.id,
-      [
-        { startMs: 0, endMs: 900, text: '¿Le duele?', speaker: 'PROFESSIONAL' },
-        { startMs: 900, endMs: 1_500, text: 'Sí.', speaker: null },
-        { startMs: 1_500, endMs: 2_000, text: 'Aquí.', speaker: 'PATIENT' },
-        { startMs: 2_000, endMs: 2_500, text: 'Sin voz.' },
-      ],
-      new Date(),
-    );
-    expect(await store.label(encounter.id, 1_500, 'PROFESSIONAL')).toBe(
-      'labelled',
-    );
-
-    const changed = await store.relabel(encounter.id, [
-      { startMs: 0, speaker: null },
-      { startMs: 900, speaker: 'PATIENT' },
-      { startMs: 1_500, speaker: null },
-      { startMs: 2_000, speaker: 'PATIENT' },
-    ]);
-
-    expect(changed).toEqual([
-      { startMs: 0, speaker: null },
-      { startMs: 900, speaker: 'PATIENT' },
-    ]);
-    expect(
-      (await store.transcript(encounter.id)).map((l) => [
-        l.speaker,
-        l.speakerSource,
-      ]),
-    ).toEqual([
-      [null, 'MODEL'],
-      ['PATIENT', 'MODEL'],
-      ['PROFESSIONAL', 'PROFESSIONAL'],
-      [null, null],
-    ]);
-  });
-});
-
-describe('who was listening, line by line (AS-529)', () => {
-  it('AS-529 each line keeps who was listening when it was heard, and reads it by name', async () => {
-    const prisma = db();
-    const { encounter, userId } = await anAttention(prisma);
-    const nurse = await createUser(prisma);
-    const store = new PrismaListeningStore(prisma as never, 'PREPARATION');
-    const doctor = await store.listener(userId);
-    const other = await store.listener(nurse.id);
-    expect(doctor).toEqual({ userId, firstName: 'Ana', lastName: 'Villacís' });
-
-    // The nurse listens, the doctor takes it over: each line, its listener.
-    await store.append(
-      encounter.id,
-      [
-        { startMs: 0, endMs: 900, text: '¿Le duele?', speaker: 'PROFESSIONAL', heardBy: other }, // prettier-ignore
-        { startMs: 900, endMs: 1_500, text: 'Sí.', speaker: 'PATIENT', heardBy: doctor }, // prettier-ignore
-        { startMs: 1_500, endMs: 2_000, text: 'Sin saber quién.' },
-      ],
-      new Date(),
-    );
-
-    expect(
-      (await store.transcript(encounter.id)).map((l) => l.heardBy),
-    ).toEqual([
-      { firstName: 'Carmen', lastName: 'Salazar' },
-      { firstName: 'Ana', lastName: 'Villacís' },
-      null,
-    ]);
-  });
-
-  it('AS-529 who was listening is kept as heard: the label changes, the listener never', async () => {
-    const prisma = db();
-    const { encounter, userId } = await anAttention(prisma);
-    const nurse = await createUser(prisma);
-    const stored = await prisma.transcriptSegment.create({
-      data: { ...segment(encounter.id), speaker: 'PATIENT', speakerSource: 'MODEL', heardBy: userId }, // prettier-ignore
-    });
-
-    // Positive control: on the same row, the label changes.
-    await prisma.transcriptSegment.update({
-      where: { id: stored.id },
-      data: { speaker: 'PROFESSIONAL', speakerSource: 'PROFESSIONAL' },
-    });
-
-    await expect(
-      prisma.transcriptSegment.update({ where: { id: stored.id }, data: { heardBy: nurse.id } }), // prettier-ignore
-    ).rejects.toThrow(/transcript_segment_is_kept_as_heard/);
-    await expect(
-      prisma.transcriptSegment.update({ where: { id: stored.id }, data: { heardBy: null } }), // prettier-ignore
-    ).rejects.toThrow(/transcript_segment_is_kept_as_heard/);
   });
 });

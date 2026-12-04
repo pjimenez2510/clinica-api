@@ -455,7 +455,6 @@ function bind(store: FinalPassStore): FinalPassStore {
     starter: store.starter.bind(store),
     words: store.words.bind(store),
     snapshot: store.snapshot.bind(store),
-    labelSpan: store.labelSpan.bind(store),
     labelTurn: store.labelTurn.bind(store),
     lastWords: store.lastWords.bind(store),
     owed: store.owed.bind(store),
@@ -486,9 +485,7 @@ describe('the final pass with who said each word (ADR-014 E4b)', () => {
 
     const conversation = new ConversationService(
       'CONSULTATION',
-      { transcript: () => Promise.resolve([]) },
       new PrismaFinalPassStore(api.prisma as PrismaService),
-      true,
     );
     const final = await conversation.final(attention.encounterId, { open: false }); // prettier-ignore
     expect(final).toMatchObject({ state: 'complete', reason: null, confirmedUntilMs: 10_000, voices: 'available' }); // prettier-ignore

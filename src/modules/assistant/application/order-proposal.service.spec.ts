@@ -21,12 +21,14 @@ import {
   AssistantRecordingNotAuthorizedError,
   SuggestionInvalidError,
   SuggestionOrderMismatchError,
+  AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
 import type { OrderProposal } from '../domain/order-reading';
 import type { SuggestionView } from '../domain/suggestion';
 
 import type { ProposalRequester } from './diagnosis-proposal.service';
-import type { ListeningStore, TranscriptLine } from './listening.store';
+import type { ListeningConversation } from './conversation.service';
+import type { TranscriptLine } from './listening.store';
 import type {
   LlmAnswer,
   LlmClient,
@@ -139,10 +141,15 @@ function ordering(
   };
 }
 
-function listening(transcript: TranscriptLine[] = []): ListeningStore {
+function listening(
+  transcript: TranscriptLine[] = [],
+  settling = false,
+): ListeningConversation {
   return {
     transcript: () => Promise.resolve(transcript),
-  } as unknown as ListeningStore;
+    settled: () => Promise.resolve('whole'),
+    settling: () => Promise.resolve(settling),
+  };
 }
 
 const ASKED = [
@@ -221,6 +228,8 @@ function build(input: {
   /** AS-572. Whether the patient's authorization to record stands. */
   authorized?: boolean;
   recording?: RecordingAuthorization;
+  /** AS-648. The listening is open, or its transcript still on the way. */
+  settling?: boolean;
 }) {
   const store = input.store ?? suggestions();
   return {
@@ -228,7 +237,7 @@ function build(input: {
     service: new OrderProposalService(
       input.reader ?? context(),
       input.orders ?? ordering(),
-      listening(input.transcript),
+      listening(input.transcript, input.settling),
       input.recording ?? recording(input.authorized ?? true),
       input.pseudonymizer ?? new NamesPseudonymizer(),
       input.llm ?? model().client,
@@ -712,5 +721,15 @@ describe('OrderProposalService — lo que no es seguro, en ámbar (AS-492, AS-49
 
     await service.link({ encounterId: 'enc-1', serviceOrderId: 'o-1', lines: [{ suggestionId: 'sug-2', serviceId: 's-emo', confirmed: true }] }, requester()); // prettier-ignore
     expect(store.raw.accept).toHaveBeenCalledWith({ suggestionId: 'sug-2', recordId: 'o-1', saved: 'LAB-EMO' }, { userId: DOCTOR, sites: 'all' }); // prettier-ignore
+  });
+});
+
+describe('OrderProposalService — not while the transcript settles (AS-648)', () => {
+  it('AS-648 with the listening open or its transcript on the way, asked by hand answers 409 and calls no provider', async () => {
+    const generate = vi.fn();
+    const { service } = build({ settling: true, llm: { generate } }); // prettier-ignore
+
+    await expect(service.read('enc-1', requester())).rejects.toBeInstanceOf(AssistantTranscriptNotSettledError); // prettier-ignore
+    expect(generate).not.toHaveBeenCalled();
   });
 });

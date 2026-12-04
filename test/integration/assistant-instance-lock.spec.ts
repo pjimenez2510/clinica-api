@@ -146,6 +146,8 @@ describe('one instance runs the assistant (AS-619)', () => {
       data: {
         encounterId: encounter.id,
         upToMs: 5_000,
+        transcriptVersion: '0'.repeat(64),
+        source: 'whole',
         status: 'RUNNING',
         requestedBy: practitioner.userId,
         requestedAt: new Date(),

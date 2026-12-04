@@ -1,3 +1,4 @@
+import { overlapping } from './citation';
 import {
   foldText,
   locateQuote,
@@ -547,7 +548,7 @@ export function blockOf(
 /**
  * AS-107 (clinical review G2, AS-058). What an `order-item` proposal keeps.
  * A sentence of the NOTE is kept, as D1 and D2 keep theirs; one of the
- * CONVERSATION is not — no row outside `transcript_segment` holds its text,
+ * CONVERSATION is not — no row outside `transcript_word` holds its text,
  * which the purge deletes (AS-057) and this table never would. It is read
  * back from its stretch when shown (`spokenIn`). Nor is the exam as the
  * model named it: nobody sees it (AS-104, minimisation).
@@ -581,17 +582,16 @@ export interface OrderProposal {
 }
 
 /**
- * AS-106. The text of the conversation in a stretch, as the transcript holds
- * it now: empty once the purge took it (AS-057).
+ * AS-106, AS-650. The text of the conversation in a stretch, as the
+ * transcript holds it now —the lines the stretch overlaps (`overlapping`),
+ * so an edge the whole pass moved does not hide it—: empty once the purge
+ * took them (AS-057).
  */
 export function spokenIn(
   origin: { fromMs: number; toMs: number },
   transcript: readonly SpokenSegment[],
 ): string {
-  return transcript
-    .filter(
-      (each) => each.startMs >= origin.fromMs && each.endMs <= origin.toMs,
-    ) // prettier-ignore
+  return overlapping(origin, transcript)
     .map((each) => each.text.trim())
     .filter((text) => text !== '')
     .join(' ');

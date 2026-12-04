@@ -21,7 +21,9 @@ import {
   AssistantEncounterNotFoundError,
   AssistantRecordingNotAuthorizedError,
   AssistantTranscriptEmptyError,
+  AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
+import { transcriptVersion } from '../domain/citation';
 import type { TranscriptLine } from '../domain/note-draft';
 import {
   readingLinesOf,
@@ -123,6 +125,8 @@ export class PreparationReadingService {
     if (!(await this.recording.isAuthorized(encounter.patientId))) {
       throw new AssistantRecordingNotAuthorizedError();
     }
+    // AS-648. Listening, or its transcript still on the way: proposed once it settles.
+    if (await this.transcripts.settling(encounter.id)) throw new AssistantTranscriptNotSettledError(); // prettier-ignore
     const lines = (await this.transcripts.transcript(encounter.id)).filter(
       (line) => line.text.trim() !== '',
     );
@@ -132,10 +136,9 @@ export class PreparationReadingService {
     // turn. AS-612: and a sentence the voice cut is one.
     const sentences = sentencesOf(readingLinesOf(lines));
     const upToMs = lines.reduce((most, line) => Math.max(most, line.endMs), 0);
-    // AS-245, AS-596. Nothing new said AND the lines are the same: the final
-    // pass joins and confirms turns without moving the end, and a live line
-    // stops being a piece of a turn once the pass is done.
-    const heard = `${upToMs}|${lines.map((line) => `${line.startMs}:${line.endMs}:${line.speaker ?? ''}:${line.speakerSource ?? ''}:${line.definitive ? 'd' : ''}:${line.turnStartMs ?? ''}`).join(',')}`; // prettier-ignore
+    // AS-245, AS-649. Answered from memory only for the same version of the
+    // transcript: C6 moves edges and words without moving the end.
+    const heard = transcriptVersion(lines);
     const proposal = this.assistant
       ? (this.keptFor(encounter.id, heard) ??
         (await this.byAssistant(encounter, lines, requester)))

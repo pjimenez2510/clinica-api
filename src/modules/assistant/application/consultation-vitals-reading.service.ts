@@ -22,7 +22,9 @@ import {
   AssistantNotEncounterOwnerError,
   AssistantRecordingNotAuthorizedError,
   AssistantTranscriptEmptyError,
+  AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
+import { transcriptVersion } from '../domain/citation';
 import {
   heardSentencesOf,
   readConsultationByRules,
@@ -130,6 +132,8 @@ export class ConsultationVitalsReadingService {
     if (!(await this.recording.isAuthorized(encounter.patientId))) {
       throw new AssistantRecordingNotAuthorizedError();
     }
+    // AS-648. Listening, or its transcript still on the way: proposed once it settles.
+    if (await this.transcripts.settling(encounter.id)) throw new AssistantTranscriptNotSettledError(); // prettier-ignore
     const kept: HeardLine[] = (
       await this.transcripts.transcript(encounter.id)
     ).filter((line) => line.text.trim() !== '');
@@ -146,8 +150,9 @@ export class ConsultationVitalsReadingService {
 
     const sentences = heardSentencesOf(kept);
     const upToMs = kept.reduce((most, line) => Math.max(most, line.endMs), 0);
-    // AS-435. Nothing new said AND nobody relabelled a line (AS-317).
-    const heard = `${upToMs}|${kept.map((line) => `${line.startMs}:${line.speaker ?? ''}:${line.speakerSource ?? ''}`).join(',')}`; // prettier-ignore
+    // AS-435, AS-649. Answered from memory only for the same version of the
+    // transcript: nothing new said, nobody relabelled a turn, C6 moved nothing.
+    const heard = transcriptVersion(kept);
     const fromMemory = this.assistant
       ? this.keptFor(encounter.id, heard)
       : null;

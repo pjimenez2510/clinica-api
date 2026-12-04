@@ -1,6 +1,13 @@
 import type { Permission } from '../../../shared/authorisation/permission.catalogue';
 
-import type { ListeningVoiceprint } from './speech-recognizer.port';
+/**
+ * AS-314. What a listening's pass carries of the voiceprint: the model it was
+ * made with, and the vector.
+ */
+export interface ListeningVoiceprint {
+  model: string;
+  vector: readonly number[];
+}
 
 /**
  * E17 (AS-310 to AS-314, D-265 §1, LOPDP art. 26). The professional's

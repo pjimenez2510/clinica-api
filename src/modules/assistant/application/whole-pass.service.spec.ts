@@ -13,7 +13,8 @@ import type {
   WholePassRecognizer,
   WholePassStore,
 } from './final-pass.port';
-import { GIVE_UP_AFTER, WholePass, type HeardNoMore, type WholePassHost } from './whole-pass.service'; // prettier-ignore
+import { GIVE_UP_AFTER, WholePass } from './whole-pass.service';
+import type { HeardNoMore, WholePassHost } from './whole-pass.types';
 
 const REF: ListeningRef = { encounterId: 'e1', scope: 'CONSULTATION' };
 const OTHER: ListeningRef = { encounterId: 'e2', scope: 'PREPARATION' };
@@ -324,14 +325,14 @@ describe('AS-636 AS-637 when the whole pass does not replace the run', () => {
     },
   );
 
-  it('AS-636 an answer that lost most of the run replaces nothing: FAILED, service unavailable, its audio erased', async () => {
+  it('AS-652 an answer that lost most of the run replaces nothing: FAILED as too-thin, not service-unavailable, its audio erased', async () => {
     const { whole, store, audio } = wholePass({});
     store.waiting(REF, 0, 3_000);
     store.answer = 'thin';
 
     await whole.ask(REF, host());
 
-    expect(store.failed).toEqual([['e1', 'service-unavailable']]);
+    expect(store.failed).toEqual([['e1', 'too-thin']]);
     expect(audio.log).toEqual(['erase-final 3000']);
   });
 

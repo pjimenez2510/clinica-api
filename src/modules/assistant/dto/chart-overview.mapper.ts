@@ -1,4 +1,4 @@
-import type { ChartOverview } from '../application/chart-proposal.service';
+import type { ChartOverview } from '../application/chart-proposal.types';
 
 import type { ChartOverviewDto } from './chart-proposal.dto';
 

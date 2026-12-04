@@ -47,18 +47,20 @@ import {
   SuggestionInvalidError,
   SuggestionNotFoundError,
   AssistantRecordingNotAuthorizedError,
+  AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
 import { chartFacts, exportResourceOf } from '../domain/chart-context';
+import { transcriptVersion } from '../domain/citation';
 import {
   asStoredSection,
   type DraftDoubt,
   type DraftPhrase,
-  draftDue,
   type NoteDraftStatus,
   shownSections,
   type TranscriptLine,
 } from '../domain/note-draft';
 import type { SuggestionStatus, SuggestionView } from '../domain/suggestion';
+import type { SettledSource } from '../domain/whole-pass';
 
 import { whileAuthorized } from './authorized-llm';
 import { ChartContextService } from './chart-context.service';
@@ -83,7 +85,6 @@ import {
   type SuggestionRequester,
   SuggestionService,
 } from './suggestion.service';
-import type { TranscriptObserver } from './transcript-observer.port';
 import { recordExport } from './export-trail';
 
 export const NOTE_DRAFT_CLOCK = Symbol('NOTE_DRAFT_CLOCK');
@@ -128,6 +129,8 @@ export interface DraftOverview {
     id: string;
     status: NoteDraftStatus;
     upToMs: number;
+    /** AS-649, AS-655. Which transcript it read: C6's, or the final pass's. */
+    source: SettledSource | null;
     failureCode: string | null;
     requestedAt: Date;
     finishedAt: Date | null;
@@ -165,7 +168,7 @@ interface SectionProposal {
  * state, so a restart leaves what was in flight failed with its reason.
  */
 @Injectable()
-export class NoteDraftService implements TranscriptObserver, OnModuleInit {
+export class NoteDraftService implements OnModuleInit {
   private readonly logger = new Logger(NoteDraftService.name);
   private readonly waiting: StoredNoteDraft[] = [];
   private running = 0;
@@ -249,6 +252,8 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
     if (!(await this.recording.isAuthorized(encounter.patientId))) {
       throw new AssistantRecordingNotAuthorizedError();
     }
+    // AS-648. Listening, or its transcript still on the way: proposed once it settles.
+    if (await this.transcripts.settling(encounter.id)) throw new AssistantTranscriptNotSettledError(); // prettier-ignore
     await this.ask(encounter, requester.userId);
     return this.overview(encounter.id, requester);
   }
@@ -398,17 +403,11 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
     return (await this.drafts.inFlight(encounterId)) !== null;
   }
 
-  /** AS-087. Three more minutes of conversation since the last draft asked for. */
-  transcriptGrew(encounterId: string, upToMs: number): void {
-    this.quietly(encounterId, async () => {
-      const last = await this.drafts.latest(encounterId);
-      if (!draftDue(upToMs, last?.upToMs ?? null)) return;
-      await this.askForOwner(encounterId);
-    });
-  }
-
-  /** AS-087. The physician stopped listening: what was said last is drafted. */
-  listeningStopped(encounterId: string): void {
+  /**
+   * AS-647. The consultation's transcript settled (AS-646): its draft, once,
+   * for its professional, on the conditions AS-087 had.
+   */
+  transcriptSettled(encounterId: string): void {
     this.quietly(encounterId, () => this.askForOwner(encounterId));
   }
 
@@ -437,8 +436,13 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
     const lines = await this.transcripts.transcript(encounter.id);
     if (lines.length === 0) throw new AssistantTranscriptEmptyError();
     const upToMs = Math.max(...lines.map((line) => line.endMs));
+    // AS-649. One draft per version: C6 may move edges and words and keep the end.
+    const version = transcriptVersion(lines);
+    // Not settled yet, what it reads is the final pass's words.
+    const source =
+      (await this.transcripts.settled(encounter.id)) ?? 'listening';
 
-    const existing = await this.drafts.ofStretch(encounter.id, upToMs);
+    const existing = await this.drafts.ofVersion(encounter.id, version);
     if (existing?.status === 'FAILED') {
       if (existing.attempts >= DRAFT_MAX_ATTEMPTS) {
         throw new AssistantDraftRetryLimitError();
@@ -463,12 +467,14 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
     const queued = await this.drafts.queue({
       encounterId: encounter.id,
       upToMs,
+      transcriptVersion: version,
+      source,
       requestedBy: userId,
       at: this.clock(),
     });
     if (queued) return this.enqueue(queued, encounter.siteId);
     // Another request got there first.
-    const taken = await this.drafts.ofStretch(encounter.id, upToMs);
+    const taken = await this.drafts.ofVersion(encounter.id, version);
     if (taken) return taken;
     // Another stretch got the one place in flight: ask again behind it, or —
     // if it already finished — once more now.
@@ -489,12 +495,12 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
     );
   }
 
-  /** AS-087. In the name of the attention's professional, only while it is live with its note open. */
+  /** AS-647. In the name of the attention's professional, only while it is live with its note open. */
   private async askForOwner(encounterId: string): Promise<void> {
     const encounter = await this.context.encounter(encounterId, 'all');
     if (!encounter || !acceptsNewContent(encounter.status)) return;
-    // AS-161, AS-169. The site switched off or the authorization revoked: the
-    // tail the recogniser handed over asks for nothing, and what is queued
+    // AS-161, AS-169. The site switched off or the authorization revoked: a
+    // run that settled asks for nothing, and what is queued
     // or being written stops (revisión clínica G1, M1).
     if (!(await this.transcriptUsable(encounter))) {
       await this.cancel(encounterId);
@@ -734,6 +740,7 @@ export class NoteDraftService implements TranscriptObserver, OnModuleInit {
         id: latest.id,
         status: latest.status,
         upToMs: latest.upToMs,
+        source: latest.source,
         failureCode: latest.failureCode,
         requestedAt: latest.requestedAt,
         finishedAt: latest.finishedAt,

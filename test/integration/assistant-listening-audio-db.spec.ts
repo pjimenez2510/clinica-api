@@ -300,7 +300,7 @@ describe('the audio is never in the database (AS-053)', () => {
     const prisma = db();
     const tables = [
       'listening_session',
-      'transcript_segment',
+      'transcript_word',
       'listening_audio_chunk',
       'listening_audio_event',
     ];

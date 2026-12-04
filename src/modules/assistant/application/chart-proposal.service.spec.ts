@@ -26,6 +26,7 @@ import {
   SuggestionChartMismatchError,
   SuggestionInvalidError,
   SuggestionNotFoundError,
+  AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
 import type { TranscriptLine } from '../domain/note-draft';
 import type { SuggestionView } from '../domain/suggestion';
@@ -36,7 +37,7 @@ import {
   CHART_PURPOSE,
 } from './chart-background.prompts';
 import { ChartProposalService } from './chart-proposal.service';
-import type { ListeningStore } from './listening.store';
+import type { ListeningConversation } from './conversation.service';
 import type {
   LlmAnswer,
   LlmClient,
@@ -148,6 +149,8 @@ function build(
     /** AS-573. The patient's authorization to record, asked as the service asks it. */
     recording?: RecordingAuthorization;
     pseudonymizer?: Pseudonymizer;
+    /** AS-648. The preparation's listening is open, or its transcript still on the way. */
+    settling?: boolean;
     /** AS-622. The trail refuses the reading's EXPORT row. */
     refuseExport?: boolean;
   } = {},
@@ -162,8 +165,8 @@ function build(
     survivorOf: (chartId) => Promise.resolve(chartId === 'pat-1' ? 'pat-survivor' : chartId), // prettier-ignore
     record: (_kind, id) => Promise.resolve(input.records?.[id] ?? null),
   };
-  const transcripts = { transcript: () => Promise.resolve(input.transcript ?? LINES) } as unknown as ListeningStore; // prettier-ignore
-  const preparation = { transcript: () => Promise.resolve(input.preparation ?? []) } as unknown as ListeningStore; // prettier-ignore
+  const transcripts = { transcript: () => Promise.resolve(input.transcript ?? LINES) } as unknown as ListeningConversation; // prettier-ignore
+  const preparation = { transcript: () => Promise.resolve(input.preparation ?? []), settling: () => Promise.resolve(input.settling ?? false) } as unknown as ListeningConversation; // prettier-ignore
   const audits: unknown[] = [];
   const exports: AccessAuditEntry[] = [];
   const audit: AccessAuditRecorder & AccessAuditStrictRecorder = {
@@ -731,5 +734,17 @@ describe('ChartProposalService — lo de la preparación, donde receta el médic
     await expect(
       service.discardPreparationAllergy({ encounterId: ENCOUNTER.id, suggestionId: 'x' }, prescriber), // prettier-ignore
     ).rejects.toBeInstanceOf(AssistantEncounterClosedError);
+  });
+});
+
+describe('ChartProposalService — not while the preparation settles (AS-648)', () => {
+  it("AS-648 the preparation's allergies read by hand with its listening open answer 409 and call no model", async () => {
+    const { client, sent } = model();
+    const nurse = { userId: 'user-nurse', writeSites: ['site-1'] };
+    const preparation = [{ startMs: 0, endMs: 3_000, text: 'No, que yo sepa, a ninguno.' }]; // prettier-ignore
+    const { service } = build({ llm: client, transcript: [], preparation, settling: true }); // prettier-ignore
+
+    await expect(service.readPreparation(ENCOUNTER.id, nurse)).rejects.toBeInstanceOf(AssistantTranscriptNotSettledError); // prettier-ignore
+    expect(sent).toHaveLength(0);
   });
 });

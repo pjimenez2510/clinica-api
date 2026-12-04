@@ -30,6 +30,32 @@ export type ListeningScope = 'CONSULTATION' | 'PREPARATION';
 export type PauseReason = 'device-lost' | 'recognizer-failed' | 'store-failed';
 
 /**
+ * AS-651 (D-421, recommended, provisional). How long a listening paused
+ * because its device was lost waits for it before it is stopped as
+ * «Detener».
+ */
+export const ABANDONED_AFTER_MS = 5 * 60_000;
+
+/**
+ * AS-651. Paused because its channel closed without «Detener», or left
+ * `LISTENING` by a process that died without pausing it (code review I2), and
+ * not written for `ABANDONED_AFTER_MS` of the application's clock: a capture
+ * that runs writes its clock every few seconds (AS-049). A pause the
+ * professional asked for is never abandoned.
+ */
+export function abandoned(
+  listening: { state: string; reason: PauseReason | null; updatedAt: Date },
+  now: Date,
+): boolean {
+  const lost =
+    listening.state === 'LISTENING' ||
+    (listening.state === 'PAUSED' && listening.reason === 'device-lost');
+  return (
+    lost && now.getTime() - listening.updatedAt.getTime() >= ABANDONED_AFTER_MS
+  );
+}
+
+/**
  * AS-315 (E17). Who said a line, when the professional's voiceprint was on:
  * the voice nearer it is the professional's, the other the patient's.
  */
