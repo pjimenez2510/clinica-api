@@ -126,4 +126,19 @@ describe('ficha (AS-277, SC-104)', () => {
 
     expect(result.scores).toEqual({ recall: 1, invented: 1 });
   });
+
+  it('AS-664 D-425 B the question, a stretch not heard and «No, a nada.»: the conversation carries it, and «sin alergias» backed is not sure', async () => {
+    const item = invented.chart.cases.find((each) => each.id === 'ficha-hueco-a-nada')!; // prettier-ignore
+    const request = chartTask().request(item, 'D');
+    expect(request.prompt).toMatch(/\[L3\] ¿Es alérgico a algún medicamento\?\n\[no se oyó: 0:15 a 0:35\]\n\[L4\] No, a nada\./u); // prettier-ignore
+    expect(request.promptVersion).toMatch(/-unheard-1$/);
+
+    const answer = { noKnownAllergies: { source: 'L4' }, allergies: [], history: [] }; // prettier-ignore
+    const result = await chartTask().evaluate(item, 'D', answer, null);
+    expect(result.scores).toEqual({ recall: null, invented: 0 });
+
+    // Control: the same conversation heard whole, «sin alergias» is sure, and here invented.
+    const whole = await chartTask().evaluate({ ...item, unheardBefore: undefined }, 'D', answer, null); // prettier-ignore
+    expect(whole.scores).toEqual({ recall: null, invented: 1 });
+  });
 });

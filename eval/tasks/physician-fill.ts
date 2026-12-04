@@ -27,8 +27,13 @@ import {
 import {
   backedChart,
   type ChartProposal,
+  withUnheardDoubt,
 } from '../../src/modules/assistant/domain/chart-background.ts';
-import { conversationOf } from '../../src/modules/assistant/domain/note-draft.ts';
+import {
+  conversationOf,
+  type TranscriptLine,
+  type UnheardStretch,
+} from '../../src/modules/assistant/domain/note-draft.ts';
 import {
   backedLines,
   choosePresentation,
@@ -357,17 +362,24 @@ export function chartTask(): EvalTask<ChartCase, ChartAnswerValue> {
       },
     ],
     request(item) {
+      const { lines, unheard } = heardChartCase(item);
+      const conversation = conversationOf(lines, unheard);
       return {
-        ...chartRequest(caseText(conversationOf(heardCase({ ...item, facts: [] })).text)), // prettier-ignore
+        ...chartRequest(caseText(conversation.text), { marksUnheard: conversation.marksUnheard }), // prettier-ignore
         purpose: 'eval-ficha',
       };
     },
     evaluate(item, _arm, value) {
-      const { kept } = backedChart({
-        answer: value,
-        markers: conversationOf(heardCase({ ...item, facts: [] })).markers,
-        restore: (text) => text,
-      });
+      const { lines, unheard } = heardChartCase(item);
+      // AS-664. The product's own rule: with a stretch not heard, no denial is sure.
+      const { kept } = withUnheardDoubt(
+        backedChart({
+          answer: value,
+          markers: conversationOf(lines, unheard).markers,
+          restore: (text) => text,
+        }),
+        unheard,
+      );
       const left = [...kept];
       let found = 0;
       for (const expected of item.expected) {
@@ -390,6 +402,27 @@ export function chartTask(): EvalTask<ChartCase, ChartAnswerValue> {
         },
       });
     },
+  };
+}
+
+/** AS-664. How long a stretch not heard lasts in a case. */
+const UNHEARD_MS = 20_000;
+
+/**
+ * AS-664. The case's lines as the product hears them, and its stretch not
+ * heard: the lines from `unheardBefore` on come after it.
+ */
+export function heardChartCase(item: ChartCase): {
+  lines: TranscriptLine[];
+  unheard: UnheardStretch[];
+} {
+  const heard = heardCase({ ...item, facts: [] });
+  const at = item.unheardBefore;
+  if (at === undefined || at > heard.length) return { lines: heard, unheard: [] }; // prettier-ignore
+  const startMs = heard[at - 1]!.startMs;
+  return {
+    lines: heard.map((line, index) => index < at - 1 ? line : { ...line, startMs: line.startMs + UNHEARD_MS, endMs: line.endMs + UNHEARD_MS }), // prettier-ignore
+    unheard: [{ startMs, endMs: startMs + UNHEARD_MS }],
   };
 }
 
