@@ -345,9 +345,9 @@ con él (401) y la atención cancelaba su propia lectura al repetirla
 API con un token de vida corta: pasadas dos caducidades, el HAR no tiene ni
 un 401 ni un `ERR_ABORTED` de la pantalla, los avisos siguen llegando y la
 escucha sigue.
-**Cubre:** AU-093, AU-094, AU-095.
+**Cubre:** AU-093 a AU-096.
 
-**Solo interfaz:** AU-093 a AU-095. La duración del token y la política de
+**Solo interfaz:** AU-093 a AU-096. La duración del token y la política de
 sesión no cambian: la API no se toca.
 
 ---
@@ -1688,6 +1688,14 @@ línea como `\n`.
   > La lectura que empezó antes del aviso pudo salir antes del cambio que el
   > aviso anuncia: por eso no basta con reusarla. Cancelarla tampoco ahorraba
   > nada: la API ya la estaba respondiendo.
+- **AU-096** — CUANDO una respuesta de la API llegue sin cuerpo
+  (`Content-Length: 0`, como la de una atención sin signos tomados), la
+  interfaz DEBERÁ leerla hasta el final antes de darla por recibida.
+  > Encontrado al reproducir (03-12-2026): las nueve lecturas de `vitals` en
+  > rojo del HAR de `inv-escucha-de-raiz/consulta-2` no eran cancelaciones,
+  > eran 200 sin cuerpo. `openapi-fetch` no toca un cuerpo vacío y Chromium
+  > marca `ERR_ABORTED` el que nadie leyó (reproducido aislado: el mismo
+  > `fetch` leído sale limpio y sin leer, en rojo).
 
 ## Códigos de error
 
