@@ -454,6 +454,41 @@ describe('caja: la lista de cuentas (B25)', () => {
     expect((await page(`?from=${today}&to=${today}`)).items.map((row) => row.rowId)).toEqual([todays]); // prettier-ignore
   });
 
+  it('BI-318 BI-335 el número de cada pestaña es el de las filas que sirve al pulsarla, sin fechas y con «Desde» puesto a mano', async () => {
+    const maria = await patient({ familyName: 'Guamán', givenName: 'María' }, null); // prettier-ignore
+    // Each state today and 40 days ago: across a month boundary, as the
+    // cashier's case (the settled ones of last month).
+    const longAgo = new Date(startOfClinicalDay(addDays(today, -40)).getTime() + 10 * HOUR_MS); // prettier-ignore
+    const recent = new Date(now.getTime() - HOUR_MS);
+    for (const at of [recent, longAgo]) {
+      await visit({ patientId: maria.id, endedAt: at });
+      await account({ patientId: maria.id, status: 'OPEN', openedAt: at });
+      await account({ patientId: maria.id, status: 'SETTLED', openedAt: at });
+      await account({ patientId: maria.id, status: 'SETTLED', openedAt: at });
+      await account({ patientId: maria.id, status: 'CANCELLED', openedAt: at }); // prettier-ignore
+    }
+    const states = ['AWAITING', 'OPEN', 'SETTLED', 'CANCELLED'] as const;
+
+    async function pillsMatchRows(dates: string): Promise<Page['counts']> {
+      const all = await page(`?pageSize=100${dates}`);
+      // «Todas»: its number is the sum and the rows it serves.
+      expect(all.total).toBe(states.reduce((sum, s) => sum + all.counts[s], 0)); // prettier-ignore
+      expect(all.items).toHaveLength(all.total);
+      for (const state of states) {
+        const pill = await page(`?status=${state}&pageSize=100${dates}`);
+        expect(pill.total).toBe(all.counts[state]);
+        expect(pill.items).toHaveLength(all.counts[state]);
+        expect(pill.counts).toEqual(all.counts);
+      }
+      return all.counts;
+    }
+
+    // Without dates, every pill counts both months.
+    expect(await pillsMatchRows('')).toEqual({ AWAITING: 2, OPEN: 2, SETTLED: 4, CANCELLED: 2 }); // prettier-ignore
+    // «Desde» typed by hand: the old ones leave the numbers and the rows alike.
+    expect(await pillsMatchRows(`&from=${today}`)).toEqual({ AWAITING: 1, OPEN: 1, SETTLED: 2, CANCELLED: 1 }); // prettier-ignore
+  });
+
   it('BI-319 las anteriores a los siete días que nunca se cobran no están; las demás anteriores sí, sin tope de ventana', async () => {
     const maria = await patient({ familyName: 'Guamán', givenName: 'María' }, null); // prettier-ignore
     const longAgo = new Date(startOfClinicalDay(addDays(today, -20)).getTime() + 10 * HOUR_MS); // prettier-ignore

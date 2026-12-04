@@ -3763,8 +3763,9 @@ lo ve._
 - **BI-335** — **Cuentas** DEBERÁ mostrar la lista de BI-314 con pastillas
   «Por cobrar · Abiertas · Liquidadas · Anuladas · Todas» con su conteo
   (BI-318), «Por cobrar» elegida al entrar; el buscador de paciente; las
-  fechas, **vacías por defecto en «Por cobrar» y «Abiertas»** para que lo
-  pendiente de otros días no quede oculto; el filtro «Pagador» (BI-326) y la
+  fechas, **vacías al entrar en todas las pastillas** —cada una muestra todas
+  sus filas, por páginas y las más recientes primero, y su número es el de las
+  filas que se ven al pulsarla (decisión del autor, 04-12-2026)—; el filtro «Pagador» (BI-326) y la
   antigüedad (BI-327); la paginación del servidor; «Cobrar →» en una fila por
   cobrar y «Ver cuenta →» en una cuenta; y «Abrir cuenta», que pide el
   paciente en el diálogo.
