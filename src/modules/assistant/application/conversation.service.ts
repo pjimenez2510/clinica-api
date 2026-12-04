@@ -11,7 +11,9 @@ import type { ListeningScope, Speaker } from '../domain/listening';
 import {
   settledOf,
   settlingOf,
+  voicesShownOf,
   type SettledSource,
+  type VoicesShown,
   type WholeReason,
 } from '../domain/whole-pass';
 
@@ -58,7 +60,8 @@ export interface FinalTranscript {
   confirmedUntilMs: number;
   /** AS-593. Stretches the pass jumped (audio missing, refused): never heard. */
   unheard: { startMs: number; endMs: number }[];
-  voices: 'available' | 'unavailable';
+  /** AS-673. Whether who said each word is known yet. */
+  voices: VoicesShown;
   /**
    * AS-638. The whole pass of the last run; `state` stays the final pass's,
    * so the signature does not wait for this (AS-639).
@@ -168,7 +171,7 @@ export class ConversationService implements ListeningConversation {
         reason: null,
         confirmedUntilMs: 0,
         unheard: [],
-        voices: 'unavailable',
+        voices: voicesShownOf(null, listening.open),
         whole: null,
         wholeReason: null,
         settled: null,
@@ -182,7 +185,7 @@ export class ConversationService implements ListeningConversation {
       confirmedUntilMs: edgeOf(progress, words),
       // AS-593. What the pass jumped: the screen says it was not heard.
       unheard: unheardOf(progress),
-      voices: progress.voicesAvailable ? 'available' : 'unavailable',
+      voices: voicesShownOf(progress, listening.open),
       whole: wholeShownOf(progress),
       wholeReason: progress.whole?.reason ?? null,
       settled: settledOf(progress),

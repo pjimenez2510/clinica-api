@@ -1,14 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { BYTES_PER_MS } from './listening';
-import {
-  CONTEXT_WORDS,
-  LAST_WORDS,
-  SILENT_GAP_MS,
-  continuousAudio,
-  contextOf,
-  lastWordsOf,
-} from './final-pass';
+import { SILENT_GAP_MS, continuousAudio } from './final-pass';
 
 /** `ms` of audio whose every byte says where it is, to check what is sent. */
 function pcm(ms: number, from = 0): Buffer {
@@ -101,30 +94,5 @@ describe('the audio asked for, as one run (AS-582, AS-587)', () => {
     expect(run.pcm.equals(Buffer.concat([pcm(1_000), silence(1_500)]))).toBe(
       true,
     );
-  });
-});
-
-describe('what goes back to the final pass (AS-582)', () => {
-  const words = Array.from({ length: 250 }, (_, i) => ({
-    text: `w${i}`,
-    startMs: i * 100,
-    endMs: i * 100 + 80,
-  }));
-
-  it('AS-582: the context is the text of the last 200 words, as answered', () => {
-    const context = contextOf(words);
-
-    expect(context.split(' ')).toHaveLength(CONTEXT_WORDS);
-    expect(context.startsWith('w50 w51')).toBe(true);
-    expect(context.endsWith('w248 w249')).toBe(true);
-  });
-
-  it('AS-582: the last 8 words go back with their times, unchanged', () => {
-    expect(lastWordsOf(words)).toEqual(words.slice(-LAST_WORDS));
-  });
-
-  it('AS-582: before any word, nothing goes back (control)', () => {
-    expect(contextOf([])).toBe('');
-    expect(lastWordsOf([])).toEqual([]);
   });
 });

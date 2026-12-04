@@ -32,12 +32,12 @@ import {
 import { useMinio } from './setup/minio';
 
 /**
- * ADR-014 E4a end to end: the final pass driven over the temporary audio in
- * a real MinIO, its words and progress in PostgreSQL, and `clinica-ai`'s
- * `POST /v1/speech/final-pass` answered by a double over HTTP that follows
- * its contract (CAI-036, CAI-038): it confirms what is heard up to 1.5 s
- * before the end of the audio —all of it when final—, one word a second,
- * and asks the next request from 3 s before what it confirmed.
+ * ADR-014 E4a end to end, by stretches (ADR-017 annex): the final pass driven
+ * over the temporary audio in a real MinIO, its words and progress in
+ * PostgreSQL, and `clinica-ai`'s `POST /v1/speech/final-pass` answered by a
+ * double over HTTP that follows its contract (CAI-061): while listening it
+ * closes a stretch once a minute of audio is there —one word a second— and
+ * says to ask again a minute later; at the close it hears all that is left.
  */
 const db = useDatabase();
 const minio = useMinio();
@@ -47,11 +47,11 @@ interface Asked {
   audioStartMs: number;
   audioMs: number;
   confirmedUntilMs: number;
-  context: string;
-  lastWords: TimedWord[];
   final: boolean;
-  voices?: { sessionId: string; voiceprint?: number[]; model?: string };
 }
+
+/** CAI-059: the stretch the double closes, and when it says to ask again. */
+const STRETCH_MS = 60_000;
 
 /** The double of clinica-ai, and what it was asked. */
 const double = {
@@ -64,10 +64,6 @@ const double = {
   /** While set, answers wait for it: a request in course. */
   gate: null as Promise<void> | null,
   waiting: 0,
-  /** AS-591. The sessions whose voices were asked to go. */
-  forgotten: [] as string[],
-  /** AS-589. Whether layer C answers who said each word. */
-  voices: false,
 };
 
 beforeAll(async () => {
@@ -87,29 +83,21 @@ beforeAll(async () => {
         response.writeHead(401).end();
         return;
       }
-      // AS-591 (CAI-046). The voices of a session go: 204 either way.
-      if (request.method === 'DELETE') {
-        double.forgotten.push(request.url ?? '');
-        response.writeHead(204).end();
-        return;
-      }
       if (double.down) {
         response.writeHead(503).end();
         return;
       }
-      const ask = JSON.parse(body) as Omit<Asked, 'audioMs'> & { audio: string }; // prettier-ignore
-      const audioMs = Buffer.from(ask.audio, 'base64').length / 32;
+      const { audio, ...ask } = JSON.parse(body) as Omit<Asked, 'audioMs'> & { audio: string }; // prettier-ignore
+      const audioMs = Buffer.from(audio, 'base64').length / 32;
       double.asked.push({ ...ask, audioMs });
-      // CAI-036: its 422s, before hearing anything.
-      if (
-        ask.audioStartMs > ask.confirmedUntilMs ||
-        (ask.audioStartMs < ask.confirmedUntilMs && ask.lastWords.length === 0)
-      ) {
+      // CAI-061: its 422, before hearing anything.
+      if (ask.audioStartMs !== ask.confirmedUntilMs) {
         response.writeHead(422).end();
         return;
       }
       const end = ask.audioStartMs + audioMs;
-      const upTo = ask.final ? end : Math.max(ask.confirmedUntilMs, end - 1_500); // prettier-ignore
+      const closes = ask.audioStartMs + STRETCH_MS;
+      const upTo = ask.final ? end : end >= closes ? closes : ask.confirmedUntilMs; // prettier-ignore
       const words: TimedWord[] = [];
       for (
         let s = Math.max(
@@ -119,22 +107,16 @@ beforeAll(async () => {
         s + 500 < upTo;
         s += 1_000
       ) {
-        // prettier-ignore
-        words.push({ text: `w${s}`, startMs: s, endMs: s + 500, ...(double.voices && ask.voices ? { voice: 'profesional' } : {}) });
+        words.push({ text: `w${s}`, startMs: s, endMs: s + 500 });
       }
       // A stretch with nothing said still moves what is confirmed (CAI-037).
-      const confirmed = words.at(-1)?.endMs ?? upTo;
       response.writeHead(200, { 'content-type': 'application/json' });
       response.end(
         JSON.stringify({
           words,
-          tail: [],
-          confirmedUntilMs: confirmed,
-          resumeFromMs: Math.max(ask.audioStartMs, confirmed - 3_000),
-          // AS-589 (CAI-042). Layer C on: who said each word.
-          ...(double.voices && ask.voices
-            ? { voices: { available: true, fromMs: 0, found: 1, professional: true }, voiceChanges: [] } // prettier-ignore
-            : {}),
+          confirmedUntilMs: upTo,
+          resumeFromMs: upTo,
+          nextAtMs: upTo + STRETCH_MS,
         }),
       );
     };
@@ -257,7 +239,7 @@ function aBucket() {
 }
 
 describe('the final pass driven by the API (ADR-014 E4a)', () => {
-  it('AS-582 AS-583 AS-584: a listening of 40 s is asked every 5 s, and at the stop its last words are kept and its audio goes', async () => {
+  it('AS-670 AS-583 AS-584: a listening of 40 s is asked once, when it starts, and at the stop all its words are kept and its audio goes', async () => {
     const { bucket, key } = aBucket();
     const api = await aProcess(bucket, key);
     const attention = await anAttention(api.prisma);
@@ -271,17 +253,11 @@ describe('the final pass driven by the API (ADR-014 E4a)', () => {
     await api.finalPass.drain();
     await api.audio.drain();
 
-    // One for each chunk, and the closing one.
-    expect(double.asked).toHaveLength(9);
-    expect(double.asked.slice(0, 8).every((a) => !a.final)).toBe(true);
-    expect(double.asked[8]).toMatchObject({ final: true, audioMs: 40_000 - double.asked[8]!.audioStartMs }); // prettier-ignore
-    // Each request from where the one before said, with what it confirmed.
-    for (let i = 1; i < double.asked.length; i++) {
-      const before = double.asked[i - 1]!;
-      const ask = double.asked[i]!;
-      expect(ask.confirmedUntilMs).toBeGreaterThanOrEqual(before.confirmedUntilMs); // prettier-ignore
-      expect(ask.lastWords.at(-1)?.endMs ?? 0).toBe(ask.confirmedUntilMs);
-    }
+    // The first chunk, told to ask again at a minute; and the closing one.
+    expect(double.asked).toEqual([
+      { audioStartMs: 0, audioMs: 5_000, confirmedUntilMs: 0, final: false },
+      { audioStartMs: 0, audioMs: 40_000, confirmedUntilMs: 0, final: true },
+    ]);
     expect(await wordsOf(api.prisma, attention.encounterId)).toEqual(everySecond(40_000)); // prettier-ignore
     expect(
       await api.prisma.listeningFinalPass.findUnique({
@@ -296,6 +272,28 @@ describe('the final pass driven by the API (ADR-014 E4a)', () => {
     ).toBe(8);
     // Control: the other attention's audio is still there, and its words.
     expect(await objectThere(bucket, `CONSULTATION/${other.encounterId}/0`)).toBe(true); // prettier-ignore
+  });
+
+  it('AS-670: a listening of 130 s is asked when it starts, at each minute it was told, and at the stop, each time from what is confirmed', async () => {
+    const { bucket, key } = aBucket();
+    const api = await aProcess(bucket, key);
+    const attention = await anAttention(api.prisma);
+    double.asked = [];
+
+    await listen(api, attention.encounterId, attention.userId, 0, 130_000);
+    api.listening.close(attention.encounterId, 130_000, attention.userId);
+    await api.finalPass.drain();
+    await api.audio.drain();
+
+    expect(double.asked).toEqual([
+      { audioStartMs: 0, audioMs: 5_000, confirmedUntilMs: 0, final: false },
+      { audioStartMs: 0, audioMs: 60_000, confirmedUntilMs: 0, final: false },
+      { audioStartMs: 60_000, audioMs: 60_000, confirmedUntilMs: 60_000, final: false }, // prettier-ignore
+      { audioStartMs: 120_000, audioMs: 10_000, confirmedUntilMs: 120_000, final: true }, // prettier-ignore
+    ]);
+    expect(await wordsOf(api.prisma, attention.encounterId)).toEqual(everySecond(130_000)); // prettier-ignore
+    // Control: a stretch heard while listening already let its audio go.
+    expect(await objectThere(bucket, `CONSULTATION/${attention.encounterId}/0`)).toBe(false); // prettier-ignore
   });
 
   it('AS-582: a listening that starts in silence loses nothing said after it', async () => {
@@ -377,13 +375,13 @@ describe('the final pass driven by the API (ADR-014 E4a)', () => {
     const { bucket, key } = aBucket();
     const api = await aProcess(bucket, key);
     const attention = await anAttention(api.prisma);
-    await listen(api, attention.encounterId, attention.userId, 0, 10_000);
+    await listen(api, attention.encounterId, attention.userId, 0, 65_000);
     const kept = await wordsOf(api.prisma, attention.encounterId);
-    expect(kept.length).toBeGreaterThan(0);
+    expect(kept).toEqual(everySecond(60_000));
     double.asked = [];
 
     await attention.revoke();
-    await listen(api, attention.encounterId, attention.userId, 10_000, 15_000);
+    await listen(api, attention.encounterId, attention.userId, 65_000, 125_000);
     await api.audio.drain();
 
     expect(double.asked).toEqual([]);
@@ -456,75 +454,34 @@ function bind(store: FinalPassStore): FinalPassStore {
     words: store.words.bind(store),
     snapshot: store.snapshot.bind(store),
     labelTurn: store.labelTurn.bind(store),
-    lastWords: store.lastWords.bind(store),
     owed: store.owed.bind(store),
     subject: store.subject.bind(store),
   };
 }
 
-describe('the final pass with who said each word (ADR-014 E4b)', () => {
-  it('AS-589 AS-593: with layer C on, every word keeps its voice, and the screen gets one turn of the professional, complete', async () => {
+describe('the final pass by stretches, without voices (ADR-017 annex)', () => {
+  it('AS-671 AS-673: every word is kept without a voice, and without the whole pass the voices are unavailable once stopped', async () => {
     const { bucket, key } = aBucket();
     const api = await aProcess(bucket, key);
     const attention = await anAttention(api.prisma);
-    double.voices = true;
-    try {
-      await listen(api, attention.encounterId, attention.userId, 0, 10_000);
-      api.listening.close(attention.encounterId, 10_000, attention.userId);
-      await api.finalPass.drain();
-    } finally {
-      double.voices = false;
-    }
-
-    const rows = await api.prisma.transcriptWord.findMany({
-      where: { encounterId: attention.encounterId },
-      select: { speaker: true, speakerSource: true },
-    });
-    expect(rows.length).toBeGreaterThan(0);
-    expect(rows.every((r) => r.speaker === 'professional' && r.speakerSource === 'MODEL')).toBe(true); // prettier-ignore
-
     const conversation = new ConversationService(
       'CONSULTATION',
       new PrismaFinalPassStore(api.prisma as PrismaService),
     );
-    const final = await conversation.final(attention.encounterId, { open: false }); // prettier-ignore
-    expect(final).toMatchObject({ state: 'complete', reason: null, confirmedUntilMs: 10_000, voices: 'available' }); // prettier-ignore
-    expect(final?.turns.map((t) => t.voice)).toEqual(['professional']);
-    expect(final?.turns[0]?.text.split(' ')).toHaveLength(rows.length);
-  });
+    await listen(api, attention.encounterId, attention.userId, 0, 10_000);
+    // Control: while it listens, who speaks is still to come.
+    expect(await conversation.final(attention.encounterId, { open: true })).toMatchObject({ voices: 'pending' }); // prettier-ignore
 
-  it('AS-589 AS-593: with layer C off there, the words say nobody and the voices are unavailable', async () => {
-    const { bucket, key } = aBucket();
-    const api = await aProcess(bucket, key);
-    const attention = await anAttention(api.prisma);
-    await listen(api, attention.encounterId, attention.userId, 0, 5_000);
+    api.listening.close(attention.encounterId, 10_000, attention.userId);
+    await api.finalPass.drain();
+
     const rows = await api.prisma.transcriptWord.findMany({
       where: { encounterId: attention.encounterId },
       select: { speaker: true },
     });
-    expect(rows.length).toBeGreaterThan(0);
+    expect(rows).toHaveLength(10);
     expect(rows.every((r) => r.speaker === null)).toBe(true);
-    expect(
-      await api.prisma.listeningFinalPass.findFirst({ where: { encounterId: attention.encounterId } }), // prettier-ignore
-    ).toMatchObject({ voicesAvailable: null });
-  });
-
-  it('AS-591: revoked, the voices of its session are asked to go', async () => {
-    const { bucket, key } = aBucket();
-    const api = await aProcess(bucket, key);
-    const attention = await anAttention(api.prisma);
-    await listen(api, attention.encounterId, attention.userId, 0, 5_000);
-    double.forgotten = [];
-
-    await attention.revoke();
-    await listen(api, attention.encounterId, attention.userId, 5_000, 10_000);
-    await api.audio.drain();
-    // Not awaited by the pass: let the request land.
-    await new Promise((resolve) => setImmediate(resolve));
-    await api.finalPass.drain();
-
-    expect(double.forgotten).toEqual([
-      `/v1/speech/final-pass/consultation-${attention.encounterId}`,
-    ]);
+    const final = await conversation.final(attention.encounterId, { open: false }); // prettier-ignore
+    expect(final).toMatchObject({ state: 'complete', reason: null, confirmedUntilMs: 10_000, voices: 'unavailable' }); // prettier-ignore
   });
 });

@@ -9,9 +9,7 @@ import type {
   FinalPassMissing,
   FinalPassPhase,
   TimedWord,
-  VoiceChange,
   VoicedWord,
-  VoicesHeard,
 } from '../domain/final-pass';
 
 import type {
@@ -24,9 +22,9 @@ import type {
 import type { ListeningVoiceprint } from './voiceprint.port';
 
 /**
- * AS-582 to AS-587 (ADR-014 E4a). `clinica-ai`'s final pass
- * (`POST /v1/speech/final-pass`, CAI-036) and where its progress and its
- * words are kept.
+ * AS-582 to AS-587, AS-670 (ADR-014 E4a, D-423 B). `clinica-ai`'s final pass
+ * by stretches (`POST /v1/speech/final-pass`, CAI-061) and where its progress
+ * and its words are kept.
  */
 export const FINAL_PASS_RECOGNIZER = Symbol('FINAL_PASS_RECOGNIZER');
 export const FINAL_PASS_STORE = Symbol('FINAL_PASS_STORE');
@@ -34,30 +32,22 @@ export const FINAL_PASS_CLOCK = Symbol('FINAL_PASS_CLOCK');
 export const FINAL_PASS_AUDIO = Symbol('FINAL_PASS_AUDIO');
 export type FinalPassClock = () => Date;
 
-/** CAI-036, as `clinica-ai` names it. */
+/** CAI-061, as `clinica-ai` names it. */
 export interface FinalPassAsk {
-  /** PCM16 at 16 kHz from `audioStartMs`. */
+  /** PCM16 at 16 kHz from `audioStartMs`, which is `confirmedUntilMs`. */
   audio: Buffer;
   audioStartMs: number;
   confirmedUntilMs: number;
-  context: string;
-  lastWords: readonly TimedWord[];
   final: boolean;
-  /**
-   * AS-589. Who said each word (CAI-042): the listening's session, and the
-   * voiceprint of whoever opened it while it is valid for a listening.
-   */
-  voices: { sessionId: string; voiceprint: ListeningVoiceprint | null };
 }
 
+/** CAI-061. The words of the stretches closed now, said by nobody (AS-671). */
 export interface FinalPassAnswer {
-  words: VoicedWord[];
+  words: TimedWord[];
   confirmedUntilMs: number;
   resumeFromMs: number;
-  /** AS-590. Empty without voices. */
-  voiceChanges: VoiceChange[];
-  /** AS-590, AS-593. Null when the answer said nothing of the voices. */
-  voices: VoicesHeard | null;
+  /** AS-670. Before this much audio, asking again would close nothing. */
+  nextAtMs: number;
 }
 
 /**
@@ -72,17 +62,14 @@ export type FinalPassOutcome =
 
 export interface FinalPassRecognizer {
   hear(ask: FinalPassAsk, signal: AbortSignal): Promise<FinalPassOutcome>;
-  /**
-   * AS-591 (CAI-046). The voices of the session go now. Never throws: they
-   * expire there anyway.
-   */
-  forget(sessionId: string): Promise<void>;
 }
 
-/** CAI-053, as `clinica-ai` names it. */
+/** CAI-063, as `clinica-ai` names it. */
 export interface WholePassAsk {
   /** PCM16 at 16 kHz: the whole run. */
   audio: Buffer;
+  /** AS-672. The run's words, on the clock of `audio`: they come back named. */
+  words: readonly TimedWord[];
   /** AS-589. The voiceprint of whoever opened the listening, while it is valid. */
   voiceprint: ListeningVoiceprint | null;
 }
@@ -112,9 +99,7 @@ export interface FinalPassProgress extends ListeningRef {
   missing: FinalPassMissing | null;
   /** AS-646. What the last run missed; a new run starts without it. Absent: as `missing`. */
   runMissing?: FinalPassMissing | null;
-  /** AS-593. Whether the last answer had the voices; null until one says. */
-  voicesAvailable?: boolean | null;
-  /** AS-592. Where `other-N` were named again: no turn crosses one. */
+  /** AS-592, AS-671. Where a run resumed: no turn crosses one. */
   voiceCuts?: number[];
   /** AS-587, AS-596. What the pass jumped: audio missing, refused. */
   unheard?: { fromMs: number; toMs: number }[];
@@ -131,16 +116,6 @@ export interface FinalPassSubject {
   siteId: string;
   /** `OPEN` or `ON_HOLD` (AS-059). */
   admitsContent: boolean;
-}
-
-/**
- * AS-590, AS-593. What an answer said of the voices: its changes to words
- * kept before —never before `heard.fromMs`, never one set by hand— and
- * whether it had them.
- */
-export interface FinalPassVoices {
-  changes: readonly VoiceChange[];
-  heard: VoicesHeard | null;
 }
 
 /** AS-592, AS-594. A word as it is kept. */
@@ -170,17 +145,17 @@ export interface FinalPassStore {
   /** AS-583. Stopped at `untilMs`: the closing pass is owed. */
   closing(listening: ListeningRef, untilMs: number, at: Date): Promise<void>;
   /**
-   * AS-584. The words, after the last ones kept, and the progress moved —in
-   * one transaction—, only if the progress is still `expected` and not DONE.
+   * AS-584, AS-671. The words, after the last ones kept and without a voice,
+   * and the progress moved —in one transaction—, only if the progress is
+   * still `expected` and not DONE.
    * Answers whether it was kept.
    */
   confirm(
     listening: ListeningRef,
     expected: Pick<FinalPassProgress, 'confirmedUntilMs' | 'resumeFromMs'>,
-    words: readonly VoicedWord[],
+    words: readonly TimedWord[],
     step: FinalPassStep,
     at: Date,
-    voices?: FinalPassVoices,
     /**
      * AS-634. With the step DONE and nothing missing, the run is marked
      * PREPARING in the same transaction (its audio is kept for it).
@@ -223,8 +198,6 @@ export interface FinalPassStore {
     },
     at: Date,
   ): Promise<void>;
-  /** AS-582. The last confirmed words, in order: what goes back. */
-  lastWords(listening: ListeningRef, count: number): Promise<TimedWord[]>;
   /**
    * AS-583, AS-585. What still owes its closing pass —CLOSING, or OPEN with
    * its listening stopped— with the clock it stopped at; and, `done`, what
@@ -333,18 +306,21 @@ export interface WholePassStore {
   progress(listening: ListeningRef): Promise<FinalPassProgress | null>;
   subject(encounterId: string): Promise<FinalPassSubject | null>;
   starter(listening: ListeningRef): Promise<string | null>;
+  /** AS-672. The words of the listening, in order: the run's go to be named. */
+  words(listening: ListeningRef): Promise<StoredWord[]>;
   /**
-   * AS-635. In one transaction, only while the run is still PREPARING with
-   * this end, not heard again, and its attention takes content: the words of
-   * the run replaced by `words`, what was said by hand carried over, READY.
-   * `moved`: it was not (the caller says why).
+   * AS-635, AS-672. In one transaction, only while the run is still
+   * PREPARING with this end, not heard again, its attention takes content
+   * and its words are still exactly `words` but for their voices: those
+   * voices given, what was said by hand kept, READY. `moved`: it was not
+   * (the caller says why).
    */
   replaceRun(
     listening: ListeningRef,
     run: { fromMs: number; untilMs: number },
     words: readonly VoicedWord[],
     at: Date,
-  ): Promise<'replaced' | 'moved' | 'thin'>;
+  ): Promise<'replaced' | 'moved'>;
   /** AS-636. FAILED with its reason, if it is still PREPARING with this end. */
   wholeFailed(
     listening: ListeningRef,

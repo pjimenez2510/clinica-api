@@ -7,14 +7,10 @@ import {
 } from '../../../shared/clinical/recording-authorization.port';
 import type { LiveEventBus } from '../../../shared/events/live-event-bus';
 import {
-  CONTEXT_WORDS,
   MAX_REQUEST_MS,
-  contextOf,
   continuousAudio,
-  lastWordsOf,
   type FinalPassMissing,
   type TimedWord,
-  type VoicedWord,
 } from '../domain/final-pass';
 import type { ListeningScope } from '../domain/listening';
 import { settledOf, type SettledSource } from '../domain/whole-pass';
@@ -31,7 +27,6 @@ import {
   type FinalPassObserver,
   type FinalPassSettledHandler,
   type FinalPassProgress,
-  type FinalPassVoices,
   type FinalState,
   type FinalPassRecognizer,
   type FinalPassStep,
@@ -40,18 +35,15 @@ import {
   type ListeningRef,
   type WholeShown,
 } from './final-pass.port';
-import type { ListeningVoiceprints } from './voiceprint.port';
 import type { WholePass } from './whole-pass.service';
 import type { HeardNoMore, WholePassHost } from './whole-pass.types';
 
 /**
- * AS-589, AS-595, AS-598. What the final pass uses when the module gives it:
- * the voiceprints (without them, nobody is the professional by voice), the
+ * AS-595, AS-598. What the final pass uses when the module gives it: the
  * site switch (without it, the retry does not look), the live events
  * (without them, a closed channel is not told).
  */
 export interface FinalPassExtras {
-  voiceprints?: ListeningVoiceprints | null;
   sites?: AssistantSiteSwitch | null;
   events?: LiveEventBus | null;
   /** AS-634. With it, a run completed is made again over its whole audio. */
@@ -77,13 +69,18 @@ interface Ending {
   forgetFromMs?: number;
 }
 
+/** AS-670. Before any answer in this process: asked at once. */
+const ASK_AT_ONCE = 0;
+
 /**
- * AS-581 to AS-588 (ADR-014 E4a). Drives `clinica-ai`'s final pass over the
- * temporary audio of the listening: while it listens, every chunk kept asks
- * for what is not confirmed yet; at «Detener», one last request marked
- * final, and then its audio goes. What it confirms is kept with the progress
- * in one transaction, so a restart of either side asks again what was not
- * kept and nothing twice.
+ * AS-581 to AS-588, AS-670 (ADR-014 E4a, D-423 B). Drives `clinica-ai`'s
+ * final pass over the temporary audio of the listening, by stretches of
+ * about a minute: while it listens, a chunk kept asks for what is not
+ * confirmed yet once the audio reaches the `nextAtMs` of the last answer;
+ * at «Detener», one last request marked final, and then its audio goes.
+ * What it confirms is kept with the progress in one transaction, so a
+ * restart of either side asks again what was not kept and nothing twice;
+ * a restart of this one asks at once, having lost `nextAtMs`.
  *
  * Every operation on one listening runs in its lane, in the order it came,
  * and so there is at most one request in course per listening; chunks heard
@@ -99,6 +96,8 @@ export class FinalPassService {
   private readonly waiting = new Map<string, number>();
   /** How far the last request of a listening reached, in this process. */
   private readonly asked = new Map<string, number>();
+  /** AS-670. From how much audio a request may close a stretch, in this process. */
+  private readonly nextAt = new Map<string, number>();
   private readonly requests = new Map<string, AbortController>();
   /**
    * AS-587. Bumped when a listening is ended: work taken before that —in
@@ -261,15 +260,9 @@ export class FinalPassService {
     this.generations.set(lane, this.generation(lane) + 1);
     this.requests.get(lane)?.abort();
     this.asked.delete(lane);
+    this.nextAt.delete(lane);
     const before = await this.store.progress(listening);
     await this.store.end(listening, ending, this.now());
-    // AS-591. Ended with something unheard, no closing pass tells
-    // clinica-ai to let them go: they go now, and again once what was cut
-    // settles — a request still landing there would keep them.
-    if (ending.missing !== null) {
-      this.forget(listening);
-      void this.lanes.get(lane)?.then(() => this.forget(listening), () => this.forget(listening)); // prettier-ignore
-    }
     // AS-647. An end is no closing pass: a run discarded or cut proposes nothing.
     await this.tell(listening, before, false);
   }
@@ -322,8 +315,13 @@ export class FinalPassService {
         void this.extras.whole?.ask(listening, this.host);
       }
       const closing = progress.phase === 'CLOSING';
-      // Nothing new heard since the last request: it would answer the same.
-      if (!closing && progress.heardUntilMs <= (this.asked.get(lane) ?? -1)) {
+      // Nothing new heard since the last request, or not yet as far as a
+      // stretch could close (AS-670): it would answer the same.
+      if (
+        !closing &&
+        (progress.heardUntilMs <= (this.asked.get(lane) ?? -1) ||
+          progress.heardUntilMs < (this.nextAt.get(lane) ?? ASK_AT_ONCE))
+      ) {
         return;
       }
       if (!(await this.mayHear(listening, progress))) return;
@@ -339,8 +337,7 @@ export class FinalPassService {
       if (
         !step.jumped &&
         step.reached < progress.heardUntilMs &&
-        step.next.confirmedUntilMs === progress.confirmedUntilMs &&
-        step.next.resumeFromMs === progress.resumeFromMs
+        step.next.confirmedUntilMs === progress.confirmedUntilMs
       ) {
         wholeSlice = true;
         continue;
@@ -352,10 +349,10 @@ export class FinalPassService {
         step.words,
         step.next,
         this.now(),
-        step.voices,
         this.extras.whole?.asks ?? false,
       );
       if (!kept) return;
+      if (step.nextAtMs !== undefined) this.nextAt.set(lane, step.nextAtMs);
       // AS-595. The channel hears each one; the site, a change of state.
       await this.tell(listening, progress);
       if (step.next.phase === 'DONE') {
@@ -398,7 +395,6 @@ export class FinalPassService {
       { missing, untilMs: progress.heardUntilMs },
       this.now(),
     );
-    this.forget(listening);
     await this.tell(listening, progress);
     await this.audio.erase(
       listening.encounterId,
@@ -429,9 +425,10 @@ export class FinalPassService {
   }
 
   /**
-   * One request over the audio from where the progress resumes, and where
-   * the progress moves with its answer; `null` when `clinica-ai` could not
-   * answer (AS-586) or the request was cut (AS-587).
+   * One request over the audio from where the transcript is confirmed (AS-670:
+   * nothing is heard twice), and where the progress moves with its answer;
+   * `null` when `clinica-ai` could not answer (AS-586) or the request was cut
+   * (AS-587).
    */
   private async request(
     listening: ListeningRef,
@@ -439,11 +436,7 @@ export class FinalPassService {
     wholeSlice: boolean,
     generation: number,
   ): Promise<Step | null> {
-    const kept = await this.store.lastWords(listening, CONTEXT_WORDS);
-    // CAI-036 refuses audio before what is confirmed without the words it
-    // ends in: with none kept yet —it was all silence—, it starts there.
-    const fromMs =
-      kept.length === 0 ? progress.confirmedUntilMs : progress.resumeFromMs;
+    const fromMs = progress.confirmedUntilMs;
     const untilMs = Math.min(progress.heardUntilMs, fromMs + MAX_REQUEST_MS);
     const last = untilMs === progress.heardUntilMs;
     const closing = progress.phase === 'CLOSING';
@@ -453,7 +446,7 @@ export class FinalPassService {
     const request = new AbortController();
     this.requests.set(lane, request);
     try {
-      return await this.hearSlice(listening, progress, { kept, fromMs, untilMs, last, closing, wholeSlice, generation, request }); // prettier-ignore
+      return await this.hearSlice(listening, progress, { fromMs, untilMs, last, closing, wholeSlice, generation, request }); // prettier-ignore
     } finally {
       if (this.requests.get(lane) === request) this.requests.delete(lane);
     }
@@ -463,7 +456,6 @@ export class FinalPassService {
     listening: ListeningRef,
     progress: FinalPassProgress,
     slice: {
-      kept: TimedWord[];
       fromMs: number;
       untilMs: number;
       last: boolean;
@@ -473,7 +465,7 @@ export class FinalPassService {
       request: AbortController;
     },
   ): Promise<Step | null> {
-    const { kept, fromMs, untilMs, last, closing, wholeSlice, request } = slice; // prettier-ignore
+    const { fromMs, untilMs, last, closing, wholeSlice, request } = slice;
     const lane = laneOf(listening);
     const cut = () =>
       request.signal.aborted ||
@@ -495,7 +487,6 @@ export class FinalPassService {
       missing?: FinalPassMissing,
       unheard?: FinalPassStep['unheard'],
     ): FinalPassStep => ({
-      // prettier-ignore
       confirmedUntilMs: Math.max(beyond, progress.confirmedUntilMs),
       resumeFromMs: Math.max(beyond, progress.confirmedUntilMs),
       phase: done ? 'DONE' : progress.phase,
@@ -514,20 +505,7 @@ export class FinalPassService {
 
     if (cut()) return null;
     const outcome = await this.recognizer.hear(
-      {
-        audio: run.pcm,
-        audioStartMs: fromMs,
-        confirmedUntilMs: progress.confirmedUntilMs,
-        context: contextOf(kept),
-        // CAI-038 anchors what is heard again on them: without an overlap
-        // they would only take a new first word for a repeat.
-        lastWords: fromMs < progress.confirmedUntilMs ? lastWordsOf(kept) : [],
-        final,
-        voices: {
-          sessionId: sessionOf(listening),
-          voiceprint: await this.voiceprintOf(listening),
-        },
-      },
+      { audio: run.pcm, audioStartMs: fromMs, confirmedUntilMs: fromMs, final }, // prettier-ignore
       request.signal,
     );
     if (cut()) return null;
@@ -537,7 +515,7 @@ export class FinalPassService {
     }
     if (
       outcome.kind === 'refused' ||
-      !inStep(outcome.answer, progress, fromMs, run.toMs)
+      !inStep(outcome.answer, fromMs, run.toMs, final)
     ) {
       this.warn(listening, 'final-pass-refused', 'clinica-ai refused the final pass; that audio is given up'); // prettier-ignore
       return {
@@ -547,45 +525,21 @@ export class FinalPassService {
         jumped: true,
       };
     }
-    const voices: FinalPassVoices = {
-      changes: outcome.answer.voiceChanges,
-      heard: outcome.answer.voices,
-    };
+    const { words, nextAtMs } = outcome.answer;
     if (final) {
-      return { words: outcome.answer.words, next: whole(hole, gap), reached: untilMs, jumped: run.gap !== null, voices }; // prettier-ignore
+      return { words, next: whole(hole, gap), reached: untilMs, jumped: run.gap !== null }; // prettier-ignore
     }
     return {
-      voices,
-      words: outcome.answer.words,
+      words,
       next: {
         confirmedUntilMs: outcome.answer.confirmedUntilMs,
-        resumeFromMs: outcome.answer.resumeFromMs,
+        resumeFromMs: outcome.answer.confirmedUntilMs,
         phase: progress.phase,
       },
       reached: untilMs,
       jumped: false,
+      nextAtMs,
     };
-  }
-
-  /**
-   * AS-589. The voiceprint of whoever opened the listening, read on every
-   * request: withdrawn, it stops going (D-277). Not being able to read it is
-   * not a reason to stop the pass: it goes without.
-   */
-  private async voiceprintOf(listening: ListeningRef) {
-    if (!this.extras.voiceprints) return null;
-    try {
-      const starter = await this.store.starter(listening);
-      return starter ? await this.extras.voiceprints.forListening(starter) : null; // prettier-ignore
-    } catch {
-      this.warn(listening, 'final-pass-voiceprint', 'the voiceprint could not be read; asked without it'); // prettier-ignore
-      return null;
-    }
-  }
-
-  /** AS-591. Not awaited, never throws: the voices expire there anyway. */
-  private forget(listening: ListeningRef): void {
-    void this.recognizer.forget(sessionOf(listening)).catch(() => undefined);
   }
 
   /**
@@ -680,25 +634,28 @@ export class FinalPassService {
 }
 
 /**
- * AS-586. An answer that does not follow from what was asked —confirmed
- * backwards or past the audio, resumed outside it— is out of contract.
+ * AS-586, AS-670. An answer that does not follow from what was asked is out
+ * of contract: confirmed backwards or past the audio, resumed elsewhere than
+ * where it confirmed, a `nextAtMs` before it, short of the audio at the
+ * close, or words out of order or outside the audio sent.
  */
 function inStep(
   answer: FinalPassAnswer,
-  progress: FinalPassProgress,
   fromMs: number,
   toMs: number,
+  final: boolean,
 ): boolean {
   return (
-    answer.confirmedUntilMs >= progress.confirmedUntilMs &&
+    answer.confirmedUntilMs >= fromMs &&
     answer.confirmedUntilMs <= toMs &&
-    answer.resumeFromMs >= fromMs &&
-    answer.resumeFromMs <= answer.confirmedUntilMs &&
-    // In order, and inside the audio sent: never a word twice in the order.
+    (!final || answer.confirmedUntilMs === toMs) &&
+    answer.resumeFromMs === answer.confirmedUntilMs &&
+    answer.nextAtMs >= answer.confirmedUntilMs &&
+    // In order, and inside what it confirmed: never a word twice in the order.
     answer.words.every(
       (word, i) =>
         word.endMs >= word.startMs &&
-        word.endMs <= toMs &&
+        word.endMs <= answer.confirmedUntilMs &&
         word.startMs >= (answer.words[i - 1]?.startMs ?? fromMs),
     )
   );
@@ -706,11 +663,12 @@ function inStep(
 
 /** One request's words and where the progress moves with them. */
 interface Step {
-  words: VoicedWord[];
+  words: TimedWord[];
   next: FinalPassStep;
   reached: number;
   jumped: boolean;
-  voices?: FinalPassVoices;
+  /** AS-670. From the answer, for the next request. */
+  nextAtMs?: number;
 }
 
 /** AS-593. What the screen is told of a progress. */
@@ -735,14 +693,6 @@ export function wholeShownOf(
     default:
       return null;
   }
-}
-
-/**
- * AS-589 (CAI-042). The listening's session in clinica-ai: its scope and its
- * attention, the same in every request; nothing of the patient.
- */
-export function sessionOf(listening: ListeningRef): string {
-  return `${listening.scope.toLowerCase()}-${listening.encounterId}`;
 }
 
 function laneOf(listening: ListeningRef): string {

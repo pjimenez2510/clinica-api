@@ -14,9 +14,10 @@ import {
 } from './setup/fixtures';
 
 /**
- * AS-634 to AS-637 (D-413) against PostgreSQL: a completed run waits for its
- * whole pass in the same transaction, its words are replaced in one —what
- * was said by hand carried over—, the table keeps its state coherent, and a
+ * AS-634 to AS-637 (D-413) and AS-672 (D-423 B) against PostgreSQL: a
+ * completed run waits for its whole pass in the same transaction, its words
+ * are given their voices in one —only while they are still the ones named,
+ * what was said by hand carried over—, the table keeps its state coherent, and a
  * word is not added to a run already done unless it is being replaced. Each
  * refusal with its positive control.
  */
@@ -50,8 +51,10 @@ async function closedRun(
   await store.heard(ref, untilMs, new Date());
   await store.closing(ref, untilMs, new Date());
   const at = (await store.progress(ref))!;
+  // AS-671: the final pass keeps the words without a voice.
+  const heard = words.map(({ text, startMs, endMs }) => ({ text, startMs, endMs })); // prettier-ignore
   expect(
-    await store.confirm(ref, { confirmedUntilMs: at.confirmedUntilMs, resumeFromMs: at.resumeFromMs }, words, { confirmedUntilMs: untilMs, resumeFromMs: untilMs, phase: 'DONE' }, new Date(), undefined, whole), // prettier-ignore
+    await store.confirm(ref, { confirmedUntilMs: at.confirmedUntilMs, resumeFromMs: at.resumeFromMs }, heard, { confirmedUntilMs: untilMs, resumeFromMs: untilMs, phase: 'DONE' }, new Date(), whole), // prettier-ignore
   ).toBe(true);
 }
 
@@ -85,37 +88,19 @@ describe('the whole pass of a run (AS-634, AS-635)', () => {
     await closedRun(store, ref, 10_000, said('professional', 1_000));
     await store.replaceRun(ref, { fromMs: 0, untilMs: 10_000 }, said('professional', 1_000), new Date()); // prettier-ignore
     // A second run: the voice of one of its words corrected by hand.
-    await closedRun(store, ref, 20_000, said('other-1', 12_000, 13_000));
+    await closedRun(store, ref, 20_000, said(null, 12_000, 13_000, 15_000));
     await prisma.$executeRaw`UPDATE "transcript_word" SET "speaker" = 'professional', "speaker_source" = 'PROFESSIONAL' WHERE "encounter_id" = ${ref.encounterId}::uuid AND "start_ms" = 13000`; // prettier-ignore
 
-    const answer = [
-      {
-        text: 'Hola.',
-        startMs: 12_050,
-        endMs: 12_400,
-        voice: 'other-1' as const,
-      },
-      {
-        text: 'Bien.',
-        startMs: 13_050,
-        endMs: 13_350,
-        voice: 'other-1' as const,
-      },
-      {
-        text: 'Gracias.',
-        startMs: 15_000,
-        endMs: 15_500,
-        voice: 'unsure' as const,
-      },
-    ];
+    // AS-672: the same words, each with its voice.
+    const answer = [...said('other-1', 12_000, 13_000), ...said('unsure', 15_000)]; // prettier-ignore
     expect(await store.replaceRun(ref, { fromMs: 10_000, untilMs: 20_000 }, answer, new Date())).toBe('replaced'); // prettier-ignore
 
     const kept = await prisma.transcriptWord.findMany({ where: ref, orderBy: { seq: 'asc' } }); // prettier-ignore
     expect(kept.map((w) => [w.text, w.speaker, w.speakerSource])).toEqual([
       ['w1000', 'professional', 'MODEL'], // the first run stays
-      ['Hola.', 'other-1', 'MODEL'],
-      ['Bien.', 'professional', 'PROFESSIONAL'], // said by hand, carried over
-      ['Gracias.', 'unsure', 'MODEL'],
+      ['w12000', 'other-1', 'MODEL'],
+      ['w13000', 'professional', 'PROFESSIONAL'], // said by hand, carried over
+      ['w15000', 'unsure', 'MODEL'],
     ]);
     expect(kept.map((w) => w.seq)).toEqual([...kept.map((w) => w.seq)].sort((a, b) => a - b)); // prettier-ignore
     expect((await store.progress(ref))!.whole?.state).toBe('READY');
@@ -127,7 +112,7 @@ describe('the whole pass of a run (AS-634, AS-635)', () => {
     await closedRun(store, ref, 10_000, said(null, 1_000));
     await store.heard(ref, 12_000, new Date()); // resumed meanwhile
 
-    expect(await store.replaceRun(ref, { fromMs: 0, untilMs: 10_000 }, said('other-1', 2_000), new Date())).toBe('moved'); // prettier-ignore
+    expect(await store.replaceRun(ref, { fromMs: 0, untilMs: 10_000 }, said('other-1', 1_000), new Date())).toBe('moved'); // prettier-ignore
     expect(await prisma.transcriptWord.count({ where: ref })).toBe(1);
   });
 
@@ -138,24 +123,33 @@ describe('the whole pass of a run (AS-634, AS-635)', () => {
     const { startedAt } = await closed.prisma.encounter.findUniqueOrThrow({ where: { id: closed.ref.encounterId } }); // prettier-ignore
     await closed.prisma.encounter.update({ where: { id: closed.ref.encounterId }, data: { status: 'DISCHARGED', endedAt: new Date(startedAt.getTime() + 3_600_000), dischargeCondition: 'ALIVE' } }); // prettier-ignore
 
-    expect(await open.store.replaceRun(open.ref, { fromMs: 0, untilMs: 10_000 }, said('other-1', 2_000), new Date())).toBe('replaced'); // prettier-ignore
-    expect(await closed.store.replaceRun(closed.ref, { fromMs: 0, untilMs: 10_000 }, said('other-1', 2_000), new Date())).toBe('moved'); // prettier-ignore
+    expect(await open.store.replaceRun(open.ref, { fromMs: 0, untilMs: 10_000 }, said('other-1', 1_000), new Date())).toBe('replaced'); // prettier-ignore
+    expect(await closed.store.replaceRun(closed.ref, { fromMs: 0, untilMs: 10_000 }, said('other-1', 1_000), new Date())).toBe('moved'); // prettier-ignore
   });
 
-  it('AS-635: an answer with less than half the words heard replaces nothing (control: half, it does)', async () => {
-    const thin = await setup();
-    const half = await setup();
-    for (const { store, ref } of [thin, half]) await closedRun(store, ref, 10_000, said(null, 1_000, 2_000, 3_000, 4_000)); // prettier-ignore
+  it.each([
+    ['another word', [{ ...said('other-1', 1_000)[0]!, text: 'x' }, ...said('other-1', 2_000)]], // prettier-ignore
+    ['a word moved in time', [{ ...said('other-1', 1_000)[0]!, endMs: 1_500 }, ...said('other-1', 2_000)]], // prettier-ignore
+    ['a word missing', said('other-1', 1_000)],
+    ['a word more', said('other-1', 1_000, 2_000, 3_000)],
+    ['no words', []],
+  ])(
+    'AS-672: an answer with %s than the run kept replaces nothing (control: the same words, it does)',
+    async (_, answer) => {
+      // prettier-ignore
+      const changed = await setup();
+      const same = await setup();
+      for (const { store, ref } of [changed, same]) await closedRun(store, ref, 10_000, said(null, 1_000, 2_000)); // prettier-ignore
 
-    expect(await thin.store.replaceRun(thin.ref, { fromMs: 0, untilMs: 10_000 }, said('other-1', 2_000), new Date())).toBe('thin'); // prettier-ignore
-    expect(await thin.prisma.transcriptWord.count({ where: thin.ref })).toBe(4);
-    expect(await thin.store.replaceRun(thin.ref, { fromMs: 0, untilMs: 10_000 }, [], new Date())).toBe('thin'); // prettier-ignore
-    expect((await thin.store.progress(thin.ref))!.whole?.state).toBe(
-      'PREPARING',
-    );
+      expect(await changed.store.replaceRun(changed.ref, { fromMs: 0, untilMs: 10_000 }, answer, new Date())).toBe('moved'); // prettier-ignore
+      const kept = await changed.prisma.transcriptWord.findMany({ where: changed.ref, orderBy: { seq: 'asc' } }); // prettier-ignore
+      expect(kept.map((w) => [w.text, w.endMs, w.speaker])).toEqual([['w1000', 1_400, null], ['w2000', 2_400, null]]); // prettier-ignore
+      expect((await changed.store.progress(changed.ref))!.whole?.state).toBe('PREPARING'); // prettier-ignore
 
-    expect(await half.store.replaceRun(half.ref, { fromMs: 0, untilMs: 10_000 }, said('other-1', 2_000, 3_000), new Date())).toBe('replaced'); // prettier-ignore
-  });
+      expect(await same.store.replaceRun(same.ref, { fromMs: 0, untilMs: 10_000 }, said('other-1', 1_000, 2_000), new Date())).toBe('replaced'); // prettier-ignore
+      expect((await same.store.progress(same.ref))!.whole?.state).toBe('READY');
+    },
+  );
 
   it('AS-635, AS-639: waits for a signature or a closing in course, and then replaces nothing', async () => {
     const { prisma, store, ref } = await setup();
@@ -177,7 +171,7 @@ describe('the whole pass of a run (AS-634, AS-635)', () => {
     );
     await holding;
 
-    const replacing = store.replaceRun(ref, { fromMs: 0, untilMs: 10_000 }, said('other-1', 2_000), new Date()); // prettier-ignore
+    const replacing = store.replaceRun(ref, { fromMs: 0, untilMs: 10_000 }, said('other-1', 1_000), new Date()); // prettier-ignore
     // The replacement waits on the attention's lock (never ends first).
     let over = false;
     void replacing.finally(() => (over = true));
@@ -217,7 +211,7 @@ describe('a new run starts clean (AS-646, clinical review I1)', () => {
     // The first resumed run ends with a reason (revoked, say).
     await store.closing(ref, 12_000, new Date());
     const at = (await store.progress(ref))!;
-    await store.confirm(ref, { confirmedUntilMs: at.confirmedUntilMs, resumeFromMs: at.resumeFromMs }, [], { confirmedUntilMs: 12_000, resumeFromMs: 12_000, phase: 'DONE', missing: 'authorization-revoked' }, new Date(), undefined, true); // prettier-ignore
+    await store.confirm(ref, { confirmedUntilMs: at.confirmedUntilMs, resumeFromMs: at.resumeFromMs }, [], { confirmedUntilMs: 12_000, resumeFromMs: 12_000, phase: 'DONE', missing: 'authorization-revoked' }, new Date(), true); // prettier-ignore
     expect((await store.progress(ref))!.missing).toBe('authorization-revoked');
 
     await store.heard(ref, 15_000, new Date());
@@ -270,7 +264,7 @@ describe('listening_final_pass and transcript_word guarantee it (AS-635, AS-636)
     ).rejects.toThrow(constraint);
   });
 
-  it('AS-652: the base takes too-thin as the reason of a FAILED run, and still refuses one that is not a reason', async () => {
+  it('AS-636: the base still takes the retired too-thin (AS-652) as the reason of a FAILED run, and refuses one that is not a reason', async () => {
     const { prisma, store, ref } = await setup();
     await store.heard(ref, 10_000, new Date());
     const failAs = (reason: string) =>

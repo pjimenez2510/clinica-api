@@ -52,7 +52,6 @@ function progress(over: Partial<FinalPassProgress> = {}): FinalPassProgress {
     resumeFromMs: 0,
     heardUntilMs: 0,
     missing: null,
-    voicesAvailable: true,
     ...over,
   };
 }
@@ -259,7 +258,7 @@ describe('AS-593 the definitive transcript for the screen', () => {
     expect((await ready.service.final(ENCOUNTER, { open: false }))?.settling).toBe(false); // prettier-ignore
   });
 
-  it('AS-593 gives the turns with their voice and their unsure spans, the edge and the voices', async () => {
+  it('AS-593 gives the turns with their voice and their unsure spans, the edge and the voices pending while it listens (AS-673)', async () => {
     const { service } = setup({
       words: [
         word(0, 'la', 0, 'professional'),
@@ -274,7 +273,7 @@ describe('AS-593 the definitive transcript for the screen', () => {
       reason: null,
       confirmedUntilMs: 3_400,
       unheard: [],
-      voices: 'available',
+      voices: 'pending',
       whole: null,
       wholeReason: null,
       // AS-646. Still heard: nothing settled.
@@ -315,11 +314,16 @@ describe('AS-593 the definitive transcript for the screen', () => {
     },
   );
 
-  it('AS-593 voices unavailable when the last answer had none, or none said yet', async () => {
-    for (const voicesAvailable of [false, null]) {
-      const { service } = setup({ progress: progress({ voicesAvailable }) });
-      expect(await service.final(ENCOUNTER, { open: true })).toMatchObject({ voices: 'unavailable' }); // prettier-ignore
-    }
+  it('AS-673 voices pending while it listens or C6 is made, available with C6 ready, unavailable without it', async () => {
+    const run = (state: 'PREPARING' | 'READY' | 'FAILED') => ({ state, reason: null, fromMs: 0, untilMs: 5_000 }); // prettier-ignore
+    const read = async (over: Partial<FinalPassProgress>, open: boolean) =>
+      (await setup({ progress: progress({ phase: 'DONE', ...over }) }).service.final(ENCOUNTER, { open }))?.voices; // prettier-ignore
+
+    expect(await read({ phase: 'OPEN' }, true)).toBe('pending');
+    expect(await read({ whole: run('PREPARING') }, false)).toBe('pending');
+    expect(await read({ whole: run('READY') }, false)).toBe('available');
+    expect(await read({ whole: run('FAILED') }, false)).toBe('unavailable');
+    expect(await read({ whole: null }, false)).toBe('unavailable');
   });
 
   it('AS-593 without a progress yet: pending while it listens, complete and empty otherwise', async () => {

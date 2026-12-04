@@ -58,7 +58,12 @@ const listeningSchema = z.object({
       unheard: z.array(
         z.object({ startMs: z.number().int(), endMs: z.number().int() }),
       ),
-      voices: z.enum(['available', 'unavailable']),
+      /**
+       * AS-673. Who said each word: known once the whole pass named the
+       * voices (`available`), still to come (`pending`), or not to be
+       * known for this run (`unavailable`).
+       */
+      voices: z.enum(['pending', 'available', 'unavailable']),
       /**
        * AS-638. The transcript of the last run made again over its whole
        * audio at «Detener»: preparing, ready (the turns are it) or failed

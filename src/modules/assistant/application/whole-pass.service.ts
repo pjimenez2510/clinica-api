@@ -3,8 +3,8 @@ import { Logger } from '@nestjs/common';
 import { continuousAudio } from '../domain/final-pass';
 import { BYTES_PER_MS } from '../domain/listening';
 import {
+  namedWordsOf,
   wholeReasonOf,
-  wholeWordsOf,
   type WholeReason,
 } from '../domain/whole-pass';
 
@@ -29,18 +29,20 @@ const FAILED_CODES: Record<WholeReason, string> = {
   'assistant-off': 'whole-pass-assistant-off',
   'listening-resumed': 'whole-pass-listening-resumed',
   'audio-missing': 'whole-pass-audio-missing',
+  // AS-652, retired: never given any more.
   'too-thin': 'whole-pass-too-thin',
 };
 
 /**
- * AS-634 to AS-637 (D-413, ADR-014 §10). Once the closing pass of a run is
- * kept, `clinica-ai` makes its transcript again over the whole audio (C6)
- * and it replaces the run's words; or, failing, they stay. Either way the
+ * AS-634 to AS-637, AS-672 (D-413, D-423 B, ADR-014 §10). Once the closing
+ * pass of a run is kept, `clinica-ai` names the voices of its words over the
+ * whole audio (C6, CAI-063): the words go with the audio and come back the
+ * same, each with its voice; or, failing, they stay without. Either way the
  * run's audio goes afterwards (D-336 §1).
  *
- * One at a time in the process: `clinica-ai` hears one (CAI-054), and the
- * live listenings and their final pass go on meanwhile. A listening asked
- * twice while waiting is asked once.
+ * One at a time in the process: `clinica-ai` hears one (CAI-063), and the
+ * listenings and their final pass go on meanwhile. A listening asked twice
+ * while waiting is asked once.
  */
 export class WholePass {
   private readonly logger = new Logger(WholePass.name);
@@ -144,19 +146,26 @@ export class WholePass {
       (run.untilMs - run.fromMs) * BYTES_PER_MS,
     );
 
+    // AS-672. The run's words, as the final pass kept them, on the clock of
+    // the audio sent; they come back named, or not at all.
+    const sent = (await this.store.words(listening)).filter((w) => w.startMs >= run.fromMs); // prettier-ignore
     this.request = new AbortController();
     const outcome = await recognizer
       .hear(
-        { audio: pcm, voiceprint: await this.voiceprintOf(listening) },
+        {
+          audio: pcm,
+          words: sent.map((w) => ({ text: w.text, startMs: w.startMs - run.fromMs, endMs: w.endMs - run.fromMs })), // prettier-ignore
+          voiceprint: await this.voiceprintOf(listening),
+        },
         this.request.signal,
-      ) // prettier-ignore
+      )
       .finally(() => {
         this.request = null;
       });
     if (this.stopping) return;
     const words =
       outcome.kind === 'heard'
-        ? wholeWordsOf(outcome.words, run.fromMs, run.untilMs - run.fromMs)
+        ? namedWordsOf(sent, outcome.words, run.fromMs)
         : null;
     if (words === null) return failed('service-unavailable');
 
@@ -165,8 +174,6 @@ export class WholePass {
     if (after !== null) return failed(wholeReasonOf(after), after);
     const replaced = await this.store.replaceRun(listening, run, words, this.now()); // prettier-ignore
     if (replaced === 'moved') return failed(await this.whyMoved(listening, run.untilMs)); // prettier-ignore
-    // AS-652. The service answered: it is not unavailable.
-    if (replaced === 'thin') return failed('too-thin');
     await this.erase(listening, run.untilMs);
     await host.tell(listening, before);
   }

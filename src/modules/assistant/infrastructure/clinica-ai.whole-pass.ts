@@ -7,7 +7,7 @@ import type {
 } from '../application/final-pass.port';
 import { wholeTimeoutMs } from '../domain/whole-pass';
 
-/** CAI-053. What `clinica-ai` answers (`contracts/openapi.json`, `WholePassAnswer`). */
+/** CAI-063. What `clinica-ai` answers (`contracts/openapi.json`, `WholePassAnswer`). */
 const answerSchema = z.object({
   words: z.array(
     z.object({
@@ -26,8 +26,8 @@ const BYTES_PER_MS = 32;
  * AS-634, AS-636 (CAI-053). `clinica-ai`'s whole pass on this machine
  * (`POST /v1/speech/whole-pass`), with the secret both sides share.
  *
- * The body is the audio as it is, after one line of JSON with the voiceprint:
- * an hour in base64 would be 150 MB of text. Nothing of the audio nor of what
+ * The body is the audio as it is, after one line of JSON with the voiceprint
+ * and the run's words (CAI-063): an hour in base64 would be 150 MB of text. Nothing of the audio nor of what
  * comes back is logged or kept in an outcome. Any answer that is not the
  * words —busy, an error, out of contract, too late— is `failed`: the whole
  * pass is asked once, and the final pass's words stay (AS-636).
@@ -48,11 +48,12 @@ export class ClinicaAiWholePass implements WholePassRecognizer {
     ask: WholePassAsk,
     signal: AbortSignal,
   ): Promise<WholePassOutcome> {
-    const head = JSON.stringify(
-      ask.voiceprint
+    const head = JSON.stringify({
+      words: ask.words.map(({ text, startMs, endMs }) => ({ text, startMs, endMs })), // prettier-ignore
+      ...(ask.voiceprint
         ? { model: ask.voiceprint.model, voiceprint: ask.voiceprint.vector }
-        : {},
-    );
+        : {}),
+    });
     const timeoutMs = wholeTimeoutMs(ask.audio.length / BYTES_PER_MS);
     let response: Response;
     let body: string;

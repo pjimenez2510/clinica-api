@@ -378,7 +378,7 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
         if (!config.get('ASSISTANT_FINAL_PASS', { infer: true }) || !recognizer || !audio) return null; // prettier-ignore
         // AS-634. `ASSISTANT_WHOLE_PASS` needs the final pass (AS-633).
         const whole = buildWholePass(config, store, audio, clock, voiceprints);
-        return new FinalPassService(recognizer, store, audio, clock, authorization, { voiceprints, sites, events, whole }); // prettier-ignore
+        return new FinalPassService(recognizer, store, audio, clock, authorization, { sites, events, whole }); // prettier-ignore
       },
     },
     {
