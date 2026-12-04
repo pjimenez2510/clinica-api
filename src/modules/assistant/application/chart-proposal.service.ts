@@ -45,10 +45,12 @@ import {
 import {
   currentChartReadings,
   heldAlready,
+  joinedDoubt,
   scopeOf,
   shownChart,
   speakerAt,
   withPreparation,
+  type ChartDoubt,
   type ChartNow,
   type ChartProposal,
   type ChartProposalView,
@@ -444,7 +446,10 @@ export class ChartProposalService {
     const proposal = suggestion.proposal as Partial<Record<'withdrawn' | 'registrable' | 'doubt', unknown>>; // prettier-ignore
     if (proposal.withdrawn === true) throw new SuggestionInvalidError('withdrawn'); // prettier-ignore
     if (proposal.registrable === false) throw new SuggestionInvalidError('not-registrable'); // prettier-ignore
-    if (typeof proposal.doubt === 'string' && input.confirmed !== true) throw new SuggestionInvalidError('confirmed'); // prettier-ignore
+    // AS-676. A consultation proposal joined with the preparation's keeps the
+    // stronger doubt on screen, so it is the one accepting asks about.
+    const doubt = only === null ? await this.joinedDoubtOf(encounter, suggestion, requester) : proposal.doubt; // prettier-ignore
+    if (typeof doubt === 'string' && input.confirmed !== true) throw new SuggestionInvalidError('confirmed'); // prettier-ignore
     // AS-264. «Sin alergias» never over an active allergy.
     if (
       suggestion.kind === 'chart-no-allergy' &&
@@ -581,6 +586,25 @@ export class ChartProposalService {
           : [],
       ),
     };
+  }
+
+  /** AS-676. The doubt of a consultation proposal after joining the preparation's. */
+  private async joinedDoubtOf(
+    encounter: CodingEncounter,
+    suggestion: SuggestionView,
+    requester: ChartRequester,
+  ): Promise<ChartDoubt | null> {
+    if (scopeOf(suggestion) !== 'CONSULTATION') {
+      return (suggestion.proposal as { doubt?: ChartDoubt }).doubt ?? null;
+    }
+    const preparation =
+      currentChartReadings(await this.chartSuggestions(encounter, requester)) // prettier-ignore
+        .filter(
+          (each) =>
+            scopeOf(each) === 'PREPARATION' && each.status === 'PROPOSED',
+        ) // prettier-ignore
+        .map((each) => each.proposal as unknown as ChartProposalView);
+    return joinedDoubt(suggestion.proposal as unknown as ChartProposalView, preparation); // prettier-ignore
   }
 
   /** The proposal by its id, only when the screen shows it now. */

@@ -393,6 +393,38 @@ describe('ChartProposalService — the stretches each reading did not hear, on s
     expect(overview.proposals.find((each) => each.kind === 'chart-no-allergy')).toMatchObject({ doubt: 'unheard', registrable: true }); // prettier-ignore
   });
 
+  it('AS-676 «sin alergias» heard whole in the consultation keeps the ámbar of the preparation that missed a stretch (D-427 B)', async () => {
+    const { service } = build({
+      preparation: LINES,
+      preparationUnheard: [hole],
+    });
+    await service.readPreparation(ENCOUNTER.id, nurse);
+    await service.readFrom({ unheard: [], encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
+
+    const { proposals } = await service.overview(ENCOUNTER.id, doctor);
+    expect(proposals.find((each) => each.kind === 'chart-no-allergy')).toMatchObject({ scope: 'CONSULTATION', doubt: 'unheard' }); // prettier-ignore
+  });
+
+  it('AS-676 the joined «sin alergias» in ámbar is accepted only with the confirmation, though the consultation heard it whole', async () => {
+    const { service } = build({ preparation: LINES, preparationUnheard: [hole], records: { mine: record() } }); // prettier-ignore
+    await service.readPreparation(ENCOUNTER.id, nurse);
+    await service.readFrom({ unheard: [], encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
+    const none = (await service.overview(ENCOUNTER.id, doctor)).proposals.find((each) => each.kind === 'chart-no-allergy')!; // prettier-ignore
+
+    await expect(service.accept({ encounterId: 'enc-1', suggestionId: none.id, recordId: 'mine' }, doctor)).rejects.toBeInstanceOf(SuggestionInvalidError); // prettier-ignore
+    // Control: asked again, the same way takes it.
+    await expect(service.accept({ encounterId: 'enc-1', suggestionId: none.id, recordId: 'mine', confirmed: true }, doctor)).resolves.toBeDefined(); // prettier-ignore
+  });
+
+  it('AS-676 control: heard whole by both, no doubt', async () => {
+    const { service } = build({ preparation: LINES });
+    await service.readPreparation(ENCOUNTER.id, nurse);
+    await service.readFrom({ unheard: [], encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
+
+    const { proposals } = await service.overview(ENCOUNTER.id, doctor);
+    expect(proposals.find((each) => each.kind === 'chart-no-allergy')?.doubt ?? null).toBeNull(); // prettier-ignore
+  });
+
   it('AS-664 «sin alergias» with a stretch not heard is accepted only with the confirmation', async () => {
     const { service } = build({ unheard: [hole], records: { mine: record() } });
     await service.readFrom({ unheard: [hole], encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
