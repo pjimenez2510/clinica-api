@@ -99,6 +99,8 @@ export interface DemoOptions {
   /** Seed today's board too. */
   today?: boolean;
   log?: (line: string) => void;
+  /** Only for the integration: «now» this far from the real clock. */
+  shiftMs?: number;
   /** How long to wait for the SRI to authorise the invoices to credit. */
   authorisationWaitMs?: number;
 }
@@ -134,7 +136,9 @@ export async function seedDemo(
   const { prisma } = s;
   const { clock } = options;
   const log = options.log ?? (() => undefined);
-  const realNow = new Date();
+  // The integration moves «now» a day ahead to see an earlier run's today end.
+  const shiftMs = options.shiftMs ?? 0;
+  const realNow = new Date(Date.now() + shiftMs);
   const today = clinicalDateOf(realNow);
   const summary: DemoSummary = {
     patientsCreated: 0,
@@ -163,10 +167,19 @@ export async function seedDemo(
   const userId = async (email: string) =>
     (await prisma.user.findUnique({ where: { email }, select: { id: true } }))?.id; // prettier-ignore
   const RECEPTION = await userId('recepcion@clinica.ec');
-  const CASHIER = await userId('caja@clinica.ec');
+  // The demo's own cashier: `caja@` is the author's, and an open turn mixes
+  // every payment in it (BI-251). The second cashier of the seed is the walk's,
+  // which runs on its own database.
+  const CASHIER = await userId('caja2@clinica.ec');
   const NURSE = (await userId('enfermeria@clinica.ec')) ?? RECEPTION;
   if (!RECEPTION || !CASHIER || !NURSE) {
-    throw new Error('Faltan recepcion@ y caja@: corra antes pnpm db:seed.');
+    throw new Error('Faltan recepcion@ y caja2@: corra antes pnpm db:seed.');
+  }
+  const foreignPayments = await prisma.payment.count({
+    where: { receivedById: CASHIER, invoice: { account: { patient: { identifiers: { none: { type: 'CEDULA', value: { in: planDemoPatients(new Date()).map((p) => p.cedula) } } } } } } }, // prettier-ignore
+  });
+  if (foreignPayments > 0) {
+    throw new Error(`caja2@ ya cobró ${foreignPayments} pago(s) a pacientes ajenos a la demostración: la semilla no mezcla su caja con la de nadie.`); // prettier-ignore
   }
   const ruleRows = await prisma.practitionerScheduleRule.findMany({
     where: { active: true },
@@ -241,10 +254,11 @@ export async function seedDemo(
   const licence = new Map(
     (await prisma.practitioner.findMany({ select: { id: true, user: { select: { acessRegistration: true, acessExpiresOn: true } } } })).map((x) => [x.id, x.user]), // prettier-ignore
   );
-  /** Signing needs the ACESS registration in force that day, if there is one on file (EN-029). */
+  /** Only who holds an ACESS registration in force that day attends and signs (EN-029). */
   const attendsOn = (practitionerId: string, date: string) => {
-    const expires = licence.get(practitionerId)?.acessExpiresOn;
-    return !expires || expires.toISOString().slice(0, 10) >= date;
+    const acess = licence.get(practitionerId);
+    if (!acess?.acessRegistration?.trim()) return false;
+    return !acess.acessExpiresOn || acess.acessExpiresOn.toISOString().slice(0, 10) >= date; // prettier-ignore
   };
   const openSlots = (date: string) =>
     slotsOf(date, rules).filter((slot) => attendsOn(slot.practitionerId, date));
@@ -351,12 +365,16 @@ export async function seedDemo(
       await prisma.agendaEntry.findMany({
         where: {
           patientId: { in: [...patientIds.values()] },
-          startsAt: { gte: new Date(`${firstDay}T00:00:00-05:00`) },
         },
         select: { startsAt: true },
       })
     ).map((e) => clinicalDateOf(e.startsAt)),
   );
+
+  // The story goes forward: a day before the first one seeded would come after
+  // its patients' first visit, registration and history. To go further back,
+  // seed a new database.
+  const earliestSeeded = [...seededDays].sort()[0];
 
   // --- One visit --------------------------------------------------------------
   const pendingResults: { at: Date; orderId: string; service: string; patient: PlannedPatient; ordinal: number; scenario: Scenario }[] = []; // prettier-ignore
@@ -543,12 +561,17 @@ export async function seedDemo(
     }
 
     let referred = false;
-    if (input.referral && specialty) {
+    // Internal medicine for a chronic patient whose control is not enough.
+    if (
+      input.referral &&
+      specialty &&
+      ['HTA', 'DM2', 'HTA_DM2'].includes(input.p.profile)
+    ) {
       t(14);
       await extra('referencia', async () => {
         await s.referrals.issueReferral(
           encounterId,
-          { direction: 'REFERRAL', destination: { mspUnicode: '05176', name: 'Hospital General de Chone' }, specialtyId: specialty.id, priority: 'ROUTINE', reason: 'Valoración por medicina interna por control insuficiente', summary: content.plan, respondsToId: null }, // prettier-ignore
+          { direction: 'REFERRAL', destination: { mspUnicode: '99999', name: 'Hospital de especialidades (demostración)' }, specialtyId: specialty.id, priority: 'ROUTINE', reason: 'Valoración por medicina interna por control insuficiente', summary: content.plan, respondsToId: null }, // prettier-ignore
           doctor,
         );
         summary.referrals += 1;
@@ -612,6 +635,7 @@ export async function seedDemo(
     while (pendingResults.length > 0 && pendingResults[0]!.at.getTime() <= limit.getTime()) {
       const r = pendingResults.shift()!;
       moveTo(r.at);
+      await extra('resultado', async () => {
       const results = [];
       for (const v of resultsFor(r.service, r.patient, r.ordinal, r.scenario)) {
         const { code, ...value } = v;
@@ -620,14 +644,17 @@ export async function seedDemo(
       const now = new Date();
       await s.reports.register({ orderId: r.orderId, performedById: null, issuedAt: new Date(now.getTime() - 30 * MINUTE), results }, { userId: NURSE!, sites: 'all' }, now); // prettier-ignore
       summary.results += 1;
+      });
     }
     laterPayments.sort((a, b) => a.at.getTime() - b.at.getTime());
     while (laterPayments.length > 0 && laterPayments[0]!.at.getTime() <= limit.getTime()) {
       const pay = laterPayments.shift()!;
       moveTo(pay.at);
-      await s.cash.collect({ siteId: pay.siteId, invoiceId: pay.invoiceId, paymentMethodId: METHODS.TRANSFER.id, reference: `TRF-${pay.invoiceId.slice(-6).toUpperCase()}` }, { userId: CASHIER! }); // prettier-ignore
-      summary.payments += 1;
-      openTurns.add(pay.siteId);
+      await extra('pago diferido', async () => {
+        await s.cash.collect({ siteId: pay.siteId, invoiceId: pay.invoiceId, paymentMethodId: METHODS.TRANSFER.id, reference: `TRF-${pay.invoiceId.slice(-6).toUpperCase()}` }, { userId: CASHIER! }); // prettier-ignore
+        summary.payments += 1;
+        openTurns.add(pay.siteId);
+      });
     }
   } // prettier-ignore
 
@@ -635,7 +662,13 @@ export async function seedDemo(
   async function closeTurns(date: string) {
     for (const siteId of openTurns) {
       moveTo(new Date(`${date}T20:30:00-05:00`));
-      const turn = await s.cash.openTurn({ siteId }, { userId: CASHIER! });
+      let turn: Awaited<ReturnType<typeof s.cash.openTurn>>;
+      try {
+        turn = await s.cash.openTurn({ siteId }, { userId: CASHIER! });
+      } catch (error) {
+        bump(summary.omitted, `cierre de caja: ${why(error)}`);
+        continue;
+      }
       if (turn.payments.length === 0) continue;
       // A day seeded behind later ones (a rerun with more days): its turn is
       // mixed with later money, and a close cannot go back in time.
@@ -686,7 +719,8 @@ export async function seedDemo(
     const scenario = scenarioOf(p, ordinal);
     const content = SCENARIOS[scenario];
     const start = new Date(Math.max(v.at.getTime(), arrival.getTime()) + 8 * MINUTE);
-    const encounter = await prepare(v, patientId, entry.id, new Date(start.getTime() - 3 * MINUTE), p, ordinal, content.complaint, true, content.temperatureC); // prettier-ignore
+    // Nursing opens 6 min before measuring, never before the check-in.
+    const encounter = await prepare(v, patientId, entry.id, new Date(start.getTime() - 1 * MINUTE), p, ordinal, content.complaint, true, content.temperatureC); // prettier-ignore
     ordinals.set(patientId, ordinal);
     if (v.outcome === 'INTERRUPTED') {
       const doctorUser = practitioners.get(v.practitionerId)!.userId;
@@ -699,11 +733,79 @@ export async function seedDemo(
     await settle(v, encounter.id, p, new Date(start.getTime() + 22 * MINUTE));
   } // prettier-ignore
 
+  // --- What an earlier run left alive ----------------------------------------
+  // An earlier run's «today» left people in the waiting room, a consultation
+  // half written and accounts at the counter. The day ends as days end: who
+  // never came is a no-show, who waited left, the open attention is
+  // discontinued, the signed one is charged, and caja closes that day.
+  const startOfToday = new Date(`${today}T00:00:00-05:00`);
+  const demoIds = [...patientIds.values()];
+  const endOf = (instant: Date) => new Date(`${clinicalDateOf(instant)}T19:30:00-05:00`); // prettier-ignore
+  for (const e of await prisma.agendaEntry.findMany({
+    where: {
+      patientId: { in: demoIds },
+      startsAt: { lt: startOfToday },
+      status: { in: ['BOOKED', 'CONFIRMED', 'CHECKED_IN'] },
+    },
+    select: {
+      id: true,
+      siteId: true,
+      startsAt: true,
+      status: true,
+      encounters: { where: { status: 'OPEN' }, select: { id: true } },
+    },
+  })) {
+    if (e.encounters.length > 0) continue;
+    moveTo(endOf(e.startsAt));
+    await extra('cierre de un día anterior', async () => {
+      await s.agenda.transition(e.status === 'CHECKED_IN' ? { siteId: e.siteId, entryId: e.id, to: 'LEFT_WITHOUT_BEING_SEEN', reason: 'Se fue antes de ser atendido' } : { siteId: e.siteId, entryId: e.id, to: 'NO_SHOW' }, { userId: RECEPTION }); // prettier-ignore
+    });
+  }
+  for (const enc of await prisma.encounter.findMany({
+    where: {
+      patientId: { in: demoIds },
+      startedAt: { lt: startOfToday },
+      status: 'OPEN',
+    },
+    select: { id: true, startedAt: true, practitionerId: true },
+  })) {
+    moveTo(endOf(enc.startedAt));
+    await extra('cierre de un día anterior', async () => {
+      await s.exits.discontinue({ encounterId: enc.id, reason: 'Se retiró antes de terminar la atención', origin: 'PATIENT', canSignRecords: true }, as(practitioners.get(enc.practitionerId)?.userId ?? NURSE)); // prettier-ignore
+    });
+  }
+  for (const enc of await prisma.encounter.findMany({
+    where: {
+      patientId: { in: demoIds },
+      startedAt: { lt: startOfToday },
+      status: { in: ['COMPLETED', 'DISCHARGED'] },
+      accounts: { none: {} },
+    },
+    select: { id: true, siteId: true, startedAt: true, patientId: true },
+  })) {
+    const p = planned.find((x) => patientIds.get(x.index) === enc.patientId);
+    if (!p) continue;
+    await extra('cobro de un día anterior', () => settle({ siteId: enc.siteId, payer: 'PARTICULAR', payment: 'CASH', creditNote: false } as never, enc.id, p, endOf(enc.startedAt))); // prettier-ignore
+  }
+  // And caja closes each day whose money is still in an open turn.
+  for (const siteId of new Set(rules.map((r) => r.siteId))) {
+    const turn = await s.cash.openTurn({ siteId }, { userId: CASHIER });
+    const days = [...new Set(turn.payments.map((x) => clinicalDateOf(new Date(x.receivedAt))))].filter((d) => d < today).sort(); // prettier-ignore
+    for (const d of days) {
+      openTurns.add(siteId);
+      await closeTurns(d);
+    }
+  }
+
   // --- The past, day by day ---------------------------------------------------
   for (let d = options.days; d >= 1; d -= 1) {
     const date = addDays(today, -d);
     if (seededDays.has(date)) {
       summary.daysSkipped += 1;
+      continue;
+    }
+    if (earliestSeeded && date < earliestSeeded) {
+      bump(summary.omitted, 'día anterior al primero sembrado (siembre una base nueva)'); // prettier-ignore
       continue;
     }
     const visits = planDay(date, openSlots(date), planned, holidays);
@@ -721,8 +823,9 @@ export async function seedDemo(
     summary.daysSeeded += 1;
     if (summary.daysSeeded % 10 === 0) log(`${summary.daysSeeded} días sembrados (hasta ${date})`); // prettier-ignore
   }
-  // What falls due after yesterday's close waits for a later run, so every
-  // payment belongs to a day that closes its turn.
+  // Yesterday's close takes what fell due until then; today's results and
+  // transfers come in after the board. Whatever falls due later stays as it
+  // would in the clinic: a result not back yet, an invoice still owed.
   const yesterday = addDays(today, -1);
   if (options.days >= 1 && !seededDays.has(yesterday)) {
     await catchUp(new Date(`${yesterday}T20:00:00-05:00`));
@@ -731,7 +834,12 @@ export async function seedDemo(
 
   // --- Today ------------------------------------------------------------------
   if (options.today !== false && !seededDays.has(today)) {
-    const appointments = planToday(realNow, openSlots(today), planned);
+    const appointments = planToday(
+      realNow,
+      openSlots(today),
+      planned,
+      holidays,
+    );
     const notAfterNow = (instant: Date) => new Date(Math.min(instant.getTime(), realNow.getTime() - 2 * MINUTE)); // prettier-ignore
     for (const a of appointments) {
       try {
@@ -742,6 +850,7 @@ export async function seedDemo(
       }
     }
   }
+  await catchUp(new Date(realNow.getTime() - 30 * MINUTE));
 
   async function todayVisit(a: TodayAppointment, notAfterNow: (i: Date) => Date) {
     const p = planned[a.patient]!;
@@ -771,19 +880,21 @@ export async function seedDemo(
         return;
     }
     // Everyone else came. Who is still in the building arrived just now or early.
-    const arrival = notAfterNow(new Date(a.at.getTime() - 5 * MINUTE));
+    const live = a.state === 'IN_PREPARATION' || a.state === 'IN_CONSULTATION';
+    // Who is in preparation or consultation arrived early enough for nursing
+    // to open the attention after the check-in.
+    const arrival = notAfterNow(new Date(Math.min(a.at.getTime() - 5 * MINUTE, live ? realNow.getTime() - 30 * MINUTE : Infinity))); // prettier-ignore
     moveTo(arrival);
     await arrive(a.siteId, entry.id, a.state === 'WAITING' ? a.triage : undefined);
     if (a.state === 'WAITING') return setNote();
     const scenario = scenarioOf(p, ordinal);
     const content = SCENARIOS[scenario];
-    const live = a.state === 'IN_PREPARATION' || a.state === 'IN_CONSULTATION';
-    const start = live ? notAfterNow(new Date(arrival.getTime() + 10 * MINUTE)) : new Date(a.at.getTime() + 5 * MINUTE); // prettier-ignore
+    const start = live ? new Date(arrival.getTime() + 15 * MINUTE) : new Date(a.at.getTime() + 5 * MINUTE); // prettier-ignore
     const encounter = await prepare(a, patientId, entry.id, live ? new Date(start.getTime() - 1 * MINUTE) : new Date(start.getTime() - 3 * MINUTE), p, ordinal, content.complaint, a.state !== 'IN_PREPARATION', content.temperatureC); // prettier-ignore
     ordinals.set(patientId, ordinal);
     if (a.state === 'IN_PREPARATION') return setNote();
     if (a.state === 'IN_CONSULTATION') {
-      await consult({ visit: a, p, ordinal, scenario, encounterId: encounter.id, entryId: entry.id, start: notAfterNow(new Date(start.getTime() - 8 * MINUTE)), sign: false, referral: false }); // prettier-ignore
+      await consult({ visit: a, p, ordinal, scenario, encounterId: encounter.id, entryId: entry.id, start, sign: false, referral: false }); // prettier-ignore
       return setNote();
     }
     await consult({ visit: a, p, ordinal, scenario, encounterId: encounter.id, entryId: entry.id, start, sign: true, referral: false }); // prettier-ignore
@@ -826,6 +937,7 @@ export async function seedDemo(
 
   // --- Back to now ------------------------------------------------------------
   clock.reset();
+  if (shiftMs) clock.moveTo(new Date(Date.now() + shiftMs));
   // A few invoices go back with a credit note — once the SRI authorised them.
   // A credit note needs its invoice AUTHORISED (BI-120): sign and send what
   // is pending now, and give the SRI of this database a while to answer.
@@ -849,10 +961,10 @@ export async function seedDemo(
       continue;
     }
     try {
-      await s.creditNotes.issue({ invoiceId: c.invoiceId, siteId: c.siteId, reasonCode: 'OTHER', reasonText: 'Se facturó la consulta dos veces' }, { userId: CASHIER }); // prettier-ignore
+      await s.creditNotes.issue({ invoiceId: c.invoiceId, siteId: c.siteId, reasonCode: 'OTHER', reasonText: 'Devolución acordada con el paciente' }, { userId: CASHIER }); // prettier-ignore
       summary.creditNotes += 1;
     } catch (error) {
-      refuse(today, 'NOTA_DE_CREDITO', error);
+      bump(summary.omitted, `nota de crédito: ${why(error)}`);
     }
   }
   return summary;

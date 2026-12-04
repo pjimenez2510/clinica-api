@@ -6,6 +6,7 @@ import { addDays, clinicalDateOf, isoWeekdayOf } from '../evaluation/plan.mts';
 
 import {
   DEMO_PATIENTS,
+  MAX_DEMO_DAYS,
   planDay,
   planDemoPatients,
   planToday,
@@ -139,6 +140,26 @@ describe('plan de la semilla de demostración', () => {
     const waiting = today.filter((a) => a.state === 'WAITING');
     expect(new Set(waiting.map((a) => a.triage))).toEqual(new Set(['RED', 'YELLOW', 'GREEN'])); // prettier-ignore
     expect(today.some((a) => a.boardNote)).toBe(true);
+  });
+
+  it('DEMO-2 en el pasado más hondo nadie se atiende antes de nacer ni con menos de un año', () => {
+    const patients = planDemoPatients(NOW);
+    const visits = pastDays(MAX_DEMO_DAYS).flatMap((d) => planDay(d, slotsOf(d, RULES), patients)); // prettier-ignore
+    expect(visits.length).toBeGreaterThan(0);
+    for (const v of visits) {
+      const birth = Date.parse(
+        `${patients[v.patient]!.birthDate}T00:00:00-05:00`,
+      );
+      expect(v.at.getTime() - birth).toBeGreaterThan(365 * DAY_MS);
+    }
+  });
+
+  it('DEMO-3 en feriado el tablero de hoy queda vacío', () => {
+    const tuesday = addDays(TODAY, 7 - isoWeekdayOf(TODAY) + 2);
+    const midMorning = new Date(`${tuesday}T10:30:00-05:00`);
+    const slots = slotsOf(tuesday, RULES);
+    expect(planToday(midMorning, slots, planDemoPatients(NOW)).length).toBeGreaterThan(0); // prettier-ignore
+    expect(planToday(midMorning, slots, planDemoPatients(NOW), new Set([tuesday]))).toEqual([]); // prettier-ignore
   });
 
   it('DEMO-3 hoy antes de abrir, la sala y la consulta se llenan con quien llegó temprano', () => {

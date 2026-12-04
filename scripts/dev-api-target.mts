@@ -37,11 +37,14 @@ export const THESIS_DATABASES: readonly string[] = [
  * `clinica_dev_<tema>`), or null when it is. For the scripts that write demo
  * data and must never reach a shared database.
  */
-export function branchDatabaseRefusal(name: string): string | null {
+export function branchDatabaseRefusal(
+  name: string,
+  { allowShared = false }: { allowShared?: boolean } = {},
+): string | null {
   if (THESIS_DATABASES.includes(name)) {
     return `«${name}» es una base de la tesis (PROYECTO/): nada de CLINICA la toca.`;
   }
-  if (name === SHARED_DATABASE) {
+  if (name === SHARED_DATABASE && !allowShared) {
     return `«${name}» es la base de desarrollo de main: use la base propia del worktree.`;
   }
   if (!/^clinica_[a-z0-9_]+$/.test(name)) {

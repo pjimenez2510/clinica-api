@@ -30,6 +30,9 @@ import {
  * computed check digit (offset away from the evaluation's), placeholder phones.
  */
 
+/** The deepest past a run fills: ages and pregnancies stay plausible. */
+export const MAX_DEMO_DAYS = 180;
+
 export const DEMO_PATIENTS = 200;
 /** `cedulaFor` index of demo patient 0; the evaluation uses 40–79. */
 const CEDULA_OFFSET = 10_000;
@@ -43,10 +46,14 @@ const PROFILE_CYCLE: readonly Profile[] = [
   'NINO', 'NINO', 'NINO', 'NINO', 'AGUDO', 'AGUDO', 'AGUDO', 'AGUDO', 'AGUDO', 'AGUDO',
 ]; // prettier-ignore
 
-/** Age range in years of each profile. */
+/**
+ * Age range in years of each profile, today. A child is at least a year and a
+ * half: over the deepest `--dias` (MAX_DEMO_DAYS) no visit falls before birth
+ * nor gives albendazole under one year.
+ */
 const AGES: Record<Profile, [number, number]> = {
   HTA: [45, 85], DM2: [40, 75], HTA_DM2: [55, 88], ASMA: [12, 50],
-  HIPOTIROIDISMO: [25, 65], EMBARAZO: [18, 40], NINO: [0.3, 11.5], AGUDO: [15, 70],
+  HIPOTIROIDISMO: [25, 65], EMBARAZO: [18, 40], NINO: [1.5, 11.5], AGUDO: [15, 70],
 }; // prettier-ignore
 
 /** Days between two visits of the same patient. */
@@ -278,8 +285,10 @@ export function planToday(
   now: Date,
   slots: readonly Slot[],
   patients: readonly PlannedPatient[],
+  holidays: ReadonlySet<string> = new Set(),
 ): TodayAppointment[] {
   const date = clinicalDateOf(now);
+  if (holidays.has(date)) return [];
   const order = [...patients].sort(
     (a, b) => hash(`${date}:${a.index}:today`) - hash(`${date}:${b.index}:today`),
   ); // prettier-ignore

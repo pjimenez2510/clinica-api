@@ -67,29 +67,64 @@ describe('db:seed:demo', () => {
     expect(after.invoices).toBeGreaterThan(0n);
     expect(after.payments).toBeGreaterThan(0n);
     expect(after.closes).toBeGreaterThan(0n);
-    // Today's board: arrivals, people waiting and someone in the consulting room.
-    const today = await db().$queryRaw<{ status: string }[]>`
-      SELECT DISTINCT status FROM agenda_entry
-      WHERE (starts_at AT TIME ZONE 'America/Guayaquil')::date = (${new Date()}::timestamptz AT TIME ZONE 'America/Guayaquil')::date`; // prettier-ignore
-    expect(today.length).toBeGreaterThan(1);
+    // Today's board: people waiting and someone in the consulting room —
+    // unless today is a holiday or nobody attends, and then nothing.
+    const board = /^Hoy: (.*)\.$/m.exec(first.stdout)?.[1];
+    expect(board).toBeDefined();
+    if (board !== 'nada') {
+      expect(board).toContain('WAITING');
+      expect(board).toContain('IN_CONSULTATION');
+    }
 
     const second = await pnpm('db:seed:demo', '--dias', '7', '--espera-sri', '0'); // prettier-ignore
     expect(second.stdout).toContain('Pacientes nuevos: 0');
     expect((await counts())[0]).toEqual(after);
+
+    // The next day, today's board ends as a day ends: no attention left open,
+    // no one left in the waiting room, every payment of that day in a close.
+    const next = await run('pnpm', ['-s', 'db:seed:demo', '--dias', '7', '--espera-sri', '0'], { env: { ...env, DEMO_SHIFT_DAYS: '1' }, maxBuffer: 64 * 1024 * 1024 }); // prettier-ignore
+    expect(next.stdout).toContain('Pacientes nuevos: 0');
+    const tomorrow = new Date(Date.now() + 86_400_000);
+    const leftOpen = await db().$queryRaw<{ encounters: bigint; waiting: bigint; unclosed: bigint }[]>`
+      SELECT (SELECT count(*) FROM encounter
+               WHERE status = 'OPEN'
+                 AND (started_at AT TIME ZONE 'America/Guayaquil')::date < (${tomorrow}::timestamptz AT TIME ZONE 'America/Guayaquil')::date) AS encounters,
+             (SELECT count(*) FROM agenda_entry a JOIN encounter e ON e.agenda_entry_id = a.id
+               WHERE a.status IN ('CHECKED_IN', 'IN_PROGRESS')
+                 AND (a.starts_at AT TIME ZONE 'America/Guayaquil')::date < (${tomorrow}::timestamptz AT TIME ZONE 'America/Guayaquil')::date) AS waiting,
+             (SELECT count(*) FROM payment p JOIN app_user u ON u.id = p.received_by_id
+               WHERE u.email = 'caja2@clinica.ec' AND p.cash_session_id IS NULL
+                 AND (p.received_at AT TIME ZONE 'America/Guayaquil')::date < (${tomorrow}::timestamptz AT TIME ZONE 'America/Guayaquil')::date) AS unclosed`; // prettier-ignore
+    expect(leftOpen[0]).toEqual({ encounters: 0n, waiting: 0n, unclosed: 0n });
   }); // prettier-ignore
 
-  it('DEMO-5 no corre sobre clinica_dev sin su bandera, ni sobre una base de la tesis', async () => {
-    for (const [database, refusal] of [
-      ['clinica_dev', '--i-know-this-is-the-shared-db'],
-      ['clinica', 'base de la tesis'],
-    ] as const) {
-      const url = inject('databaseUrl').replace(/\/[^/?]+(\?|$)/, `/${database}$1`); // prettier-ignore
-      const failed = await run('pnpm', ['-s', 'db:seed:demo'], { env: { ...env, DATABASE_URL: url } }).then(
-        () => null,
+  it('DEMO-5 no corre sobre clinica_dev sin su bandera, ni sobre la tesis, ni contra un SRI remoto; con la bandera pasa la guarda', async () => {
+    const at = (database: string) => inject('databaseUrl').replace(/\/[^/?]+(\?|$)/, `/${database}$1`); // prettier-ignore
+    const attempt = (url: string, extra: string[] = [], more: Record<string, string> = {}) =>
+      run('pnpm', ['-s', 'db:seed:demo', ...extra], { env: { ...env, ...more, DATABASE_URL: url } }).then(
+        () => ({ code: 0, stderr: '' }),
         (error: { code: number; stderr: string }) => error,
       ); // prettier-ignore
-      expect(failed?.code).toBe(1);
-      expect(failed?.stderr).toContain(refusal);
+    for (const [url, refusal, more] of [
+      [at('clinica_dev'), '--i-know-this-is-the-shared-db', {}],
+      [at('clinica'), 'base de la tesis', {}],
+      [at('clinica_desarrollo'), 'base de la tesis', {}],
+      [at('postgres'), 'no es una base de rama', {}],
+      [
+        inject('databaseUrl'),
+        'SRI_ALLOW_REMOTE=true',
+        { SRI_ALLOW_REMOTE: 'true' },
+      ],
+    ] as const) {
+      const failed = await attempt(url, [], more);
+      expect(failed.code).toBe(1);
+      expect(failed.stderr).toContain(refusal);
     }
+    // Positive control: with the flag, `clinica_dev` gets past the guard and
+    // fails only later, because the container has no such database.
+    const past = await attempt(at('clinica_dev'), ['--i-know-this-is-the-shared-db']); // prettier-ignore
+    expect(past.code).not.toBe(0);
+    expect(past.stderr).not.toContain('db:seed:demo:');
+    expect(past.stderr).toContain('clinica_dev');
   });
 });

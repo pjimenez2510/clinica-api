@@ -3,11 +3,14 @@ import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
 
 import type { AppModule as AppModuleType } from '../src/app.module.ts';
+import pg from 'pg';
+
 import {
   ALLOW_SHARED_FLAG,
-  THESIS_DATABASES,
+  branchDatabaseRefusal,
 } from '../scripts/dev-api-target.mts';
 import { installMovableClock } from '../scripts/evaluation/movable-clock.mts';
+import { MAX_DEMO_DAYS } from '../scripts/demo/plan.mts';
 import { seedDemo, type DemoServices } from '../scripts/demo/seeder.mts';
 
 /**
@@ -24,11 +27,11 @@ import { seedDemo, type DemoServices } from '../scripts/demo/seeder.mts';
  * WHERE. A branch database (`clinica_<tema>`); main's `clinica_dev` only with
  * `--i-know-this-is-the-shared-db`, which is how the principal loads it once
  * merged; never a database of the thesis. Nothing leaves the machine: it
- * refuses `SRI_ALLOW_REMOTE=true`, and no AI service is ever called (the
- * process turns `ASSISTANT_ALLOW_REMOTE` off for itself all the same).
+ * refuses `SRI_ALLOW_REMOTE=true`, and the assistant is off in its process.
  *
- * After the run, the API of that database signs the invoices' vouchers and
- * sends them to the SRI its `.env` names — in a branch, the local double.
+ * The vouchers are signed here at the end and sent by the API of that
+ * database to the SRI its `.env` names — in a branch, the local double. Run
+ * it with that API up, or the credit notes wait for nothing.
  */
 if (process.env.NODE_ENV === 'production') {
   console.error('db:seed:demo es sólo de desarrollo.');
@@ -45,32 +48,49 @@ const { values } = parseArgs({
   strict: true,
 });
 const days = Number(values.dias);
-if (!Number.isInteger(days) || days < 0 || days > 400) {
-  console.error('--dias debe ser un entero entre 0 y 400.');
+if (!Number.isInteger(days) || days < 0 || days > MAX_DEMO_DAYS) {
+  console.error(`--dias debe ser un entero entre 0 y ${MAX_DEMO_DAYS}.`);
   process.exit(1);
 }
 const database = /\/([^/?]+)(?:\?|$)/.exec(process.env.DATABASE_URL ?? '')?.[1];
+const shared = database === 'clinica_dev';
 const refusal =
   !database ? 'DATABASE_URL no nombra una base.'
-  : THESIS_DATABASES.includes(database) ? `«${database}» es una base de la tesis (PROYECTO/): nada de CLINICA la toca.`
-  : database === 'clinica_dev' && !values[ALLOW_SHARED_FLAG.slice(2)] ? `«clinica_dev» es la base de main: sólo con ${ALLOW_SHARED_FLAG}.`
-  : !/^clinica_[a-z0-9_]+$/.test(database) ? `«${database}» no es una base de desarrollo (clinica_<tema>).`
-  : process.env.SRI_ALLOW_REMOTE === 'true' ? 'SRI_ALLOW_REMOTE=true: la semilla no corre contra un SRI que no sea el doble local.'
-  : null; // prettier-ignore
+  : shared && !values[ALLOW_SHARED_FLAG.slice(2)] ? `«clinica_dev» es la base de main: sólo con ${ALLOW_SHARED_FLAG}.`
+  : branchDatabaseRefusal(database, { allowShared: shared })
+  ?? (process.env.SRI_ALLOW_REMOTE === 'true' ? 'SRI_ALLOW_REMOTE=true: la semilla no corre contra un SRI que no sea el doble local.' : null); // prettier-ignore
 if (refusal) {
   console.error(`db:seed:demo: ${refusal}`);
   process.exit(1);
 }
-process.env.ASSISTANT_ALLOW_REMOTE = 'false';
-// The services log every write; the summary at the end is what matters here.
-process.env.LOG_LEVEL = 'warn';
-
-// The queues and timers of the context see the moved clock and schedule
-// themselves days ahead; node warns once per timer. Nothing to act on.
-process.removeAllListeners('warning');
-process.on('warning', (warning) => {
-  if (warning.name !== 'TimeoutOverflowWarning') console.warn(warning);
+// This process is a writer, not an API: none of AppModule's background work
+// runs here with the clock moved. The voucher queue stays with the API of the
+// database (the seed only prepares and signs, at the real time, at the end);
+// the assistant is off, and its switches that need it, too. Nothing it would
+// say reaches the screens of that API: its live events go to a channel of
+// their own.
+Object.assign(process.env, {
+  SRI_QUEUE_ENABLED: 'false',
+  ASSISTANT_ENABLED: 'false',
+  ASSISTANT_ALLOW_REMOTE: 'false',
+  ASSISTANT_FINAL_PASS: 'false',
+  ASSISTANT_FINAL_TURNS_READING: 'false',
+  ASSISTANT_WHOLE_PASS: 'false',
+  ASSISTANT_AUDIO_RETENTION: 'false',
+  ASSISTANT_CONSULTATION_VITALS: 'false',
+  ASSISTANT_CONSULTATION_VITALS_REMOTE: 'false',
+  LIVE_EVENTS_CHANNEL: `clinica:live-events:seed-demo:${process.pid}`,
+  // The services log every write; the summary at the end is what matters.
+  LOG_LEVEL: 'warn',
 });
+// AS-619. The assistant's sweeps run in whichever process holds its lock.
+// Held here for the run, if the API does not hold it already, so this process
+// never becomes that one.
+const assistantLock = new pg.Client({ connectionString: process.env.DATABASE_URL }); // prettier-ignore
+await assistantLock.connect();
+await assistantLock.query('SELECT pg_try_advisory_lock(hashtext($1))', [
+  'clinica:assistant:singleton',
+]);
 
 const clock = installMovableClock();
 const compiled = createRequire(import.meta.url);
@@ -116,6 +136,8 @@ try {
     days,
     clock,
     today: !values['sin-hoy'],
+    // Test-only (test/integration/seed-demo.spec.ts): run as if on a later day.
+    shiftMs: Number(process.env.DEMO_SHIFT_DAYS ?? 0) * 86_400_000,
     authorisationWaitMs: Math.max(0, Number(values['espera-sri']) || 0) * 1000,
     log: (line) => console.log(`  · ${line} (${elapsed()})`),
   });
@@ -139,4 +161,5 @@ try {
 } finally {
   clock.uninstall();
   await app.close();
+  await assistantLock.end();
 }
