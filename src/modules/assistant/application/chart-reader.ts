@@ -1,5 +1,9 @@
 import { PseudonymizerFailedError } from '../domain/assistant.errors';
-import { backedChart, type ChartProposal } from '../domain/chart-background';
+import {
+  backedChart,
+  type ChartProposal,
+  withUnheardDoubt,
+} from '../domain/chart-background';
 import { unshiftDates } from '../domain/date-restore';
 import type { Lexicon } from '../domain/lexicon';
 import {
@@ -90,18 +94,22 @@ export async function readChart(
       marksUnheard: conversation.marksUnheard,
     }),
   );
-  const backed = backedChart({
-    answer: answer.value,
-    // As the model read them: a substance the lexicon joined («para
-    // acetamol») is said in its line. The quote shown is read again from
-    // the transcript as it was heard (AS-263).
-    markers: conversation.markers,
-    restore: (text) =>
-      unshiftDates(
-        restorePlaceholders(text, cleared.replacements),
-        cleared.dateShiftDays,
-      ),
-  });
+  // AS-664 (D-425 B). With a stretch not heard, no denial is sure.
+  const backed = withUnheardDoubt(
+    backedChart({
+      answer: answer.value,
+      // As the model read them: a substance the lexicon joined («para
+      // acetamol») is said in its line. The quote shown is read again from
+      // the transcript as it was heard (AS-263).
+      markers: conversation.markers,
+      restore: (text) =>
+        unshiftDates(
+          restorePlaceholders(text, cleared.replacements),
+          cleared.dateShiftDays,
+        ),
+    }),
+    input.unheard ?? [],
+  );
   return { ...backed, runId: answer.runId };
 }
 

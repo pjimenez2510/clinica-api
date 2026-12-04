@@ -17,7 +17,7 @@ import {
 } from '../../../shared/clinical/chart-background.port';
 
 import { citedLine } from './citation';
-import { lineOf, type TranscriptLine } from './note-draft';
+import { lineOf, type TranscriptLine, type UnheardStretch } from './note-draft';
 import { spokenIn } from './order-reading';
 import { foldText } from './problem-coding';
 
@@ -84,8 +84,10 @@ interface Stretch {
  * - `relative-unknown`: a relative out of the list («Primo»), or none given.
  * - `unbacked`: «sin alergias» the rule does not back; never recorded from
  *   the proposal.
+ * - `unheard` (AS-664, D-425 B): a denial read from a conversation with a
+ *   stretch the pass did not hear: what was said there may undo it.
  */
-export const CHART_DOUBTS = ['not-stated', 'renamed', 'not-affirmed', 'relative-not-said', 'relative-unknown', 'unbacked'] as const; // prettier-ignore
+export const CHART_DOUBTS = ['not-stated', 'renamed', 'not-affirmed', 'relative-not-said', 'relative-unknown', 'unbacked', 'unheard'] as const; // prettier-ignore
 export type ChartDoubt = (typeof CHART_DOUBTS)[number];
 
 /** AS-497. How sure the reading is; absent when the rule backs it, and in readings before AS-497. */
@@ -774,6 +776,28 @@ export function backedChart(input: {
   [...(noneInDoubt ? [noneInDoubt] : []), ...doubtfulRead].forEach(into(doubtful)); // prettier-ignore
   withdrawnRead.forEach(into(withdrawn));
   return { kept, doubtful, withdrawn, dropped };
+}
+
+/**
+ * AS-664 (D-425 B). With a stretch the pass did not hear, a denial is never
+ * sure, however the rule backs it: «sin alergias» goes to ámbar (`unheard`,
+ * recorded only with the physician's confirmation) and what is denied keeps
+ * being denied but says why it may not be. A doubt already there stays;
+ * what is affirmed is not touched. Without stretches, the reading as it was.
+ * Rule, not instruction: the harness applies this same function (AS-277).
+ */
+export function withUnheardDoubt(
+  backed: BackedChart,
+  unheard: readonly UnheardStretch[],
+): BackedChart {
+  if (unheard.length === 0) return backed;
+  const sureNone = backed.kept.filter((each) => each.kind === 'chart-no-allergy'); // prettier-ignore
+  return {
+    ...backed,
+    kept: backed.kept.filter((each) => each.kind !== 'chart-no-allergy'),
+    doubtful: [...sureNone.map((each) => ({ ...each, doubt: 'unheard' as const })), ...backed.doubtful], // prettier-ignore
+    withdrawn: backed.withdrawn.map((each) => ({ ...each, doubt: each.doubt ?? 'unheard' })), // prettier-ignore
+  };
 }
 
 /** A stored proposal of the chart, as this module reads it back. */
