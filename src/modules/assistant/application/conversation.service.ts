@@ -9,7 +9,7 @@ import type { FinalPassMissing } from '../domain/final-pass';
 import type { ListeningScope, Speaker } from '../domain/listening';
 import {
   settledOf,
-  stillSettling,
+  settlingOf,
   type SettledSource,
   type WholeReason,
 } from '../domain/whole-pass';
@@ -61,6 +61,11 @@ export interface FinalTranscript {
   wholeReason: WholeReason | null;
   /** AS-646. Which transcript the last run settled on; null until it settles. */
   settled: SettledSource | null;
+  /**
+   * AS-648. The transcript may still change: what the screen shows as
+   * «Preparando…», and what refuses a reading by hand with a 409.
+   */
+  settling: boolean;
   turns: {
     order: number;
     voice: TurnVoice | null;
@@ -93,6 +98,7 @@ export class ConversationService implements ListeningConversation {
     private readonly store: FinalPassStore | null,
     /** AS-648. The listening's session: open, it is still being heard. */
     private readonly sessions: Pick<ListeningStore, 'find'> | null = null,
+    private readonly now: () => Date = () => new Date(),
   ) {}
 
   /**
@@ -122,10 +128,9 @@ export class ConversationService implements ListeningConversation {
    */
   async settling(encounterId: string): Promise<boolean> {
     if (!this.store) return false;
-    const session = await this.sessions?.find(encounterId);
-    if (session && session.state !== 'STOPPED') return true;
+    const session = (await this.sessions?.find(encounterId)) ?? null;
     const progress = await this.store.progress({ encounterId, scope: this.scope }); // prettier-ignore
-    return progress !== null && stillSettling(progress);
+    return settlingOf(progress, session, this.now());
   }
 
   /** AS-593. `null` with the final pass off: the field does not exist. */
@@ -135,6 +140,8 @@ export class ConversationService implements ListeningConversation {
   ): Promise<FinalTranscript | null> {
     if (!this.store) return null;
     const { progress, words } = await this.store.snapshot({ encounterId, scope: this.scope }); // prettier-ignore
+    const session = (await this.sessions?.find(encounterId)) ?? null;
+    const settling = settlingOf(progress, session, this.now());
     if (!progress) {
       return {
         state: listening.open ? 'pending' : 'complete',
@@ -145,6 +152,7 @@ export class ConversationService implements ListeningConversation {
         whole: null,
         wholeReason: null,
         settled: null,
+        settling,
         turns: [],
       };
     }
@@ -158,6 +166,7 @@ export class ConversationService implements ListeningConversation {
       whole: wholeShownOf(progress),
       wholeReason: progress.whole?.reason ?? null,
       settled: settledOf(progress),
+      settling,
       turns: turnsOf(words, progress.voiceCuts).map((turn) => ({
         order: turn.order,
         voice: turn.voice,

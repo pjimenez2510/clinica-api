@@ -82,6 +82,11 @@ const listeningSchema = z.object({
        * the final pass's (`listening`); null until nothing will change it.
        */
       settled: z.enum(['whole', 'listening']).nullable(),
+      /**
+       * AS-648. It may still change: listening, its closing pass on the way
+       * (for 2 minutes at most) or C6 being made. Readings by hand answer 409.
+       */
+      settling: z.boolean(),
       turns: z.array(
         z.object({
           order: z.number().int(),

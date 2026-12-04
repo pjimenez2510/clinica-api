@@ -58,7 +58,7 @@ export const noteDraftOverviewSchema = z.object({
        * AS-649, AS-655. Which transcript it read: C6's (`whole`) or the final
        * pass's (`listening`), when C6 could not be made.
        */
-      source: z.enum(['whole', 'listening']),
+      source: z.enum(['whole', 'listening']).nullable(),
       /** AS-093. The error code of a failed draft. */
       failureCode: z.string().nullable(),
       requestedAt: z.iso.datetime(),

@@ -40,7 +40,7 @@ const version = (of: string) => createHash('sha256').update(of).digest('hex');
 function queued(
   encounterId: string,
   requestedBy: string,
-  over: Partial<{ upToMs: number; transcriptVersion: string; source: string }> = {}, // prettier-ignore
+  over: Partial<{ upToMs: number; transcriptVersion: string; source: string | null }> = {}, // prettier-ignore
 ) {
   const upToMs = over.upToMs ?? 60_000;
   return {
@@ -149,6 +149,11 @@ describe('note_draft (AS-086)', () => {
         data: queued(encounter.id, userId, { source: 'live' }),
       }),
     ).rejects.toThrow(/note_draft_source_known/);
+    // AS-649 (clinical review M2). A draft from before it keeps no source.
+    const old = await anAttention(prisma);
+    await prisma.noteDraft.create({
+      data: queued(old.encounter.id, old.userId, { source: null }),
+    });
   });
 
   it('AS-093: refuses a failed draft without its code, and a code on one that did not fail', async () => {

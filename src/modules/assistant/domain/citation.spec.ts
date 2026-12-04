@@ -118,3 +118,17 @@ describe('AS-649 — la versión de la transcripción', () => {
     expect(transcriptVersion(none)).not.toBe(transcriptVersion(BEFORE));
   });
 });
+
+describe('AS-650 a cite of one instant', () => {
+  const lines = [
+    { startMs: 0, endMs: 1_000 },
+    { startMs: 1_000, endMs: 2_000 },
+  ];
+
+  it('AS-650 is the line that holds it; an instant between lines, none', () => {
+    expect(citedLine({ fromMs: 1_500, toMs: 1_500 }, lines)).toBe(lines[1]);
+    expect(citedLine({ fromMs: 1_000, toMs: 1_000 }, lines)).toBe(lines[1]);
+    expect(citedLine({ fromMs: 2_500, toMs: 2_500 }, lines)).toBeNull();
+    expect(overlapping({ fromMs: 500, toMs: 500 }, lines)).toEqual([lines[0]]);
+  });
+});

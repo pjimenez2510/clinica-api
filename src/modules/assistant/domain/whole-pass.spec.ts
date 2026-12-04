@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  SETTLING_GIVES_UP_AFTER_MS,
   settledOf,
+  settlingOf,
   tooThin,
   wholeReasonOf,
   wholeTimeoutMs,
@@ -129,5 +131,49 @@ describe('the transcript of a run, settled (AS-646)', () => {
       // prettier-ignore
       expect(settledOf({ phase: 'DONE', missing: null, whole: run('FAILED', reason) })).toBeNull(); // prettier-ignore
     }
+  });
+});
+
+describe('AS-648 whether the transcript may still change', () => {
+  const at = (ms: number) => new Date(ms);
+  const stopped = (offsetMs: number, updatedAt = at(0)) => ({ state: 'STOPPED', offsetMs, updatedAt }); // prettier-ignore
+  const done = (heardUntilMs: number, whole: { state: 'PREPARING' | 'READY' | 'FAILED' } | null = null) => ({ phase: 'DONE' as const, heardUntilMs, whole }); // prettier-ignore
+
+  it('AS-648 listening or paused, it may', () => {
+    expect(settlingOf(done(5_000), { state: 'PAUSED', offsetMs: 5_000, updatedAt: at(0) }, at(0))).toBe(true); // prettier-ignore
+    expect(settlingOf(null, { state: 'LISTENING', offsetMs: 0, updatedAt: at(0) }, at(0))).toBe(true); // prettier-ignore
+  });
+
+  it('AS-648 stopped before its closing pass was written (clinical review I3): the earlier run settled says nothing of this one', () => {
+    expect(settlingOf(done(5_000, { state: 'READY' }), stopped(8_000), at(1_000))).toBe(true); // prettier-ignore
+    // Control: the closing pass took it, done: settled.
+    expect(settlingOf(done(8_000, { state: 'READY' }), stopped(8_000), at(1_000))).toBe(false); // prettier-ignore
+  });
+
+  it('AS-648 C6 in course, it may; a run ended without it (discarded, cut) is not waited for', () => {
+    expect(settlingOf(done(8_000, { state: 'PREPARING' }), stopped(8_000), at(60 * 60_000))).toBe(true); // prettier-ignore
+    expect(settlingOf(done(8_000), stopped(8_000), at(0))).toBe(false);
+    expect(settlingOf(null, null, at(0))).toBe(false);
+  });
+
+  it('AS-648 a closing pass that does not end (clinica-ai down, code review I1) is waited for 2 minutes, then not', () => {
+    const closing = {
+      phase: 'CLOSING' as const,
+      heardUntilMs: 8_000,
+      whole: null,
+    };
+    expect(SETTLING_GIVES_UP_AFTER_MS).toBe(120_000);
+    expect(settlingOf(closing, stopped(8_000), at(SETTLING_GIVES_UP_AFTER_MS - 1))).toBe(true); // prettier-ignore
+    expect(settlingOf(closing, stopped(8_000), at(SETTLING_GIVES_UP_AFTER_MS))).toBe(false); // prettier-ignore
+  });
+});
+
+describe('AS-646 a run is settled on what it missed itself', () => {
+  it('AS-646 an earlier run revoked does not keep the next one unsettled; this run revoked does', () => {
+    const done = { phase: 'DONE' as const, missing: 'authorization-revoked' as const, whole: null }; // prettier-ignore
+    expect(settledOf({ ...done, runMissing: null })).toBe('listening');
+    expect(settledOf({ ...done, runMissing: 'authorization-revoked' })).toBeNull(); // prettier-ignore
+    // Control: a progress that does not say the run's, as before.
+    expect(settledOf(done)).toBeNull();
   });
 });

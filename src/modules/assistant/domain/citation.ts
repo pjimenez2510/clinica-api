@@ -23,12 +23,21 @@ function shared(cite: Cite, line: Span): number {
  * AS-650. The line a cite points at: the one it overlaps the most —the first
  * on a tie—, or none. The whole pass (C6) moves edges by 20 ms to ~1.7 s:
  * the line «that holds `fromMs`» or «that fits whole inside» would then be
- * the one before, or none at all.
+ * the one before, or none at all. A cite of one instant (`fromMs ===
+ * toMs`) overlaps nothing: it is the line that holds it, as the screen reads
+ * it (AS-100; code review).
  */
 export function citedLine<L extends Span>(
   cite: Cite,
   lines: readonly L[],
 ): L | null {
+  if (cite.fromMs === cite.toMs) {
+    return (
+      lines.find(
+        (line) => line.startMs <= cite.fromMs && cite.fromMs < line.endMs,
+      ) ?? null
+    );
+  }
   let best: L | null = null;
   let most = 0;
   for (const line of lines) {

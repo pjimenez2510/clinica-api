@@ -548,7 +548,7 @@ export function blockOf(
 /**
  * AS-107 (clinical review G2, AS-058). What an `order-item` proposal keeps.
  * A sentence of the NOTE is kept, as D1 and D2 keep theirs; one of the
- * CONVERSATION is not — no row outside `transcript_segment` holds its text,
+ * CONVERSATION is not — no row outside `transcript_word` holds its text,
  * which the purge deletes (AS-057) and this table never would. It is read
  * back from its stretch when shown (`spokenIn`). Nor is the exam as the
  * model named it: nobody sees it (AS-104, minimisation).

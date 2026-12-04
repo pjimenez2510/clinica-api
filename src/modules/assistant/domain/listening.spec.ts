@@ -57,10 +57,15 @@ describe('a listening left paused when its device was lost (AS-651)', () => {
     expect(abandoned(paused('device-lost', at(0)), at(ABANDONED_AFTER_MS))).toBe(true); // prettier-ignore
   });
 
-  it('AS-651 paused by the professional, or listening, or stopped, it never is', () => {
+  it('AS-651 left LISTENING by a process that died, unwritten for 5 minutes, it is too', () => {
+    const listening = { state: 'LISTENING' as const, reason: null, updatedAt: at(0) }; // prettier-ignore
+    expect(abandoned(listening, at(ABANDONED_AFTER_MS - 1))).toBe(false);
+    expect(abandoned(listening, at(ABANDONED_AFTER_MS))).toBe(true);
+  });
+
+  it('AS-651 paused by the professional, or stopped, it never is', () => {
     const late = at(60 * 60_000);
     expect(abandoned(paused(null, at(0)), late)).toBe(false);
-    expect(abandoned({ state: 'LISTENING', reason: null, updatedAt: at(0) }, late)).toBe(false); // prettier-ignore
     expect(abandoned({ state: 'STOPPED', reason: null, updatedAt: at(0) }, late)).toBe(false); // prettier-ignore
   });
 });

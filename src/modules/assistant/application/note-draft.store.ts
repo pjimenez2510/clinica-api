@@ -9,7 +9,8 @@ export interface StoredNoteDraft {
   /** AS-649. The version of the transcript it read (`transcriptVersion`). */
   transcriptVersion: string;
   /** AS-649. Which transcript it read: C6's, or the final pass's. */
-  source: SettledSource;
+  /** AS-649. Null on a draft written before it was kept. */
+  source: SettledSource | null;
   status: NoteDraftStatus;
   failureCode: string | null;
   /** AS-093. How many times this stretch was asked for. */

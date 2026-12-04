@@ -148,12 +148,15 @@ const STANDS_WITHOUT_WHOLE: readonly WholeReason[] = [
 export function settledOf(progress: {
   phase: FinalPassPhase;
   missing: FinalPassMissing | null;
+  /** AS-646. Of the last run only; absent, `missing` is taken. */
+  runMissing?: FinalPassMissing | null;
   whole?: Pick<WholeRun, 'state' | 'reason'> | null;
 }): SettledSource | null {
   if (progress.phase !== 'DONE') return null;
   const whole = progress.whole ?? null;
   if (whole === null) {
-    const heardNoMore = progress.missing !== null && HEARD_NO_MORE.includes(progress.missing); // prettier-ignore
+    const missing = progress.runMissing === undefined ? progress.missing : progress.runMissing; // prettier-ignore
+    const heardNoMore = missing !== null && HEARD_NO_MORE.includes(missing);
     return heardNoMore ? null : 'listening';
   }
   switch (whole.state) {
@@ -167,13 +170,37 @@ export function settledOf(progress: {
 }
 
 /**
- * AS-648. The last run's transcript may still change: its closing pass is
- * owed or in course, or C6 is being made. A run ended without them (discarded,
- * cut) is not waited for.
+ * AS-648. How long a stopped listening's closing pass is waited for: past it
+ * —clinica-ai down, the pass retried every 5 minutes— a reading by hand reads
+ * the words already confirmed, as before (code review I1). C6 has its own
+ * limit (`wholeTimeoutMs`) and is waited for while it is being made.
  */
-export function stillSettling(progress: {
-  phase: FinalPassPhase;
-  whole?: Pick<WholeRun, 'state'> | null;
-}): boolean {
-  return progress.phase !== 'DONE' || progress.whole?.state === 'PREPARING';
+export const SETTLING_GIVES_UP_AFTER_MS = 120_000;
+
+/**
+ * AS-648. Whether the transcript may still change: listening or paused; the
+ * stop not yet taken by its closing pass —the earlier run's state says
+ * nothing of this one (clinical review I3)—, or that pass in course, for
+ * `SETTLING_GIVES_UP_AFTER_MS` after the stop; or C6 being made.
+ */
+export function settlingOf(
+  progress: {
+    phase: FinalPassPhase;
+    heardUntilMs: number;
+    whole?: Pick<WholeRun, 'state'> | null;
+  } | null,
+  session: { state: string; offsetMs: number; updatedAt: Date } | null,
+  now: Date,
+): boolean {
+  if (session && session.state !== 'STOPPED') return true;
+  if (progress?.whole?.state === 'PREPARING') return true;
+  if (!session) return progress !== null && progress.phase !== 'DONE';
+  const owed =
+    progress === null
+      ? session.offsetMs > 0
+      : progress.phase !== 'DONE' || session.offsetMs > progress.heardUntilMs;
+  return (
+    owed &&
+    now.getTime() - session.updatedAt.getTime() < SETTLING_GIVES_UP_AFTER_MS
+  );
 }

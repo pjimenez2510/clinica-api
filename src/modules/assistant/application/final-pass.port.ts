@@ -110,6 +110,8 @@ export interface FinalPassProgress extends ListeningRef {
   resumeFromMs: number;
   heardUntilMs: number;
   missing: FinalPassMissing | null;
+  /** AS-646. What the last run missed; a new run starts without it. Absent: as `missing`. */
+  runMissing?: FinalPassMissing | null;
   /** AS-593. Whether the last answer had the voices; null until one says. */
   voicesAvailable?: boolean | null;
   /** AS-592. Where `other-N` were named again: no turn crosses one. */

@@ -37,18 +37,21 @@ export type PauseReason = 'device-lost' | 'recognizer-failed' | 'store-failed';
 export const ABANDONED_AFTER_MS = 5 * 60_000;
 
 /**
- * AS-651. Paused because its channel closed without «Detener» and not
- * resumed for `ABANDONED_AFTER_MS` of the application's clock. A pause the
+ * AS-651. Paused because its channel closed without «Detener», or left
+ * `LISTENING` by a process that died without pausing it (code review I2), and
+ * not written for `ABANDONED_AFTER_MS` of the application's clock: a capture
+ * that runs writes its clock every few seconds (AS-049). A pause the
  * professional asked for is never abandoned.
  */
 export function abandoned(
   listening: { state: string; reason: PauseReason | null; updatedAt: Date },
   now: Date,
 ): boolean {
+  const lost =
+    listening.state === 'LISTENING' ||
+    (listening.state === 'PAUSED' && listening.reason === 'device-lost');
   return (
-    listening.state === 'PAUSED' &&
-    listening.reason === 'device-lost' &&
-    now.getTime() - listening.updatedAt.getTime() >= ABANDONED_AFTER_MS
+    lost && now.getTime() - listening.updatedAt.getTime() >= ABANDONED_AFTER_MS
   );
 }
 

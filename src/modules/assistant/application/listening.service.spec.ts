@@ -55,11 +55,24 @@ class MemoryStore implements ListeningStore {
 
   /** AS-651. The one listening it holds, when it was lost before `before`. */
   abandoned(before: Date): Promise<StoredListening[]> {
-    const lost =
-      this.session?.state === 'PAUSED' &&
-      this.session.reason === 'device-lost' &&
-      this.session.updatedAt <= before;
-    return Promise.resolve(lost && this.session ? [this.session] : []);
+    return Promise.resolve(this.lostBefore(before) && this.session ? [this.session] : []); // prettier-ignore
+  }
+
+  stopAbandoned(
+    _e: string,
+    before: Date,
+    at: Date,
+  ): Promise<StoredListening | null> {
+    const was = this.session;
+    if (!was || !this.lostBefore(before)) return Promise.resolve(null);
+    this.session = { ...was, state: 'STOPPED', reason: null, updatedAt: at };
+    return Promise.resolve(was);
+  }
+
+  private lostBefore(before: Date): boolean {
+    const s = this.session;
+    if (!s || s.updatedAt > before) return false;
+    return s.state === 'LISTENING' || (s.state === 'PAUSED' && s.reason === 'device-lost'); // prettier-ignore
   }
 
   /** AS-620. The stamps the deletions were handed, for their transaction. */

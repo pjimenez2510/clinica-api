@@ -130,7 +130,7 @@ export interface DraftOverview {
     status: NoteDraftStatus;
     upToMs: number;
     /** AS-649, AS-655. Which transcript it read: C6's, or the final pass's. */
-    source: SettledSource;
+    source: SettledSource | null;
     failureCode: string | null;
     requestedAt: Date;
     finishedAt: Date | null;

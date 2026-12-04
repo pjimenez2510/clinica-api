@@ -208,6 +208,37 @@ describe('the whole pass of a run (AS-634, AS-635)', () => {
   });
 });
 
+describe('a new run starts clean (AS-646, clinical review I1)', () => {
+  it("AS-646: the earlier run's reason and finished whole pass are not the new run's; one still PREPARING is kept to fail as resumed", async () => {
+    const { store, ref } = await setup();
+    await closedRun(store, ref, 10_000, said(null, 1_000));
+    await store.wholeFailed(ref, 10_000, 'service-unavailable', new Date());
+    await store.heard(ref, 12_000, new Date());
+    // The first resumed run ends with a reason (revoked, say).
+    await store.closing(ref, 12_000, new Date());
+    const at = (await store.progress(ref))!;
+    await store.confirm(ref, { confirmedUntilMs: at.confirmedUntilMs, resumeFromMs: at.resumeFromMs }, [], { confirmedUntilMs: 12_000, resumeFromMs: 12_000, phase: 'DONE', missing: 'authorization-revoked' }, new Date(), undefined, true); // prettier-ignore
+    expect((await store.progress(ref))!.missing).toBe('authorization-revoked');
+
+    await store.heard(ref, 15_000, new Date());
+
+    // What the listening missed stays said (AS-587); the new run's is its own.
+    expect(await store.progress(ref)).toMatchObject({ phase: 'OPEN', missing: 'authorization-revoked', runMissing: null, whole: null, runFromMs: 12_000 }); // prettier-ignore
+    // Control: closed without a reason, the new run waits for its own C6.
+    await closedRun(store, ref, 18_000, said(null, 16_000));
+    expect((await store.progress(ref))!.whole).toEqual({ state: 'PREPARING', reason: null, fromMs: 12_000, untilMs: 18_000 }); // prettier-ignore
+  });
+
+  it('AS-637: a whole pass still PREPARING when the listening resumes is left to fail as resumed', async () => {
+    const { store, ref } = await setup();
+    await closedRun(store, ref, 10_000, said(null, 1_000));
+
+    await store.heard(ref, 12_000, new Date());
+
+    expect((await store.progress(ref))!.whole?.state).toBe('PREPARING');
+  });
+});
+
 describe('listening_final_pass and transcript_word guarantee it (AS-635, AS-636)', () => {
   it('AS-635: no word is added to a run done unless it is being replaced', async () => {
     const { prisma, store, ref } = await setup();

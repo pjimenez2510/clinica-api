@@ -251,6 +251,35 @@ describe('the listenings left without their device (AS-651)', () => {
     ]);
     expect(prepared.map((each) => each.encounterId)).toEqual([preparation.encounterId]); // prettier-ignore
   });
+
+  it('AS-651: left LISTENING by a process that died is found too, and the stop only takes a listening still as it was found', async () => {
+    const prisma = db();
+    const now = Date.now();
+    const cut = new Date(now - ABANDONED_AFTER_MS);
+    const store = new PrismaListeningStore(prisma as never, 'CONSULTATION');
+    const { encounter, userId } = await anAttention(prisma);
+    const old = new Date(now - ABANDONED_AFTER_MS - 1_000);
+    await prisma.listeningSession.create({
+      data: { encounterId: encounter.id, state: 'LISTENING', offsetMs: 9_000, device: 'computador', startedBy: userId, startedAt: old, updatedAt: old }, // prettier-ignore
+    });
+    expect((await store.abandoned(cut)).map((each) => each.encounterId)).toContain(encounter.id); // prettier-ignore
+
+    // Resumed elsewhere after it was found: written again, it is not stopped.
+    await prisma.listeningSession.update({
+      where: { encounterId_scope: { encounterId: encounter.id, scope: 'CONSULTATION' } }, // prettier-ignore
+      data: { updatedAt: new Date(now) },
+    });
+    expect(await store.stopAbandoned(encounter.id, cut, new Date(now))).toBeNull(); // prettier-ignore
+    expect((await store.find(encounter.id))!.state).toBe('LISTENING');
+
+    // Positive control: left as it was found, it is stopped, and answered as it was.
+    await prisma.listeningSession.update({
+      where: { encounterId_scope: { encounterId: encounter.id, scope: 'CONSULTATION' } }, // prettier-ignore
+      data: { updatedAt: old },
+    });
+    expect(await store.stopAbandoned(encounter.id, cut, new Date(now))).toMatchObject({ state: 'LISTENING', offsetMs: 9_000, startedBy: userId }); // prettier-ignore
+    expect(await store.find(encounter.id)).toMatchObject({ state: 'STOPPED', reason: null }); // prettier-ignore
+  });
 });
 
 describe('professional_voiceprint (AS-310, AS-312)', () => {

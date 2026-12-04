@@ -86,6 +86,7 @@ export class PrismaFinalPassStore implements FinalPassStore, WholePassStore {
       resumeFromMs: row.resumeFromMs,
       heardUntilMs: row.heardUntilMs,
       missing: row.missingReason as FinalPassMissing | null,
+      runMissing: row.runMissingReason as FinalPassMissing | null,
       voicesAvailable: row.voicesAvailable,
       voiceCuts: row.voiceCuts,
       unheard: pairsOf(row.unheardMs),
@@ -122,6 +123,17 @@ export class PrismaFinalPassStore implements FinalPassStore, WholePassStore {
           THEN array_append(p."voice_cuts", p."heard_until_ms") ELSE p."voice_cuts" END,
         -- AS-634. The run begins where the completed one ended.
         "run_from_ms" = CASE WHEN p."phase" = 'DONE' THEN p."heard_until_ms" ELSE p."run_from_ms" END,
+        -- AS-646 (clinical review I1). A new run starts with nothing missing
+        -- of its own —what the listening missed stays said (AS-587)—, and
+        -- the earlier run's finished whole pass is not this one's: kept, a
+        -- run revoked once would never settle again, and one stale READY
+        -- would settle the next run before its own pass. A whole pass still
+        -- PREPARING is left to fail as resumed (AS-637).
+        "run_missing_reason" = CASE WHEN p."phase" = 'DONE' THEN NULL ELSE p."run_missing_reason" END,
+        "whole_state" = CASE WHEN p."phase" = 'DONE' AND p."whole_state" <> 'PREPARING' THEN NULL ELSE p."whole_state" END,
+        "whole_reason" = CASE WHEN p."phase" = 'DONE' AND p."whole_state" <> 'PREPARING' THEN NULL ELSE p."whole_reason" END,
+        "whole_from_ms" = CASE WHEN p."phase" = 'DONE' AND p."whole_state" <> 'PREPARING' THEN NULL ELSE p."whole_from_ms" END,
+        "whole_until_ms" = CASE WHEN p."phase" = 'DONE' AND p."whole_state" <> 'PREPARING' THEN NULL ELSE p."whole_until_ms" END,
         "heard_until_ms" = GREATEST(p."heard_until_ms", EXCLUDED."heard_until_ms"),
         "updated_at" = EXCLUDED."updated_at"`;
   }
@@ -172,6 +184,7 @@ export class PrismaFinalPassStore implements FinalPassStore, WholePassStore {
           "resume_from_ms" = ${step.resumeFromMs},
           "phase" = CASE WHEN ${done} THEN "phase" ELSE ${step.phase} END,
           "missing_reason" = COALESCE("missing_reason", ${step.missing ?? null}),
+          "run_missing_reason" = COALESCE("run_missing_reason", ${step.missing ?? null}),
           "voices_available" = COALESCE(${voices?.heard?.available ?? null}::boolean, "voices_available"),
           "unheard_ms" = CASE WHEN ${step.unheard?.fromMs ?? null}::int IS NULL THEN "unheard_ms"
             ELSE "unheard_ms" || ARRAY[${step.unheard?.fromMs ?? null}::int, ${step.unheard?.toMs ?? null}::int] END,
@@ -234,12 +247,12 @@ export class PrismaFinalPassStore implements FinalPassStore, WholePassStore {
         await tx.$executeRaw`
           UPDATE "listening_final_pass" SET "phase" = 'DONE',
             "whole_state" = CASE WHEN NOT ${whole} THEN "whole_state"
-              WHEN "missing_reason" IS NULL THEN 'PREPARING' END,
+              WHEN "run_missing_reason" IS NULL THEN 'PREPARING' END,
             "whole_reason" = CASE WHEN NOT ${whole} THEN "whole_reason" END,
             "whole_from_ms" = CASE WHEN NOT ${whole} THEN "whole_from_ms"
-              WHEN "missing_reason" IS NULL THEN "run_from_ms" END,
+              WHEN "run_missing_reason" IS NULL THEN "run_from_ms" END,
             "whole_until_ms" = CASE WHEN NOT ${whole} THEN "whole_until_ms"
-              WHEN "missing_reason" IS NULL THEN "confirmed_until_ms" END
+              WHEN "run_missing_reason" IS NULL THEN "confirmed_until_ms" END
           WHERE "encounter_id" = ${listening.encounterId}::uuid
             AND "scope" = ${listening.scope}`;
       }
@@ -348,6 +361,12 @@ export class PrismaFinalPassStore implements FinalPassStore, WholePassStore {
                   OR "confirmed_until_ms" < GREATEST("heard_until_ms", ${ending.untilMs}))
              AND (${forgetFromMs}::int IS NULL OR "confirmed_until_ms" < ${forgetFromMs}::int)
             THEN ${ending.missing} ELSE "missing_reason" END,
+          "run_missing_reason" = CASE
+            WHEN "run_missing_reason" IS NULL
+             AND ("phase" <> 'DONE'
+                  OR "confirmed_until_ms" < GREATEST("heard_until_ms", ${ending.untilMs}))
+             AND (${forgetFromMs}::int IS NULL OR "confirmed_until_ms" < ${forgetFromMs}::int)
+            THEN ${ending.missing} ELSE "run_missing_reason" END,
           "phase" = 'DONE',
           "heard_until_ms" = GREATEST("heard_until_ms", ${ending.untilMs}),
           "confirmed_until_ms" = GREATEST("heard_until_ms", ${ending.untilMs}),

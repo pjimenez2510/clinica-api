@@ -6,7 +6,6 @@ import {
 } from '../domain/assistant.errors';
 import {
   ABANDONED_AFTER_MS,
-  abandoned,
   frameEndMs,
   unheardPart,
   type AudioFrame,
@@ -294,16 +293,17 @@ export class ListeningService {
     let stopped = 0;
     for (const { encounterId } of lost) {
       const done = await this.inTurn(encounterId, async () => {
-        const stored = await this.store.find(encounterId);
-        if (!stored || this.live.has(encounterId)) return false;
-        if (!abandoned(stored, this.now())) return false;
+        if (this.live.has(encounterId)) return false;
+        const at = this.now();
+        const cut = new Date(at.getTime() - ABANDONED_AFTER_MS);
+        const was = await this.store.stopAbandoned(encounterId, cut, at);
+        if (!was) return false;
         this.runs.delete(encounterId);
         const erasure = {
           reason: 'listening-stopped',
-          actorId: stored.startedBy,
+          actorId: was.startedBy,
         } as const;
-        const written = await this.stopWritten(encounterId);
-        await this.endPass(encounterId, erasure, written.offsetMs);
+        await this.endPass(encounterId, erasure, was.offsetMs);
         return true;
       });
       if (done) stopped += 1;

@@ -86,7 +86,7 @@ function setup(
     labelTurn: label,
   } as unknown as FinalPassStore;
   const sessions = {
-    find: () => Promise.resolve(options.session ? { state: options.session } : null), // prettier-ignore
+    find: () => Promise.resolve(options.session ? { state: options.session, offsetMs: 0, updatedAt: new Date() } : null), // prettier-ignore
   } as unknown as Pick<ListeningStore, 'find'>;
   const service = new ConversationService(
     'CONSULTATION',
@@ -244,6 +244,9 @@ describe('AS-593 the definitive transcript for the screen', () => {
     expect((await ready.service.final(ENCOUNTER, { open: false }))?.settled).toBe('whole'); // prettier-ignore
     expect((await closed.service.final(ENCOUNTER, { open: false }))?.settled).toBe('listening'); // prettier-ignore
     expect((await preparing.service.final(ENCOUNTER, { open: false }))?.settled).toBeNull(); // prettier-ignore
+    // AS-648. What the screen shows as «Preparando…» is the API's own rule.
+    expect((await preparing.service.final(ENCOUNTER, { open: false }))?.settling).toBe(true); // prettier-ignore
+    expect((await ready.service.final(ENCOUNTER, { open: false }))?.settling).toBe(false); // prettier-ignore
   });
 
   it('AS-593 gives the turns with their voice and their unsure spans, the edge and the voices', async () => {
@@ -266,6 +269,8 @@ describe('AS-593 the definitive transcript for the screen', () => {
       wholeReason: null,
       // AS-646. Still heard: nothing settled.
       settled: null,
+      // AS-648. Its pass still owed: it may change.
+      settling: true,
       turns: [
         {
           order: 0,

@@ -43,14 +43,23 @@ export class PrismaListeningStore implements ListeningStore {
   /** AS-651. Lost and left so, of this scope. */
   async abandoned(before: Date): Promise<StoredListening[]> {
     const rows = await this.prisma.listeningSession.findMany({
-      where: {
-        scope: this.scope,
-        state: 'PAUSED',
-        reason: 'device-lost',
-        updatedAt: { lte: before },
-      },
+      where: { scope: this.scope, ...lostBefore(before) },
     });
     return rows.map(stored);
+  }
+
+  async stopAbandoned(
+    encounterId: string,
+    before: Date,
+    at: Date,
+  ): Promise<StoredListening | null> {
+    const found = await this.find(encounterId);
+    if (!found) return null;
+    const { count } = await this.prisma.listeningSession.updateMany({
+      where: { encounterId, scope: this.scope, ...lostBefore(before) },
+      data: { state: 'STOPPED', reason: null, updatedAt: at },
+    });
+    return count === 1 ? found : null;
   }
 
   async save(listening: StoredListening): Promise<void> {
@@ -136,5 +145,13 @@ function stored(row: {
     startedBy: row.startedBy,
     startedAt: row.startedAt,
     updatedAt: row.updatedAt,
+  };
+}
+
+/** AS-651. Lost —its device, or the process that held it— and left so. */
+function lostBefore(before: Date) {
+  return {
+    updatedAt: { lte: before },
+    OR: [{ state: 'LISTENING' }, { state: 'PAUSED', reason: 'device-lost' }],
   };
 }

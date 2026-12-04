@@ -58,6 +58,7 @@ function transcripts(purge: () => Promise<number> = () => Promise.resolve(0)) {
     advance: vi.fn(),
     purge: purgeTranscripts,
     abandoned: vi.fn(),
+    stopAbandoned: vi.fn(),
     forget: vi.fn(),
   };
   return { store, purgeTranscripts };

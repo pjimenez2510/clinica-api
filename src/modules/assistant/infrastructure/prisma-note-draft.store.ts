@@ -175,7 +175,7 @@ function toStored(row: Prisma.NoteDraftGetPayload<object>): StoredNoteDraft {
     upToMs: row.upToMs,
     transcriptVersion: row.transcriptVersion,
     // `note_draft_source_known` admits only these.
-    source: row.source as SettledSource,
+    source: row.source as SettledSource | null,
     // `note_draft_status_known` admits only these.
     status: row.status as NoteDraftStatus,
     failureCode: row.failureCode,
