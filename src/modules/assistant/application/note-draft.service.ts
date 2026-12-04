@@ -54,10 +54,12 @@ import { transcriptVersion } from '../domain/citation';
 import {
   asStoredSection,
   type DraftDoubt,
+  draftReads,
   type DraftPhrase,
   type NoteDraftStatus,
   shownSections,
-  type TranscriptLine,
+  unheardWithin,
+  type UnheardStretch,
 } from '../domain/note-draft';
 import type { SuggestionStatus, SuggestionView } from '../domain/suggestion';
 import type { SettledSource } from '../domain/whole-pass';
@@ -139,6 +141,8 @@ export interface DraftOverview {
   coveredUpToMs: number;
   /** How far the transcript goes. */
   transcriptUpToMs: number;
+  /** AS-662. The stretches not heard that the last finished draft read. */
+  unheard: UnheardStretch[];
   sections: DraftSectionView[];
   demo: boolean;
 }
@@ -584,14 +588,11 @@ export class NoteDraftService implements OnModuleInit {
       }
       const note = await this.notes.consultationDraft(encounter.id);
       if (!note) throw new AssistantNoteNotOpenError();
-      const lines = (await this.transcripts.transcript(encounter.id)).filter(
-        // AS-596. A definitive turn grows as its words are confirmed: one
-        // begun within the stretch goes whole, or the end of a consultation
-        // whose last turn grew after the draft was asked would be left out.
-        (line: TranscriptLine) =>
-          line.definitive ? line.startMs < draft.upToMs : line.endMs <= draft.upToMs, // prettier-ignore
-      );
+      const heard = await this.transcripts.transcript(encounter.id);
+      const lines = heard.filter((line) => draftReads(line, draft.upToMs));
       if (lines.length === 0) throw new AssistantTranscriptEmptyError();
+      // AS-661. What the pass did not hear within the stretch, marked for the model.
+      const unheard = unheardWithin(heard, await this.transcripts.unheard(encounter.id), draft.upToMs); // prettier-ignore
       const people = await this.context.people(encounter.id);
       // AS-470. What the chart records goes with it, as context only: the
       // note never cites it (AS-472). The earlier diagnoses of this site
@@ -600,12 +601,13 @@ export class NoteDraftService implements OnModuleInit {
       const chart = chartFacts(await this.charts.read(encounter, [encounter.siteId])); // prettier-ignore
       // AS-480. What was heard in Signos, as the source of the reason only.
       // Unreadable, the draft is written as before: it costs nothing else.
-      const heardInSignos = await this.preparation
-        .transcript(encounter.id)
-        .catch((error: unknown) => {
-          this.logger.warn({ encounter_id: encounter.id, error_code: codeOf(error) }, 'assistant draft without the preparation'); // prettier-ignore
-          return [];
-        });
+      const [heardInSignos, unheardInSignos] = await Promise.all([
+        this.preparation.transcript(encounter.id),
+        this.preparation.unheard(encounter.id),
+      ]).catch((error: unknown) => {
+        this.logger.warn({ encounter_id: encounter.id, error_code: codeOf(error) }, 'assistant draft without the preparation'); // prettier-ignore
+        return [[], []] as const;
+      });
       // EN-122. The transcript leaves for a provider: who asked is in the
       // trail first.
       await recordExport(this.audit, {
@@ -627,9 +629,11 @@ export class NoteDraftService implements OnModuleInit {
           names: people.patient,
           staff: people.staff,
           lines,
+          unheard,
           template: draftableSections(note.sections),
           chart,
           preparation: heardInSignos,
+          preparationUnheard: unheardInSignos,
           encounterId: encounter.id,
           signal: AbortSignal.any([AbortSignal.timeout(DRAFT_LIMIT_MS), stop.signal]), // prettier-ignore
         },
@@ -667,7 +671,7 @@ export class NoteDraftService implements OnModuleInit {
           { userId: draft.requestedBy, sites: 'all' },
         );
       }
-      if (!(await this.drafts.succeed(draft.id, draft.attempts, runId, this.clock()))) { // prettier-ignore
+      if (!(await this.drafts.succeed(draft.id, draft.attempts, runId, this.clock(), unheard))) { // prettier-ignore
         // It was failed meanwhile (cancelled, or a restart elsewhere): its
         // proposals are not shown, because only those of the run that
         // finished a draft are (AS-090, AS-147), and the chart is not read.
@@ -681,6 +685,8 @@ export class NoteDraftService implements OnModuleInit {
         const proposed = await this.chart.readFrom({
           encounter,
           lines,
+          // AS-661. The same stretches the draft read, never the whole listening's.
+          unheard,
           requestedBy: draft.requestedBy,
           lexicon,
           signal: AbortSignal.timeout(DRAFT_LIMIT_MS),
@@ -747,6 +753,8 @@ export class NoteDraftService implements OnModuleInit {
       },
       coveredUpToMs: done?.upToMs ?? 0,
       transcriptUpToMs: lines.reduce((most, line) => Math.max(most, line.endMs), 0), // prettier-ignore
+      // AS-662. What the draft shown read without hearing it, as it was kept.
+      unheard: done?.unheard ?? [],
       sections: shown.map((each) => sectionView(views.get(each.section.id)!, each.acceptedBefore)), // prettier-ignore
       demo: this.demo,
     };

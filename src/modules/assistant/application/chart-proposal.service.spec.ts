@@ -151,6 +151,9 @@ function build(
     pseudonymizer?: Pseudonymizer;
     /** AS-648. The preparation's listening is open, or its transcript still on the way. */
     settling?: boolean;
+    /** AS-661. What the pass did not hear. */
+    unheard?: { startMs: number; endMs: number }[];
+    preparationUnheard?: { startMs: number; endMs: number }[];
     /** AS-622. The trail refuses the reading's EXPORT row. */
     refuseExport?: boolean;
   } = {},
@@ -165,8 +168,8 @@ function build(
     survivorOf: (chartId) => Promise.resolve(chartId === 'pat-1' ? 'pat-survivor' : chartId), // prettier-ignore
     record: (_kind, id) => Promise.resolve(input.records?.[id] ?? null),
   };
-  const transcripts = { transcript: () => Promise.resolve(input.transcript ?? LINES) } as unknown as ListeningConversation; // prettier-ignore
-  const preparation = { transcript: () => Promise.resolve(input.preparation ?? []), settling: () => Promise.resolve(input.settling ?? false) } as unknown as ListeningConversation; // prettier-ignore
+  const transcripts = { transcript: () => Promise.resolve(input.transcript ?? LINES), unheard: () => Promise.resolve(input.unheard ?? []) } as unknown as ListeningConversation; // prettier-ignore
+  const preparation = { transcript: () => Promise.resolve(input.preparation ?? []), settling: () => Promise.resolve(input.settling ?? false), unheard: () => Promise.resolve(input.preparationUnheard ?? []) } as unknown as ListeningConversation; // prettier-ignore
   const audits: unknown[] = [];
   const exports: AccessAuditEntry[] = [];
   const audit: AccessAuditRecorder & AccessAuditStrictRecorder = {
@@ -223,7 +226,7 @@ describe('ChartProposalService — reading the chart from the conversation (AS-2
     const { client, sent } = model();
     const { service, suggestions } = build({ llm: client });
 
-    const count = await service.readFrom({ encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
+    const count = await service.readFrom({ unheard: [], encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
 
     expect(count).toBe(2);
     expect(sent[0]).toMatchObject({ purpose: CHART_PURPOSE, tier: 'quality' });
@@ -254,7 +257,7 @@ describe('ChartProposalService — reading the chart from the conversation (AS-2
     const lines = [{ startMs: 0, endMs: 3_000, text: 'Soy alérgica a la amoxicilina y al látex, me da ronchas.' }]; // prettier-ignore
     const { service, suggestions } = build({ llm: model(answer).client });
 
-    await service.readFrom({ encounter: ENCOUNTER, lines, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
+    await service.readFrom({ unheard: [], encounter: ENCOUNTER, lines, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
 
     expect(
       suggestions.proposed.map((each) => [
@@ -275,7 +278,7 @@ describe('ChartProposalService — reading the chart from the conversation (AS-2
       { startMs: 0, endMs: 1_000, text: 'Mi cédula es 1710034065' },
     ];
 
-    await expect(service.readFrom({ encounter: ENCOUNTER, lines, requestedBy: DOCTOR, lexicon: null })).rejects.toBeInstanceOf(PseudonymizerFailedError); // prettier-ignore
+    await expect(service.readFrom({ unheard: [], encounter: ENCOUNTER, lines, requestedBy: DOCTOR, lexicon: null })).rejects.toBeInstanceOf(PseudonymizerFailedError); // prettier-ignore
     expect(sent).toHaveLength(0);
     expect(suggestions.proposed).toHaveLength(0);
   });
@@ -283,8 +286,33 @@ describe('ChartProposalService — reading the chart from the conversation (AS-2
   it('AS-260 an answer that was not kept in ai_run proposes nothing', async () => {
     const { service, suggestions } = build({ llm: model(ANSWER, null).client });
 
-    await expect(service.readFrom({ encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null })).resolves.toBe(0); // prettier-ignore
+    await expect(service.readFrom({ unheard: [], encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null })).resolves.toBe(0); // prettier-ignore
     expect(suggestions.proposed).toHaveLength(0);
+  });
+});
+
+describe('ChartProposalService — what the pass did not hear (AS-661)', () => {
+  const nurse = { userId: 'user-nurse', writeSites: ['site-1'] };
+  it('AS-661 the consultation reading marks its own stretches, and the preparation reading its own (chart-3-unheard-1)', async () => {
+    const consultation = model();
+    const fromConsultation = build({ llm: consultation.client, preparationUnheard: [{ startMs: 1_000, endMs: 2_000 }] }); // prettier-ignore
+    await fromConsultation.service.readFrom({ unheard: [{ startMs: 41_000, endMs: 72_000 }], encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
+    expect(consultation.sent[0]!.prompt).toContain('[no se oyó: 0:41 a 1:12]');
+    expect(consultation.sent[0]!.prompt).not.toContain('0:01 a 0:02');
+    expect(consultation.sent[0]!.system).toContain('No des por dicho ni por negado'); // prettier-ignore
+    expect(consultation.sent[0]!.promptVersion).toBe('chart-3-unheard-1');
+
+    const heardAll = model();
+    await build({ llm: heardAll.client }).service.readFrom({ unheard: [], encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
+    expect(heardAll.sent[0]!.system).not.toContain('No des por dicho ni por negado'); // prettier-ignore
+    expect(heardAll.sent[0]!.promptVersion).toBe('chart-3');
+
+    const preparation = model();
+    const fromPreparation = build({ llm: preparation.client, transcript: [], preparation: LINES, unheard: [{ startMs: 41_000, endMs: 72_000 }], preparationUnheard: [{ startMs: 1_000, endMs: 2_000 }] }); // prettier-ignore
+    await fromPreparation.service.readPreparation(ENCOUNTER.id, nurse);
+    expect(preparation.sent[0]!.prompt).toContain('[no se oyó: 0:01 a 0:02]');
+    expect(preparation.sent[0]!.prompt).not.toContain('0:41 a 1:12');
+    expect(preparation.sent[0]!.promptVersion).toBe('chart-3-unheard-1');
   });
 });
 
@@ -298,7 +326,7 @@ describe('ChartProposalService — the authorization to record (AS-573)', () => 
       pseudonymizer: { pseudonymize: (input, signal) => { cleared.push(input.text); return pseudonymizer.pseudonymize(input, signal); } }, // prettier-ignore
     });
 
-    await expect(service.readFrom({ encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null })).rejects.toBeInstanceOf(AssistantRecordingNotAuthorizedError); // prettier-ignore
+    await expect(service.readFrom({ unheard: [], encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null })).rejects.toBeInstanceOf(AssistantRecordingNotAuthorizedError); // prettier-ignore
     expect(cleared).toHaveLength(0);
     expect(sent).toHaveLength(0);
     expect(suggestions.proposed).toHaveLength(0);
@@ -308,7 +336,7 @@ describe('ChartProposalService — the authorization to record (AS-573)', () => 
     const { client, sent } = model();
     const { service, suggestions } = build({ llm: client, recording: standing(true, false) }); // prettier-ignore
 
-    await expect(service.readFrom({ encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null })).rejects.toBeInstanceOf(AssistantRecordingNotAuthorizedError); // prettier-ignore
+    await expect(service.readFrom({ unheard: [], encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null })).rejects.toBeInstanceOf(AssistantRecordingNotAuthorizedError); // prettier-ignore
     expect(sent).toHaveLength(0);
     expect(suggestions.proposed).toHaveLength(0);
   });
@@ -317,7 +345,7 @@ describe('ChartProposalService — the authorization to record (AS-573)', () => 
     const { client, sent } = model();
     const { service } = build({ llm: client, recording: standing(true, true) });
 
-    await expect(service.readFrom({ encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null })).resolves.toBe(2); // prettier-ignore
+    await expect(service.readFrom({ unheard: [], encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null })).resolves.toBe(2); // prettier-ignore
     expect(sent).toHaveLength(1);
   });
 });
@@ -327,7 +355,7 @@ describe('ChartProposalService — its own EXPORT (AS-622)', () => {
     const { client, sent } = model();
     const { service, exports } = build({ llm: client });
 
-    await service.readFrom({ encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
+    await service.readFrom({ unheard: [], encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
 
     expect(sent).toHaveLength(1);
     expect(exports).toEqual([
@@ -344,7 +372,7 @@ describe('ChartProposalService — its own EXPORT (AS-622)', () => {
       pseudonymizer: { pseudonymize: (input, signal) => { cleared.push(input.text); return pseudonymizer.pseudonymize(input, signal); } }, // prettier-ignore
     });
 
-    await expect(service.readFrom({ encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null })).rejects.toBeInstanceOf(AssistantExportNotRecordedError); // prettier-ignore
+    await expect(service.readFrom({ unheard: [], encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null })).rejects.toBeInstanceOf(AssistantExportNotRecordedError); // prettier-ignore
     expect(cleared).toHaveLength(0);
     expect(sent).toHaveLength(0);
     expect(suggestions.proposed).toHaveLength(0);
@@ -354,7 +382,7 @@ describe('ChartProposalService — its own EXPORT (AS-622)', () => {
 describe('ChartProposalService — on screen, accepted and discarded (AS-263 to AS-265)', () => {
   async function read(input: Parameters<typeof build>[0] = {}) {
     const built = build(input);
-    await built.service.readFrom({ encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
+    await built.service.readFrom({ unheard: [], encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
     return built;
   }
 
@@ -440,7 +468,7 @@ describe('the instructions of the chart reading (AS-260)', () => {
 describe('ChartProposalService — a merged chart (D-169.2)', () => {
   it('AS-265 a record on the chart that absorbed the attention’s one is the screen’s record, and links', async () => {
     const built = build({ records: { survivor: record({ patientId: 'pat-survivor' }) } }); // prettier-ignore
-    await built.service.readFrom({ encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
+    await built.service.readFrom({ unheard: [], encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
 
     await built.service.accept({ encounterId: 'enc-1', suggestionId: 'sug-1', recordId: 'survivor' }, doctor); // prettier-ignore
 
@@ -466,7 +494,7 @@ describe('ChartProposalService — what is in ámbar and what is denied (AS-497)
 
   async function readSaid(answer: unknown = ANSWERED, lines = SAID) {
     const built = build({ llm: model(answer).client, transcript: lines, records: { mine: record() } }); // prettier-ignore
-    const count = await built.service.readFrom({ encounter: ENCOUNTER, lines, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
+    const count = await built.service.readFrom({ unheard: [], encounter: ENCOUNTER, lines, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
     return { ...built, count };
   }
 
@@ -540,12 +568,12 @@ describe('ChartProposalService — what the chart has or this attention accepted
 
   it('AS-510 (revisión clínica I3) a reading that only brings what was accepted is written held, and still replaces the one before', async () => {
     const { service, suggestions } = build({ llm: twoReadings(), records: { mine: record() } }); // prettier-ignore
-    await service.readFrom({ encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
+    await service.readFrom({ unheard: [], encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
     const accepted = await service.accept({ encounterId: 'enc-1', suggestionId: 'sug-1', recordId: 'mine' }, doctor); // prettier-ignore
     // Control: the mother's hypertension is still offered.
     expect(accepted.proposals.map((each) => each.text)).toEqual(['Hipertensión arterial · Madre']); // prettier-ignore
 
-    const count = await service.readFrom({ encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
+    const count = await service.readFrom({ unheard: [], encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
 
     expect(count).toBe(1);
     expect(suggestions.proposed.at(-1)).toMatchObject({ aiRunId: 'run-2', kind: 'chart-no-allergy', proposal: expect.objectContaining({ held: true }) }); // prettier-ignore
@@ -610,7 +638,7 @@ describe('ChartProposalService — lo dicho en la preparación (AS-623 a AS-626)
     const onlyHistory = { noKnownAllergies: null, allergies: [], history: ANSWER.history }; // prettier-ignore
     const { service } = build({ llm: model(onlyHistory).client, preparation: PREPARATION }); // prettier-ignore
     await service.readPreparation(ENCOUNTER.id, nurse);
-    await service.readFrom({ encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
+    await service.readFrom({ unheard: [], encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
 
     const { proposals } = await service.overview(ENCOUNTER.id, doctor);
 
@@ -628,7 +656,7 @@ describe('ChartProposalService — lo dicho en la preparación (AS-623 a AS-626)
     // Control: en la preparación, sí desaparece.
     expect((await service.preparationOverview(ENCOUNTER.id, nurse)).proposals).toHaveLength(0); // prettier-ignore
 
-    await service.readFrom({ encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
+    await service.readFrom({ unheard: [], encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
 
     const { proposals } = await service.overview(ENCOUNTER.id, doctor);
     expect(proposals.map((each) => [each.text, each.scope])).toEqual([
@@ -642,7 +670,7 @@ describe('ChartProposalService — lo dicho en la preparación (AS-623 a AS-626)
       preparation: PREPARATION,
       records: { r1: record({ authorId: NURSE }) },
     });
-    await service.readFrom({ encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
+    await service.readFrom({ unheard: [], encounter: ENCOUNTER, lines: LINES, requestedBy: DOCTOR, lexicon: null }); // prettier-ignore
     await service.readPreparation(ENCOUNTER.id, nurse);
     const consultationId = suggestions.stored.find((each) => each.proposal.scope === undefined)!.id; // prettier-ignore
     const preparationNone = suggestions.stored.find((each) => each.proposal.scope === 'PREPARATION' && each.kind === 'chart-no-allergy')!.id; // prettier-ignore

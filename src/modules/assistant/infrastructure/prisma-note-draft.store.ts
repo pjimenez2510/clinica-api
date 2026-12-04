@@ -6,7 +6,7 @@ import type {
   NoteDraftStore,
   StoredNoteDraft,
 } from '../application/note-draft.store';
-import type { NoteDraftStatus } from '../domain/note-draft';
+import type { NoteDraftStatus, UnheardStretch } from '../domain/note-draft';
 import type { SettledSource } from '../domain/whole-pass';
 
 const IN_FLIGHT: NoteDraftStatus[] = ['QUEUED', 'RUNNING'];
@@ -125,10 +125,17 @@ export class PrismaNoteDraftStore implements NoteDraftStore {
     return count === 1;
   }
 
-  async succeed(id: string, attempt: number, aiRunId: string, at: Date) {
+  async succeed(
+    id: string,
+    attempt: number,
+    aiRunId: string,
+    at: Date,
+    unheard: readonly UnheardStretch[],
+  ) {
     const { count } = await this.prisma.noteDraft.updateMany({
       where: { id, attempts: attempt, status: 'RUNNING' },
-      data: { status: 'DONE', aiRunId, finishedAt: at },
+      // AS-662. What it read without hearing, kept with it.
+      data: { status: 'DONE', aiRunId, finishedAt: at, unheardMs: unheard.flatMap((u) => [u.startMs, u.endMs]) }, // prettier-ignore
     });
     return count === 1;
   }
@@ -182,8 +189,18 @@ function toStored(row: Prisma.NoteDraftGetPayload<object>): StoredNoteDraft {
     attempts: row.attempts,
     requestedBy: row.requestedBy,
     aiRunId: row.aiRunId,
+    unheard: pairsOf(row.unheardMs),
     requestedAt: row.requestedAt,
     startedAt: row.startedAt,
     finishedAt: row.finishedAt,
   };
+}
+
+/** AS-662. `[start, end, start, end…]` as stretches; `note_draft_unheard_in_pairs` keeps them even. */
+function pairsOf(ms: readonly number[]): UnheardStretch[] {
+  const stretches: UnheardStretch[] = [];
+  for (let at = 0; at + 1 < ms.length; at += 2) {
+    stretches.push({ startMs: ms[at]!, endMs: ms[at + 1]! });
+  }
+  return stretches;
 }

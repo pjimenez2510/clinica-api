@@ -65,6 +65,8 @@ const ANSWER = {
 
 function scene(
   over: {
+    /** AS-661. What the pass did not hear. */
+    unheard?: { startMs: number; endMs: number }[];
     found?: CodingEncounter | null;
     lines?: TranscriptLine[];
     authorized?: boolean | boolean[];
@@ -81,7 +83,7 @@ function scene(
     encounter: vi.fn(() => Promise.resolve(over.found === undefined ? encounter() : over.found)), // prettier-ignore
     people: vi.fn(() => Promise.resolve({ patient: ['Rosa Quishpe'], staff: ['Carmen Salazar'] })), // prettier-ignore
   } as unknown as CodingContextReader;
-  const store = { transcript: vi.fn(() => Promise.resolve(over.lines ?? LINES)), settling: vi.fn(() => Promise.resolve(over.settling ?? false)) } as unknown as ListeningConversation; // prettier-ignore
+  const store = { transcript: vi.fn(() => Promise.resolve(over.lines ?? LINES)), settling: vi.fn(() => Promise.resolve(over.settling ?? false)), unheard: vi.fn(() => Promise.resolve(over.unheard ?? [])) } as unknown as ListeningConversation; // prettier-ignore
   const pseudonymizer = {
     pseudonymize: vi.fn(
       over.pseudonymizer ??
@@ -292,6 +294,28 @@ describe('PreparationReadingService, revisión', () => {
 });
 
 describe('AS-467 the preparation proposes no reason for the visit (D-292 §1)', () => {
+  it('AS-661 sends what the pass did not hear, marked in its place, with the rule (b3-preparation-8-unheard-1)', async () => {
+    const { service, generate } = scene({
+      unheard: [{ startMs: 41_000, endMs: 72_000 }],
+    });
+    await service.read(ENCOUNTER_ID, REQUESTER);
+
+    const request = generate.mock.calls[0]![0] as { prompt: string; system: string; promptVersion: string }; // prettier-ignore
+    expect(request.prompt).toContain('[no se oyó: 0:41 a 1:12]');
+    expect(request.system).toContain('No des por dicho ni por negado');
+    expect(request.promptVersion).toBe('b3-preparation-8-unheard-1');
+  });
+
+  it('AS-661 without a stretch not heard the instructions and their version are the ones before (b3-preparation-8)', async () => {
+    const { service, generate } = scene();
+    await service.read(ENCOUNTER_ID, REQUESTER);
+
+    const request = generate.mock.calls[0]![0] as { prompt: string; system: string; promptVersion: string }; // prettier-ignore
+    expect(request.prompt).not.toContain('no se oyó');
+    expect(request.system).not.toContain('No des por dicho ni por negado');
+    expect(request.promptVersion).toBe('b3-preparation-8');
+  });
+
   it('AS-467 the model is not asked for the reason (b3-preparation-6), and one it gives is not proposed: AS-249, AS-281, AS-282, AS-294 and AS-460 are retired', async () => {
     const said = 'El paciente acude porque le duele la cabeza.';
     const lines = [

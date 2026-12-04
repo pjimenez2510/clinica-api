@@ -13,6 +13,7 @@ import {
   preparationOf,
   readDraft,
   type TranscriptLine,
+  type UnheardStretch,
 } from '../domain/note-draft';
 import { carriesAnIdentifier } from '../domain/problem-coding';
 
@@ -31,6 +32,7 @@ import {
   templateBlock,
 } from './note-draft.prompts';
 import { type Pseudonymizer, restorePlaceholders } from './pseudonymizer.port';
+import { withUnheard } from './placeholder-rule.prompts';
 
 export interface WriterDependencies {
   pseudonymizer: Pseudonymizer;
@@ -51,6 +53,10 @@ export interface WriteInput {
   chart?: readonly ChartFact[];
   /** AS-480. What was heard in Signos (the preparation's listening); none leaves the text as before. */
   preparation?: readonly TranscriptLine[];
+  /** AS-661. What the pass did not hear: marked in its place, never cited. */
+  unheard?: readonly UnheardStretch[];
+  /** AS-661. The preparation's own stretches not heard. */
+  preparationUnheard?: readonly UnheardStretch[];
   encounterId?: string;
   signal?: AbortSignal;
 }
@@ -88,10 +94,10 @@ export async function writeNoteDraft(
   input: WriteInput,
 ): Promise<WrittenDraft> {
   const { heard, corrected } = heardLines(input.lines, deps.lexicon);
-  const conversation = conversationOf(heard);
+  const conversation = conversationOf(heard, input.unheard);
   const chart = input.chart ?? [];
   // AS-480. Corrected like the conversation: a medicine said to the nurse too.
-  const preparation = preparationOf(heardLines(input.preparation ?? [], deps.lexicon).heard); // prettier-ignore
+  const preparation = preparationOf(heardLines(input.preparation ?? [], deps.lexicon).heard, input.preparationUnheard); // prettier-ignore
 
   const cleared = await deps.pseudonymizer.pseudonymize(
     {
@@ -116,6 +122,7 @@ export async function writeNoteDraft(
       encounterId: input.encounterId,
       // AS-543. The new instructions only with the summary in the chart.
       withSummary: carriesSummary(chart),
+      marksUnheard: conversation.marksUnheard || preparation.marksUnheard,
     }),
   );
 
@@ -181,13 +188,20 @@ export function draftRequest(
   template: readonly DraftableSection[],
   {
     withSummary = false,
+    marksUnheard = false,
     ...extras
-  }: { signal?: AbortSignal; encounterId?: string; withSummary?: boolean } = {},
+  }: {
+    signal?: AbortSignal;
+    encounterId?: string;
+    withSummary?: boolean;
+    marksUnheard?: boolean;
+  } = {},
 ) {
   return {
     tier: 'quality',
     purpose: DRAFT_PURPOSE,
-    ...instructionsFor('draft', withSummary),
+    // AS-661. The rule of what was not heard only when the text carries it.
+    ...withUnheard(instructionsFor('draft', withSummary), marksUnheard),
     prompt: withContext(cleared, templateBlock(template)),
     answer: draftAnswerFor(template.map((section) => section.key)),
     maxTokens: DRAFT_MAX_TOKENS,

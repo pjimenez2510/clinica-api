@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { chartFacts, chartMarkers, EMPTY_CHART } from './chart-context';
 import {
   conversationOf,
+  unheardWithin,
   inventedSection,
   preparationOf,
   readDraft,
@@ -62,6 +63,60 @@ describe('conversationOf (AS-095)', () => {
     expect(text.match(/<\/conversacion>/g)).toHaveLength(1);
     expect(text).not.toMatch(/SECCIONES DE LA NOTA/i);
     expect(text).not.toContain('＜/conversacion＞');
+  });
+});
+
+describe('conversationOf — what the pass did not hear (AS-661)', () => {
+  it('AS-661 puts each stretch not heard in its place, as a line with no marker', () => {
+    const { text, markers } = conversationOf(lines, [
+      { startMs: 4_000, endMs: 9_400 },
+      { startMs: 14_000, endMs: 75_000 },
+    ]);
+
+    expect(text).toBe(
+      [
+        '<conversacion>',
+        '[L1] Buenos días, ¿qué le trae?',
+        '[no se oyó: 0:04 a 0:09]',
+        '[L2] Me duele la garganta desde hace tres días.',
+        '[L3] Tengo fiebre en las noches, la última vez el 15 de marzo.',
+        '[no se oyó: 0:14 a 1:15]',
+        '</conversacion>',
+      ].join('\n'),
+    );
+    // Nothing cites it: the markers are the heard lines only.
+    expect([...markers.keys()]).toEqual(['L1', 'L2', 'L3']);
+  });
+
+  it('AS-661 a stretch before every line goes first; none changes nothing', () => {
+    expect(conversationOf(lines, [{ startMs: 0, endMs: 3_000 }]).text.split('\n')[1]).toBe('[no se oyó: 0:00 a 0:03]'); // prettier-ignore
+    expect(conversationOf(lines, []).text).toBe(conversationOf(lines).text);
+  });
+
+  it('AS-661 the preparation marks its own stretches the same way', () => {
+    const { text, markers } = preparationOf(lines.slice(0, 1), [{ startMs: 5_000, endMs: 8_000 }]); // prettier-ignore
+
+    expect(text).toBe(
+      ['<preparacion>', '[P1] Buenos días, ¿qué le trae?', '[no se oyó: 0:05 a 0:08]', '</preparacion>'].join('\n'), // prettier-ignore
+    );
+    expect([...markers.keys()]).toEqual(['P1']);
+  });
+});
+
+describe('unheardWithin (AS-661)', () => {
+  const said = [
+    { startMs: 0, endMs: 4_000, text: 'a' },
+    { startMs: 20_000, endMs: 24_000, text: 'b' },
+  ];
+  const before = { startMs: 5_000, endMs: 9_000 };
+  const last = { startMs: 30_000, endMs: 60_000 };
+
+  it('AS-661 takes every stretch of the draft, the last one too though nothing was said after it', () => {
+    expect(unheardWithin(said, [before, last], 24_000)).toEqual([before, last]);
+  });
+
+  it('AS-661 leaves out a stretch after a line the draft does not read', () => {
+    expect(unheardWithin(said, [before, last], 4_000)).toEqual([before]);
   });
 });
 

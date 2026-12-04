@@ -209,6 +209,16 @@ describe('AS-593 AS-596 the edge of a definitive transcript that ended incomplet
     });
   });
 
+  it('AS-661 every reader is given the same stretches the screen is, in order', async () => {
+    const refused = progress({ phase: 'DONE', missing: 'audio-missing', confirmedUntilMs: 180_000, heardUntilMs: 180_000, unheard: [{ fromMs: 150_000, toMs: 160_000 }, { fromMs: 60_000, toMs: 120_000 }] }); // prettier-ignore
+    const { service } = setup({ words: said, progress: refused });
+
+    const screen = (await service.final(ENCOUNTER, { open: false }))!.unheard;
+    expect(await service.unheard(ENCOUNTER)).toEqual([{ startMs: 60_000, endMs: 120_000 }, { startMs: 150_000, endMs: 160_000 }]); // prettier-ignore
+    expect(await service.unheard(ENCOUNTER)).toEqual(screen);
+    expect(await setup({ words: said, progress: null }).service.unheard(ENCOUNTER)).toEqual([]); // prettier-ignore
+  });
+
   it('AS-638 gives the whole pass of the last run apart from the state, which the signature reads (AS-639)', async () => {
     const preparing = progress({ phase: 'DONE', confirmedUntilMs: 30_000, heardUntilMs: 30_000, whole: { state: 'PREPARING', reason: null, fromMs: 0, untilMs: 30_000 } }); // prettier-ignore
     const failed = progress({ phase: 'DONE', confirmedUntilMs: 30_000, heardUntilMs: 30_000, whole: { state: 'FAILED', reason: 'service-unavailable', fromMs: 0, untilMs: 30_000 } }); // prettier-ignore

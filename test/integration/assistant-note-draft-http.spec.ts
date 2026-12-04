@@ -121,6 +121,7 @@ interface Overview {
   draft: { id: string; status: string; upToMs: number; failureCode: string | null } | null; // prettier-ignore
   coveredUpToMs: number;
   transcriptUpToMs: number;
+  unheard: { startMs: number; endMs: number }[];
   sections: {
     id: string;
     section: string;
@@ -305,6 +306,8 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
 
     expect(overview.draft).toMatchObject({ status: 'DONE', upToMs: 24_018, failureCode: null }); // prettier-ignore
     expect(overview.coveredUpToMs).toBe(24_018);
+    // AS-662 (control): everything was heard, nothing is missing.
+    expect(overview.unheard).toEqual([]);
     expect(overview.demo).toBe(true);
     expect(overview.sections.every((each) => (each as { acceptedBefore?: unknown }).acceptedBefore === null)).toBe(true); // prettier-ignore
     expect(overview.sections.map((each) => each.section)).toEqual([
@@ -328,6 +331,17 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
       { kind: 'transcript', fromMs: 0, toMs: 12_048 },
       { kind: 'transcript', fromMs: 12_049, toMs: 16_254 },
     ]);
+  });
+
+  it('AS-661 AS-662 a stretch the pass did not hear reaches the provider marked in its place, and the overview gives it', async () => {
+    await prisma.listeningFinalPass.create({
+      data: { encounterId, scope: 'CONSULTATION', phase: 'DONE', confirmedUntilMs: 30_000, resumeFromMs: 30_000, heardUntilMs: 30_000, missingReason: 'audio-missing', unheardMs: [24_500, 30_000], updatedAt: new Date() }, // prettier-ignore
+    });
+    sent.length = 0;
+    const overview = await drafted();
+
+    expect(sent.find((each) => each.purpose === 'note-draft')!.prompt).toContain('[no se oyó: 0:24 a 0:30]'); // prettier-ignore
+    expect(overview.unheard).toEqual([{ startMs: 24_500, endMs: 30_000 }]);
   });
 
   it('AS-470 AS-472 P2-3 with the vitals saved: they reach the provider as context; a phrase that repeats them is «Nadie lo dijo», one that cites the chart is amber (AS-499), and what was said stays said', async () => {

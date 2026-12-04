@@ -138,27 +138,97 @@ export interface AnsweredSection {
   segments: { text: string; source: string | null }[];
 }
 
+/** AS-593, AS-661. A stretch the pass jumped without hearing it. */
+export interface UnheardStretch {
+  startMs: number;
+  endMs: number;
+}
+
+/** AS-661. «0:41», «12:05»: minutes and seconds of the conversation. */
+export function stretchClock(ms: number): string {
+  const seconds = Math.floor(ms / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+/** AS-661. The line, with no marker, that says a stretch was not heard. */
+export function unheardLine(stretch: UnheardStretch): string {
+  return `[no se oyó: ${stretchClock(stretch.startMs)} a ${stretchClock(stretch.endMs)}]`; // prettier-ignore
+}
+
+/**
+ * AS-596. Whether a draft up to `upToMs` reads the line. A definitive turn
+ * grows as its words are confirmed: one begun within the stretch goes whole,
+ * or the end of a consultation whose last turn grew after the draft was
+ * asked would be left out.
+ */
+export function draftReads(line: TranscriptLine, upToMs: number): boolean {
+  return line.definitive ? line.startMs < upToMs : line.endMs <= upToMs;
+}
+
+/**
+ * AS-661. The stretches not heard that belong to a draft up to `upToMs`:
+ * every one before the first line it leaves out —the last one too, though
+ * nothing was said after it—, none after.
+ */
+export function unheardWithin(
+  lines: readonly TranscriptLine[],
+  unheard: readonly UnheardStretch[],
+  upToMs: number,
+): UnheardStretch[] {
+  const after = lines.find((line) => !draftReads(line, upToMs))?.startMs ?? Infinity; // prettier-ignore
+  return unheard.filter((stretch) => stretch.startMs < after);
+}
+
+/**
+ * AS-095, AS-661. Lines behind their markers, each stretch not heard in its
+ * place: before the first line that starts at or after it, or last. The
+ * stretch has no marker, so nothing can cite it.
+ */
+/** The lines as the model reads them, and whether a stretch the pass did not hear is among them (AS-661). */
+export interface MarkedText {
+  text: string;
+  markers: ReadonlyMap<string, TranscriptLine>;
+  marksUnheard: boolean;
+}
+
+function markedLines(
+  lines: readonly TranscriptLine[],
+  unheard: readonly UnheardStretch[],
+  prefix: 'L' | 'P',
+): { body: string[]; markers: Map<string, TranscriptLine> } {
+  const markers = new Map<string, TranscriptLine>();
+  const holes = [...unheard].sort((a, b) => a.startMs - b.startMs);
+  const body: string[] = [];
+  let next = 0;
+  lines.forEach((line, index) => {
+    while (next < holes.length && holes[next]!.startMs <= line.startMs) {
+      body.push(unheardLine(holes[next++]!));
+    }
+    const marker = `${prefix}${index + 1}`;
+    markers.set(marker, line);
+    body.push(`[${marker}] ${neutralisedData(line.text.replace(/[\r\n]+/g, ' '))}`); // prettier-ignore
+  });
+  while (next < holes.length) body.push(unheardLine(holes[next++]!));
+  return { body, markers };
+}
+
 /**
  * AS-095. The transcript as the model reads it: each line behind a marker it
  * copies (`[L3]`), the whole between the marks of the data. Markers are line
  * numbers and not milliseconds: a seven-digit number in brackets could read
  * as a telephone to the pseudonymizer. A transcript that says the marks
  * itself has them broken, so the data cannot close its own delimiter.
+ * AS-661: what the pass did not hear goes in its place, with no marker.
  */
-export function conversationOf(lines: readonly TranscriptLine[]): {
-  text: string;
-  markers: ReadonlyMap<string, TranscriptLine>;
-} {
-  const markers = new Map<string, TranscriptLine>();
-  const body = lines.map((line, index) => {
-    const marker = `L${index + 1}`;
-    markers.set(marker, line);
-    const text = neutralisedData(line.text.replace(/[\r\n]+/g, ' '));
-    return `[${marker}] ${text}`;
-  });
+export function conversationOf(
+  lines: readonly TranscriptLine[],
+  unheard: readonly UnheardStretch[] = [],
+): MarkedText {
+  const { body, markers } = markedLines(lines, unheard, 'L');
   return {
     text: ['<conversacion>', ...body, '</conversacion>'].join('\n'),
     markers,
+    marksUnheard: unheard.length > 0,
   };
 }
 
@@ -166,22 +236,18 @@ export function conversationOf(lines: readonly TranscriptLine[]): {
  * AS-480. What was heard in the preparation (Signos), as the model reads it:
  * each line behind its `P` marker, between its own marks, after the
  * conversation. Its lines are on the preparation's clock, never the
- * consultation's.
+ * consultation's. AS-661: its stretches not heard, in their place.
  */
-export function preparationOf(lines: readonly TranscriptLine[]): {
-  text: string;
-  markers: ReadonlyMap<string, TranscriptLine>;
-} {
-  const markers = new Map<string, TranscriptLine>();
-  if (lines.length === 0) return { text: '', markers };
-  const body = lines.map((line, index) => {
-    const marker = `P${index + 1}`;
-    markers.set(marker, line);
-    return `[${marker}] ${neutralisedData(line.text.replace(/[\r\n]+/g, ' '))}`;
-  });
+export function preparationOf(
+  lines: readonly TranscriptLine[],
+  unheard: readonly UnheardStretch[] = [],
+): MarkedText {
+  if (lines.length === 0) return { text: '', markers: new Map(), marksUnheard: false }; // prettier-ignore
+  const { body, markers } = markedLines(lines, unheard, 'P');
   return {
     text: ['<preparacion>', ...body, '</preparacion>'].join('\n'),
     markers,
+    marksUnheard: unheard.length > 0,
   };
 }
 

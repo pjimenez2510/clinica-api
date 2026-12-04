@@ -40,7 +40,7 @@ const version = (of: string) => createHash('sha256').update(of).digest('hex');
 function queued(
   encounterId: string,
   requestedBy: string,
-  over: Partial<{ upToMs: number; transcriptVersion: string; source: string | null }> = {}, // prettier-ignore
+  over: Partial<{ upToMs: number; transcriptVersion: string; source: string | null; unheardMs: number[] }> = {}, // prettier-ignore
 ) {
   const upToMs = over.upToMs ?? 60_000;
   return {
@@ -206,6 +206,17 @@ describe('note_draft (AS-086)', () => {
         data: queued(encounter.id, userId, { upToMs: 0 }),
       }),
     ).rejects.toThrow(/note_draft_stretch_positive/);
+    // AS-662. The stretches kept with the draft go in pairs; an even count is accepted.
+    await expect(
+      prisma.noteDraft.create({
+        data: queued(encounter.id, userId, { unheardMs: [41_000, 72_000, 80_000] }), // prettier-ignore
+      }),
+    ).rejects.toThrow(/note_draft_unheard_in_pairs/);
+    await expect(
+      prisma.noteDraft.create({
+        data: queued(encounter.id, userId, { unheardMs: [41_000, 72_000] }),
+      }),
+    ).resolves.toMatchObject({ unheardMs: [41_000, 72_000] });
   });
 
   it('AS-095: note_draft has no column that could hold text of the consultation', async () => {
@@ -319,10 +330,14 @@ describe('note_draft (AS-086)', () => {
         encounterId: encounter.id,
       },
     });
-    expect(await store.succeed(draft.id, 1, run.id, at)).toBe(false);
+    expect(await store.succeed(draft.id, 1, run.id, at, [])).toBe(false);
     expect(await store.ofVersion(encounter.id, version('cancelled'))).toMatchObject({ status: 'RUNNING', attempts: 2 }); // prettier-ignore
-    expect(await store.succeed(draft.id, 2, run.id, at)).toBe(true);
-    expect(await store.ofVersion(encounter.id, version('cancelled'))).toMatchObject({ status: 'DONE', attempts: 2 }); // prettier-ignore
+    expect(
+      await store.succeed(draft.id, 2, run.id, at, [
+        { startMs: 41_000, endMs: 72_000 },
+      ]),
+    ).toBe(true);
+    expect(await store.ofVersion(encounter.id, version('cancelled'))).toMatchObject({ status: 'DONE', attempts: 2, unheard: [{ startMs: 41_000, endMs: 72_000 }] }); // prettier-ignore
     // AS-090. Only the run that finished it counts for what is shown.
     expect(await store.doneRunIds(encounter.id)).toEqual([run.id]);
   });

@@ -7355,7 +7355,7 @@ líneas en vivo de AS-593, AS-594 y AS-596. Enmienda ADR-014 y §99.
   > de 23 rangos quedaban sin ninguna línea entera dentro.
 - **AS-651** — SI el canal se cierra sin detener (AS-051) y la escucha sigue
   en pausa con `device-lost` durante **5 minutos** del reloj de la
-  aplicación (D-421, recomendación, provisional), ENTONCES el sistema DEBERÁ
+  aplicación (D-421 B, aprobada por el autor el 03-12-2026), ENTONCES el sistema DEBERÁ
   detenerla como «Detener» —pasada de cierre, C6 y AS-647—, en nombre de
   quien la abrió; también la que quedó así antes de reiniciarse la API. Una
   pausa pedida por el profesional NO DEBERÁ detenerse sola.
@@ -7380,6 +7380,39 @@ líneas en vivo de AS-593, AS-594 y AS-596. Enmienda ADR-014 y §99.
   `listening` DEBERÁ decir **«Hecha con la transcripción de la escucha: la
   definitiva no se pudo preparar.»**; y C6 `too-thin`, **«La transcripción
   definitiva oyó mucho menos que la escucha: queda la de la escucha.»**
+
+### 101. La nota propuesta dice lo que no se oyó (D-422 B, 03-12-2026)
+
+Con ADR-017 D nada rellena lo que la pasada no oyó (AS-587: audio que no
+llegó o tramo que `clinica-ai` rechazó). La hoja de la conversación lo dice,
+pero la Nota decía «hasta el minuto X de X» como si estuviera completa, y el
+modelo proponía sin saber que faltaba algo: una alergia dicha en el hueco no
+salía y nada lo avisaba. El autor aprobó D-422 B el 03-12-2026: decirlo en
+la Nota y marcarlo para el modelo. **Cubre:** REQ-205.
+
+- **AS-661** — Lo que el modelo lee de una escucha (el borrador de la nota,
+  las alergias y antecedentes, los signos de la consulta y los de la
+  preparación) DEBERÁ llevar, en su sitio entre las líneas, una línea sin
+  marcador **«[no se oyó: M:SS a M:SS]»** por cada tramo que la pasada no
+  oyó (`unheard` de AS-593, el mismo cálculo que la hoja), y la instrucción
+  de NO dar por dicho ni por negado nada de lo que pudo decirse en él. Esa
+  línea NO DEBERÁ poder citarse: una cita a ella no respalda nada. La
+  instrucción va con su propia versión (`<versión>-unheard-1`). Sin tramos
+  sin oír, lo que el modelo lee —texto, instrucción y versión— NO DEBERÁ
+  cambiar: lo medido sigue valiendo (como AS-537).
+- **AS-662** — El resumen del borrador DEBERÁ dar `unheard`: los tramos de
+  AS-593 que leyó el último borrador terminado —los que empiezan antes de la
+  primera línea que dejó fuera, también el último aunque nada se dijera
+  después (AS-661)—, guardados con él en `note_draft.unheard_ms`: un tramo
+  que la pasada marque después no se le atribuye. En `startMs`/`endMs` y en
+  orden; vacío sin borrador terminado.
+- **AS-663** _(solo interfaz)_ — CON un borrador terminado y algún tramo de
+  AS-662, la Nota DEBERÁ decir, junto a lo propuesto, **«Faltan N s de la
+  conversación (min MM:SS)»** con un tramo y **«Faltan N s de la
+  conversación en K tramos (min MM:SS, MM:SS…)»** con varios —N, los
+  segundos sumados, al menos uno por tramo; MM:SS, donde empieza cada uno,
+  como el resto de la Nota—, en el aviso con secciones por decidir y en la
+  línea sin ellas. Sin tramos, la Nota NO DEBERÁ cambiar.
 
 ## Códigos de error nuevos
 

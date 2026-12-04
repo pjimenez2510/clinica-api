@@ -2,7 +2,11 @@ import { PseudonymizerFailedError } from '../domain/assistant.errors';
 import { backedChart, type ChartProposal } from '../domain/chart-background';
 import { unshiftDates } from '../domain/date-restore';
 import type { Lexicon } from '../domain/lexicon';
-import { conversationOf, type TranscriptLine } from '../domain/note-draft';
+import {
+  conversationOf,
+  type TranscriptLine,
+  type UnheardStretch,
+} from '../domain/note-draft';
 import { carriesAnIdentifier } from '../domain/problem-coding';
 
 import {
@@ -19,6 +23,7 @@ import type {
 } from './llm-client.port';
 import { heardLines } from './note-writer';
 import { type Pseudonymizer, restorePlaceholders } from './pseudonymizer.port';
+import { withUnheard } from './placeholder-rule.prompts';
 
 export interface ChartReaderDependencies {
   pseudonymizer: Pseudonymizer;
@@ -34,6 +39,8 @@ export interface ChartReadingInput {
   names: string[];
   staff: string[];
   lines: readonly TranscriptLine[];
+  /** AS-661. What the pass did not hear: marked in its place, never cited. */
+  unheard?: readonly UnheardStretch[];
   encounterId?: string;
   signal?: AbortSignal;
 }
@@ -62,7 +69,7 @@ export async function readChart(
   input: ChartReadingInput,
 ): Promise<ChartReading> {
   const { heard } = heardLines(input.lines, deps.lexicon);
-  const conversation = conversationOf(heard);
+  const conversation = conversationOf(heard, input.unheard);
   const cleared = await deps.pseudonymizer.pseudonymize(
     {
       text: conversation.text,
@@ -80,6 +87,7 @@ export async function readChart(
     chartRequest(cleared.cleared, {
       signal: input.signal,
       encounterId: input.encounterId,
+      marksUnheard: conversation.marksUnheard,
     }),
   );
   const backed = backedChart({
@@ -100,13 +108,20 @@ export async function readChart(
 /** AS-260. The one request of a reading of the chart; the harness sends this same one. */
 export function chartRequest(
   cleared: PseudonymizedText,
-  extras: { signal?: AbortSignal; encounterId?: string } = {},
+  {
+    marksUnheard = false,
+    ...extras
+  }: {
+    signal?: AbortSignal;
+    encounterId?: string;
+    marksUnheard?: boolean;
+  } = {},
 ) {
   return {
     tier: 'quality',
     purpose: CHART_PURPOSE,
-    promptVersion: CHART_PROMPT_VERSION,
-    system: CHART_INSTRUCTIONS,
+    // AS-661. The rule of what was not heard only when the text carries it.
+    ...withUnheard({ promptVersion: CHART_PROMPT_VERSION, system: CHART_INSTRUCTIONS }, marksUnheard), // prettier-ignore
     prompt: cleared,
     answer: chartAnswer,
     maxTokens: CHART_MAX_TOKENS,

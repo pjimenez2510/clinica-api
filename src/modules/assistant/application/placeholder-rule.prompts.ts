@@ -32,3 +32,33 @@ export function withPlaceholderRule(
 ): SystemInstruction {
   return extendedInstruction(base, PLACEHOLDER_RULE, DATA_RULE);
 }
+
+/**
+ * AS-661. A stretch the pass did not hear goes in its place as
+ * «[no se oyó: M:SS a M:SS]», with no marker: whatever could have been said
+ * there is neither said nor denied, and nothing cites it.
+ */
+export const UNHEARD_RULE = instruction`- Entre las líneas puede venir una sin marcador, «[no se oyó: 0:41 a 1:12]»: ese tramo de la conversación no se pudo transcribir. No des por dicho ni por negado nada de lo que pudo decirse ahí: si algo depende de ese tramo, no lo completes ni lo supongas. Esa línea no se cita.`;
+
+/** The instructions of a call and the version stored beside it. */
+export interface PromptVariant {
+  promptVersion: string;
+  system: SystemInstruction;
+}
+
+/**
+ * AS-661. The unheard rule goes only when the text carries a stretch the
+ * pass did not hear, just before the placeholder rule, with its own version
+ * (`c2-draft-11-unheard-1`): without one, the instructions measured go to the
+ * byte, as the summary does (AS-537).
+ */
+export function withUnheard(
+  variant: PromptVariant,
+  marksUnheard: boolean,
+): PromptVariant {
+  if (!marksUnheard) return variant;
+  return {
+    promptVersion: `${variant.promptVersion}-unheard-1`,
+    system: extendedInstruction(variant.system, UNHEARD_RULE, `\n${PLACEHOLDER_RULE}`), // prettier-ignore
+  };
+}
