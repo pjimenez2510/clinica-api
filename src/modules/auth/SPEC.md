@@ -333,6 +333,23 @@ archivo sí.
 
 **Solo servidor:** AU-089 a AU-092. Nada cambia en pantalla.
 
+### A18 — Ninguna petición propia en rojo al caducar el token (D-420 §2 A) _(P2, 03-12-2026)_
+
+Con cada caducidad del token de acceso (15 min) el inspector se llenaba de rojo
+sin que se perdiera nada (`investigacion/escucha-de-raiz.md` §2.2): el canal de
+avisos reconectaba con el token caducado (401), la escucha pedía su vale nuevo
+con él (401) y la atención cancelaba su propia lectura al repetirla
+(`ERR_ABORTED`). El autor lo vio como «peticiones que regresan error».
+
+**Prueba independiente:** `medico@` en la atención con la escucha abierta y la
+API con un token de vida corta: pasadas dos caducidades, el HAR no tiene ni
+un 401 ni un `ERR_ABORTED` de la pantalla, los avisos siguen llegando y la
+escucha sigue.
+**Cubre:** AU-093 a AU-096.
+
+**Solo interfaz:** AU-093 a AU-096. La duración del token y la política de
+sesión no cambian: la API no se toca.
+
 ---
 
 ## Requisitos
@@ -1637,6 +1654,52 @@ línea como `\n`.
   > Origen: D-381 §1 (26-11-2026). Una cuenta vaciada por Sur o por toda la
   > clínica (AU-078) no es de ninguna sede: sin esto Norte la devolvía, y con
   > la ficha en Sur volvía a poder atender allí.
+
+### Ninguna petición propia en rojo (D-420 §2 A)
+
+- **AU-093** — MIENTRAS haya una sesión completa, CUANDO la interfaz vaya a
+  enviar una petición con sesión y al token de acceso le quede menos que su
+  margen —un cuarto de su vida, como mucho 60 s, contado con el reloj del
+  navegador desde que llegó su `expiresIn`—, la interfaz DEBERÁ renovarlo
+  antes de enviarla, con una sola renovación para todas las que coincidan
+  (AU-004), y DEBERÁ enviarla con el nuevo; SI la renovación no sale, o no
+  responde en **3 s**, ENTONCES DEBERÁ enviarla con el que tiene —aún vale— y
+  seguir como antes: un 401 renueva o pide
+  entrar de nuevo (AU-040, AU-046). El token del segundo factor y las rutas
+  anónimas NO DEBERÁN renovarse así.
+  > Renovar al recibir el 401 funcionaba, pero cada caducidad dejaba en rojo
+  > la primera petición de cada canal. El `expiresIn` se suma al reloj del
+  > navegador al llegar, como `sessionExpiresIn` en AU-046: el reloj de un PC
+  > de la clínica puede ir minutos desfasado, y así sólo cuenta la latencia de
+  > esa respuesta. La renovación anticipada rota la cookie igual que la del
+  > 401: una vez por vida del token, no más.
+  > Los 3 s: una renovación colgada no debe retener una firma o una receta los
+  > 15 s del tope del refresco (revisión de la rama, P2).
+- **AU-094** — CUANDO el flujo de avisos se corte porque caducó su token
+  (AU-057), o la escucha se cierre por sesión vencida (AS-047), la interfaz NO
+  DEBERÁ volver a abrir el flujo ni pedir el vale de la escucha con el token
+  caducado: DEBERÁ renovarlo antes (AU-093) y salir con el vigente.
+  > Los dos canales viven lo que el token con que se abrieron, y el servidor
+  > los corta a esa hora exacta: justo cuando el token que tiene la pantalla
+  > ya no vale.
+- **AU-095** — CUANDO un aviso en vivo (D-187) haga releer una consulta que
+  tiene una lectura en vuelo, la interfaz NO DEBERÁ cancelarla: SI la lectura
+  empezó después del aviso —del último, cuando varios se agrupan en una sola
+  relectura— ENTONCES DEBERÁ usar su respuesta; SI empezó antes
+  ENTONCES DEBERÁ esperar a que termine y leer otra vez, para no quedarse con
+  lo de antes del cambio. Con la pestaña oculta, como antes, sólo DEBERÁ
+  marcarla obsoleta, también sin cancelarla.
+  > La lectura que empezó antes del aviso pudo salir antes del cambio que el
+  > aviso anuncia: por eso no basta con reusarla. Cancelarla tampoco ahorraba
+  > nada: la API ya la estaba respondiendo.
+- **AU-096** — CUANDO una respuesta de la API llegue sin cuerpo
+  (`Content-Length: 0`, como la de una atención sin signos tomados), la
+  interfaz DEBERÁ leerla hasta el final antes de darla por recibida.
+  > Encontrado al reproducir (03-12-2026): las nueve lecturas de `vitals` en
+  > rojo del HAR de `inv-escucha-de-raiz/consulta-2` no eran cancelaciones,
+  > eran 200 sin cuerpo. `openapi-fetch` no toca un cuerpo vacío y Chromium
+  > marca `ERR_ABORTED` el que nadie leyó (reproducido aislado: el mismo
+  > `fetch` leído sale limpio y sin leer, en rojo).
 
 ## Códigos de error
 
