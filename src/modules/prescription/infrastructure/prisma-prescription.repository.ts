@@ -1,17 +1,16 @@
-import { admitsPrescribing } from '../domain/prescription';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
-import {
-  assertRevision,
-  RecordChangedError,
-} from '../../../shared/domain/errors/record-changed.error';
+import { RecordChangedError } from '../../../shared/domain/errors/record-changed.error';
 
 import {
   recordInTransaction,
   recordManyInTransaction,
 } from '../../../shared/infrastructure/audit/access-audit-in-transaction';
-import { chartScopeOfSurvivor } from '../../../shared/infrastructure/prisma/patient-chart-scope';
+import {
+  chartScopeOfSurvivor,
+  personCharts,
+} from '../../../shared/infrastructure/prisma/patient-chart-scope';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import {
   matchingPresentations,
@@ -20,10 +19,7 @@ import {
 import {
   ConceptNotPrescribableError,
   ControlledSubstanceNotPrescribableError,
-  PrescriptionDraftOfAnotherPrescriberError,
   PrescriptionEncounterNotFoundError,
-  PrescriptionOfAnotherPrescriberError,
-  PrescriptionEncounterNotOpenError,
   PrescriptionNotEditableError,
   PrescriptionNotFoundError,
 } from '../domain/prescription.errors';
@@ -35,6 +31,15 @@ import {
 } from '../../../shared/clinical/allergy-history';
 import type { ItemContent } from '../domain/prescription-content';
 import type { PrescriptionStatus } from '../domain/prescription';
+import {
+  assertAttentionAdmitsPrescribing,
+  assertCorrectable,
+  assertDraftOfPrescriber,
+  assertDraftRewritable,
+  assertNoControlledLine,
+  assertRestorable,
+  type LockedPrescription,
+} from '../domain/prescription-write-rules';
 import type {
   AuditedPrescriptionQuery,
   CancelPlan,
@@ -247,9 +252,7 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
       if (!encounter) throw new PrescriptionEncounterNotFoundError();
       // PR-002, judged again on the locked row: the service's check ran before
       // this transaction and could be stale.
-      if (!admitsPrescribing(encounter.status)) {
-        throw new PrescriptionEncounterNotOpenError(encounter.status);
-      }
+      assertAttentionAdmitsPrescribing(encounter.status);
 
       const items = await resolveItems(
         tx,
@@ -312,20 +315,11 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
           encounter: { select: { status: true } },
         },
       });
-      // PR-005, PR-100. Only a draft is rewritten, and the answer names the
-      // state it is in.
-      if (current.status !== 'DRAFT') {
-        throw new PrescriptionNotEditableError(current.status);
-      }
-      if (current.prescriberId !== rewrite.prescriberId) {
-        throw new PrescriptionDraftOfAnotherPrescriberError();
-      }
-      // PR-121. On the locked row: another tab's rewrite is not overwritten.
-      assertRevision(current.revision, rewrite.revision);
-      // PR-002, on the locked row.
-      if (!admitsPrescribing(current.encounter.status)) {
-        throw new PrescriptionEncounterNotOpenError(current.encounter.status);
-      }
+      // PR-005, PR-100, PR-121, PR-002, on the locked rows.
+      assertDraftRewritable(
+        { ...lockedOf(current), revision: current.revision },
+        rewrite,
+      );
 
       const items = await resolveItems(tx, found.encounterId, rewrite.items);
 
@@ -444,9 +438,7 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
       if (!current) throw new PrescriptionNotFoundError();
       // PR-002. An attention annulled or abandoned while the draft waited
       // issues nothing: the locked row says so.
-      if (!admitsPrescribing(current.encounter.status)) {
-        throw new PrescriptionEncounterNotOpenError(current.encounter.status);
-      }
+      assertAttentionAdmitsPrescribing(current.encounter.status);
 
       const view = toPrescriptionView(current);
 
@@ -483,9 +475,10 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
        * from there `chartScope` never climbs to the chart that holds the
        * allergy.
        */
+      const charts = await personCharts(tx, current.encounter.patientId);
       const allergies = await tx.patientAllergy.findMany({
         where: {
-          ...chartScopeOfSurvivor(current.encounter.patientId),
+          ...chartScopeOfSurvivor(charts),
           refutedAt: null,
         },
         select: {
@@ -521,11 +514,7 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
             `
           ).map((row) => row.id),
         );
-        const line = view.items.findIndex(
-          (item) => item.conceptId !== null && controlled.has(item.conceptId),
-        );
-        if (line >= 0)
-          throw new ControlledSubstanceNotPrescribableError(line + 1);
+        assertNoControlledLine(view.items, controlled);
       }
 
       const plan = decide({
@@ -693,20 +682,8 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
           },
         },
       });
-      // PR-109. Only what is in force is corrected; a draft is rewritten
-      // (PR-100), and what is annulled stays annulled.
-      if (current.status !== 'ACTIVE') {
-        throw new PrescriptionNotEditableError(current.status);
-      }
-      // PR-100. The new draft is in the name of whoever corrects.
-      if (current.prescriberId !== request.prescriberId) {
-        throw new PrescriptionOfAnotherPrescriberError();
-      }
-      // PR-002. The draft is born in the same attention, so it has to admit
-      // one; refused here, nothing has been annulled.
-      if (!admitsPrescribing(current.encounter.status)) {
-        throw new PrescriptionEncounterNotOpenError(current.encounter.status);
-      }
+      // PR-109, PR-100, PR-002. Refused here, nothing has been annulled.
+      assertCorrectable(lockedOf(current), request.prescriberId);
 
       await annul(tx, found.id, request.cancel);
       const cancelled = await tx.prescription.findUniqueOrThrow({
@@ -779,9 +756,7 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
 
       decide(current.status);
       // PR-107, PR-100. The draft is its prescriber's: only they discard it.
-      if (current.prescriberId !== query.prescriberId) {
-        throw new PrescriptionDraftOfAnotherPrescriberError();
-      }
+      assertDraftOfPrescriber(current.prescriberId, query.prescriberId);
 
       const updated = await tx.prescription.updateMany({
         where: { id: query.prescriptionId, status: 'DRAFT' },
@@ -850,19 +825,8 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
           encounter: { select: { status: true } },
         },
       });
-      // PR-107. Only what was discarded comes back, and the answer names the
-      // state it is in.
-      if (current.status !== 'DISCARDED') {
-        throw new PrescriptionNotEditableError(current.status);
-      }
-      // PR-100. The draft is its prescriber's, discarded or not.
-      if (current.prescriberId !== request.prescriberId) {
-        throw new PrescriptionDraftOfAnotherPrescriberError();
-      }
-      // PR-002, PR-107. Back only into a live attention, on the locked row.
-      if (!admitsPrescribing(current.encounter.status)) {
-        throw new PrescriptionEncounterNotOpenError(current.encounter.status);
-      }
+      // PR-107, PR-100, PR-002, on the locked rows.
+      assertRestorable(lockedOf(current), request.prescriberId);
 
       const restored = await tx.prescription.update({
         where: { id: found.id },
@@ -1328,5 +1292,18 @@ function toItemContent(item: PrescriptionView['items'][number]): ItemContent {
     frequencyCode: item.frequencyCode,
     conceptId: item.conceptId,
     offFormularyJustification: item.offFormularyJustification,
+  };
+}
+
+/** The locked row as the domain's write rules read it (audit M16). */
+function lockedOf(row: {
+  status: PrescriptionStatus;
+  prescriberId: string;
+  encounter: { status: string };
+}): LockedPrescription {
+  return {
+    status: row.status,
+    prescriberId: row.prescriberId,
+    encounterStatus: row.encounter.status,
   };
 }

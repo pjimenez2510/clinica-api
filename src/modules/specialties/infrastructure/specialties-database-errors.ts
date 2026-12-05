@@ -1,5 +1,10 @@
 import type { DomainError } from '../../../shared/domain/errors/domain-error';
 import { SpecialtyDuplicateError } from '../domain/specialties.errors';
+import {
+  constraintNameOf,
+  isPrismaError,
+  sqlStateOf,
+} from '../../../shared/infrastructure/prisma/prisma-error';
 
 /**
  * Reads which specialties constraint PostgreSQL raised, so the repository
@@ -18,68 +23,6 @@ import { SpecialtyDuplicateError } from '../domain/specialties.errors';
  * PostgreSQL puts it, and every message thrown is written by hand in the
  * domain error classes.
  */
-
-/** Shape of a Prisma error. Local so this file does not import Prisma. */
-interface PrismaErrorLike {
-  code?: unknown;
-  clientVersion?: unknown;
-  meta?: {
-    driverAdapterError?: {
-      cause?: {
-        code?: unknown;
-        originalCode?: unknown;
-        originalMessage?: unknown;
-        constraint?: { index?: unknown };
-      };
-    };
-  };
-}
-
-/**
- * Duck-typed on what every Prisma client error carries — a `P` code of four
- * digits and a `clientVersion` — so this file needs no Prisma import. Anything
- * else is not ours to translate.
- */
-function isPrismaError(exception: unknown): exception is PrismaErrorLike {
-  if (typeof exception !== 'object' || exception === null) return false;
-  const candidate = exception as PrismaErrorLike;
-  return (
-    typeof candidate.code === 'string' &&
-    /^P\d{4}$/.test(candidate.code) &&
-    typeof candidate.clientVersion === 'string'
-  );
-}
-
-/**
- * The PostgreSQL SQLSTATE, from wherever the driver adapter put it (`code` or
- * `originalCode`).
- */
-function sqlStateOf(error: PrismaErrorLike): string | undefined {
-  const cause = error.meta?.driverAdapterError?.cause;
-  const raw = cause?.code ?? cause?.originalCode;
-  return typeof raw === 'string' ? raw : undefined;
-}
-
-/**
- * The constraint that fired. Prisma is inconsistent about where it puts the
- * name — a unique index arrives in `constraint.index`, a foreign key only
- * inside the original message — so both places are read, anchored on the
- * exact wording PostgreSQL uses so nothing else in the message can pose as a
- * constraint name.
- */
-function constraintNameOf(error: PrismaErrorLike): string | undefined {
-  const cause = error.meta?.driverAdapterError?.cause;
-  if (!cause) return undefined;
-
-  const index = cause.constraint?.index;
-  if (typeof index === 'string') return index;
-
-  const message = cause.originalMessage;
-  if (typeof message !== 'string') return undefined;
-  return /violates (?:unique|check|exclusion|foreign key) constraint "([^"]+)"/.exec(
-    message,
-  )?.[1];
-}
 
 /**
  * The functional unique indexes of this module, each mapped to the domain

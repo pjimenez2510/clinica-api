@@ -1,15 +1,20 @@
 import type { DomainError } from '../../../shared/domain/errors/domain-error';
 import { HolidayDuplicateError } from '../domain/configuration.errors';
+import {
+  constraintNameOf,
+  isPrismaError,
+  sqlStateOf,
+} from '../../../shared/infrastructure/prisma/prisma-error';
 
 /**
  * Reads which configuration constraint PostgreSQL raised, so the repository
  * can throw the domain error whose code the SPEC fixes.
  *
- * SAME SHAPE AS `organization-database-errors.ts`, AND NOT SHARED WITH IT. The
- * duplication is three small functions; sharing them would put a file in
- * `shared/` that every module has to agree on before changing, and the list of
- * constraint names — the only part that matters — has nothing in common. See
- * that file for why the shared `constraint-meanings` registry cannot do this
+ * THE READING IS SHARED, THE MEANING IS NOT. How Prisma's error is read lives
+ * in `shared/infrastructure/prisma/prisma-error.ts` (audit M17): it is the same
+ * for every module and it is what a Prisma upgrade changes. Which refusal means
+ * what HERE — the list below — stays in this file. See
+ * `organization-database-errors.ts` for why the shared `constraint-meanings` registry cannot do this
  * job on its own: it upgrades the CODE of a response, but the STATUS still
  * comes from the SQLSTATE.
  *
@@ -17,67 +22,6 @@ import { HolidayDuplicateError } from '../domain/configuration.errors';
  * driver's `detail`. Only the CONSTRAINT NAME is read here, and every message
  * thrown is written by hand in the domain error classes.
  */
-
-/** Shape of a Prisma error. Local so this file does not import Prisma. */
-interface PrismaErrorLike {
-  code?: unknown;
-  clientVersion?: unknown;
-  meta?: {
-    driverAdapterError?: {
-      cause?: {
-        code?: unknown;
-        originalCode?: unknown;
-        originalMessage?: unknown;
-        constraint?: { index?: unknown; fields?: unknown };
-      };
-    };
-  };
-}
-
-/**
- * Duck-typed on what every Prisma client error carries — a `P` code of four
- * digits and a `clientVersion` — so this file needs no Prisma import. Anything
- * else is not ours to translate.
- */
-function isPrismaError(exception: unknown): exception is PrismaErrorLike {
-  if (typeof exception !== 'object' || exception === null) return false;
-  const candidate = exception as PrismaErrorLike;
-  return (
-    typeof candidate.code === 'string' &&
-    /^P\d{4}$/.test(candidate.code) &&
-    typeof candidate.clientVersion === 'string'
-  );
-}
-
-/**
- * The PostgreSQL SQLSTATE, from wherever the driver adapter put it (`code` or
- * `originalCode`).
- */
-function sqlStateOf(error: PrismaErrorLike): string | undefined {
-  const cause = error.meta?.driverAdapterError?.cause;
-  const raw = cause?.code ?? cause?.originalCode;
-  return typeof raw === 'string' ? raw : undefined;
-}
-
-/**
- * The constraint that fired. Prisma is inconsistent about where it puts the
- * name — a unique index arrives in `constraint.index`, a check only inside the
- * original message — so both places are read, anchored on the exact wording
- * PostgreSQL uses so nothing else in the message can pose as a constraint name.
- */
-function constraintNameOf(error: PrismaErrorLike): string | undefined {
-  const cause = error.meta?.driverAdapterError?.cause;
-  if (!cause) return undefined;
-
-  const index = cause.constraint?.index;
-  if (typeof index === 'string') return index;
-
-  const message = cause.originalMessage;
-  if (typeof message !== 'string') return undefined;
-  return /violates (?:unique|check|exclusion|foreign key) constraint "([^"]+)"/.exec(
-    message,
-  )?.[1];
-}
 
 /**
  * The unique index of this module, mapped to the domain error whose code the

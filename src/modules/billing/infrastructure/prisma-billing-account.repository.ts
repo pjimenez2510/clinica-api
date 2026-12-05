@@ -77,6 +77,7 @@ import {
 } from './invoice-balance.sql';
 import type { BillingTrail } from '../domain/billing-trail';
 import { selfPayPriceListId } from './self-pay-list';
+import { databaseMessageOf } from '../../../shared/infrastructure/prisma/prisma-error';
 
 /**
  * The account, the charge and the invoice, in PostgreSQL.
@@ -1447,29 +1448,6 @@ export function translateInvoiceRejection(error: unknown): unknown {
     return new PaymentMethodInactiveError();
   }
   return error;
-}
-
-/**
- * Everything PostgreSQL said, from both layers.
- *
- * ⚠️ NEITHER `detail` NOR THE FAILING ROW IS EVER READ. That is where the
- * buyer's identification is, and it is personal data that must not reach a log
- * (BI-007) — the same warning `database-problem.ts` carries at its head.
- */
-export function databaseMessageOf(error: unknown): string {
-  if (typeof error !== 'object' || error === null) return '';
-
-  const candidate = error as {
-    message?: unknown;
-    meta?: { driverAdapterError?: { cause?: { originalMessage?: unknown } } };
-  };
-
-  const parts: string[] = [];
-  if (typeof candidate.message === 'string') parts.push(candidate.message);
-  const original = candidate.meta?.driverAdapterError?.cause?.originalMessage;
-  if (typeof original === 'string') parts.push(original);
-
-  return parts.join('\n');
 }
 
 /** BI-183. Every account read carries who it is for, by projection. */

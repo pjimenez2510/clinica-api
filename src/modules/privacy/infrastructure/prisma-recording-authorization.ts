@@ -4,7 +4,10 @@ import type {
   RecordingAuthorization,
   RecordingAuthorizationRecorder,
 } from '../../../shared/clinical/recording-authorization.port';
-import { chartScopeOfSurvivor } from '../../../shared/infrastructure/prisma/patient-chart-scope';
+import {
+  chartScopeOfSurvivor,
+  personCharts,
+} from '../../../shared/infrastructure/prisma/patient-chart-scope';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 
 const PURPOSE = 'ASSISTANT_RECORDING';
@@ -24,11 +27,12 @@ export class PrismaRecordingAuthorization implements RecordingAuthorization {
   constructor(private readonly prisma: PrismaService) {}
 
   async isAuthorized(patientId: string): Promise<boolean> {
+    const charts = await personCharts(this.prisma, patientId);
     const standing = await this.prisma.patientAuthorization.count({
       where: {
         purpose: PURPOSE,
         revocation: null,
-        ...chartScopeOfSurvivor(patientId),
+        ...chartScopeOfSurvivor(charts),
       },
     });
     return standing > 0;

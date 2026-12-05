@@ -204,7 +204,7 @@ export class PrismaCashDeskRepository implements CashDeskRepository {
   async listIssuedDocuments(
     query: IssuedDocumentQuery,
   ): Promise<IssuedDocumentPage> {
-    const documents = Prisma.sql`
+    const invoices = Prisma.sql`
       SELECT 'INVOICE' AS type, i.id, i.site_id, i.issued_at, i.status,
              i.account_id, NULL::uuid AS credited_invoice_id,
              i.emission_point_id, i.sequential, i.access_key,
@@ -217,25 +217,34 @@ export class PrismaCashDeskRepository implements CashDeskRepository {
                issuedAt: Prisma.sql`i.issued_at`,
              })} AS needs_attention
         FROM invoice i
-       WHERE i.site_id = ${query.siteId}::uuid AND i.status <> 'DRAFT'
-      UNION ALL
-      SELECT 'CREDIT_NOTE', c.id, c.site_id, c.issued_at, c.status,
-             ci.account_id, c.invoice_id,
+       WHERE i.site_id = ${query.siteId}::uuid AND i.status <> 'DRAFT'`;
+    const creditNotes = Prisma.sql`
+      SELECT 'CREDIT_NOTE' AS type, c.id, c.site_id, c.issued_at, c.status,
+             ci.account_id, c.invoice_id AS credited_invoice_id,
              c.emission_point_id, c.sequential, c.access_key,
              c.buyer_identification_type, c.buyer_identification, c.buyer_name,
-             c.amount,
+             c.amount AS total,
              ${this.attention.needsAPerson({
                kind: 'CREDIT_NOTE',
                id: Prisma.sql`c.id`,
                status: Prisma.sql`c.status`,
                issuedAt: Prisma.sql`c.issued_at`,
-             })}
+             })} AS needs_attention
         FROM credit_note c
         JOIN invoice ci ON ci.id = c.invoice_id
        WHERE c.site_id = ${query.siteId}::uuid
          -- Never written (credit-note.ts), but the table admits it: a note
          -- without its instant cannot be listed by it.
          AND c.status <> 'DRAFT'`;
+    // ⚠️ THE FILTERS GO INTO EACH BRANCH (audit, Comprobantes). Over a
+    // `UNION ALL`, PostgreSQL does not push down a condition that holds a
+    // subquery — the search and the patient do —, so it was checked on every
+    // document the site ever issued, after building each one. Inside each
+    // branch the subquery flattens and the condition reaches the table's scan.
+    const documents = (filters: Prisma.Sql): Prisma.Sql => Prisma.sql`
+      SELECT d.* FROM (${invoices}) d WHERE ${filters}
+      UNION ALL
+      SELECT d.* FROM (${creditNotes}) d WHERE ${filters}`;
 
     const common = [
       query.status ? Prisma.sql`d.status = ${query.status}` : null,
@@ -250,9 +259,8 @@ export class PrismaCashDeskRepository implements CashDeskRepository {
                AND ${INVOICE_BALANCE} > 0)`
         : null,
       query.patientId
-        ? Prisma.sql`EXISTS (SELECT 1 FROM patient_account pa
-                              WHERE pa.id = d.account_id
-                                AND pa.patient_id IN ${chartScopeIds(query.patientId)})`
+        ? Prisma.sql`d.account_id IN (SELECT pa.id FROM patient_account pa
+                                        WHERE pa.patient_id IN ${chartScopeIds(query.patientId)})`
         : null,
     ].filter((part): part is Prisma.Sql => part !== null);
     const typeFilter = query.type ? Prisma.sql`d.type = ${query.type}` : null;
@@ -270,7 +278,15 @@ export class PrismaCashDeskRepository implements CashDeskRepository {
     };
 
     // ONE statement for the counts and the page, as the accounts' list: one
-    // pass and one snapshot (BI-322).
+    // snapshot (BI-322).
+    //
+    // ⚠️ THREE READS OF THE UNION, NOT ONE MATERIALIZED (audit, Comprobantes).
+    // A `WITH … AS MATERIALIZED` built every row of the site's history with
+    // every column before counting or paging: 37 ms for 52 000 documents on
+    // the first page. Unmaterialized, each read takes only the columns it
+    // uses — `needs_attention`, the costly one, only where it is asked.
+    const filtered = (extra: (Prisma.Sql | null)[]): Prisma.Sql =>
+      Prisma.sql`(${documents(where([...common, ...extra]))}) d`;
     const [paged] = await this.prisma.$queryRaw<
       {
         by_type: Partial<Record<IssuedDocumentType, number>>;
@@ -278,20 +294,16 @@ export class PrismaCashDeskRepository implements CashDeskRepository {
         page_ids: string[];
       }[]
     >`
-      WITH f AS MATERIALIZED (
-        SELECT d.* FROM (${documents}) d WHERE ${where(common)}
-      )
       SELECT
         -- Per type with every other filter, attention included.
         (SELECT COALESCE(json_object_agg(c.type, c.count), '{}'::json)
-           FROM (SELECT d.type, count(*)::int AS count FROM f d
-                  WHERE ${where([attentionFilter])} GROUP BY d.type) c) AS by_type,
+           FROM (SELECT d.type, count(*)::int AS count
+                   FROM ${filtered([attentionFilter])} GROUP BY d.type) c) AS by_type,
         -- Those needing a person, with every other filter, type included.
-        (SELECT count(*)::int FROM f d
-          WHERE ${where([typeFilter, Prisma.sql`d.needs_attention`])}) AS attention,
+        (SELECT count(*)::int
+           FROM ${filtered([typeFilter, Prisma.sql`d.needs_attention`])}) AS attention,
         ARRAY(
-          SELECT d.id FROM f d
-           WHERE ${where([typeFilter, attentionFilter])}
+          SELECT d.id FROM ${filtered([typeFilter, attentionFilter])}
            ORDER BY d.issued_at DESC, d.id DESC
            LIMIT ${query.pageSize} OFFSET ${(query.page - 1) * query.pageSize}
         ) AS page_ids`;
@@ -310,7 +322,7 @@ export class PrismaCashDeskRepository implements CashDeskRepository {
                END AS balance,
                ci.access_key AS credited_access_key, ci.sequential AS credited_sequential,
                cep.code AS credited_point_code
-          FROM (SELECT d.* FROM (${documents}) d WHERE d.id = ANY(${pageIds}::uuid[])) d
+          FROM (${documents(Prisma.sql`d.id = ANY(${pageIds}::uuid[])`)}) d
           JOIN emission_point ep ON ep.id = d.emission_point_id
           JOIN site s ON s.id = d.site_id
           JOIN patient_account pa ON pa.id = d.account_id
@@ -442,8 +454,20 @@ function likeLiteral(text: string): string {
  * BI-317. The chart of the row — or the one that absorbed it (PA-055) — whose
  * name holds every word written, in any order and without accents (PA-070),
  * or whose document in force or HC starts with what was written.
+ *
+ * ⚠️ AS A SET, NOT PER ROW (audit, Comprobantes). The charts that match are
+ * resolved ONCE — by the trigram on `search_name`, the HC and the document's
+ * btree — together with every chart they absorbed, and the row only asks
+ * whether its chart is among them. The same question asked per row
+ * (`EXISTS … WHERE p.id = row.patient_id OR p.id = its survivor`) probed the
+ * patient three times for each of the site's 52 000 documents: 0.4 s.
  */
 function patientMatches(patientId: Prisma.Sql, search: string): Prisma.Sql {
+  return Prisma.sql`${patientId} IN ${matchingCharts(search)}`;
+}
+
+/** BI-317. The set `patientMatches` asks about, for a caller that joins it. */
+function matchingCharts(search: string): Prisma.Sql {
   const term = search.trim();
   const words = term.split(/\s+/).filter((word) => word !== '');
   const name = Prisma.join(
@@ -454,15 +478,19 @@ function patientMatches(patientId: Prisma.Sql, search: string): Prisma.Sql {
     ' AND ',
   );
   const prefix = `${likeLiteral(term)}%`;
-  return Prisma.sql`EXISTS (
-    SELECT 1 FROM patient p
-     WHERE (p.id = ${patientId}
-            OR p.id = (SELECT m.merged_into_id FROM patient m WHERE m.id = ${patientId}))
-       AND ((${name})
-            OR upper(p.mrn) LIKE upper(${prefix})
-            OR EXISTS (SELECT 1 FROM patient_identifier pi
-                        WHERE pi.patient_id = p.id AND pi.valid_to IS NULL
-                          AND pi.value LIKE ${prefix})))`;
+  return Prisma.sql`(
+    WITH matching AS (
+      SELECT p.id FROM patient p WHERE ${name}
+      UNION
+      SELECT p.id FROM patient p WHERE upper(p.mrn) LIKE upper(${prefix})
+      UNION
+      SELECT pi.patient_id FROM patient_identifier pi
+       WHERE pi.valid_to IS NULL AND pi.value LIKE ${prefix}
+    )
+    SELECT id FROM matching
+    UNION
+    SELECT absorbed.id FROM patient absorbed
+     WHERE absorbed.merged_into_id IN (SELECT id FROM matching))`;
 }
 
 /**
@@ -471,10 +499,11 @@ function patientMatches(patientId: Prisma.Sql, search: string): Prisma.Sql {
  */
 function documentMatches(search: string): Prisma.Sql {
   const parsed = parseDocumentSearch(search);
-  const byPatient = patientMatches(
-    Prisma.sql`(SELECT pa.patient_id FROM patient_account pa WHERE pa.id = d.account_id)`,
-    search,
-  );
+  // The accounts of the charts that match, once: not the account's chart
+  // looked up for every document.
+  const byPatient = Prisma.sql`d.account_id IN (
+    SELECT pa.id FROM patient_account pa
+     WHERE pa.patient_id IN ${matchingCharts(search)})`;
   switch (parsed?.kind) {
     case 'number':
       return Prisma.sql`(

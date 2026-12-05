@@ -6,7 +6,10 @@ import {
   type ClinicalSubject,
 } from '../../events/announces-clinical-change';
 import { clinicalDateOf, clinicalDayBounds } from '../../domain/clinic-time';
-import { chartScopeOfSurvivor } from '../prisma/patient-chart-scope';
+import {
+  chartScopeOfSurvivor,
+  personCharts,
+} from '../prisma/patient-chart-scope';
 import { PrismaService } from '../prisma/prisma.service';
 
 /**
@@ -81,11 +84,12 @@ export class PrismaClinicalChangeSites extends ClinicalChangeSites {
       select: { targetPatientId: true },
       distinct: ['targetPatientId'],
     });
-    const charts = {
-      OR: [patientId, ...parted.map((row) => row.targetPatientId)].map(
-        chartScopeOfSurvivor,
+    const persons = await Promise.all(
+      [patientId, ...parted.map((row) => row.targetPatientId)].map((id) =>
+        personCharts(this.prisma, id),
       ),
-    };
+    );
+    const charts = { OR: persons.map((one) => chartScopeOfSurvivor(one)) };
     const [attentions, appointments] = await Promise.all([
       this.prisma.encounter.findMany({
         where: {
@@ -108,7 +112,7 @@ export class PrismaClinicalChangeSites extends ClinicalChangeSites {
       }),
       this.prisma.agendaEntry.findMany({
         where: {
-          ...chartScopeOfSurvivor(patientId),
+          ...chartScopeOfSurvivor(persons[0]!),
           startsAt: during,
           // Cancelled or not come: the person is not at that site today.
           status: { notIn: ['CANCELLED', 'NO_SHOW'] },

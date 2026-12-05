@@ -5,6 +5,7 @@ import {
   chartScope,
   chartScopeIds,
   chartScopeOfSurvivor,
+  personCharts,
 } from '../../../shared/infrastructure/prisma/patient-chart-scope';
 import { recordInTransaction } from '../../../shared/infrastructure/audit/access-audit-in-transaction';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
@@ -274,7 +275,9 @@ export class PrismaPatientHistoryRepository implements PatientHistoryRepository 
     siteIds: readonly string[],
   ): Promise<boolean> {
     if (siteIds.length === 0) return false;
-    const person = chartScopeOfSurvivor(patientId);
+    const person = chartScopeOfSurvivor(
+      await personCharts(this.prisma, patientId),
+    );
     const sites = { in: [...siteIds] };
     const [appointment, attention] = await Promise.all([
       this.prisma.agendaEntry.findFirst({

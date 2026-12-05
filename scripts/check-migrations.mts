@@ -1,6 +1,12 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { DATABASE_PHASE, PRODUCTION_BASELINE } from './database-phase.mjs';
+import {
+  indexesThatLockWrites,
+  migrationsUnderIndexPolicy,
+} from './migration-index-policy.mts';
+
 /**
  * Refuses a migration that drops an object Prisma cannot see.
  *
@@ -145,6 +151,35 @@ for (const dir of readdirSync(MIGRATIONS, { withFileTypes: true })) {
       );
     }
   });
+}
+
+// Audit M14. From `production` on, an index on a table with rows is built
+// without blocking its writes (see `migration-index-policy.mts`).
+const migrationNames = readdirSync(MIGRATIONS, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name)
+  .sort();
+const lockingIndexes = migrationsUnderIndexPolicy(
+  migrationNames,
+  DATABASE_PHASE,
+  PRODUCTION_BASELINE,
+).flatMap((name) =>
+  indexesThatLockWrites(
+    readFileSync(join(MIGRATIONS, name, 'migration.sql'), 'utf8'),
+  ).map(
+    (found) =>
+      `${name}/migration.sql:${found.line} ${found.kind} "${found.index}"${found.table ? ` on "${found.table}"` : ''} without CONCURRENTLY`,
+  ),
+);
+if (lockingIndexes.length > 0) {
+  console.error(
+    'These statements would block writes on a table with rows:\n\n' +
+      lockingIndexes.map((p) => `  ${p}`).join('\n') +
+      '\n\nWrite CREATE INDEX CONCURRENTLY or DROP INDEX CONCURRENTLY; for a' +
+      '\nconstraint, build its index CONCURRENTLY and ADD CONSTRAINT … USING INDEX.' +
+      '\nNot IF NOT EXISTS: it would skip an INVALID index left by a failed build (audit M14).\n',
+  );
+  process.exit(1);
 }
 
 if (problems.length > 0) {

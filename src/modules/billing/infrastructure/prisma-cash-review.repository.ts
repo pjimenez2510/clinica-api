@@ -21,7 +21,7 @@ import type {
 import type { PaymentMethod } from '../domain/invoice';
 import { Money } from '../domain/money';
 
-import { databaseMessageOf } from './prisma-billing-account.repository';
+import { databaseMessageOf } from '../../../shared/infrastructure/prisma/prisma-error';
 import {
   PAYMENT_INCLUDE,
   SESSION_INCLUDE,

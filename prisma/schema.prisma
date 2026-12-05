@@ -583,7 +583,8 @@ model AccessAudit {
 
   @@index([resourceType, resourceId, occurredAt(sort: Desc)])
   @@index([userId, occurredAt(sort: Desc)])
-  @@index([occurredAt(sort: Desc)])
+  /// No btree on `occurredAt` alone: the BRIN `access_audit_occurred_brin`
+  /// (SQL only) serves a range of time (audit M13).
   @@map("access_audit")
 }
 
@@ -4310,6 +4311,8 @@ model ObservationResult {
   /// every cancellation: does any result hang from this line?
   @@index([orderItemId])
   @@index([analyteConceptId, observedAt(sort: Desc)])
+  /// ORD-060. The critical values worklist (audit M15).
+  @@index([abnormalFlag, observedAt, id], map: "observation_result_by_flag_and_time")
   @@map("observation_result")
 }
 
@@ -4962,6 +4965,7 @@ model Price {
 
   chargeItems ChargeItem[]
 
+  @@index([serviceId], map: "price_by_service")
   @@map("price")
 }
 
@@ -5173,6 +5177,7 @@ model ChargeItem {
   /// `charge_item_derived_by_encounter`: a plain `@@unique` would forbid every
   /// counter sale with a NULL identifier from having a second sibling.
   @@index([accountId], map: "charge_item_by_account")
+  @@index([serviceId], map: "charge_item_by_service")
   @@map("charge_item")
 }
 
@@ -5969,6 +5974,8 @@ model DocumentRender {
   @@index([prescriptionId], map: "document_render_by_prescription")
   @@index([invoiceId], map: "document_render_by_invoice")
   @@index([creditNoteId], map: "document_render_by_credit_note")
+  @@index([serviceOrderId], map: "document_render_by_service_order")
+  @@index([certificateId], map: "document_render_by_certificate")
   @@index([siteId, issuedAt(sort: Desc)], map: "document_render_by_site")
   @@map("document_render")
 }

@@ -11,6 +11,7 @@ import { CLINIC_TIME_ZONE } from '../../../shared/domain/clinic-time';
 import {
   chartScope,
   chartScopeOfSurvivor,
+  personCharts,
 } from '../../../shared/infrastructure/prisma/patient-chart-scope';
 import {
   ExamCategoryMismatchError,
@@ -510,6 +511,9 @@ export class PrismaServiceOrderRepository implements ServiceOrderRepository {
    * half her history WITHOUT FAILING, which is the worst way to be wrong.
    */
   async pending(query: PendingOrdersQuery): Promise<PendingOrderEntry[]> {
+    const person = query.personChartId
+      ? await personCharts(this.prisma, query.personChartId)
+      : null;
     const rows = await this.prisma.serviceOrder.findMany({
       where: {
         pendingItems: { gt: 0 },
@@ -519,9 +523,7 @@ export class PrismaServiceOrderRepository implements ServiceOrderRepository {
         ...siteWhere(query.sites),
         ...(query.category ? { category: query.category } : {}),
         ...(query.chartId ? { encounter: chartScope(query.chartId) } : {}),
-        ...(query.personChartId
-          ? { encounter: chartScopeOfSurvivor(query.personChartId) }
-          : {}),
+        ...(person ? { encounter: chartScopeOfSurvivor(person) } : {}),
         items: {
           some: {
             completedAt: null,

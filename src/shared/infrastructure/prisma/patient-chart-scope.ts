@@ -132,17 +132,29 @@ export function chartScope(chartId: string): ChartScopeFilter {
  * only the duplicate. The surviving chart's penicillin allergy is invisible
  * there — and that is where a prescription gets issued.
  *
- * FOUR BRANCHES, ONE RELATION FILTER, NO ROUND TRIP — the same reasons as
- * `chartScope`: a survivor id resolved in a first statement is a stale id the
- * moment a merge or an undo lands between the two.
- *
- *   - the chart itself;
- *   - the charts it absorbed (it is the survivor);
- *   - the chart that absorbed it (it is absorbed);
- *   - every chart absorbed by that same survivor.
- *
  * ONE LEVEL UP IS ALL THERE IS: `trg_patient_merge_not_chained` refuses A→B→C
- * (PA-046), so the survivor of an absorbed chart is never itself absorbed.
+ * (PA-046), so the survivor of an absorbed chart is never itself absorbed. The
+ * person is therefore «the survivor and every chart it absorbed», where the
+ * survivor is the chart that absorbed this one, or this one.
+ *
+ * ═══════════════════════════════════════════════════════════════════════════
+ * TWO STATEMENTS, ON PURPOSE (audit M2, BT-06)
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * This used to be one relation filter with four branches, two of them
+ * climbing through `mergedFrom.some`. PostgreSQL cannot turn that `OR` into
+ * index conditions: with 300 000 attentions every read walked the WHOLE child
+ * table (Hash Join over a Seq Scan, 52,9 ms for 375 rows), from write paths
+ * such as issuing a prescription. Resolved first, the same read is a
+ * `patient_id IN (…)` on the child's index: 1,8 ms.
+ *
+ * A merge or an undo landing between the two statements is harmless: the
+ * merge re-points nothing (D-031), so the second statement reads what the
+ * person's charts held a moment before the merge — the answer a read issued a
+ * moment earlier would have given. The rows never move; only the list of
+ * charts can be one instant old.
+ *
+ * Inside a transaction, pass the transaction: the list is then read in it.
  *
  * ⚠️ NOT A REPLACEMENT FOR `chartScope` EVERYWHERE. The prescription reads
  * through it (PR-118), and so does the band of an attention (EN-237), so the
@@ -150,17 +162,53 @@ export function chartScope(chartId: string): ChartScopeFilter {
  * attention's history resolves the survivor first (`chartOfRecord` in
  * `encounter`). Whether such an attention should exist at all is D-169.2.
  */
-export function chartScopeOfSurvivor(chartId: string): ChartScopeFilter {
-  return {
-    patient: {
-      OR: [
-        { id: chartId },
-        { mergedIntoId: chartId },
-        { mergedFrom: { some: { id: chartId } } },
-        { mergedInto: { mergedFrom: { some: { id: chartId } } } },
-      ],
-    },
-  };
+export async function personCharts(
+  db: PersonChartsReader,
+  chartId: string,
+): Promise<PersonCharts> {
+  const rows = await db.$queryRaw<{ id: string }[]>`
+    WITH survivor AS (
+      SELECT COALESCE(
+               (SELECT merged_into_id FROM patient WHERE id = ${chartId}::uuid),
+               ${chartId}::uuid) AS id
+    )
+    SELECT chart.id
+      FROM patient AS chart, survivor
+     WHERE chart.id = survivor.id OR chart.merged_into_id = survivor.id
+     ORDER BY chart.merged_into_id NULLS FIRST, chart.id`;
+  return rows.map((row) => row.id) as unknown as PersonCharts;
+}
+
+/** What `personCharts` needs: the client, or the transaction it runs in. */
+export type PersonChartsReader = Pick<Prisma.TransactionClient, '$queryRaw'>;
+
+declare const PERSON_CHARTS: unique symbol;
+
+/**
+ * The charts of one person, as `personCharts` resolved them. Branded so a
+ * bare chart id cannot be passed where the person is meant.
+ */
+export type PersonCharts = readonly string[] & {
+  readonly [PERSON_CHARTS]: true;
+};
+
+/**
+ * The person's charts as a `where` fragment, for any model with a
+ * `patient_id`. By the column and not by the relation: the planner answers it
+ * from the child's own index.
+ *
+ * ```ts
+ * const charts = await personCharts(this.prisma, chartId);
+ * this.prisma.patientAllergy.findMany({ where: { ...chartScopeOfSurvivor(charts) } })
+ * ```
+ *
+ * The call stays INSIDE the `where`: `patient-chart-scope.spec.ts` trusts only
+ * a `chartScope…` call it can see there.
+ */
+export function chartScopeOfSurvivor(charts: PersonCharts): {
+  patientId: { in: string[] };
+} {
+  return { patientId: { in: [...charts] } };
 }
 
 /**

@@ -57,12 +57,16 @@ import { join, relative } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
+import { Prisma } from '@prisma/client';
+
 import {
   chartScope,
   chartScopeIds,
   chartScopeOfSurvivor,
   chartScopeRows,
   chartScopeSelect,
+  personCharts,
+  type PersonChartsReader,
 } from './patient-chart-scope';
 
 // From the project root, for the same reason as `error-catalogue.spec.ts` and
@@ -1106,6 +1110,7 @@ describe('PA-055 las tres formas del mismo alcance', () => {
    * predicado y que la unión de filas no se olvida de una mitad.
    */
   const CHART = '01a01716-f8bb-7e67-a942-98bba3ca075c';
+  const ABSORBED = '01a01716-f8bb-7e67-a942-98bba3ca0760';
 
   it('PA-055 el filtro del ORM pregunta por la ficha O por las que apuntan a ella', () => {
     expect(chartScope(CHART)).toEqual({
@@ -1113,19 +1118,38 @@ describe('PA-055 las tres formas del mismo alcance', () => {
     });
   });
 
-  it('PR-118 desde cualquier ficha sube a la superviviente y baja a todas sus absorbidas', () => {
-    // Las dos ramas de `chartScope` y las dos que suben: la que absorbió a
-    // esta, y las demás que esa misma absorbió. Que case lo que la base guarda
-    // se prueba contra PostgreSQL en `prescription-issue.spec.ts` (PR-118).
-    expect(chartScopeOfSurvivor(CHART)).toEqual({
-      patient: {
-        OR: [
-          { id: CHART },
-          { mergedIntoId: CHART },
-          { mergedFrom: { some: { id: CHART } } },
-          { mergedInto: { mergedFrom: { some: { id: CHART } } } },
-        ],
+  it('PR-118 desde cualquier ficha sube a la superviviente y baja a todas sus absorbidas', async () => {
+    // Una sola sentencia, parametrizada: la superviviente (la que absorbió a
+    // esta, o esta misma) y todas las que esa absorbió. Que case lo que la
+    // base guarda se prueba contra PostgreSQL en `prescription-issue.spec.ts`
+    // y `encounter-merged-chart.spec.ts` (PR-118).
+    const statements: Prisma.Sql[] = [];
+    const db = {
+      // Called as a tag: the strings and the values, never one interpolated text.
+      $queryRaw: (strings: TemplateStringsArray, ...values: unknown[]) => {
+        statements.push(Prisma.sql(strings, ...values));
+        return Promise.resolve([{ id: CHART }, { id: ABSORBED }]);
       },
+    } as unknown as PersonChartsReader;
+
+    const charts = await personCharts(db, CHART);
+
+    expect([...charts]).toEqual([CHART, ABSORBED]);
+    expect(statements).toHaveLength(1);
+    expect(statements[0]!.values).toEqual([CHART, CHART]);
+    expect(statements[0]!.sql).toContain('merged_into_id');
+    expect(statements[0]!.sql).not.toContain(CHART);
+  });
+
+  it('PR-118 (audit M2) el filtro del ORM pregunta por la columna, sin unir con patient', async () => {
+    // Por `patient_id IN (…)` y no por la relación: el filtro por relación con
+    // las dos ramas que suben hacía un Seq Scan de la tabla hija entera.
+    const db = {
+      $queryRaw: () => Promise.resolve([{ id: CHART }, { id: ABSORBED }]),
+    } as unknown as PersonChartsReader;
+
+    expect(chartScopeOfSurvivor(await personCharts(db, CHART))).toEqual({
+      patientId: { in: [CHART, ABSORBED] },
     });
   });
 

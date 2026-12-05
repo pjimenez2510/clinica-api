@@ -33,7 +33,7 @@ import {
 import type { PaymentMethod } from '../domain/invoice';
 import { Money } from '../domain/money';
 import { toClinicalDate } from '../domain/price-list';
-import { databaseMessageOf } from './prisma-billing-account.repository';
+import { databaseMessageOf } from '../../../shared/infrastructure/prisma/prisma-error';
 
 /**
  * Payments and the close of a cash turn (B6) over PostgreSQL.

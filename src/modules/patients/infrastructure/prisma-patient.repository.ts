@@ -77,6 +77,7 @@ import type {
 } from '../domain/patient.repository';
 import { rdacaaMissingFields } from '../domain/rdacaa-completeness';
 import { priorityLevelOf } from '../../../shared/domain/priority-level';
+import { databaseMessageOf } from '../../../shared/infrastructure/prisma/prisma-error';
 import {
   clinicalDateToday,
   type PriorityGroup,
@@ -2851,29 +2852,6 @@ async function lockChart(
   await tx.$queryRaw`
     SELECT id FROM patient WHERE id = ${patientId}::uuid FOR UPDATE
   `;
-}
-
-/**
- * Every message a rejection carries — the ORM's and the driver's original —
- * joined, so the matchers below find a trigger's sentence or a constraint name
- * whichever layer reported it.
- */
-function databaseMessageOf(error: unknown): string {
-  if (typeof error !== 'object' || error === null) return '';
-
-  const parts: string[] = [];
-  const candidate = error as {
-    message?: unknown;
-    meta?: {
-      driverAdapterError?: { cause?: { originalMessage?: unknown } };
-    };
-  };
-
-  if (typeof candidate.message === 'string') parts.push(candidate.message);
-  const original = candidate.meta?.driverAdapterError?.cause?.originalMessage;
-  if (typeof original === 'string') parts.push(original);
-
-  return parts.join('\n');
 }
 
 /**

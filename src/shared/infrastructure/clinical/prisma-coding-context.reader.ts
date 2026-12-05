@@ -12,6 +12,7 @@ import { FORM_002_BUILT_IN_SECTIONS } from '../../clinical/form-002';
 import { clinicalDateOf } from '../../domain/clinic-time';
 import {
   chartScopeOfSurvivor,
+  personCharts,
   chartScopeRows,
   chartScopeSelect,
 } from '../prisma/patient-chart-scope';
@@ -163,11 +164,12 @@ export class PrismaCodingContextReader implements CodingContextReader {
     limit: number,
     options: { definitiveOnly?: boolean } = {},
   ): Promise<CodeUse[]> {
+    const charts = await personCharts(this.prisma, patientId);
     const rows = await this.prisma.encounterDiagnosis.findMany({
       where: {
         ...(options.definitiveOnly ? { certainty: 'DEFINITIVE' as const } : {}),
         encounter: {
-          ...chartScopeOfSurvivor(patientId),
+          ...chartScopeOfSurvivor(charts),
           id: { not: exceptEncounterId },
           status: { not: 'ENTERED_IN_ERROR' },
           ...siteWhere(sites),

@@ -31,7 +31,7 @@ import {
 } from '../domain/invoice';
 import { Money, Percentage, Quantity } from '../domain/money';
 
-import { databaseMessageOf } from './prisma-billing-account.repository';
+import { databaseMessageOf } from '../../../shared/infrastructure/prisma/prisma-error';
 import type { BillingTrail } from '../domain/billing-trail';
 import { writeBillingTrail } from './billing-trail.write';
 

@@ -4,7 +4,10 @@ import { Prisma } from '@prisma/client';
 
 import { clinicalDateOf } from '../../../shared/domain/clinic-time';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
-import { chartScopeOfSurvivor } from '../../../shared/infrastructure/prisma/patient-chart-scope';
+import {
+  chartScopeOfSurvivor,
+  personCharts,
+} from '../../../shared/infrastructure/prisma/patient-chart-scope';
 import { namesAMedicine } from '../domain/patient-instructions-reading';
 import type {
   DeliveredSheet,
@@ -136,10 +139,11 @@ export class PrismaPatientInstructionsStore implements PatientInstructionsStore 
     // confirmed, not released. Over the PERSON's charts (PA-055): a control
     // booked on the absorbed chart is hers, and an attention opened on the
     // duplicate before the merge (D-169.2) sees the one on the survivor.
+    const charts = await personCharts(this.prisma, encounter.patientId);
     const appointment = await this.prisma.agendaEntry.findFirst({
       where: {
         kind: 'APPOINTMENT',
-        ...chartScopeOfSurvivor(encounter.patientId),
+        ...chartScopeOfSurvivor(charts),
         siteId: encounter.siteId,
         practitionerId: encounter.practitionerId,
         status: { in: ['BOOKED', 'CONFIRMED'] },

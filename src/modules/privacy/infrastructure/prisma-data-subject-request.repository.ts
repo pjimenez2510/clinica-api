@@ -14,6 +14,7 @@ import {
 import {
   chartScope,
   chartScopeOfSurvivor,
+  personCharts,
 } from '../../../shared/infrastructure/prisma/patient-chart-scope';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import { SENSITIVE_CIE10_PATTERN } from '../domain/clinical-record-copy';
@@ -896,9 +897,10 @@ function periodOf(from: Date | null, to: Date | null): CopyPeriod | null {
  * copy would carry a signed attention.
  */
 async function copySitesOf(db: Db, patientId: string): Promise<string[]> {
+  const charts = await personCharts(db, patientId);
   const attentions = await db.encounter.findMany({
     where: {
-      ...chartScopeOfSurvivor(patientId),
+      ...chartScopeOfSurvivor(charts),
       status: { not: 'ENTERED_IN_ERROR' },
       notes: { some: { formCode: '002', status: 'SIGNED' } },
     },
@@ -925,9 +927,10 @@ async function sensitiveFactsOf(
   reviewSites: string[];
   latestAt: Date | null;
 }> {
+  const charts = await personCharts(db, patientId);
   const attentions = await db.encounter.findMany({
     where: {
-      ...chartScopeOfSurvivor(patientId),
+      ...chartScopeOfSurvivor(charts),
       status: { not: 'ENTERED_IN_ERROR' },
     },
     select: { id: true },

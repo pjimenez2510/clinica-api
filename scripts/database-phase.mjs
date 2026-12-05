@@ -37,5 +37,15 @@
  */
 export const DATABASE_PHASE = 'development';
 
+/**
+ * La última migración que la base de producción tiene aplicada cuando se pasa
+ * a `production`. Las posteriores no pueden construir un índice sobre una
+ * tabla con filas sin `CONCURRENTLY` (auditoría M14; `check-migrations`).
+ * `null` en producción hace que la regla mire todas: falla cerrado.
+ *
+ * @type {string | null}
+ */
+export const PRODUCTION_BASELINE = null;
+
 /** Si una migración ya versionada puede editarse. */
 export const MIGRATIONS_ARE_REWRITABLE = DATABASE_PHASE === 'development';
