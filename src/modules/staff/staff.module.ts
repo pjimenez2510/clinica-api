@@ -69,7 +69,10 @@ export class StaffModule {
    * provides `ATTENDANCE_WITHDRAWAL`. Audit A1: `auth` provides
    * `PRACTITIONER_ACCOUNT`, the account's cédula and ACESS.
    */
-  static withOwners(owners: { agenda: Type; accounts: Type }): DynamicModule {
+  static withOwners(owners: {
+    agenda: Type | DynamicModule;
+    accounts: Type;
+  }): DynamicModule {
     return { module: StaffModule, imports: [owners.agenda, owners.accounts] };
   }
 }

@@ -252,9 +252,9 @@ export class EncounterModule {
    * annulment takes with it.
    */
   static withOwners(owners: {
-    appointments: Type;
-    prescriptions: Type;
-    orders: Type;
+    appointments: Type | DynamicModule;
+    prescriptions: Type | DynamicModule;
+    orders: Type | DynamicModule;
   }): DynamicModule {
     return {
       module: EncounterModule,

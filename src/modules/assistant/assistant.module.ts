@@ -647,7 +647,7 @@ export class AssistantModule
    * application hands in the module that provides `RECORDING_AUTHORIZATION`,
    * as `EncounterModule.withOwners` does.
    */
-  static withPrivacy(privacy: Type): DynamicModule {
+  static withPrivacy(privacy: Type | DynamicModule): DynamicModule {
     return { module: AssistantModule, imports: [privacy] };
   }
 
