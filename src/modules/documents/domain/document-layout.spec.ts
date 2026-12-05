@@ -222,8 +222,8 @@ const prescription = (
   },
 });
 
-describe('DOC-104 los datos generales, en la franja gris de la plantilla', () => {
-  it('DOC-104 D-078 la receta abre con ciudad, fecha y hora de emisión, vigencia e historia clínica en una franja', () => {
+describe('DOC-104 los datos generales, en una fila entre filetes', () => {
+  it('DOC-104 D-078 la receta abre con ciudad, fecha y hora de emisión, vigencia e historia clínica en una fila', () => {
     const [first] = composeLayout(prescription(), context, template).blocks;
     expect(first?.kind).toBe('strip');
     // 01:00 UTC of the 21st is 20:00 of the 20th in Ecuador.
@@ -249,7 +249,7 @@ describe('DOC-104 los datos generales, en la franja gris de la plantilla', () =>
     ).toBe('—');
   });
 
-  it('DOC-104 una receta anulada lo dice antes de la franja', () => {
+  it('DOC-104 una receta anulada lo dice antes de la fila de datos', () => {
     const blocks = composeLayout(
       prescription({ status: 'CANCELLED' }),
       context,
@@ -893,7 +893,7 @@ describe('ORD-006 DOC-072 la orden impresa, como la plantilla aprobada (D-095)',
     },
   });
 
-  it('DOC-104 D-078 la orden abre con fecha y hora de solicitud, tipo, prioridad e historia clínica en una franja', () => {
+  it('DOC-104 D-078 la orden abre con fecha y hora de solicitud, tipo, prioridad e historia clínica en una fila', () => {
     const [first] = composeLayout(
       order({ requestedAt: new Date('2026-08-21T01:00:00Z') }), // fecha-fija: 20:00 of the day before in Ecuador
       context,

@@ -1007,7 +1007,7 @@ registrar «Penicilina» sigue diciendo «Sulfas (sin confirmar)».
 
 - **DOC-075** — El **certificado médico** DEBERÁ componerse sobre la estructura
   del **formulario 117** del MSP. MIENTRAS sea de **reposo**, DEBERÁ llevar al
-  pie, en una franja gris, la nota de validación del IESS: hasta 8 días después
+  pie, como nota con un filete a la izquierda (DOC-132), la nota de validación del IESS: hasta 8 días después
   del fin del reposo; con firma por credencial se valida en ventanilla, y en
   línea exige firma electrónica; y, SI imprime el diagnóstico, «Contiene datos
   de salud: su uso lo autoriza el paciente.» (A.M. 5216-A, sin citarlo en el
@@ -1213,7 +1213,7 @@ registrar «Penicilina» sigue diciendo «Sulfas (sin confirmar)».
     un ordinal y no un dato.
   - **Añadidos por decisión de la principal el 01-10-2026** (la plantilla
     aprobada los trae): la hora de emisión o de solicitud, la historia clínica
-    en la franja (DOC-104), la nota del IESS (DOC-075) y PRE/DEF (CER-027).
+    en la fila de datos generales (DOC-104), la nota del IESS (DOC-075) y PRE/DEF (CER-027).
   - **Cambios de contenido posteriores, cada uno con su AG:** el recuadro de la
     banda de la receta, que pasa de «Sello del profesional» a «Firma y sello
     del profesional» con el registro ACESS (DOC-073), y «Ninguna conocida»,
@@ -1234,7 +1234,9 @@ registrar «Penicilina» sigue diciendo «Sulfas (sin confirmar)».
   - la firma como **línea continua** con su rótulo debajo y el sitio del sello
     encima (DOC-060), **nunca** un recuadro punteado;
   - el pie con «Código de verificación <código> · <dirección sin esquema>» y
-    **sin** frases que digan quién generó el papel.
+    **sin** frases que digan quién generó el papel; SI la línea no cabe junto
+    al QR, ENTONCES la dirección DEBERÁ ir entera en su propia línea, nunca
+    recortada.
 
   > La guía y sus fuentes —Butterick (sin punteados, mayúsculas sólo en textos
   > cortos), booktabs (sin rayas verticales)— están en

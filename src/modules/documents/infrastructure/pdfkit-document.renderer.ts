@@ -109,6 +109,8 @@ const SIZE = {
   reference: 9,
   body: 9.5,
   label: 7.5,
+  /** A form's own title inside the body (the 053's «INTERCONSULTA»). */
+  formTitle: 13,
   /** DOC-105. The labels of a form's cells. */
   cell: 6.75,
 } as const;
@@ -116,8 +118,17 @@ const LINE_GAP = 1.8;
 /** DOC-132. The tracking of the few things set in capitals. */
 const CAPS_TRACKING = 0.6;
 
-/** What a heading reserves before it is painted. */
-const HEADING_HEIGHT = mm(9);
+/** DOC-116. A value in the face it is painted in: an allergy stands out. */
+const valueFont = (entry: LabelledValue): FontName =>
+  entry.alert === true ? SANS_SEMIBOLD : SANS;
+
+/**
+ * What a heading takes: 1.5 mm over it, its line in Source Sans Semibold at
+ * 9.5 pt, and the rule with its room under it — 9.3 mm measured.
+ */
+const HEADING_HEIGHT = mm(10);
+/** DOC-132. A heading never closes a page alone: one line of what follows. */
+const KEEP_WITH_NEXT = mm(5);
 /** The signature box with its caption. */
 const SIGNATURE_HEIGHT = mm(26);
 /** DOC-057, DOC-060. The template's box for the seal: 210 × 70 px. */
@@ -598,7 +609,6 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
       next?.kind === 'table' &&
       next.framed === undefined
     ) {
-      // prettier-ignore
       this.paintHeading(doc, block.text, left, width, cursor, ensure, false);
       return 0;
     }
@@ -653,7 +663,7 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     if (inline) {
       // On one line when both runs, each in its own face, fit the width.
       const label = doc.font(SANS_BOLD).fontSize(SIZE.body).widthOfString(`${entry.label}: `); // prettier-ignore
-      const value = doc.font(SANS).fontSize(SIZE.body).widthOfString(entry.value); // prettier-ignore
+      const value = doc.font(valueFont(entry)).fontSize(SIZE.body).widthOfString(entry.value); // prettier-ignore
       if (label + value <= width) return doc.currentLineHeight(true) + LINE_GAP;
       // Measured in bold, which is wider: the label is bold, and measured in
       // the regular face a «label: value» that wraps came out one line short —
@@ -663,10 +673,13 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
         .fontSize(SIZE.body)
         .heightOfString(`${entry.label}: ${entry.value}`, { width, lineGap: LINE_GAP }); // prettier-ignore
     }
-    const label = doc.font(SANS_BOLD).fontSize(SIZE.label).heightOfString(entry.label, { width }); // prettier-ignore
-    const size = this.valueSize(doc, entry.value, width);
-    const value = doc.font(SANS).fontSize(size).heightOfString(entry.value, { width, lineGap: LINE_GAP }); // prettier-ignore
-    return label + value + 0.5;
+    // Measured as `paintBlock` paints it: the label in the regular face, the
+    // value 1 pt under it.
+    const label = doc.font(SANS).fontSize(SIZE.label).heightOfString(entry.label, { width }); // prettier-ignore
+    const font = valueFont(entry);
+    const size = this.valueSize(doc, entry.value, font, width);
+    const value = doc.font(font).fontSize(size).heightOfString(entry.value, { width, lineGap: LINE_GAP }); // prettier-ignore
+    return label + value + 1;
   }
 
   /**
@@ -678,10 +691,11 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
   private valueSize(
     doc: PDFKit.PDFDocument,
     value: string,
+    font: FontName,
     width: number,
   ): number {
     if (/\s/.test(value)) return SIZE.body;
-    const natural = doc.font(SANS).fontSize(SIZE.body).widthOfString(value);
+    const natural = doc.font(font).fontSize(SIZE.body).widthOfString(value);
     if (natural <= width) return SIZE.body;
     return Math.max(SIZE.label, Math.floor((SIZE.body * width * 10) / natural) / 10); // prettier-ignore
   }
@@ -747,7 +761,7 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
         ensure(mm(8));
         doc
           .font(SANS_BOLD)
-          .fontSize(SIZE.title + 2)
+          .fontSize(SIZE.formTitle)
           .fillColor(INK)
           .text(block.text.toUpperCase(), left, cursor.y, { width, characterSpacing: CAPS_TRACKING }); // prettier-ignore
         cursor.y = doc.y + mm(1.5);
@@ -814,7 +828,7 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
                   lineGap: LINE_GAP,
                   continued: true,
                 })
-                .font(entry.alert === true ? SANS_SEMIBOLD : SANS)
+                .font(valueFont(entry))
                 .fillColor(colour)
                 // The width again: PDFKit lays a continued run at the page's
                 // width otherwise, and a long buyer's name ran into the next
@@ -829,8 +843,10 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
               .fillColor(LABEL)
               .text(entry.label, x, rowTop, { width: cellWidth });
             doc
-              .font(entry.alert === true ? SANS_SEMIBOLD : SANS)
-              .fontSize(this.valueSize(doc, entry.value, cellWidth))
+              .font(valueFont(entry))
+              .fontSize(
+                this.valueSize(doc, entry.value, valueFont(entry), cellWidth),
+              ) // prettier-ignore
               .fillColor(colour)
               .text(entry.value, x, doc.y + 1, {
                 width: cellWidth,
@@ -936,7 +952,7 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     ensure: Ensure,
     ruled: boolean,
   ): void {
-    ensure(HEADING_HEIGHT);
+    ensure(HEADING_HEIGHT + KEEP_WITH_NEXT);
     doc
       .font(SANS_SEMIBOLD)
       .fontSize(SIZE.heading)
@@ -1477,12 +1493,11 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     cursor: Cursor,
     ensure: Ensure,
   ): void {
-    const padX = 0;
     const padY = mm(2.2);
     const gap = mm(4);
     if (block.entries.length === 0) return;
     const count = block.entries.length;
-    const columnWidth = (width - 2 * padX - (count - 1) * gap) / count;
+    const columnWidth = (width - (count - 1) * gap) / count;
     const labelOptions = { width: columnWidth };
 
     const height =
@@ -1509,7 +1524,7 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     hairline(top);
     hairline(top + height);
     block.entries.forEach((entry, index) => {
-      const x = left + padX + index * (columnWidth + gap);
+      const x = left + index * (columnWidth + gap);
       doc
         .font(SANS)
         .fontSize(SIZE.label)
@@ -1592,13 +1607,10 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
       font: FontName,
       size: number,
       colour: string,
-      fill: string | null,
       height: number,
       inner = pad,
     ): void => {
       const top = cursor.y;
-      if (fill !== null)
-        doc.rect(left, top, width, height).fillColor(fill).fill();
       let x = left;
       doc.font(font).fontSize(size).fillColor(colour);
       cells.forEach((cell, index) => {
@@ -1625,7 +1637,7 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
         rule(cursor.y, INK);
         if (block.headless === true) return;
         const height = headerHeight();
-        paintRow(columns.map((c) => c.header), SANS_SEMIBOLD, SIZE.label, INK, null, height); // prettier-ignore
+        paintRow(columns.map((c) => c.header), SANS_SEMIBOLD, SIZE.label, INK, height); // prettier-ignore
         cursor.y += height;
         rule(cursor.y, INK, HAIRLINE);
         return;
@@ -1670,8 +1682,6 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
         // its header again: a page of figures with no column names is a page
         // somebody reads wrong.
         const leaving = { page: lastPage(doc), y: cursor.y };
-        // DOC-132. VALOR TOTAL stands under a rule, in bold, on white.
-        if (emphasised) rule(cursor.y, INK);
         if (ensure(height)) {
           // The part left on the previous page is closed there in ink, as
           // the template's border; this page's part opens under its header.
@@ -1681,7 +1691,10 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
           doc.switchToPage(fresh);
           paintHeaderRow();
         }
-        paintRow(row, font, SIZE.body, INK, null, height, inner);
+        // DOC-132. VALOR TOTAL stands under a rule, in bold, on white — on
+        // the page it is painted on.
+        if (emphasised) rule(cursor.y, INK);
+        paintRow(row, font, SIZE.body, INK, height, inner);
         cursor.y += height;
         const last = rowIndex === rows.length - 1;
         if (!last) rule(cursor.y, RULE_LIGHT, HAIRLINE);
@@ -1691,7 +1704,7 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
       // A row that does not fit moves WHOLE to the next page: half a
       // prescription line across a page break is a line somebody misreads.
       ensure(textHeight + 2 * pad);
-      paintRow(row, font, SIZE.body, INK, null, textHeight);
+      paintRow(row, font, SIZE.body, INK, textHeight);
       cursor.y += textHeight + pad;
       const last = rowIndex === rows.length - 1;
       rule(cursor.y, last ? INK : RULE_LIGHT, last ? RULE : HAIRLINE);
@@ -1786,12 +1799,13 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     const qrSide = mm(QR_SIZE_MM);
     // «Indicaciones · página 1 de 1» is twice as long as «Página 1 de 1».
     const pageLabelWidth = sheetFrom === null ? mm(24) : mm(46);
-    const linesOf = (verification: typeof footer.verification) => [
+    const linesOf = (
+      verification: typeof footer.verification,
+      textWidth: number,
+    ) => [
       ...(verification === null
         ? []
-        : [
-            `Código de verificación ${verification.code}  ·  ${verification.url.replace(/^https?:\/\//, '')}`,
-          ]),
+        : this.verificationLines(doc, verification, textWidth)),
       ...footer.notes,
       // The clinic's free footer, on ONE line: it may hold line breaks, and a
       // footer that wraps runs off the page and opens blank ones.
@@ -1808,7 +1822,7 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
       const verification = sheetFrom !== null && index >= sheetFrom ? null : footer.verification; // prettier-ignore
       const qrWidth = verification === null ? 0 : qrSide + mm(3);
       const textWidth = width - qrWidth - pageLabelWidth;
-      const lines = linesOf(verification);
+      const lines = linesOf(verification, textWidth);
       // The footer sits INSIDE the bottom margin, and PDFKit opens a new page
       // for any text that crosses it. Lifting the margin while the footer is
       // painted is what keeps «Página 1 de 1» from creating page 2.
@@ -1900,6 +1914,24 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
       at += each * module;
     });
     doc.fillColor(INK).fill();
+  }
+
+  /**
+   * DOC-132. «Código de verificación X · dominio/verificar/X» on one line
+   * when it fits beside the QR, on two when it does not: cut with an
+   * ellipsis, the address somebody types by hand lost its code.
+   */
+  private verificationLines(
+    doc: PDFKit.PDFDocument,
+    verification: { code: string; url: string },
+    width: number,
+  ): string[] {
+    const code = `Código de verificación ${verification.code}`;
+    const url = verification.url.replace(/^https?:\/\//, '');
+    const line = `${code}  ·  ${url}`;
+    return doc.font(SANS).fontSize(SIZE.label).widthOfString(line) <= width
+      ? [line]
+      : [code, url];
   }
 
   /**

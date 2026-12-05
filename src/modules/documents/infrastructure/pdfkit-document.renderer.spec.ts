@@ -625,6 +625,113 @@ describe('DOC-080 a DOC-084 el marco aprobado, pintado', () => {
     expect(plain).not.toContain('CONFIDENCIAL');
   });
 
+  it('DOC-082 CONFIDENCIAL va en el gris de las etiquetas, nunca en rojo', async () => {
+    const fillsOf = async (confidential: boolean): Promise<string[]> =>
+      [
+        ...contentOf(
+          await renderer.render(
+            { ...layout, frame: { ...layout.frame, confidential } },
+            images,
+            metadata,
+          ),
+        ).matchAll(/([\d.]+) ([\d.]+) ([\d.]+) scn\b/g),
+      ].map((fill) =>
+        [fill[1], fill[2], fill[3]]
+          .map((channel) => Math.round(Number(channel) * 255))
+          .join(','),
+      );
+    const count = (fills: string[], colour: string): number =>
+      fills.filter((fill) => fill === colour).length;
+    const marked = await fillsOf(true);
+    const plain = await fillsOf(false);
+
+    // The legend adds one grey fill, and no red one.
+    expect(count(marked, '92,92,92')).toBe(count(plain, '92,92,92') + 1);
+    expect(count(marked, '138,44,31')).toBe(count(plain, '138,44,31'));
+  });
+
+  it('DOC-132 la firma es una línea continua bajo el sitio del sello, con su rótulo', async () => {
+    // The empty box's grey (#8c8c8c), stroked at 0.75 pt.
+    const line = /0\.75 w\n(?:[^\n]*\n){0,2}0\.549\d* 0\.549\d* 0\.549\d* SCN/;
+    const signed = contentOf(await renderer.render(layout, images, metadata));
+    const unsigned = contentOf(
+      await renderer.render(
+        {
+          ...layout,
+          blocks: layout.blocks.filter((block) => block.kind !== 'signature'),
+        },
+        images,
+        metadata,
+      ),
+    );
+
+    expect(signed).toMatch(line);
+    expect(unsigned).not.toMatch(line);
+    expect(
+      await textOf(await renderer.render(layout, images, metadata)),
+    ).toContain('Firma y sello del profesional');
+  });
+
+  it('DOC-104 la franja es una fila entre dos filetes finos, sin fondo', async () => {
+    const hairlines = (content: string): number =>
+      content.match(/0\.4 w\n(?:[^\n]*\n){0,2}0\.74\d* 0\.74\d* 0\.74\d* SCN/g)
+        ?.length ?? 0;
+    const without = contentOf(await renderer.render(layout, images, metadata));
+    const withStrip = contentOf(
+      await renderer.render(
+        {
+          ...layout,
+          blocks: [
+            {
+              kind: 'strip',
+              entries: [
+                { label: 'Fecha', value: '05/12/2026' },
+                { label: 'Prioridad', value: 'Rutina' },
+              ],
+            },
+            ...layout.blocks,
+          ],
+        },
+        images,
+        metadata,
+      ),
+    );
+
+    expect(hairlines(withStrip)).toBe(hairlines(without) + 2);
+  });
+
+  it('DOC-132 el pie no dice «generado por el sistema» ni lleva el esquema de la dirección', async () => {
+    const text = await textOf(await renderer.render(layout, images, metadata));
+
+    expect(text).toContain('Código de verificación RX-7Q2K');
+    expect(text).not.toContain('https://');
+    expect(text).not.toMatch(/generado por el sistema/i);
+  });
+
+  it('DOC-132 una dirección de verificación larga pasa a su propia línea, entera', async () => {
+    const url = `https://${'verificacion.'.repeat(5)}clinica.example/verificar/9D8C57BE57B7CAF5`; // prettier-ignore
+    const text = await textOf(
+      await renderer.render(
+        {
+          ...layout,
+          frame: {
+            ...layout.frame,
+            footer: {
+              ...layout.frame.footer,
+              verification: { code: '9D8C57BE57B7CAF5', url },
+            },
+          },
+        },
+        images,
+        metadata,
+      ),
+    );
+
+    expect(text).toContain('Código de verificación 9D8C57BE57B7CAF5');
+    expect(text).toContain(url.replace('https://', ''));
+    expect(text).not.toContain('…');
+  });
+
   it('DOC-071 DOC-083 el pie lleva página x de y, el código, la dirección y la nota', async () => {
     const text = await textOf(await renderer.render(layout, images, metadata));
 
