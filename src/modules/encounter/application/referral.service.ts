@@ -170,7 +170,7 @@ export class ReferralService {
     );
     if (!identity) throw new PractitionerProfileRequiredError();
     const at = new Date();
-    assertLicensedOn(identity.acessExpiresOn, at);
+    assertLicensedOn(identity, at);
     return { practitionerId: identity.practitionerId, at };
   }
 

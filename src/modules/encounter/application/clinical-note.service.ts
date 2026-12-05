@@ -68,7 +68,10 @@ import {
 } from '../domain/encounter.errors';
 import { assertRevision } from '../../../shared/domain/errors/record-changed.error';
 import { acceptsNewClinicalContent } from '../domain/encounter-state';
-import { assertLicensedOn } from '../domain/practitioner-licence';
+import {
+  assertLicensedOn,
+  type AcessLicence,
+} from '../domain/practitioner-licence';
 import type {
   CareModality,
   DischargeCondition,
@@ -363,7 +366,7 @@ export class ClinicalNoteService {
     requester: ScopedRequester,
   ): Promise<NoteWithTemplate> {
     const signer = await this.requirePractitioner(requester.userId);
-    this.assertLicensed(signer.acessExpiresOn);
+    this.assertLicensed(signer);
     await this.assertAssistantIdle(request, requester);
     const now = new Date();
     // EN-204, EN-205. The template the note was opened with — fixed by
@@ -651,7 +654,7 @@ export class ClinicalNoteService {
     requester: ScopedRequester,
   ): Promise<NoteWithTemplate> {
     const signer = await this.requirePractitioner(requester.userId);
-    this.assertLicensed(signer.acessExpiresOn);
+    this.assertLicensed(signer);
     const now = new Date();
     // EN-204. The correction is validated with the template of what it
     // corrects, not with today's.
@@ -796,15 +799,12 @@ export class ClinicalNoteService {
    * and a signature at 20:00 read in UTC would be judged against tomorrow,
    * which is the same arithmetic that misclassifies a neonate's age (REQ-160).
    *
-   * NO REGISTRATION ON FILE IS *NOT* REFUSED HERE. Whether a practitioner must
-   * have one is `staff`'s question (ST-002, ST-005) and it is asked when they
-   * are registered; refusing it again at the signature would make this module
-   * the second place that decides who may practise, and the two would drift.
-   * What this refuses is the one thing only the signature can see: a
-   * registration that HAS a date and whose date has passed.
+   * NO NUMBER OR NO EXPIRY DATE ON FILE IS REFUSED TOO (ST-002): without
+   * both the practitioner is not qualified to sign, and no signature passes
+   * through `staff`, which asks the same question when it hires.
    */
-  private assertLicensed(acessExpiresOn: Date | null): void {
-    assertLicensedOn(acessExpiresOn, new Date());
+  private assertLicensed(signer: AcessLicence): void {
+    assertLicensedOn(signer, new Date());
   }
 
   /**

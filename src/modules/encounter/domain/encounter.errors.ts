@@ -373,7 +373,8 @@ export class PractitionerProfileRequiredError extends ForbiddenError {
 }
 
 /**
- * EN-029, REQ-041. The ACESS registration of whoever is signing has expired.
+ * EN-029, ST-002, REQ-041. Whoever is signing holds no ACESS registration in
+ * force: no number, no expiry date, or a date that has passed.
  *
  * ═══════════════════════════════════════════════════════════════════════════
  * CHECKED WHEN SIGNING, NEVER WHEN THE PRACTITIONER WAS REGISTERED.
@@ -394,7 +395,7 @@ export class PractitionerProfileRequiredError extends ForbiddenError {
 export class PractitionerNotLicensedError extends ForbiddenError {
   readonly code = 'PRACTITIONER_NOT_LICENSED';
   override readonly userTitle =
-    'Su registro ACESS no está vigente, así que no puede firmar historia clínica. Actualícelo con administración';
+    'Su registro ACESS no está vigente o le falta la fecha de caducidad, así que no puede firmar historia clínica. Actualícelo con administración';
 
   constructor() {
     super('Signing practitioner holds no ACESS registration in force');

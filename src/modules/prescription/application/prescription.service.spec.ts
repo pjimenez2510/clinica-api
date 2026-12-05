@@ -657,8 +657,7 @@ describe('el servicio de recetas', () => {
   });
 
   it('PR-034 rechaza emitir sin registro ACESS, que es lo que va impreso', async () => {
-    // MÁS ESTRICTO que EN-029 a propósito: allí no tener registro anotado no
-    // impide firmar, y aquí el art. 5.d.ii imprime el número en el documento.
+    // El art. 5.d.ii imprime el número en el documento.
     repository.snapshot = aSnapshot({
       prescriber: {
         acessRegistration: null,
@@ -672,6 +671,35 @@ describe('el servicio de recetas', () => {
     ).rejects.toMatchObject({
       code: 'PRESCRIBER_NOT_LICENSED',
     });
+  });
+
+  it('PR-034 rechaza emitir con el número de registro ACESS en blanco', async () => {
+    repository.snapshot = aSnapshot({
+      prescriber: {
+        acessRegistration: '  ',
+        acessExpiresOn: new Date(Date.now() + 30 * 24 * 3_600_000),
+        contactPhone: '0991234567',
+      },
+    });
+
+    await expect(
+      service.issue(PRESCRIPTION, 1, requester),
+    ).rejects.toMatchObject({ code: 'PRESCRIBER_NOT_LICENSED' });
+  });
+
+  it('PR-034 rechaza emitir sin fecha de caducidad del registro ACESS (ST-002)', async () => {
+    // A registration with no date can never be shown to be in force.
+    repository.snapshot = aSnapshot({
+      prescriber: {
+        acessRegistration: 'ACESS-11223',
+        acessExpiresOn: null,
+        contactPhone: '0991234567',
+      },
+    });
+
+    await expect(
+      service.issue(PRESCRIPTION, 1, requester),
+    ).rejects.toMatchObject({ code: 'PRESCRIBER_NOT_LICENSED' });
   });
 
   it('PR-034 rechaza emitir con el registro ACESS vencido ayer', async () => {

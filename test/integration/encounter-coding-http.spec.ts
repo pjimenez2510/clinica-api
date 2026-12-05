@@ -19,6 +19,8 @@ import {
   createConsultation,
   createPatient,
   createSite,
+  acessInForce,
+  createLicensedPractitioner,
 } from './setup/fixtures';
 import { addDays, clinicalDateOf } from '../../src/shared/domain/clinic-time';
 import { closeApp, listenForTests } from './setup/http-server';
@@ -179,7 +181,7 @@ describe('el bloque K por HTTP', () => {
     });
 
     const practitioner = withPractitioner
-      ? await prisma.practitioner.create({ data: { userId: user.id } })
+      ? await createLicensedPractitioner(prisma, user.id)
       : undefined;
 
     const role = await prisma.role.findUniqueOrThrow({
@@ -1895,7 +1897,7 @@ describe('el bloque K por HTTP', () => {
       expect((lapsed.body as Problem).code).toBe('PRACTITIONER_NOT_LICENSED');
       await prisma.user.update({
         where: { id: doctor.userId },
-        data: { acessExpiresOn: null },
+        data: { acessExpiresOn: acessInForce().acessExpiresOn },
       });
 
       await prisma.encounter.update({ where: { id: encounterId }, data: { reportedAt: new Date() } }); // prettier-ignore
@@ -2438,7 +2440,7 @@ describe('el bloque K por HTTP', () => {
       expect((refused.body as Problem).code).toBe('PRACTITIONER_NOT_LICENSED');
 
       // Control positivo: vigente, corrige.
-      await prisma.user.update({ where: { id: userId }, data: { acessExpiresOn: null } }); // prettier-ignore
+      await prisma.user.update({ where: { id: userId }, data: { acessExpiresOn: acessInForce().acessExpiresOn } }); // prettier-ignore
       await patch(`/encounters/${encounterId}/procedures/${id}`, doctorToken, { quantity: 1 }).expect(200); // prettier-ignore
     });
 

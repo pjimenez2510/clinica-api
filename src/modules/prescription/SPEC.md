@@ -730,16 +730,15 @@ documento existe y es lo único que la ACESS puede inspeccionar.
   prescriptor**.
 
 - **PR-034** — Toda receta emitida DEBERÁ llevar el **número de registro
-  profesional emitido por la ACESS**, y SI el prescriptor no lo tiene o está
-  vencido en la fecha clínica de la emisión, ENTONCES el sistema DEBERÁ rechazar
-  la emisión con `PRESCRIBER_NOT_LICENSED`.
+  profesional emitido por la ACESS**, y SI el prescriptor no lo tiene, no tiene
+  su fecha de caducidad o está vencido en la fecha clínica de la emisión,
+  ENTONCES el sistema DEBERÁ rechazar la emisión con `PRESCRIBER_NOT_LICENSED`.
 
-  > **Es una regla distinta de EN-029, y por eso el código es distinto.**
-  > `PRACTITIONER_NOT_LICENSED` refuta una firma cuando el registro **tiene
-  > fecha y ha pasado**, y deliberadamente **no** refuta al profesional que no
-  > tiene registro anotado, porque «si hace falta tenerlo» es pregunta de
-  > `staff`. Aquí no: el art. 5.d.ii pone el número **dentro del documento**, así
-  > que sin número no hay receta que emitir. La comparación se hace sobre la
+  > **La misma regla que EN-029 (ST-002), con código propio**: ningún módulo
+  > importa a otro, y aquí el art. 5.d.ii pone el número **dentro del
+  > documento**. Sin caducidad tampoco se emite: un registro sin fecha nunca
+  > puede mostrarse vigente (fix/acess-sin-caducidad, 05-12-2026). La
+  > comparación se hace sobre la
   > **fecha clínica ecuatoriana**, porque `acess_expires_on` es un `date` y a las
   > 20:00 leído en UTC ya sería mañana.
 
@@ -1715,7 +1714,7 @@ contrato —`code`, estado y mensaje—, salvo los que se indican.
 | `CONCEPT_NOT_PRESCRIBABLE` | 422 | El concepto es de otro catálogo o no estaba vigente en la fecha clínica de la atención. **Uno solo para las dos**: lo que hay que hacer es idéntico, elegir del CNMB | PR-007 |
 | `ALLERGY_CONTRAINDICATION` | 409 | Coincidencia exacta con una alergia no refutada. **409 y no 422**: lo enviado es correcto y lo que lo impide es un hecho de la ficha; la salida es refutar la alergia, y el mensaje lo dice | PR-060 |
 | `PRESCRIBER_PROFILE_REQUIRED` | 403 | La cuenta no tiene ficha profesional activa. `prescription.prescriber_id` es clave foránea a `practitioner`, no a `app_user` | PR-004 |
-| `PRESCRIBER_NOT_LICENSED` | 403 | El prescriptor no tiene registro ACESS, o está vencido en la fecha clínica de la emisión. **Distinto de `PRACTITIONER_NOT_LICENSED`**: aquél no refuta al que no tiene registro anotado, y aquí el número va impreso en el documento | PR-034 |
+| `PRESCRIBER_NOT_LICENSED` | 403 | El prescriptor no tiene número de registro ACESS, no tiene su caducidad o está vencido en la fecha clínica de la emisión. La regla de `PRACTITIONER_NOT_LICENSED` con código propio: aquí el número va impreso en el documento | PR-034 |
 | `PRESCRIPTION_DIAGNOSIS_REQUIRED` | 422 | La atención no tiene diagnóstico CIE que imprimir en la receta | PR-095 |
 | `PRESCRIPTION_ESTABLISHMENT_INCOMPLETE` | 422 | La sede no tiene parroquia configurada, así que no hay ciudad de prescripción que imprimir | PR-021 |
 | `PRESCRIPTION_DRAFT_OF_ANOTHER_PRESCRIBER` | 403 | Reescribir, descartar o recuperar un borrador que compuso otro profesional. El nombre del prescriptor va impreso | PR-100, PR-107 |

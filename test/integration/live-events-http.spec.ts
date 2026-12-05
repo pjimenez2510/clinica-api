@@ -22,7 +22,12 @@ import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.ser
 
 import { aTariffConcept, seedExams } from './orders-fixtures';
 import { useDatabase } from './setup/database';
-import { createEncounter, createPatient, createSite } from './setup/fixtures';
+import {
+  createEncounter,
+  createPatient,
+  createSite,
+  createLicensedPractitioner,
+} from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
 import { expectPublicTariffCacheable } from './setup/no-store';
 import {
@@ -138,9 +143,7 @@ describe('el canal de avisos en vivo por HTTP', () => {
         }),
       },
     });
-    const practitioner = await prisma.practitioner.create({
-      data: { userId: user.id },
-    });
+    const practitioner = await createLicensedPractitioner(prisma, user.id);
     const role = await prisma.role.findUniqueOrThrow({
       where: { code: roleCode },
     });

@@ -350,18 +350,18 @@ export class PrescriptionService {
         assertRevision(snapshot.revision, revision);
 
         /**
-         * PR-034. Art. 5.d.ii prints the ACESS registration ON the document, so
-         * a prescriber without one has no prescription to issue. That is
-         * STRICTER than EN-029, which deliberately lets a practitioner with no
-         * registration on file sign the record — «whether they must have one»
-         * is `staff`'s question, and this one is the norm's.
+         * PR-034, ST-002. Art. 5.d.ii prints the ACESS registration ON the
+         * document, and it has to be in force on the day of issue: no number,
+         * no expiry date (a registration with no date can never be shown to
+         * be in force) or a date that has passed, and there is no
+         * prescription to issue.
          */
         const { acessRegistration, acessExpiresOn } = snapshot.prescriber;
         if (acessRegistration === null || acessRegistration.trim() === '') {
           throw new PrescriberNotLicensedError();
         }
         if (
-          acessExpiresOn !== null &&
+          acessExpiresOn === null ||
           acessExpiresOn.toISOString().slice(0, 10) < today
         ) {
           throw new PrescriberNotLicensedError();

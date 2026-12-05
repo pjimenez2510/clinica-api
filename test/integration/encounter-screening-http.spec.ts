@@ -17,7 +17,12 @@ import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.ser
 
 import { useDatabase } from './setup/database';
 import { withReadRevision } from './setup/read-revision';
-import { createDiagnosis, createPatient, createSite } from './setup/fixtures';
+import {
+  createDiagnosis,
+  createPatient,
+  createSite,
+  createLicensedPractitioner,
+} from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
 
 /**
@@ -168,9 +173,7 @@ describe('el tamizaje de violencia por HTTP, con sesiones reales (EN-070 a EN-07
         }),
       },
     });
-    const practitioner = await prisma.practitioner.create({
-      data: { userId: user.id },
-    });
+    const practitioner = await createLicensedPractitioner(prisma, user.id);
     const role = await prisma.role.findUniqueOrThrow({
       where: { code: roleCode },
     });
@@ -212,7 +215,7 @@ describe('el tamizaje de violencia por HTTP, con sesiones reales (EN-070 a EN-07
         }),
       },
     });
-    await prisma.practitioner.create({ data: { userId: user.id } });
+    await createLicensedPractitioner(prisma, user.id);
     for (const [index, grant] of grants.entries()) {
       const role = await prisma.role.create({
         data: {

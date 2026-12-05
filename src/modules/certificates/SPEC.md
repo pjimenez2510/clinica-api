@@ -161,6 +161,19 @@ un 117 emitido antes de unificar sigue nombrando la ficha con que se emitió.
 **Solo servidor:** CER-057, CER-058. El 117 lo compone el servidor
 (`composeForm117`) y la pantalla y el PDF lo pintan sin tocarlo.
 
+### C5 — Sólo emite quien tiene el registro ACESS vigente _(P1, 05-12-2026)_
+
+REQ-041, ST-002. Plan: `planes/fix-acess-sin-caducidad.md`.
+
+**Por qué es P1:** un reposo firmado por quien no está habilitado es un papel
+que el IESS no debe validar.
+**Prueba independiente:** borrar la caducidad del registro de `medico@` y
+emitir un certificado: se rechaza con un mensaje que dice qué hacer; con la
+caducidad vigente se emite.
+**Cubre:** CER-059.
+**Solo servidor:** CER-059. La pantalla muestra el rechazo como cualquier
+otro, sin lógica propia.
+
 ---
 
 ## Requisitos
@@ -195,6 +208,17 @@ un 117 emitido antes de unificar sigue nombrando la ficha con que se emitió.
   sistema **NO DEBERÁ** admitir un identificador de emisor en la petición.
 
   > Que el emisor sea **el profesional de la atención** es CER-039 (D-105 §1).
+
+- **CER-059** — CUANDO se emita o se corrija un certificado, SI el profesional
+  de la sesión no tiene número de registro ACESS, no tiene su fecha de
+  caducidad, o esa fecha es anterior al día de la emisión en Ecuador, ENTONCES
+  el sistema DEBERÁ rechazarlo con `CERTIFIER_NOT_LICENSED` sin escribir ni
+  anular nada (REQ-041, ST-002).
+
+  > La regla de EN-029 y PR-034, con código propio porque ningún módulo importa
+  > a otro y el catálogo admite un código en una sola clase. Hasta
+  > fix/acess-sin-caducidad (05-12-2026) el certificado no miraba el registro:
+  > un médico con el ACESS vencido emitía reposos que el IESS valida.
 
 - **CER-005** — SI el tipo pedido no es `ATTENDANCE` ni `MEDICAL_REST`,
   ENTONCES el sistema DEBERÁ rechazar la emisión con
@@ -907,6 +931,7 @@ PR-030).
 | `CERTIFICATE_ENCOUNTER_NOT_FOUND` | 404 | CER-002 |
 | `CERTIFICATE_ENCOUNTER_NOT_OPEN` | 409 | CER-003 |
 | `CERTIFIER_PROFILE_REQUIRED` | 403 | CER-004 |
+| `CERTIFIER_NOT_LICENSED` | 403 | CER-059 |
 | `CERTIFICATE_TYPE_NOT_SUPPORTED` | 422 | CER-005 |
 | `CERTIFICATE_REST_PERIOD_INVALID` | 422 | CER-006 |
 | `CERTIFICATE_DIAGNOSIS_REQUIRED` | 422 | CER-008 |

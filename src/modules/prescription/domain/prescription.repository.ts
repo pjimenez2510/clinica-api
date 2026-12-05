@@ -87,9 +87,10 @@ export interface PrescriberIdentity {
    */
   acessRegistration: string | null;
   /**
-   * A CALENDAR DATE AND NOT AN INSTANT (`acess_expires_on` is a `date`): a
-   * registration lapses on a day, not at a moment, and turning it into an
-   * instant is where the time-zone bugs come from.
+   * PR-034, ST-002. `null` when no expiry date is on file, which this module
+   * refuses too. A CALENDAR DATE AND NOT AN INSTANT (`acess_expires_on` is a
+   * `date`): a registration lapses on a day, not at a moment, and turning it
+   * into an instant is where the time-zone bugs come from.
    */
   acessExpiresOn: Date | null;
 }

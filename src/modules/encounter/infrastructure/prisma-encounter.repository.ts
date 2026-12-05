@@ -203,13 +203,17 @@ export class PrismaEncounterRepository implements EncounterRepository {
   ): Promise<PractitionerIdentity | null> {
     const row = await this.prisma.practitioner.findFirst({
       where: { userId, active: true },
-      select: { id: true, user: { select: { acessExpiresOn: true } } },
+      select: {
+        id: true,
+        user: { select: { acessRegistration: true, acessExpiresOn: true } },
+      },
     });
 
     return row === null
       ? null
       : {
           practitionerId: row.id,
+          acessRegistration: row.user.acessRegistration,
           acessExpiresOn: row.user.acessExpiresOn,
         };
   }

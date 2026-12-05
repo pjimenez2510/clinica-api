@@ -931,7 +931,8 @@ export const DOMAIN_ERROR_CODES = [
   //     que sin este código el caso salía como `RELATED_RECORD_MISSING` sobre
   //     un formulario donde nada estaba mal.
   //   * `PRACTITIONER_NOT_LICENSED` (403) — el registro ACESS no está vigente
-  //     el día de la firma (EN-029). Distinto de `ACESS_EXPIRED` de `staff` a
+  //     el día de la firma: sin número, sin caducidad o vencido (EN-029,
+  //     ST-002). Distinto de `ACESS_EXPIRED` de `staff` a
   //     propósito: aquél responde «no se puede dar de alta», éste «no puede
   //     firmar hoy», y las dos reglas viven donde está su razón de ser.
   //   * `BMI_IS_DERIVED` (422) — se envió el IMC. Se RECHAZA y no se ignora:
@@ -1240,12 +1241,11 @@ export const DOMAIN_ERROR_CODES = [
   //   * `PRESCRIBER_PROFILE_REQUIRED` (403) — la cuenta no tiene ficha
   //     profesional. `prescription.prescriber_id` es clave foránea a
   //     `practitioner` y no a `app_user`.
-  //   * `PRESCRIBER_NOT_LICENSED` (403) — sin registro ACESS, o vencido en la
-  //     fecha clínica de la emisión. **Es una regla MÁS ESTRICTA que
-  //     `PRACTITIONER_NOT_LICENSED`**, no la misma: aquélla no refuta al
-  //     profesional que no tiene registro anotado —si hace falta tenerlo es
-  //     pregunta de `staff`— y aquí el art. 5.d.ii imprime el número DENTRO del
-  //     documento, así que sin número no hay receta que emitir.
+  //   * `PRESCRIBER_NOT_LICENSED` (403) — sin número de registro ACESS, sin
+  //     su caducidad o vencido en la fecha clínica de la emisión (PR-034,
+  //     ST-002). La misma regla que `PRACTITIONER_NOT_LICENSED` con código
+  //     propio: ningún módulo importa a otro, y aquí el art. 5.d.ii imprime el
+  //     número DENTRO del documento.
   //   * `PRESCRIBER_CONTACT_REQUIRED` (422) — la ficha profesional no tiene
   //     teléfono de contacto permanente (art. 5.e.vi, PR-040): la receta lo
   //     imprime junto a los signos de alarma y no se emite sin él.
@@ -1342,6 +1342,11 @@ export const DOMAIN_ERROR_CODES = [
   'CERTIFICATE_REST_PERIOD_INVALID',
   'CERTIFICATE_TYPE_NOT_SUPPORTED',
   'CERTIFIER_PROFILE_REQUIRED',
+  //   * `CERTIFIER_NOT_LICENSED` (403) — CER-059. Quien emite no tiene registro
+  //     ACESS vigente el día de la emisión: sin número, sin caducidad o
+  //     vencido (ST-002, REQ-041). La regla de `PRACTITIONER_NOT_LICENSED`,
+  //     con código propio porque ningún módulo importa a otro.
+  'CERTIFIER_NOT_LICENSED',
   // ─── Orders, E1 a E6 (ORD-003 a ORD-009, ORD-032 a ORD-053, ORD-081).
   // Pedir un examen y recibir su resultado.
   //

@@ -404,19 +404,12 @@ export class PrescriberProfileRequiredError extends ForbiddenError {
 }
 
 /**
- * PR-034. The prescriber has no ACESS registration, or it has expired.
+ * PR-034, ST-002. The prescriber has no ACESS registration in force: no
+ * number, no expiry date, or a date that has passed.
  *
- * ═══════════════════════════════════════════════════════════════════════════
- * A STRICTER RULE THAN EN-029, WHICH IS WHY IT IS A DIFFERENT CODE
- * ═══════════════════════════════════════════════════════════════════════════
- *
- * `PRACTITIONER_NOT_LICENSED` refuses a SIGNATURE when the registration has a
- * date and the date has passed, and deliberately does NOT refuse a practitioner
- * with no registration on file — «whether they must have one» is `staff`'s
- * question (ST-002, ST-005). Here it is not: art. 5.d.ii puts the registration
- * NUMBER inside the document, so without a number there is no prescription to
- * issue. Two different rules, two codes, and a client that has to tell them
- * apart can.
+ * A CODE OF ITS OWN, not `PRACTITIONER_NOT_LICENSED`: that one belongs to
+ * `encounter` and no module imports another, and the sentence differs — here
+ * the number is printed inside the document (art. 5.d.ii).
  *
  * CHECKED AT THE INSTANT OF ISSUE, never when the practitioner was registered:
  * a registration that lapses on Tuesday stops enabling on Wednesday without
@@ -428,7 +421,7 @@ export class PrescriberProfileRequiredError extends ForbiddenError {
 export class PrescriberNotLicensedError extends ForbiddenError {
   readonly code = 'PRESCRIBER_NOT_LICENSED';
   override readonly userTitle =
-    'La receta lleva impreso su número de registro ACESS vigente, y el suyo no lo está. Actualícelo con administración';
+    'La receta lleva impreso su número de registro ACESS vigente, y el suyo no lo está o le falta la fecha de caducidad. Actualícelo con administración';
 
   constructor() {
     super('Prescriber holds no ACESS registration in force');

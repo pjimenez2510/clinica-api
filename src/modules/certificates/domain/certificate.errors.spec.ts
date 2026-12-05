@@ -26,6 +26,7 @@ import {
   CertificateRestImplausibleError,
   CertificateRestPeriodInvalidError,
   CertificateTypeNotSupportedError,
+  CertifierNotLicensedError,
   CertifierProfileRequiredError,
 } from './certificate.errors';
 
@@ -83,6 +84,12 @@ const CONTRACT: readonly {
     code: 'CERTIFIER_PROFILE_REQUIRED',
     category: ForbiddenError,
     says: 'ficha profesional activa',
+  },
+  {
+    error: new CertifierNotLicensedError(),
+    code: 'CERTIFIER_NOT_LICENSED',
+    category: ForbiddenError,
+    says: 'registro ACESS',
   },
   {
     error: new CertificateTypeNotSupportedError(),

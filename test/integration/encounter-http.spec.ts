@@ -29,6 +29,8 @@ import {
   createPatient,
   createSite,
   hourSlot,
+  acessInForce,
+  createLicensedPractitioner,
 } from './setup/fixtures';
 import { expectPublicTariffCacheable } from './setup/no-store';
 import { closeApp, listenForTests } from './setup/http-server';
@@ -223,7 +225,7 @@ describe('la atención por HTTP', () => {
     });
 
     const practitioner = withPractitioner
-      ? await prisma.practitioner.create({ data: { userId: user.id } })
+      ? await createLicensedPractitioner(prisma, user.id)
       : undefined;
 
     const role = await prisma.role.findUniqueOrThrow({
@@ -2843,6 +2845,33 @@ describe('la atención por HTTP', () => {
         status: 'DISCONTINUED',
         interruption: { reason: 'Se retiró', origin: 'PATIENT' },
       });
+    });
+
+    it('EN-029 EN-167 sin caducidad del registro ACESS interrumpir con un borrador responde 403 PRACTITIONER_NOT_LICENSED y nada cambia; vigente, interrumpe y lo firma', async () => {
+      const { id: doctorUserId } = await prisma.user.findUniqueOrThrow({ where: { email: 'medico@clinica.ec' } }); // prettier-ignore
+      const encounterId = await openEncounter();
+      await post(`/encounters/${encounterId}/notes`, doctorToken, { formCode: '002', content: COMPLETE_002 }).expect(201); // prettier-ignore
+      const interrupt = () =>
+        post(`/encounters/${encounterId}/discontinue`, doctorToken, {
+          reason: 'El paciente se retiró',
+          origin: 'PATIENT',
+        });
+
+      await prisma.user.update({ where: { id: doctorUserId }, data: { acessExpiresOn: null } }); // prettier-ignore
+      try {
+        const refused = await interrupt().expect(403);
+        expect((refused.body as Problem).code).toBe(
+          'PRACTITIONER_NOT_LICENSED',
+        );
+        await expect(prisma.encounter.findUniqueOrThrow({ where: { id: encounterId } })).resolves.not.toMatchObject({ status: 'DISCONTINUED' }); // prettier-ignore
+        await expect(prisma.clinicalNote.findFirstOrThrow({ where: { encounterId } })).resolves.toMatchObject({ status: 'DRAFT' }); // prettier-ignore
+      } finally {
+        await prisma.user.update({ where: { id: doctorUserId }, data: { acessExpiresOn: acessInForce().acessExpiresOn } }); // prettier-ignore
+      }
+
+      // Positive control: the registration in force, the same interruption.
+      await interrupt().expect(200);
+      await expect(prisma.clinicalNote.findFirstOrThrow({ where: { encounterId } })).resolves.toMatchObject({ status: 'SIGNED' }); // prettier-ignore
     });
 
     it('EN-167 la atención de otra sede responde 404, como una que no existe', async () => {

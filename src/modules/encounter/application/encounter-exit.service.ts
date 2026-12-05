@@ -225,7 +225,7 @@ export class EncounterExitService {
       {
         authorId: signer.practitionerId,
         sign: (draft) => {
-          assertLicensedOn(signer.acessExpiresOn, now);
+          assertLicensedOn(signer, now);
           const content = withBackgroundSnapshot(
             (draft.content ?? {}) as NoteContent,
             snapshot,

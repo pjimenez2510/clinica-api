@@ -97,7 +97,8 @@ class FakeEncounters implements EncounterRepository {
   chart: PatientChartStatus | null = { id: PATIENT, mergedIntoId: null };
   practitioner: PractitionerIdentity | null = {
     practitionerId: PRACTITIONER,
-    acessExpiresOn: null,
+    acessRegistration: 'ACESS-1001',
+    acessExpiresOn: new Date(Date.now() + 30 * 24 * 3_600_000),
   };
   stored: EncounterView = anEncounter();
   opened: NewEncounter[] = [];
@@ -685,6 +686,7 @@ describe('los casos de uso de la atención', () => {
       discharge();
       repository.practitioner = {
         practitionerId: PRACTITIONER,
+        acessRegistration: 'ACESS-1001',
         acessExpiresOn: new Date(Date.now() - 3 * 24 * 3_600_000),
       };
 
@@ -696,6 +698,7 @@ describe('los casos de uso de la atención', () => {
       // Positive control: the same correction with the registration in force.
       repository.practitioner = {
         practitionerId: PRACTITIONER,
+        acessRegistration: 'ACESS-1001',
         acessExpiresOn: new Date(Date.now() + 30 * 24 * 3_600_000),
       };
       await service.recordVitals('encounter-1', { weightKg: 68.1 }, { ...nurse, signSites: [SITE] }); // prettier-ignore
@@ -706,6 +709,7 @@ describe('los casos de uso de la atención', () => {
       repository.taken = taking();
       repository.practitioner = {
         practitionerId: PRACTITIONER,
+        acessRegistration: 'ACESS-1001',
         acessExpiresOn: new Date(Date.now() - 3 * 24 * 3_600_000),
       };
 

@@ -70,6 +70,13 @@ export interface CertifierIdentity {
   practitionerId: string;
   /** CER-032. The code of the PRIMARY specialty, or `null` without one. */
   primarySpecialtyCode: string | null;
+  /** CER-059. The ACESS registration number, `null` when none is on file. */
+  acessRegistration: string | null;
+  /**
+   * CER-059. A `date` (UTC midnight of the day it names), `null` when no
+   * expiry date is on file.
+   */
+  acessExpiresOn: Date | null;
 }
 
 /**

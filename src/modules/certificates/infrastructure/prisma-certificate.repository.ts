@@ -93,6 +93,8 @@ export class PrismaCertificateRepository implements CertificateRepository {
       where: { userId, active: true },
       select: {
         id: true,
+        // CER-059. Whether they may issue today.
+        user: { select: { acessRegistration: true, acessExpiresOn: true } },
         // CER-032. The threshold of the long-rest notice depends on it.
         specialties: {
           where: { isPrimary: true },
@@ -107,6 +109,8 @@ export class PrismaCertificateRepository implements CertificateRepository {
           practitionerId: practitioner.id,
           primarySpecialtyCode:
             practitioner.specialties[0]?.specialty.code ?? null,
+          acessRegistration: practitioner.user.acessRegistration,
+          acessExpiresOn: practitioner.user.acessExpiresOn,
         };
   }
 
