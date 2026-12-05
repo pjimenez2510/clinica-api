@@ -33,9 +33,13 @@ services:
       LANG: es_EC.utf8
       POSTGRES_INITDB_ARGS: '--encoding=UTF8 --locale=C.UTF-8'
       TZ: UTC
+      # D-361 §8: la cuenta de la API, creada al iniciar el volumen
+      # (postgres-init/10-clinica-api.sh).
+      POSTGRES_API_PASSWORD: ${POSTGRES_API_PASSWORD:?falta POSTGRES_API_PASSWORD}
     volumes:
       # PostgreSQL 18: el montaje va en /var/lib/postgresql, no en .../data.
       - postgres_data:/var/lib/postgresql
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
     networks: [interna]
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U clinica -d clinica']
@@ -78,7 +82,12 @@ services:
       context: ${API_DIR:-..}
     # Las migraciones se aplican solas antes de que arranque la API, una vez.
     command: ['node_modules/.bin/prisma', 'migrate', 'deploy']
+    # También corre, con `run --rm migrate …`, los guiones que escriben con el
+    # dueño (D-361 §8): `db:evaluacion` y los demás de DESPLIEGUE.md. La API
+    # no tiene la contraseña del dueño.
     environment:
+      NODE_ENV: production
+      SRI_ENVIRONMENT: ${SRI_ENVIRONMENT:-}
       DATABASE_URL: postgresql://clinica:${POSTGRES_PASSWORD}@postgres:5432/clinica?schema=public
     networks: [interna]
     depends_on:
@@ -95,7 +104,11 @@ services:
       TRUST_PROXY_HOPS: '1'
       RATE_LIMIT_SCALE: '1'
       TZ: UTC
-      DATABASE_URL: postgresql://clinica:${POSTGRES_PASSWORD}@postgres:5432/clinica?schema=public
+      # D-361 §8 (AU-102): la API NO entra como el dueño. `clinica_api` está
+      # sujeta a la seguridad por filas de las tablas por sede; las
+      # migraciones (`migrate`) y los guiones (`run --rm migrate …`) siguen
+      # con `clinica`.
+      DATABASE_URL: postgresql://clinica_api:${POSTGRES_API_PASSWORD}@postgres:5432/clinica?schema=public
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
       WEB_BASE_URL: ${PUBLIC_URL:?falta PUBLIC_URL}
       CORS_ORIGINS: ${PUBLIC_URL}

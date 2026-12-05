@@ -255,6 +255,7 @@ import { pseudonymizerFor } from './infrastructure/clinica-ai.pseudonymizer';
 import { buildProviderChain } from './infrastructure/provider-chain';
 import { consultationVitalsSwitches } from './consultation-vitals-switches';
 import { CONSULTATION_VITALS_PROVIDERS } from './infrastructure/model-routing';
+import { asEverySite } from '../../shared/authorisation/database-site-scope';
 
 /**
  * The assistant (PLAN-ASISTENTE-IA.md). Composition root of the one door to a
@@ -733,7 +734,11 @@ export class AssistantModule
     // or when it takes over from one that stopped — and every tick asks
     // again, so a holder that lost its connection does not purge alongside
     // the one that took the lock.
-    this.lock.onceHeld(() => this.start());
+    // D-361 §8 (AU-100). The sweeps are the clinic's work, with no person:
+    // every timer started here inherits the scope of every site.
+    this.lock.onceHeld(() => {
+      void asEverySite('background-timer', () => Promise.resolve(this.start()));
+    });
   }
 
   private start(): void {

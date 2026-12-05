@@ -16,6 +16,7 @@ import type {
 } from '../domain/chart-summary.repository';
 import type { SiteScopeFilter } from '../domain/encounter.repository';
 import { siteWhere } from '../../../shared/authorisation/site-scope';
+import { asEverySite } from '../../../shared/authorisation/database-site-scope';
 
 /**
  * EN-159. The consultation's view of the history, in ONE statement.
@@ -230,9 +231,11 @@ export class PrismaChartSummaryRepository implements ChartSummaryRepository {
   async anyAttentionPossiblyInService(
     query: Omit<SameServiceQuery, 'sites'>,
   ): Promise<boolean> {
-    const count = await this.prisma.encounter.count({
-      where: possiblyInService(query),
-    });
+    // The service is read through the appointment (`agenda_entry`), under
+    // row level security: every site, or another site's visit is missed.
+    const count = await asEverySite('first-visit-anywhere', async () =>
+      this.prisma.encounter.count({ where: possiblyInService(query) }),
+    );
     return count > 0;
   }
 

@@ -5,6 +5,7 @@ import type {
   EmergencyAlertRepository,
   PendingEmergencyAlert,
 } from '../domain/emergency-alert.repository';
+import { asEverySite } from '../../../shared/authorisation/database-site-scope';
 
 /** AG-175. The recipient's notices, read and acknowledged. */
 @Injectable()
@@ -18,38 +19,41 @@ export class PrismaEmergencyAlertRepository implements EmergencyAlertRepository 
    */
   async pendingFor(recipientId: string): Promise<PendingEmergencyAlert[]> {
     // `agenda_emergency_alert_pending_by_recipient` narrows to these rows;
-    // the status of the appointment is read through the join.
-    const rows = await this.prisma.agendaEmergencyAlert.findMany({
-      where: {
-        recipientId,
-        acknowledgedAt: null,
-        // AG-175 enmendado (D-170 §6): only while the patient is still in the
-        // waiting room or with a professional. A notice that asks for nothing
-        // any more and does not go away teaches people to ignore the banner;
-        // the detail of the appointment keeps saying whom it reached.
-        // And not once the call was corrected to «no»: the board's mark is
-        // off then too (code review, #5).
-        agendaEntry: {
-          status: { in: ['CHECKED_IN', 'IN_PROGRESS'] },
-          emergencyFlaggedAt: { not: null },
-        },
-      },
-      orderBy: { alertedAt: 'asc' },
-      select: {
-        id: true,
-        agendaEntryId: true,
-        siteId: true,
-        alertedAt: true,
-        site: { select: { name: true } },
-        raisedBy: { select: { firstName: true, lastName: true } },
-        agendaEntry: {
-          select: {
-            startsAt: true,
-            patient: { select: { givenName: true, familyName: true } },
+    // the status of the appointment is read through the join — through
+    // `agenda_entry`, under row level security, so of every site.
+    const rows = await asEverySite('emergency-alert-recipient', async () =>
+      this.prisma.agendaEmergencyAlert.findMany({
+        where: {
+          recipientId,
+          acknowledgedAt: null,
+          // AG-175 enmendado (D-170 §6): only while the patient is still in the
+          // waiting room or with a professional. A notice that asks for nothing
+          // any more and does not go away teaches people to ignore the banner;
+          // the detail of the appointment keeps saying whom it reached.
+          // And not once the call was corrected to «no»: the board's mark is
+          // off then too (code review, #5).
+          agendaEntry: {
+            status: { in: ['CHECKED_IN', 'IN_PROGRESS'] },
+            emergencyFlaggedAt: { not: null },
           },
         },
-      },
-    });
+        orderBy: { alertedAt: 'asc' },
+        select: {
+          id: true,
+          agendaEntryId: true,
+          siteId: true,
+          alertedAt: true,
+          site: { select: { name: true } },
+          raisedBy: { select: { firstName: true, lastName: true } },
+          agendaEntry: {
+            select: {
+              startsAt: true,
+              patient: { select: { givenName: true, familyName: true } },
+            },
+          },
+        },
+      }),
+    );
 
     return rows.map((row) => ({
       id: row.id,

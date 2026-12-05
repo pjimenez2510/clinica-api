@@ -8,16 +8,22 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
-import { Pool } from 'pg';
+import { ClsService } from 'nestjs-cls';
+import type { Pool } from 'pg';
 
+import { databaseSiteScopeOf } from '../../authorisation/database-site-scope';
+import type { Principal } from '../../authorisation/principal';
 import type { Env } from '../../config/env.schema';
+import { PRINCIPAL } from '../../http/auth.decorators';
 
 import {
   databaseBudgetsOf,
   pgPoolConfigOf,
   type PoolStats,
 } from './pg-adapter';
+import { SiteScopedPool } from './site-scoped-pool';
 import { type QueryTiming, slowQueryOf } from './slow-query';
+import { unbatchFindUniqueOutsideTransactions } from './unbatched-find-unique';
 
 /**
  * The query event, typed here rather than through the client's generics:
@@ -53,11 +59,20 @@ export class PrismaService
    */
   private readonly pool: Pool;
 
-  constructor(config: ConfigService<Env, true>) {
+  constructor(
+    config: ConfigService<Env, true>,
+    /**
+     * D-361 §8. Where the pool reads whose sites a statement runs for: the
+     * principal the guard left in the request, or the listed exceptions
+     * (`asEverySite`). Optional only for a pool built outside Nest; with no
+     * context it scopes nothing, and the policy shows no row.
+     */
+    cls?: ClsService,
+  ) {
     // `pgPoolConfigOf` and not a bare URL: it pins the session's time zone,
     // without which every instant this system stores depends on how the
     // server happens to be configured, and the budgets of AU-062.
-    const pool = new Pool(
+    const pool = new SiteScopedPool(
       pgPoolConfigOf(
         config.get('DATABASE_URL', { infer: true }),
         databaseBudgetsOf({
@@ -67,7 +82,9 @@ export class PrismaService
           DB_POOL_MAX: config.get('DB_POOL_MAX', { infer: true }),
           DB_POOL_CONNECTION_TIMEOUT_MS: config.get('DB_POOL_CONNECTION_TIMEOUT_MS', { infer: true }), // prettier-ignore
         }),
+        config.get('DB_SESSION_ROLE', { infer: true }),
       ),
+      () => databaseSiteScopeOf(cls?.get<Principal | undefined>(PRINCIPAL)),
     );
     super({
       // The adapter attaches its own `error` listener to the pool on
@@ -78,6 +95,7 @@ export class PrismaService
       log: [{ emit: 'event', level: 'query' }],
     });
     this.pool = pool;
+    unbatchFindUniqueOutsideTransactions(this);
     const thresholdMs = config.get('DB_SLOW_QUERY_MS', { infer: true });
     (this as unknown as QueryEvents).$on('query', (event) => {
       const slow = slowQueryOf(event, thresholdMs);

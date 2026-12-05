@@ -83,6 +83,7 @@ import {
   WallClockTime,
 } from '../../../shared/domain/clinic-time';
 import { type Holiday, yearOf } from '../domain/holiday-calendar';
+import { asEverySite } from '../../../shared/authorisation/database-site-scope';
 import { checkBookingChannel } from '../domain/booking-policy';
 import type {
   AgendaOccupancy,
@@ -852,19 +853,23 @@ export class PrismaAgendaRepository implements AgendaRepository {
           notAfter: new Date(`${query.toDate}T00:00:00Z`),
           notBefore: new Date(`${query.fromDate}T00:00:00Z`),
         }),
-        this.prisma.agendaEntry.findMany({
-          // AG-144: NO `siteId` here. The practitioner's time elsewhere is
-          // subtracted too; the domain keeps it out of what is shown.
-          where: {
-            practitionerId: query.practitionerId,
-            blocksCalendar: true,
-            releasedAt: null,
-            startsAt: { lt: query.untilExclusive },
-            endsAt: { gt: query.from },
-          },
-          orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
-          select: OCCUPANCY_SELECT,
-        }),
+        // AG-144: NO `siteId` here, and every site for the database too
+        // (D-361 §8): the practitioner's time elsewhere is subtracted; only
+        // its hours leave this query, and the domain keeps the rest of
+        // another site's entry out of what is shown.
+        asEverySite('practitioner-occupancy', async () =>
+          this.prisma.agendaEntry.findMany({
+            where: {
+              practitionerId: query.practitionerId,
+              blocksCalendar: true,
+              releasedAt: null,
+              startsAt: { lt: query.untilExclusive },
+              endsAt: { gt: query.from },
+            },
+            orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+            select: OCCUPANCY_SELECT,
+          }),
+        ),
         this.loadHolidays(query.siteId, query.fromDate, query.toDate),
         this.loadCalendarYears(query.siteId, query.fromDate, query.toDate),
       ]);
@@ -1236,21 +1241,23 @@ export class PrismaAgendaRepository implements AgendaRepository {
   }> {
     const day = new Date(`${query.date}T00:00:00Z`);
     const [entries, rules] = await Promise.all([
-      this.prisma.agendaEntry.findMany({
-        where: {
-          practitionerId: query.practitionerId,
-          releasedAt: null,
-          startsAt: { lt: query.endsAt },
-          endsAt: { gt: query.startsAt },
-        },
-        select: {
-          kind: true,
-          siteId: true,
-          blocksCalendar: true,
-          startsAt: true,
-          endsAt: true,
-        },
-      }),
+      asEverySite('practitioner-occupancy', async () =>
+        this.prisma.agendaEntry.findMany({
+          where: {
+            practitionerId: query.practitionerId,
+            releasedAt: null,
+            startsAt: { lt: query.endsAt },
+            endsAt: { gt: query.startsAt },
+          },
+          select: {
+            kind: true,
+            siteId: true,
+            blocksCalendar: true,
+            startsAt: true,
+            endsAt: true,
+          },
+        }),
+      ),
       this.prisma.practitionerScheduleRule.findMany({
         where: {
           practitionerId: query.practitionerId,
@@ -1345,24 +1352,26 @@ export class PrismaAgendaRepository implements AgendaRepository {
   async blockingAppointments(
     query: BlockingAppointmentsQuery,
   ): Promise<readonly BlockingAppointment[]> {
-    return this.prisma.agendaEntry.findMany({
-      where: {
-        practitionerId: query.practitionerId,
-        kind: 'APPOINTMENT',
-        releasedAt: null,
-        startsAt: { lt: query.endsAt },
-        endsAt: { gt: query.startsAt },
-        // AT ANY SITE, on the calendar or off it, and the site is never named
-        // (AG-107). AG-038 enmendado (D-207 §8): the practitioner `EXCLUDE`
-        // ignores the site, so a week of leave is refused by the
-        // appointments of every site, and without them here those came back
-        // as a bare `PRACTITIONER_SLOT_TAKEN`. AG-152 (D-085 §7): an
-        // overbooking occupies no calendar and the EXCLUDE never sees it;
-        // without it the holidays land on a patient who comes anyway.
-      },
-      orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
-      select: { id: true, startsAt: true, endsAt: true },
-    });
+    return asEverySite('practitioner-occupancy', async () =>
+      this.prisma.agendaEntry.findMany({
+        where: {
+          practitionerId: query.practitionerId,
+          kind: 'APPOINTMENT',
+          releasedAt: null,
+          startsAt: { lt: query.endsAt },
+          endsAt: { gt: query.startsAt },
+          // AT ANY SITE, on the calendar or off it, and the site is never named
+          // (AG-107). AG-038 enmendado (D-207 §8): the practitioner `EXCLUDE`
+          // ignores the site, so a week of leave is refused by the
+          // appointments of every site, and without them here those came back
+          // as a bare `PRACTITIONER_SLOT_TAKEN`. AG-152 (D-085 §7): an
+          // overbooking occupies no calendar and the EXCLUDE never sees it;
+          // without it the holidays land on a patient who comes anyway.
+        },
+        orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+        select: { id: true, startsAt: true, endsAt: true },
+      }),
+    );
   }
 
   /**
@@ -2148,14 +2157,9 @@ function onScheduleAt(
        AND (r.valid_to IS NULL OR r.valid_to >= here.wall::date)
        AND r.start_time <= here.wall::time
        AND here.wall::time < r.end_time
-       AND NOT EXISTS (
-         SELECT 1 FROM agenda_entry b
-          WHERE b.practitioner_id = p.id
-            AND b.kind = 'BLOCK'
-            AND b.released_at IS NULL
-            AND b.starts_at <= ${at}::timestamptz
-            AND b.ends_at > ${at}::timestamptz
-       )
+       -- A block at ANY site, which row level security would hide from
+       -- the caller: the database answers it (migration 20261209000100_rls_by_site).
+       AND NOT practitioner_blocked_at(p.id, ${at}::timestamptz)
      ORDER BY name`;
 }
 

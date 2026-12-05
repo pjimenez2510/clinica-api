@@ -56,6 +56,7 @@ export function createPgAdapter(
 export function pgPoolConfigOf(
   connectionString: string,
   budgets: DatabaseBudgets = DEFAULT_DATABASE_BUDGETS,
+  sessionRole?: string,
 ): PoolConfig {
   return {
     connectionString,
@@ -67,6 +68,10 @@ export function pgPoolConfigOf(
       `-c statement_timeout=${budgets.statementTimeoutMs}`,
       `-c lock_timeout=${budgets.lockTimeoutMs}`,
       `-c idle_in_transaction_session_timeout=${budgets.idleInTransactionTimeoutMs}`,
+      // AU-102. `DB_SESSION_ROLE`, validated as an identifier by the schema:
+      // every connection of this pool starts as that role, so the row level
+      // security of `clinica_app` applies from its first statement.
+      ...(sessionRole ? [`-c role=${sessionRole}`] : []),
     ].join(' '),
     max: budgets.poolMax,
     // Waiting for a free connection is a wait like any other: without it a
