@@ -95,8 +95,11 @@ export function constraintNameOf(error: unknown): string | undefined {
 
 /**
  * One SQLSTATE and one named rule: the index the adapter reports, or the name
- * in the original message — a trigger's `RAISE '<name>: …'` names it only
- * there.
+ * where only PostgreSQL or the trigger can write it — `constraint "<name>"`
+ * in PostgreSQL's wording, or a trigger's `RAISE '<name>: …'` at the very
+ * start. Never a bare search over the message: a trigger interpolates row
+ * values into it, and a value holding the name must not pick the error (as
+ * `database-problem.ts` reads it).
  */
 export function refusedBy(
   error: unknown,
@@ -105,10 +108,12 @@ export function refusedBy(
 ): boolean {
   if (sqlStateOf(error) !== sqlState) return false;
   const cause = driverCauseOf(error);
+  if (cause?.constraint?.index === constraint) return true;
   const message = cause?.originalMessage;
+  if (typeof message !== 'string') return false;
   return (
-    cause?.constraint?.index === constraint ||
-    (typeof message === 'string' && message.includes(constraint))
+    message.startsWith(`${constraint}:`) ||
+    NAMED_CONSTRAINT.exec(message)?.[1] === constraint
   );
 }
 

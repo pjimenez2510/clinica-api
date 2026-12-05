@@ -3,10 +3,7 @@ import {
   SuggestionChartMismatchError,
   SuggestionOrderMismatchError,
 } from '../domain/assistant.errors';
-import {
-  driverCauseOf,
-  sqlStateOf,
-} from '../../../shared/infrastructure/prisma/prisma-error';
+import { refusedBy } from '../../../shared/infrastructure/prisma/prisma-error';
 
 /**
  * AS-124. A question, or its review, kept after the 002 was signed: the
@@ -33,63 +30,20 @@ const ONE_PER_CHART_RECORD = [
 const CHART_RECORD_IS_THE_ANSWER = 'ai_suggestion_chart_record_is_the_answer';
 
 export function suggestionErrorFrom(error: unknown): Error | undefined {
-  if (
-    refusedBy(
-      error,
-      '23505',
-      (message) => message.includes(`constraint "${ONE_PER_ORDERED_EXAM}"`),
-      ONE_PER_ORDERED_EXAM,
-    )
-  ) {
+  if (refusedBy(error, '23505', ONE_PER_ORDERED_EXAM)) {
     return new SuggestionOrderMismatchError();
   }
-  if (
-    refusedBy(
-      error,
-      '23514',
-      (message) => message.startsWith(`${QUESTION_OF_A_DRAFT}:`),
-      QUESTION_OF_A_DRAFT,
-    )
-  ) {
+  if (refusedBy(error, '23514', QUESTION_OF_A_DRAFT)) {
     return new AssistantNoteNotOpenError();
   }
   for (const index of ONE_PER_CHART_RECORD) {
-    if (
-      refusedBy(
-        error,
-        '23505',
-        (message) => message.includes(`constraint "${index}"`),
-        index,
-      )
-    ) {
+    if (refusedBy(error, '23505', index)) {
       // prettier-ignore
       return new SuggestionChartMismatchError();
     }
   }
-  if (
-    refusedBy(
-      error,
-      '23514',
-      (message) => message.startsWith(`${CHART_RECORD_IS_THE_ANSWER}:`),
-      CHART_RECORD_IS_THE_ANSWER,
-    )
-  ) {
+  if (refusedBy(error, '23514', CHART_RECORD_IS_THE_ANSWER)) {
     return new SuggestionChartMismatchError();
   }
   return undefined;
-}
-
-function refusedBy(
-  error: unknown,
-  sqlState: string,
-  names: (message: string) => boolean,
-  constraint: string,
-): boolean {
-  if (sqlStateOf(error) !== sqlState) return false;
-  const cause = driverCauseOf(error);
-  const message = cause?.originalMessage;
-  return (
-    cause?.constraint?.index === constraint ||
-    (typeof message === 'string' && names(message))
-  );
 }

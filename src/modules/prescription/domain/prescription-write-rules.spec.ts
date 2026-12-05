@@ -78,6 +78,12 @@ describe('reescribir un borrador', () => {
       assertDraftRewritable(locked({ status: 'CANCELLED' }), theirs),
     ).toThrow(PrescriptionNotEditableError);
   });
+
+  it('PR-100 el prescriptor se juzga antes que la revisión: a otro no se le dice que la suya está vieja', () => {
+    expect(() =>
+      assertDraftRewritable(locked(), { prescriberId: OTHER, revision: 2 }),
+    ).toThrow(PrescriptionDraftOfAnotherPrescriberError);
+  });
 });
 
 describe('corregir una receta emitida', () => {
@@ -93,6 +99,18 @@ describe('corregir una receta emitida', () => {
   it('PR-109 la receta de otro profesional no se corrige', () => {
     expect(() =>
       assertCorrectable(locked({ status: 'ACTIVE' }), OTHER),
+    ).toThrow(PrescriptionOfAnotherPrescriberError);
+  });
+
+  it('PR-109 el estado se juzga antes que el profesional, y el profesional antes que la atención', () => {
+    expect(() => assertCorrectable(locked(), OTHER)).toThrow(
+      PrescriptionNotEditableError,
+    );
+    expect(() =>
+      assertCorrectable(
+        locked({ status: 'ACTIVE', encounterStatus: 'COMPLETED' }),
+        OTHER,
+      ),
     ).toThrow(PrescriptionOfAnotherPrescriberError);
   });
 
@@ -126,6 +144,18 @@ describe('recuperar y descartar un borrador', () => {
         PRESCRIBER,
       ),
     ).toThrow(PrescriptionEncounterNotOpenError);
+  });
+
+  it('PR-107 el estado se juzga antes que el prescriptor, y el prescriptor antes que la atención', () => {
+    expect(() => assertRestorable(locked(), OTHER)).toThrow(
+      PrescriptionNotEditableError,
+    );
+    expect(() =>
+      assertRestorable(
+        locked({ status: 'DISCARDED', encounterStatus: 'COMPLETED' }),
+        OTHER,
+      ),
+    ).toThrow(PrescriptionDraftOfAnotherPrescriberError);
   });
 
   it('PR-107 sólo su prescriptor descarta el borrador', () => {

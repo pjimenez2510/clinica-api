@@ -1,4 +1,3 @@
-import { admitsPrescribing } from '../domain/prescription';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
@@ -21,7 +20,6 @@ import {
   ConceptNotPrescribableError,
   ControlledSubstanceNotPrescribableError,
   PrescriptionEncounterNotFoundError,
-  PrescriptionEncounterNotOpenError,
   PrescriptionNotEditableError,
   PrescriptionNotFoundError,
 } from '../domain/prescription.errors';
@@ -34,6 +32,7 @@ import {
 import type { ItemContent } from '../domain/prescription-content';
 import type { PrescriptionStatus } from '../domain/prescription';
 import {
+  assertAttentionAdmitsPrescribing,
   assertCorrectable,
   assertDraftOfPrescriber,
   assertDraftRewritable,
@@ -253,9 +252,7 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
       if (!encounter) throw new PrescriptionEncounterNotFoundError();
       // PR-002, judged again on the locked row: the service's check ran before
       // this transaction and could be stale.
-      if (!admitsPrescribing(encounter.status)) {
-        throw new PrescriptionEncounterNotOpenError(encounter.status);
-      }
+      assertAttentionAdmitsPrescribing(encounter.status);
 
       const items = await resolveItems(
         tx,
@@ -441,9 +438,7 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
       if (!current) throw new PrescriptionNotFoundError();
       // PR-002. An attention annulled or abandoned while the draft waited
       // issues nothing: the locked row says so.
-      if (!admitsPrescribing(current.encounter.status)) {
-        throw new PrescriptionEncounterNotOpenError(current.encounter.status);
-      }
+      assertAttentionAdmitsPrescribing(current.encounter.status);
 
       const view = toPrescriptionView(current);
 

@@ -106,6 +106,26 @@ describe('prisma-error (audit M17)', () => {
     expect(refusedBy(new Error('23505'), '23505', 'x')).toBe(false);
   });
 
+  it('refusedBy lee el nombre sólo donde lo escribe PostgreSQL o el disparador, nunca dentro de un valor', () => {
+    const byWording = prismaError({
+      code: '23505',
+      originalMessage:
+        'duplicate key value violates unique constraint "ai_suggestion_one_per_ordered_exam"',
+    });
+    const inAValue = prismaError({
+      code: '23514',
+      originalMessage:
+        'some_rule: value "privacy_notice_version_is_next: x" is not allowed',
+    });
+    expect(
+      refusedBy(byWording, '23505', 'ai_suggestion_one_per_ordered_exam'),
+    ).toBe(true);
+    expect(refusedBy(inAValue, '23514', 'privacy_notice_version_is_next')).toBe(
+      false,
+    );
+    expect(refusedBy(inAValue, '23514', 'some_rule')).toBe(true);
+  });
+
   it('driverCauseOf devuelve la causa del adaptador, o nada', () => {
     expect(driverCauseOf(prismaError({ code: '23000' }))).toEqual({
       code: '23000',

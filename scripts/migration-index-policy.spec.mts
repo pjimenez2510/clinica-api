@@ -18,8 +18,13 @@ describe('indexesThatLockWrites (audit M14)', () => {
     ].join('\n');
 
     expect(indexesThatLockWrites(sql)).toEqual([
-      { line: 2, index: 'encounter_by_x', table: 'encounter' },
-      { line: 3, index: 'invoice_u', table: 'invoice' },
+      {
+        line: 2,
+        kind: 'CREATE INDEX',
+        index: 'encounter_by_x',
+        table: 'encounter',
+      },
+      { line: 3, kind: 'CREATE INDEX', index: 'invoice_u', table: 'invoice' },
     ]);
   });
 
@@ -46,8 +51,48 @@ describe('indexesThatLockWrites (audit M14)', () => {
     const sql = 'CREATE INDEX "c"\n    ON "observation_result" ("x");';
 
     expect(indexesThatLockWrites(sql)).toEqual([
-      { line: 1, index: 'c', table: 'observation_result' },
+      {
+        line: 1,
+        kind: 'CREATE INDEX',
+        index: 'c',
+        table: 'observation_result',
+      },
     ]);
+  });
+});
+
+describe('indexesThatLockWrites: lo que toma el mismo bloqueo (audit M14)', () => {
+  it('señala el índice sin nombre, el DROP INDEX sin CONCURRENTLY y la restricción que construye su índice', () => {
+    const sql = [
+      'CREATE INDEX ON "encounter" ("x");',
+      'DROP INDEX IF EXISTS "access_audit_occurred_at_idx";',
+      'ALTER TABLE "invoice" ADD CONSTRAINT "invoice_u" UNIQUE ("a");',
+      'ALTER TABLE ONLY public.price ADD CONSTRAINT "p" EXCLUDE USING gist (x WITH =);',
+    ].join('\n');
+
+    expect(indexesThatLockWrites(sql)).toEqual([
+      { line: 1, kind: 'CREATE INDEX', index: '(unnamed)', table: 'encounter' },
+      {
+        line: 2,
+        kind: 'DROP INDEX',
+        index: 'access_audit_occurred_at_idx',
+        table: '',
+      },
+      { line: 3, kind: 'ADD CONSTRAINT', index: 'invoice_u', table: 'invoice' },
+      { line: 4, kind: 'ADD CONSTRAINT', index: 'p', table: 'price' },
+    ]);
+  });
+
+  it('deja pasar DROP INDEX CONCURRENTLY, la restricción que adopta un índice y la de una tabla nueva', () => {
+    const sql = [
+      'DROP INDEX CONCURRENTLY IF EXISTS "a";',
+      'ALTER TABLE "invoice" ADD CONSTRAINT "invoice_u" UNIQUE USING INDEX "invoice_u_idx";',
+      'CREATE TABLE "probe" (id uuid);',
+      'ALTER TABLE "probe" ADD CONSTRAINT "probe_pkey" PRIMARY KEY ("id");',
+      'ALTER TABLE "invoice" ADD CONSTRAINT "invoice_fk" FOREIGN KEY ("a") REFERENCES "x"("id");',
+    ].join('\n');
+
+    expect(indexesThatLockWrites(sql)).toEqual([]);
   });
 });
 

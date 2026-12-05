@@ -220,7 +220,7 @@ export class PrismaCashDeskRepository implements CashDeskRepository {
        WHERE i.site_id = ${query.siteId}::uuid AND i.status <> 'DRAFT'`;
     const creditNotes = Prisma.sql`
       SELECT 'CREDIT_NOTE' AS type, c.id, c.site_id, c.issued_at, c.status,
-             ci.account_id, c.invoice_id,
+             ci.account_id, c.invoice_id AS credited_invoice_id,
              c.emission_point_id, c.sequential, c.access_key,
              c.buyer_identification_type, c.buyer_identification, c.buyer_name,
              c.amount AS total,

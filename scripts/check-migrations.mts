@@ -168,14 +168,16 @@ const lockingIndexes = migrationsUnderIndexPolicy(
     readFileSync(join(MIGRATIONS, name, 'migration.sql'), 'utf8'),
   ).map(
     (found) =>
-      `${name}/migration.sql:${found.line} builds "${found.index}" on "${found.table}" without CONCURRENTLY`,
+      `${name}/migration.sql:${found.line} ${found.kind} "${found.index}"${found.table ? ` on "${found.table}"` : ''} without CONCURRENTLY`,
   ),
 );
 if (lockingIndexes.length > 0) {
   console.error(
-    'These indexes would block writes on a table with rows while they build:\n\n' +
+    'These statements would block writes on a table with rows:\n\n' +
       lockingIndexes.map((p) => `  ${p}`).join('\n') +
-      '\n\nWrite CREATE INDEX CONCURRENTLY IF NOT EXISTS (audit M14).\n',
+      '\n\nWrite CREATE INDEX CONCURRENTLY or DROP INDEX CONCURRENTLY; for a' +
+      '\nconstraint, build its index CONCURRENTLY and ADD CONSTRAINT … USING INDEX.' +
+      '\nNot IF NOT EXISTS: it would skip an INVALID index left by a failed build (audit M14).\n',
   );
   process.exit(1);
 }
