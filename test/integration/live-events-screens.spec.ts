@@ -494,6 +494,17 @@ describe('los avisos en vivo de agenda, tableros, sala y caja por HTTP', () => {
     await settled(streamB);
     expect(ofKind(streamB, 'agenda')).toEqual([]);
   });
+  /** AU-097, EN-336. The reference the attention's own screen reads. */
+  const liveRefOf = async (token: string, encounterId: string) =>
+    (
+      (
+        await request(app.getHttpServer())
+          .get(`/api/v1/encounters/${encounterId}`)
+          .set('Authorization', `Bearer ${token}`)
+          .expect(200)
+      ).body as { liveRef: string }
+    ).liveRef;
+
   it('EN-285: corregir la codificación de una atención de A avisa `encounter` a la consulta de A, y no a la de B (control: la misma ruta en B)', async () => {
     const doctorA = await doctorAt(siteA, 'medico.norte@clinica.ec');
     const doctorB = await doctorAt(siteB, 'medico.sur@clinica.ec');
@@ -518,16 +529,28 @@ describe('los avisos en vivo de agenda, tableros, sala y caja por HTTP', () => {
 
     await correct(doctorA.token, inA);
 
+    // AU-097, EN-336: with the opaque reference of THAT attention —the one
+    // its own screen reads— and never its identifier.
     await until(() => ofKind(streamA, 'encounter').length === 1);
     expect(JSON.parse(ofKind(streamA, 'encounter')[0]!.data)).toEqual({
       kind: 'encounter',
       siteId: siteA,
+      ref: await liveRefOf(doctorA.token, inA),
     });
+    expect(ofKind(streamA, 'encounter')[0]!.data).not.toContain(inA);
     await settled(streamB);
     expect(ofKind(streamB, 'encounter')).toEqual([]);
     // Control positivo: B hears its own site's write, and only that one.
     await correct(doctorB.token, inB);
     await until(() => ofKind(streamB, 'encounter').length === 1);
+    // EN-336: the reference names the attention, not the site or the key.
+    const refOfB = await liveRefOf(doctorB.token, inB);
+    expect(JSON.parse(ofKind(streamB, 'encounter')[0]!.data)).toEqual({
+      kind: 'encounter',
+      siteId: siteB,
+      ref: refOfB,
+    });
+    expect(refOfB).not.toBe(await liveRefOf(doctorA.token, inA));
     await settled(streamA);
     expect(ofKind(streamA, 'encounter')).toHaveLength(1);
     expect(ofKind(streamB, 'encounter')).toHaveLength(1);
@@ -544,9 +567,9 @@ describe('los avisos en vivo de agenda, tableros, sala y caja por HTTP', () => {
         .expect(201);
 
     // At A: an attention still open. At B: nothing today —an attention
-    // already discharged and an appointment two days ahead do not count.
+    // annulled and an appointment two days ahead do not count.
     const patient = (await createPatient(prisma)).id;
-    await createEncounter(prisma, { siteId: siteA, practitionerId, patientId: patient }); // prettier-ignore
+    const openAtA = await createEncounter(prisma, { siteId: siteA, practitionerId, patientId: patient }); // prettier-ignore
     const ended = await createEncounter(prisma, { siteId: siteB, practitionerId, patientId: patient }); // prettier-ignore
     const annulledAt = new Date();
     const annuller = await prisma.user.findUniqueOrThrow({ where: { email: 'medico.sur@clinica.ec' } }); // prettier-ignore
@@ -564,14 +587,17 @@ describe('los avisos en vivo de agenda, tableros, sala y caja por HTTP', () => {
 
     await until(() => ofKind(streamA, 'encounter').length === 1);
     await until(() => ofKind(boardA, 'agenda').length === 1);
+    // EN-336: one per attention, with its reference.
     expect(JSON.parse(ofKind(streamA, 'encounter')[0]!.data)).toEqual({
       kind: 'encounter',
       siteId: siteA,
+      ref: await liveRefOf(doctorA.token, openAtA.id),
     });
     await settled(streamB);
     expect(ofKind(streamB, 'encounter')).toEqual([]);
 
-    // Control positivo: someone with an appointment TODAY at B — B hears it.
+    // Control positivo: someone with an appointment TODAY at B — B hears it,
+    // without a reference: there is no attention of hers to name (EN-336).
     const today = await appointment(siteB, { today: true });
     const atB = await prisma.agendaEntry.findUniqueOrThrow({ where: { id: today } }); // prettier-ignore
     await noneKnown(doctorB.token, atB.patientId!);
