@@ -31,6 +31,8 @@ export interface AnnulmentDrafts {
 }
 
 /** `prescription`'s drafts. */
-export const PRESCRIPTION_ANNULMENT_DRAFTS = Symbol('PrescriptionAnnulmentDrafts');
+export const PRESCRIPTION_ANNULMENT_DRAFTS = Symbol(
+  'PrescriptionAnnulmentDrafts',
+);
 /** `orders`' drafts. */
 export const ORDER_ANNULMENT_DRAFTS = Symbol('OrderAnnulmentDrafts');

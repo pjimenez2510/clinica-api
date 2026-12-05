@@ -835,7 +835,10 @@ export class PrismaElectronicVoucherRepository implements ElectronicVoucherRepos
       // it always was; a voucher carries one of the two.
       const followed =
         locked.credit_note_id !== null
-          ? { kind: 'CREDIT_NOTE' as const, creditNoteId: locked.credit_note_id }
+          ? {
+              kind: 'CREDIT_NOTE' as const,
+              creditNoteId: locked.credit_note_id,
+            }
           : locked.invoice_id !== null
             ? { kind: 'INVOICE' as const, invoiceId: locked.invoice_id }
             : null;

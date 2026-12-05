@@ -315,10 +315,7 @@ class FakeRepository implements DocumentRepository {
   }
 
   /** `EstablishmentLogo`, organization's port, played by the same fake. */
-  attachLogo(
-    establishmentId: string,
-    imageId: string,
-  ): Promise<boolean> {
+  attachLogo(establishmentId: string, imageId: string): Promise<boolean> {
     if (!this.attachSucceeds) return Promise.resolve(false);
     this.logoOf.set(establishmentId, imageId);
     return Promise.resolve(true);
