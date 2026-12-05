@@ -15,6 +15,7 @@ import { PASSWORD_HASHING } from '../../src/modules/auth/domain/password-hashing
 import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/role-permission.registry';
 import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
+import { addDays, clinicalDateOf } from '../../src/shared/domain/clinic-time';
 
 import { aTariffConcept, seedExams } from './orders-fixtures';
 import { useDatabase } from './setup/database';
@@ -313,6 +314,39 @@ describe('los resultados por HTTP', () => {
       where: { id: doctorUserId },
       data: { acessExpiresOn: acessInForce().acessExpiresOn },
     });
+    const issued = await post(`/orders/${id}/issue`, {}).expect(200);
+    expect(issued.body).toMatchObject({ status: 'ISSUED' });
+  });
+
+  it('ORD-192 contra la base: vencido ayer o con el número en blanco, 403; caduca hoy en Guayaquil, emite', async () => {
+    // The `date` column's round trip is what the unit tests cannot see.
+    const today = clinicalDateOf(new Date());
+    const day = (offset: number) =>
+      new Date(`${addDays(today, offset)}T00:00:00.000Z`);
+    const draft = await post(`/encounters/${encounterId}/orders`, {
+      category: 'LABORATORY',
+      items: [{ serviceId: glucoseExamId }],
+    }).expect(201);
+    const { id } = draft.body as { id: string };
+    const licence = (acessRegistration: string, acessExpiresOn: Date) =>
+      prisma.user.update({
+        where: { id: doctorUserId },
+        data: { acessRegistration, acessExpiresOn },
+      });
+
+    await licence('ACESS-1001', day(-1));
+    const lapsed = await post(`/orders/${id}/issue`, {}).expect(403);
+    expect(lapsed.body).toMatchObject({ code: 'ORDER_ISSUER_NOT_LICENSED' });
+
+    await licence('   ', day(30));
+    const blank = await post(`/orders/${id}/issue`, {}).expect(403);
+    expect(blank.body).toMatchObject({ code: 'ORDER_ISSUER_NOT_LICENSED' });
+    expect(
+      await prisma.serviceOrder.findUniqueOrThrow({ where: { id } }),
+    ).toMatchObject({ status: 'DRAFT', number: null });
+
+    // Positive control at the edge: it lapses at the end of today.
+    await licence('ACESS-1001', day(0));
     const issued = await post(`/orders/${id}/issue`, {}).expect(200);
     expect(issued.body).toMatchObject({ status: 'ISSUED' });
   });

@@ -2946,8 +2946,9 @@ clínico**; lo construido se cambia sin tocar datos._
 ## 25. Sólo emite quien tiene el registro ACESS vigente (D-437 §1)
 
 - **ORD-192** — CUANDO se emita una orden en borrador (ORD-098), SI el
-  profesional de la sesión no tiene número de registro ACESS, no tiene su
-  fecha de caducidad, o esa fecha es anterior al día de la emisión en Ecuador,
+  profesional que firma la orden (ORD-096, D-123) no tiene número de
+  registro ACESS, no tiene su fecha de caducidad, o esa fecha es anterior al
+  día de la emisión en Ecuador,
   ENTONCES el sistema DEBERÁ rechazarla con `ORDER_ISSUER_NOT_LICENSED` sin
   emitirla, sin darle número y sin escribir nada (REQ-041, ST-002, D-437 §1).
 
