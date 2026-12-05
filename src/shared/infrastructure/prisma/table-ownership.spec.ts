@@ -314,20 +314,6 @@ const EXCEPTIONS: readonly ForeignWrite[] = [
     finding: M6,
   },
   {
-    file: 'src/modules/documents/infrastructure/prisma-document.repository.ts',
-    model: 'Establishment',
-    writes: 1,
-    since: FROZEN,
-    finding: A1,
-  },
-  {
-    file: 'src/modules/documents/infrastructure/prisma-document.repository.ts',
-    model: 'Practitioner',
-    writes: 1,
-    since: FROZEN,
-    finding: A1,
-  },
-  {
     file: 'src/modules/encounter/infrastructure/prisma-clinical-note.repository.ts',
     model: 'AgendaEntry',
     writes: 1,

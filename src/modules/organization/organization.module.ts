@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 
 import { ACCESS_AUDIT_RECORDER } from '../../shared/audit/access-audit.port';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
+import { ESTABLISHMENT_LOGO } from '../../shared/contracts/identity-images.port';
 import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/prisma-access-audit.recorder';
 import {
   ORGANIZATION_CLOCK,
@@ -11,6 +12,7 @@ import {
 import { SiteResourcesService } from './application/site-resources.service';
 import { ORGANIZATION_REPOSITORY } from './domain/organization.repository';
 import { SITE_RESOURCES_REPOSITORY } from './domain/site-resources.repository';
+import { PrismaEstablishmentLogo } from './infrastructure/prisma-establishment-logo';
 import { PrismaOrganizationRepository } from './infrastructure/prisma-organization.repository';
 import { PrismaSiteResourcesRepository } from './infrastructure/prisma-site-resources.repository';
 import { OrganizationController } from './organization.controller';
@@ -45,6 +47,9 @@ import { SiteResourcesController } from './site-resources.controller';
     { provide: SITE_RESOURCES_REPOSITORY, useClass: PrismaSiteResourcesRepository }, // prettier-ignore
     { provide: ACCESS_AUDIT_RECORDER, useClass: PrismaAccessAuditRecorder },
     { provide: ORGANIZATION_CLOCK, useValue: () => new Date() },
+    // Audit A1: `documents` points the establishment at its logo through this.
+    { provide: ESTABLISHMENT_LOGO, useClass: PrismaEstablishmentLogo },
   ],
+  exports: [ESTABLISHMENT_LOGO],
 })
 export class OrganizationModule {}

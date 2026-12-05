@@ -519,40 +519,6 @@ export class PrismaDocumentRepository implements DocumentRepository {
     });
     return toStored(row?.signatureImage);
   }
-
-  /**
-   * DOC-057. Points the establishment at the new logo; the old image row stays.
-   * `false` when no establishment has that id.
-   */
-  async attachEstablishmentLogo(
-    establishmentId: string,
-    imageId: string,
-  ): Promise<boolean> {
-    const { count } = await this.prisma.establishment.updateMany({
-      where: { id: establishmentId },
-      data: { logoImageId: imageId },
-    });
-    return count === 1;
-  }
-
-  /**
-   * DOC-057. Points the practitioner at a new seal or signature; the old image
-   * row stays. `false` when no practitioner has that id.
-   */
-  async attachPractitionerImage(
-    practitionerId: string,
-    slot: 'seal' | 'signature',
-    imageId: string,
-  ): Promise<boolean> {
-    const { count } = await this.prisma.practitioner.updateMany({
-      where: { id: practitionerId },
-      data:
-        slot === 'seal'
-          ? { sealImageId: imageId }
-          : { signatureImageId: imageId },
-    });
-    return count === 1;
-  }
 }
 
 /** DOC-061. Every column of a stored image, its bytes included. */

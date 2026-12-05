@@ -3,6 +3,7 @@ import { type DynamicModule, Module, type Type } from '@nestjs/common';
 
 import { ACCESS_AUDIT_RECORDER } from '../../shared/audit/access-audit.port';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
+import { PRACTITIONER_IMAGES } from '../../shared/contracts/identity-images.port';
 import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/prisma-access-audit.recorder';
 
 import { PractitionerAssignmentsService } from './application/practitioner-assignments.service';
@@ -12,6 +13,7 @@ import { ScheduleRulesService } from './application/schedule-rules.service';
 import { StaffAuditTrail } from './application/staff-audit.trail';
 import { SCHEDULE_RULE_REPOSITORY } from './domain/schedule-rule.repository';
 import { STAFF_REPOSITORY } from './domain/staff.repository';
+import { PrismaPractitionerImages } from './infrastructure/prisma-practitioner-images';
 import { PrismaScheduleRuleRepository } from './infrastructure/prisma-schedule-rule.repository';
 import { PrismaStaffRepository } from './infrastructure/prisma-staff.repository';
 import { StaffScheduleController } from './staff-schedule.controller';
@@ -54,7 +56,10 @@ import { StaffController } from './staff.controller';
     { provide: STAFF_REPOSITORY, useClass: PrismaStaffRepository },
     { provide: SCHEDULE_RULE_REPOSITORY, useClass: PrismaScheduleRuleRepository }, // prettier-ignore
     { provide: ACCESS_AUDIT_RECORDER, useClass: PrismaAccessAuditRecorder },
+    // Audit A1: `documents` points the practitioner at a seal or signature.
+    { provide: PRACTITIONER_IMAGES, useClass: PrismaPractitionerImages },
   ],
+  exports: [PRACTITIONER_IMAGES],
 })
 export class StaffModule {
   /**

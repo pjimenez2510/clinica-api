@@ -208,19 +208,6 @@ export interface DocumentRepository {
     practitionerId: string,
     slot: 'seal' | 'signature',
   ): Promise<StoredImage | null>;
-
-  /** DOC-057. Repoints an establishment's logo at a freshly stored image. */
-  attachEstablishmentLogo(
-    establishmentId: string,
-    imageId: string,
-  ): Promise<boolean>;
-
-  /** DOC-057. Repoints a practitioner's seal or signature. */
-  attachPractitionerImage(
-    practitionerId: string,
-    slot: 'seal' | 'signature',
-    imageId: string,
-  ): Promise<boolean>;
 }
 
 export const DOCUMENT_REPOSITORY = Symbol('DOCUMENT_REPOSITORY');

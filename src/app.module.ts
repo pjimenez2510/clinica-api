@@ -43,6 +43,16 @@ import type { Env } from './shared/config/env.schema';
 import { buildLoggerConfig } from './shared/observability/logger.config';
 
 /**
+ * ST-061: the file clears the agenda's marks through `ATTENDANCE_WITHDRAWAL`;
+ * audit A1: it changes the account's identity through `PRACTITIONER_ACCOUNT`.
+ * One value, imported by `DocumentsModule` too, so Nest builds one module.
+ */
+const STAFF = StaffModule.withOwners({
+  agenda: AgendaModule,
+  accounts: AuthModule,
+});
+
+/**
  * The root composition: validated configuration, PHI-redacting logging,
  * per-request context, rate limiting, every business module, and the global
  * problem-details filter, throttler guard and timeout interceptor.
@@ -131,11 +141,13 @@ import { buildLoggerConfig } from './shared/observability/logger.config';
     CertificatesModule,
     SpecialtiesModule,
     OrganizationModule,
-    // ST-061: the file clears the agenda's marks through `ATTENDANCE_WITHDRAWAL`;
-    // audit A1: it changes the account's identity through `PRACTITIONER_ACCOUNT`.
-    StaffModule.withOwners({ agenda: AgendaModule, accounts: AuthModule }),
+    STAFF,
     ConfigurationModule,
-    DocumentsModule,
+    // Audit A1: the visual identity repoints rows of `organization` and `staff`.
+    DocumentsModule.withOwners({
+      establishments: OrganizationModule,
+      practitioners: STAFF,
+    }),
     PrivacyModule,
     NoticesModule,
   ],
