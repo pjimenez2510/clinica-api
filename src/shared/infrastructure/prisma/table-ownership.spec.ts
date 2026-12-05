@@ -314,6 +314,15 @@ const EXCEPTIONS: readonly ForeignWrite[] = [
     finding: M6,
   },
   {
+    // Moved from `shared/infrastructure/clinical` with its adapter (audit A1,
+    // fix/tablas-ajenas): the same write of 23-11, the kernel's there.
+    file: 'src/modules/privacy/infrastructure/prisma-recording-authorization.ts',
+    model: 'AccessAudit',
+    writes: 1,
+    since: FROZEN,
+    finding: M6,
+  },
+  {
     file: 'src/modules/encounter/infrastructure/prisma-clinical-note.repository.ts',
     model: 'AgendaEntry',
     writes: 1,

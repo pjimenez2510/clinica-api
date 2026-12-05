@@ -4,8 +4,6 @@ import type {
   RecordingAuthorization,
   RecordingAuthorizationRecorder,
 } from '../../../shared/clinical/recording-authorization.port';
-import { writeAudit } from '../../../shared/audit/access-audit.port';
-import { recordInTransaction } from '../../../shared/infrastructure/audit/access-audit-in-transaction';
 import { chartScopeOfSurvivor } from '../../../shared/infrastructure/prisma/patient-chart-scope';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 
@@ -58,12 +56,19 @@ export class PrismaRecordingAuthorization implements RecordingAuthorization {
           },
           select: { id: true },
         });
-        // PD-074, by the one shared writer of the trail (ADR-011).
-        await recordInTransaction(
-          tx,
-          writeAudit(by, 'patient_authorization', 'CREATE'),
-          created.id,
-        );
+        // PD-074, as `privacy` writes it. By hand, as it was in `shared`:
+        // the move to `recordInTransaction` (audit M6) would also null an
+        // address that is not `inet`, a change of behaviour of its own.
+        await tx.accessAudit.create({
+          data: {
+            userId: by.userId,
+            resourceType: 'patient_authorization',
+            resourceId: created.id,
+            action: 'CREATE',
+            ip: by.ip,
+            userAgent: by.userAgent?.slice(0, 512),
+          },
+        });
       });
     } catch (error) {
       // PD-071: two at once — `trg_patient_authorization_one_standing` lets
