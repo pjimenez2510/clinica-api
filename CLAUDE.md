@@ -101,6 +101,13 @@ líneas por sí solo no es motivo. → ADR-008 §2.
   la sesión. Un `::date` sobre `timestamptz` a las 21:00 cae al día siguiente y
   eso cambia `age_days` de un neonato, que es como el RDACAA lo clasifica.
 - Los identificadores son `uuidv7()` generados por la base.
+- **El desarrollo y los recorridos corren como `clinica_app`**
+  (`DB_SESSION_ROLE=clinica_app`, D-439 §1): la seguridad por filas de cada
+  sede actúa como en producción. Una lectura de `agenda_entry`, `invoice`,
+  `payment`, `cash_session` o `document_render` que la clínica necesita de
+  todas las sedes va con `asEverySite(motivo)` y su motivo en la lista cerrada;
+  si no, sale vacía **sin error** para una cuenta de una sede. Se mira con
+  `recepcion.norte@`, la única de la semilla que no es de toda la clínica.
 
 ## 6. Seguridad y datos personales
 
