@@ -119,7 +119,8 @@ class FakeEncounters {
   stored: EncounterView = anEncounter();
   identity: PractitionerIdentity | null = {
     practitionerId: 'practitioner-1',
-    acessExpiresOn: null,
+    acessRegistration: 'ACESS-1001',
+    acessExpiresOn: new Date(Date.now() + 30 * 24 * 3_600_000),
   };
 
   findPractitionerByUser(): Promise<PractitionerIdentity | null> {
@@ -557,6 +558,7 @@ describe('los casos de uso del bloque K', () => {
 
     encounters.identity = {
       practitionerId: 'practitioner-1',
+      acessRegistration: 'ACESS-1001',
       acessExpiresOn: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000),
     };
     await expect(service.editDiagnosis(edit, requester)).rejects.toBeInstanceOf(
@@ -566,7 +568,7 @@ describe('los casos de uso del bloque K', () => {
     expect(audit.entries).toHaveLength(0);
 
     // Positive control: in force, and signing here.
-    encounters.identity = { practitionerId: 'practitioner-1', acessExpiresOn: null }; // prettier-ignore
+    encounters.identity = { practitionerId: 'practitioner-1', acessRegistration: 'ACESS-1001', acessExpiresOn: new Date(Date.now() + 30 * 24 * 3_600_000) }; // prettier-ignore
     encounters.stored = { ...encounters.stored, status: 'OPEN' };
     await service.recordDiagnosis(aDiagnosis(), requester);
     encounters.stored = { ...encounters.stored, status: 'DISCHARGED' };
@@ -583,6 +585,7 @@ describe('los casos de uso del bloque K', () => {
     await service.recordDiagnosis(aDiagnosis(), requester);
     encounters.identity = {
       practitionerId: 'practitioner-1',
+      acessRegistration: 'ACESS-1001',
       acessExpiresOn: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000),
     };
 
@@ -595,7 +598,7 @@ describe('los casos de uso del bloque K', () => {
     });
 
     // Positive control: in force, it may.
-    encounters.identity = { practitionerId: 'practitioner-1', acessExpiresOn: null }; // prettier-ignore
+    encounters.identity = { practitionerId: 'practitioner-1', acessRegistration: 'ACESS-1001', acessExpiresOn: new Date(Date.now() + 30 * 24 * 3_600_000) }; // prettier-ignore
     await service.editDiagnosis(edit, requester);
     expect(coding.edits[1]).toMatchObject({ mayCorrectAfterDischarge: true });
     expect(coding.edits[1]?.afterDischargeRefusal).toBeUndefined();
@@ -1024,6 +1027,7 @@ describe('los casos de uso del bloque K', () => {
     // Con el registro ACESS vencido, tampoco (D-117.13).
     encounters.identity = {
       practitionerId: 'practitioner-1',
+      acessRegistration: 'ACESS-1001',
       acessExpiresOn: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000),
     };
     await expect(service.editProcedure(edit, requester)).rejects.toBeInstanceOf(
@@ -1036,7 +1040,8 @@ describe('los casos de uso del bloque K', () => {
     // Control positivo: quien firma en la sede con registro vigente.
     encounters.identity = {
       practitionerId: 'practitioner-1',
-      acessExpiresOn: null,
+      acessRegistration: 'ACESS-1001',
+      acessExpiresOn: new Date(Date.now() + 30 * 24 * 3_600_000),
     };
     await service.editProcedure(edit, requester);
     await service.retractProcedure(retraction, requester);

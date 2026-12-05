@@ -1,18 +1,21 @@
 /**
- * EN-029, REQ-041. The ACESS registration has to be in force ON THE
- * ECUADORIAN DAY of the signature.
+ * EN-029, ST-002, REQ-041. Whoever signs holds an ACESS registration IN FORCE
+ * ON THE ECUADORIAN DAY of the signature: a number on file, an expiry date on
+ * file, and that date not passed.
  *
- * ONE FUNCTION FOR EVERY SIGNATURE of this module: the note signed one by one
- * and the drafts an interruption signs (EN-167) must apply the same rule, and
- * two copies are two answers the day one of them changes.
+ * ONE FUNCTION FOR EVERY SIGNATURE of this module: the note signed one by one,
+ * its amendment, the drafts an interruption signs (EN-167), the referral and
+ * the corrections after discharge must apply the same rule, and two copies are
+ * two answers the day one of them changes.
  *
  * A CALENDAR COMPARISON and never instants: `acess_expires_on` is a `date`,
  * a whole day, and it round-trips as UTC midnight, so its ISO prefix IS the
  * day it names. The day of the signature is the clinic's, not the host's.
  *
- * NO REGISTRATION ON FILE IS NOT REFUSED: whether one is required is
- * `staff`'s question (ST-002, ST-005). What only the signature can see is a
- * registration that HAS a date which has passed.
+ * NO NUMBER OR NO EXPIRY DATE IS REFUSED TOO (ST-002): without both the
+ * practitioner is not qualified to sign. `staff` asks the same question when
+ * it hires, but no signature passes through `staff`, and a registration with
+ * no date can never be shown to be in force.
  */
 
 import { clinicalDateOf } from '../../../shared/domain/clinic-time';
@@ -22,8 +25,19 @@ import {
   VitalsCorrectionRequiresSignatureError,
 } from './encounter.errors';
 
-export function assertLicensedOn(acessExpiresOn: Date | null, now: Date): void {
-  if (acessExpiresOn === null) return;
+/** EN-029. The two columns of `app_user` that make a registration. */
+export interface AcessLicence {
+  acessRegistration: string | null;
+  /** A `date`: UTC midnight of the day it names. */
+  acessExpiresOn: Date | null;
+}
+
+export function assertLicensedOn(licence: AcessLicence, now: Date): void {
+  const { acessRegistration, acessExpiresOn } = licence;
+  if (acessRegistration === null || acessRegistration.trim() === '') {
+    throw new PractitionerNotLicensedError();
+  }
+  if (acessExpiresOn === null) throw new PractitionerNotLicensedError();
   const expiresOn = acessExpiresOn.toISOString().slice(0, 10);
   if (expiresOn < clinicalDateOf(now)) throw new PractitionerNotLicensedError();
 }
@@ -48,13 +62,13 @@ export type AfterDischargeRefusal =
  */
 export function afterDischargeRefusalOf(
   signsAtTheSite: boolean,
-  practitioner: { acessExpiresOn: Date | null } | null,
+  practitioner: AcessLicence | null,
   now: Date,
 ): AfterDischargeRefusal | undefined {
   if (!signsAtTheSite) return 'NOT_SIGNER';
   if (practitioner === null) return 'NO_PRACTITIONER_PROFILE';
   try {
-    assertLicensedOn(practitioner.acessExpiresOn, now);
+    assertLicensedOn(practitioner, now);
   } catch (error) {
     if (error instanceof PractitionerNotLicensedError) return 'NOT_LICENSED';
     throw error;

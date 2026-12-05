@@ -1410,12 +1410,19 @@ NULL OR amendment_reason IS NOT NULL`— y `supersedes_id` es `@unique`, así qu
   > **Lo que se construye igual:** `signed_by_id`, `signed_at` y `content_hash` ya
   > existen y no cambian. Lo que se añade es la firma electrónica y el rechazo
   > antes de firmar (EN-155).
-- **EN-029** — SI el registro ACESS del profesional está vencido, ENTONCES el
-  sistema NO DEBERÁ permitirle firmar una nota clínica (REQ-041).
+- **EN-029** — SI el profesional no tiene número de registro ACESS, no tiene su
+  fecha de caducidad, o esa fecha es anterior al día clínico de la firma en
+  Ecuador, ENTONCES el sistema NO DEBERÁ permitirle firmar una nota clínica
+  (REQ-041, ST-002) y DEBERÁ rechazarlo con `PRACTITIONER_NOT_LICENSED`.
   > Ya es ST-002, ST-004 y ST-005 en `staff`, y se repite aquí porque **firmar es
   > una operación de este módulo** y la comprobación tiene que ocurrir en el
   > instante de firmar, no en el de dar de alta al profesional. Un registro que
   > caduca el martes deja de habilitar el miércoles sin que nadie toque una fila.
+  > Sin número o sin caducidad tampoco se firma (ST-002): ninguna firma pasa por
+  > `staff`, y un registro sin fecha nunca puede mostrarse vigente
+  > (fix/acess-sin-caducidad, 05-12-2026). La misma regla rige la enmienda, la
+  > salida por interrupción (EN-167), la interconsulta y las correcciones tras el
+  > alta (EN-212, EN-228).
 - **EN-030** — El sistema NO DEBERÁ permitir borrar ninguna nota clínica, ni
   siquiera un borrador de otro autor, ni vaciar la tabla.
   > **Garantía de la base:** el disparador de `DELETE` rechaza con

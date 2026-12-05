@@ -261,7 +261,8 @@ class FakeNotes implements ClinicalNoteRepository {
 class FakeEncounters {
   practitioner: PractitionerIdentity | null = {
     practitionerId: PRACTITIONER,
-    acessExpiresOn: null,
+    acessRegistration: 'ACESS-1001',
+    acessExpiresOn: new Date(Date.now() + 30 * 24 * 3_600_000),
   };
 
   findPractitionerByUser(): Promise<PractitionerIdentity | null> {
@@ -1239,6 +1240,7 @@ describe('los casos de uso de la nota clínica', () => {
     const yesterday = addDays(clinicalDateOf(new Date()), -1);
     encounters.practitioner = {
       practitionerId: PRACTITIONER,
+      acessRegistration: 'ACESS-1001',
       acessExpiresOn: new Date(`${yesterday}T00:00:00.000Z`),
     };
 
@@ -1262,6 +1264,7 @@ describe('los casos de uso de la nota clínica', () => {
     try {
       encounters.practitioner = {
         practitionerId: PRACTITIONER,
+        acessRegistration: 'ACESS-1001',
         acessExpiresOn: new Date(`${today}T00:00:00.000Z`),
       };
 
@@ -1276,16 +1279,15 @@ describe('los casos de uso de la nota clínica', () => {
     }
   });
 
-  it('EN-029 no exige registro ACESS a quien no tiene ninguno anotado', async () => {
+  it('EN-029 rechaza firmar y enmendar sin fecha de caducidad del registro ACESS (ST-002)', async () => {
     /**
-     * Whether a practitioner MUST hold one is `staff`'s question (ST-002,
-     * ST-005) and it is asked when they are registered. Asking it again here
-     * would make this module the second place that decides who may practise,
-     * and the two would drift. What this refuses is the one thing only the
-     * signature can see: a registration whose date has passed.
+     * ST-002: without the number AND its expiry date the practitioner is not
+     * qualified to sign. No signature passes through `staff`, so the refusal
+     * is here, at the instant of signing.
      */
     encounters.practitioner = {
       practitionerId: PRACTITIONER,
+      acessRegistration: 'ACESS-1001',
       acessExpiresOn: null,
     };
 
@@ -1294,7 +1296,36 @@ describe('los casos de uso de la nota clínica', () => {
         { encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE', ...CONFIRMED }, // prettier-ignore
         requester,
       ),
+    ).rejects.toBeInstanceOf(PractitionerNotLicensedError);
+    expect(notes.writes).toEqual([]);
+
+    // Positive control: the same signature with an expiry date in force.
+    encounters.practitioner = {
+      practitionerId: PRACTITIONER,
+      acessRegistration: 'ACESS-1001',
+      acessExpiresOn: new Date(Date.now() + 30 * 24 * 3_600_000),
+    };
+    await expect(
+      service.sign(
+        { encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE', ...CONFIRMED }, // prettier-ignore
+        requester,
+      ),
     ).resolves.toMatchObject({ status: 'SIGNED' });
+  });
+
+  it('EN-029 rechaza firmar sin número de registro ACESS anotado', async () => {
+    encounters.practitioner = {
+      practitionerId: PRACTITIONER,
+      acessRegistration: null,
+      acessExpiresOn: new Date(Date.now() + 30 * 24 * 3_600_000),
+    };
+
+    await expect(
+      service.sign(
+        { encounterId: ENCOUNTER, noteId: 'note-1', revision: 1, dischargeCondition: 'ALIVE', ...CONFIRMED }, // prettier-ignore
+        requester,
+      ),
+    ).rejects.toBeInstanceOf(PractitionerNotLicensedError);
   });
 
   it('EN-011 rechaza firmar desde una cuenta sin ficha profesional', async () => {

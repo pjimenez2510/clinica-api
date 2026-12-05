@@ -373,7 +373,8 @@ export class PractitionerProfileRequiredError extends ForbiddenError {
 }
 
 /**
- * EN-029, REQ-041. The ACESS registration of whoever is signing has expired.
+ * EN-029, ST-002, REQ-041. Whoever is signing holds no ACESS registration in
+ * force: no number, no expiry date, or a date that has passed.
  *
  * ═══════════════════════════════════════════════════════════════════════════
  * CHECKED WHEN SIGNING, NEVER WHEN THE PRACTITIONER WAS REGISTERED.

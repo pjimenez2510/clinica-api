@@ -131,7 +131,13 @@ export interface SurvivingChart {
 export interface PractitionerIdentity {
   practitionerId: string;
   /**
-   * EN-029, REQ-041. `null` when the practitioner has no registration on file.
+   * EN-029, ST-002. The ACESS registration number, `null` when none is on
+   * file — and then the practitioner may not sign.
+   */
+  acessRegistration: string | null;
+  /**
+   * EN-029, ST-002. `null` when no expiry date is on file — and then the
+   * practitioner may not sign either.
    *
    * A CALENDAR DATE AND NOT AN INSTANT (`acess_expires_on` is a `date`): a
    * registration lapses on a day, not at a moment, and turning it into an

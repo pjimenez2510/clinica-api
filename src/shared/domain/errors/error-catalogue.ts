@@ -931,7 +931,8 @@ export const DOMAIN_ERROR_CODES = [
   //     que sin este código el caso salía como `RELATED_RECORD_MISSING` sobre
   //     un formulario donde nada estaba mal.
   //   * `PRACTITIONER_NOT_LICENSED` (403) — el registro ACESS no está vigente
-  //     el día de la firma (EN-029). Distinto de `ACESS_EXPIRED` de `staff` a
+  //     el día de la firma: sin número, sin caducidad o vencido (EN-029,
+  //     ST-002). Distinto de `ACESS_EXPIRED` de `staff` a
   //     propósito: aquél responde «no se puede dar de alta», éste «no puede
   //     firmar hoy», y las dos reglas viven donde está su razón de ser.
   //   * `BMI_IS_DERIVED` (422) — se envió el IMC. Se RECHAZA y no se ignora:
