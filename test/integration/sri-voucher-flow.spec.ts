@@ -44,6 +44,7 @@ import {
   SriQueues,
   SriQueueWorker,
 } from '../../src/modules/sri/infrastructure/pg-boss-voucher.queue';
+import { PrismaVoucherDocuments } from '../../src/modules/billing/infrastructure/prisma-voucher-documents';
 import { PrismaElectronicVoucherRepository } from '../../src/modules/sri/infrastructure/prisma-electronic-voucher.repository';
 import { PrismaSigningCertificateRepository } from '../../src/modules/sri/infrastructure/prisma-signing-certificate.repository';
 import { FetchSriWebService } from '../../src/modules/sri/infrastructure/sri-web-service.client';
@@ -118,6 +119,7 @@ function voucherRepository(service: PrismaService) {
   return new PrismaElectronicVoucherRepository(
     service,
     new SqlVoucherAttention(NOW, settings),
+    new PrismaVoucherDocuments(),
   );
 }
 

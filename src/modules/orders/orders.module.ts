@@ -1,3 +1,4 @@
+import { PrismaOrderAnnulmentDrafts } from './infrastructure/prisma-order-annulment-drafts';
 import './infrastructure/orders.constraints';
 import { Module } from '@nestjs/common';
 
@@ -5,6 +6,7 @@ import {
   ACCESS_AUDIT_BATCH_RECORDER,
   ACCESS_AUDIT_RECORDER,
 } from '../../shared/audit/access-audit.port';
+import { ORDER_ANNULMENT_DRAFTS } from '../../shared/contracts/annulment-drafts.port';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/prisma-access-audit.recorder';
 
@@ -92,6 +94,9 @@ import { PrismaServiceOrderRepository } from './infrastructure/prisma-service-or
       provide: ACCESS_AUDIT_BATCH_RECORDER,
       useExisting: ACCESS_AUDIT_RECORDER,
     },
+    // Audit A1, EN-218: the annulment of an attention discards drafts here.
+    { provide: ORDER_ANNULMENT_DRAFTS, useClass: PrismaOrderAnnulmentDrafts },
   ],
+  exports: [ORDER_ANNULMENT_DRAFTS],
 })
 export class OrdersModule {}

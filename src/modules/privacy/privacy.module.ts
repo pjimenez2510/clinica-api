@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 
 import { ACCESS_AUDIT_RECORDER } from '../../shared/audit/access-audit.port';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
+import { RECORDING_AUTHORIZATION } from '../../shared/clinical/recording-authorization.port';
 import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/prisma-access-audit.recorder';
 
 import { AuthorizationService } from './application/authorization.service';
@@ -15,6 +16,7 @@ import {
 } from './domain/privacy.repository';
 import { PrismaAuthorizationRepository } from './infrastructure/prisma-authorization.repository';
 import { PrismaDataSubjectRequestRepository } from './infrastructure/prisma-data-subject-request.repository';
+import { PrismaRecordingAuthorization } from './infrastructure/prisma-recording-authorization';
 import { PrismaPrivacyNoticeRepository } from './infrastructure/prisma-privacy-notice.repository';
 import { PrivacyController } from './privacy.controller';
 
@@ -50,6 +52,10 @@ import { PrivacyController } from './privacy.controller';
     // Only for the READ of a chart's requests: everything that WRITES writes
     // its trail row in its own transaction instead (see `writeTrail`).
     { provide: ACCESS_AUDIT_RECORDER, useClass: PrismaAccessAuditRecorder },
+    // AS-164 to AS-168, audit A1: `assistant` asks and records the
+    // authorization to record through this.
+    { provide: RECORDING_AUTHORIZATION, useClass: PrismaRecordingAuthorization }, // prettier-ignore
   ],
+  exports: [RECORDING_AUTHORIZATION],
 })
 export class PrivacyModule {}

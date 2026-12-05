@@ -7,6 +7,8 @@ import {
   planInterruption,
   planResume,
 } from '../../src/modules/encounter/domain/encounter-state';
+import { PrismaOrderAnnulmentDrafts } from '../../src/modules/orders/infrastructure/prisma-order-annulment-drafts';
+import { PrismaPrescriptionAnnulmentDrafts } from '../../src/modules/prescription/infrastructure/prisma-prescription-annulment-drafts';
 import { PrismaEncounterExitRepository } from '../../src/modules/encounter/infrastructure/prisma-encounter-exit.repository';
 import { contentHashOf } from '../../src/modules/encounter/domain/clinical-note';
 import { PrismaClinicalNoteRepository } from '../../src/modules/encounter/infrastructure/prisma-clinical-note.repository';
@@ -41,6 +43,8 @@ const exitsOf = (prisma: PrismaClient) =>
   new PrismaEncounterExitRepository(
     prisma as unknown as PrismaService,
     appointmentFlowOf(prisma),
+    new PrismaPrescriptionAnnulmentDrafts(),
+    new PrismaOrderAnnulmentDrafts(),
   );
 
 async function aClinic(prisma: PrismaClient) {

@@ -1,5 +1,5 @@
 import './infrastructure/documents.constraints';
-import { Global, Module, type MiddlewareConsumer, type NestModule } from '@nestjs/common'; // prettier-ignore
+import { type DynamicModule, Global, Module, type MiddlewareConsumer, type NestModule, type Type } from '@nestjs/common'; // prettier-ignore
 import { ConfigService } from '@nestjs/config';
 import express from 'express';
 
@@ -181,6 +181,23 @@ import { SharpImageNormaliser } from './infrastructure/sharp-image.normaliser';
   ],
 })
 export class DocumentsModule implements NestModule {
+  /**
+   * Audit A1 (ADR-011). The visual identity points at images this module
+   * stores, but the rows it points from are not this module's: whoever
+   * composes the application hands in their owners —`organization` provides
+   * `ESTABLISHMENT_LOGO`, `staff` provides `PRACTITIONER_IMAGES`—, as
+   * `EncounterModule.withOwners` does.
+   */
+  static withOwners(owners: {
+    establishments: Type | DynamicModule;
+    practitioners: Type | DynamicModule;
+  }): DynamicModule {
+    return {
+      module: DocumentsModule,
+      imports: [owners.establishments, owners.practitioners],
+    };
+  }
+
   /**
    * DOC-052. THE BYTE CAP, APPLIED AT THE SOCKET.
    *

@@ -4,6 +4,7 @@ import { PrismaClient } from '@prisma/client';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import '../../src/modules/documents/infrastructure/documents.constraints';
+import { PrismaPractitionerImages } from '../../src/modules/staff/infrastructure/prisma-practitioner-images';
 import { PrismaDocumentRepository } from '../../src/modules/documents/infrastructure/prisma-document.repository';
 import { extractDatabaseProblem } from '../../src/shared/http/database-problem';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
@@ -651,11 +652,9 @@ describe('DOC-050 a DOC-058 la imagen guardada', () => {
       height: 10,
       uploadedById: context.userId,
     });
-    await context.documents.attachPractitionerImage(
-      practitioner.id,
-      'seal',
-      first.id,
-    );
+    await new PrismaPractitionerImages(
+      context.prisma as unknown as PrismaService,
+    ).attachImage(practitioner.id, 'seal', first.id);
 
     const replacement = Buffer.concat([png, Buffer.from([2])]);
     const second = await context.documents.saveImage({
@@ -666,11 +665,9 @@ describe('DOC-050 a DOC-058 la imagen guardada', () => {
       height: 12,
       uploadedById: context.userId,
     });
-    await context.documents.attachPractitionerImage(
-      practitioner.id,
-      'seal',
-      second.id,
-    );
+    await new PrismaPractitionerImages(
+      context.prisma as unknown as PrismaService,
+    ).attachImage(practitioner.id, 'seal', second.id);
 
     const stored = await context.prisma.practitioner.findUniqueOrThrow({
       where: { id: practitioner.id },

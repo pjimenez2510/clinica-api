@@ -18,6 +18,8 @@ import {
   PractitionerNotLicensedError,
 } from '../../src/modules/encounter/domain/encounter.errors';
 import { PrismaClinicalActsRepository } from '../../src/modules/billing/infrastructure/prisma-clinical-acts.repository';
+import { PrismaOrderAnnulmentDrafts } from '../../src/modules/orders/infrastructure/prisma-order-annulment-drafts';
+import { PrismaPrescriptionAnnulmentDrafts } from '../../src/modules/prescription/infrastructure/prisma-prescription-annulment-drafts';
 import { PrismaEncounterExitRepository } from '../../src/modules/encounter/infrastructure/prisma-encounter-exit.repository';
 import { addDays, clinicalDateOf } from '../../src/shared/domain/clinic-time';
 import {
@@ -252,6 +254,8 @@ describe('anular e interrumpir mueven la cita en la misma transacción', () => {
       new PrismaEncounterExitRepository(
         prisma as unknown as PrismaService,
         appointmentFlowOf(prisma),
+        new PrismaPrescriptionAnnulmentDrafts(),
+        new PrismaOrderAnnulmentDrafts(),
       ),
       new PrismaEncounterRepository(prisma as unknown as PrismaService),
       backgroundOf(prisma),
@@ -1469,6 +1473,8 @@ describe('escribir un diagnóstico o un procedimiento se serializa con anular e 
       new PrismaEncounterExitRepository(
         asPrisma(prisma),
         appointmentFlowOf(prisma),
+        new PrismaPrescriptionAnnulmentDrafts(),
+        new PrismaOrderAnnulmentDrafts(),
       ),
       new PrismaEncounterRepository(asPrisma(prisma)),
       backgroundOf(prisma),
@@ -1583,6 +1589,8 @@ describe('una nota con solo blancos no es acto clínico, en la base igual que en
       new PrismaEncounterExitRepository(
         asPrisma(prisma),
         appointmentFlowOf(prisma),
+        new PrismaPrescriptionAnnulmentDrafts(),
+        new PrismaOrderAnnulmentDrafts(),
       ),
       new PrismaEncounterRepository(asPrisma(prisma)),
       backgroundOf(prisma),
@@ -1645,6 +1653,8 @@ describe('una nota con solo blancos no es acto clínico, en la base igual que en
       new PrismaEncounterExitRepository(
         asPrisma(prisma),
         appointmentFlowOf(prisma),
+        new PrismaPrescriptionAnnulmentDrafts(),
+        new PrismaOrderAnnulmentDrafts(),
       ),
       new PrismaEncounterRepository(asPrisma(prisma)),
       backgroundOf(prisma),

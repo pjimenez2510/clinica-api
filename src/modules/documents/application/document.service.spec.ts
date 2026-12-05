@@ -314,16 +314,15 @@ class FakeRepository implements DocumentRepository {
     return Promise.resolve(null);
   }
 
-  attachEstablishmentLogo(
-    establishmentId: string,
-    imageId: string,
-  ): Promise<boolean> {
+  /** `EstablishmentLogo`, organization's port, played by the same fake. */
+  attachLogo(establishmentId: string, imageId: string): Promise<boolean> {
     if (!this.attachSucceeds) return Promise.resolve(false);
     this.logoOf.set(establishmentId, imageId);
     return Promise.resolve(true);
   }
 
-  attachPractitionerImage(
+  /** `PractitionerImages`, staff's port, played by the same fake. */
+  attachImage(
     practitionerId: string,
     slot: 'seal' | 'signature',
     imageId: string,
@@ -834,6 +833,8 @@ describe('DOC-054 la identidad visual se reencoda siempre', () => {
     const identity = new DocumentIdentityService(
       repository,
       new FakeNormaliser(),
+      repository,
+      repository,
     );
     const original = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
 
@@ -854,6 +855,8 @@ describe('DOC-054 la identidad visual se reencoda siempre', () => {
     const identity = new DocumentIdentityService(
       repository,
       new FakeNormaliser(),
+      repository,
+      repository,
     );
 
     const stored = await identity.setEstablishmentLogo(
@@ -880,6 +883,8 @@ describe('DOC-054 la identidad visual se reencoda siempre', () => {
     const identity = new DocumentIdentityService(
       repository,
       new FakeNormaliser(),
+      repository,
+      repository,
     );
 
     await identity.setPractitionerImage(
@@ -908,6 +913,8 @@ describe('DOC-054 la identidad visual se reencoda siempre', () => {
     const identity = new DocumentIdentityService(
       repository,
       new FakeNormaliser(),
+      repository,
+      repository,
     );
 
     await expect(

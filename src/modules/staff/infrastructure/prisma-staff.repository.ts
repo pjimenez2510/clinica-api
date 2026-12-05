@@ -7,13 +7,18 @@ import {
   ATTEND_PERMISSION,
   canAttendAt,
 } from '../../../shared/authorisation/attendance';
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
 import {
   siteWhere,
   siteWhereOutside,
 } from '../../../shared/authorisation/site-scope';
+import {
+  PRACTITIONER_ACCOUNT,
+  type PractitionerAccount,
+} from '../../../shared/contracts/practitioner-account.port';
+import type { TransactionScope } from '../../../shared/contracts/transaction-scope';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import { declareAuditActorInTransaction } from '../../../shared/infrastructure/audit/access-audit-in-transaction';
 import type {
@@ -103,7 +108,12 @@ function fromClinicalDate(value: ClinicalDate | null): Date | null {
 /** The staff port over PostgreSQL, as the note at the top of this file describes. */
 @Injectable()
 export class PrismaStaffRepository implements StaffRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    /** Audit A1: the account is `auth`'s; its identity changes through it. */
+    @Inject(PRACTITIONER_ACCOUNT)
+    private readonly accounts: PractitionerAccount,
+  ) {}
 
   /** ST-010. Ordered by name so the screen is stable between requests. */
   async listPractitioners(
@@ -177,15 +187,19 @@ export class PrismaStaffRepository implements StaffRepository {
 
         if (!touchesAccount) return toView(updated);
 
-        const user = await tx.user.update({
-          where: { id: updated.userId },
-          data: {
-            ...(cedula !== undefined ? { cedula } : {}),
-            ...(acessRegistration !== undefined ? { acessRegistration } : {}),
+        await this.accounts.updateIdentity(
+          tx as unknown as TransactionScope,
+          updated.userId,
+          {
+            cedula,
+            acessRegistration,
             ...(acessExpiresOn !== undefined
               ? { acessExpiresOn: fromClinicalDate(acessExpiresOn) }
               : {}),
           },
+        );
+        const user = await tx.user.findUniqueOrThrow({
+          where: { id: updated.userId },
           select: PRACTITIONER_INCLUDE.user.select,
         });
         return toView({ ...updated, user });

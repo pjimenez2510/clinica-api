@@ -3,6 +3,13 @@ import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 
 import {
+  ESTABLISHMENT_LOGO,
+  PRACTITIONER_IMAGES,
+  type EstablishmentLogo,
+  type PractitionerImages,
+} from '../../../shared/contracts/identity-images.port';
+
+import {
   IMAGE_NORMALISER,
   type ImageNormaliser,
 } from '../domain/document-rendering.port';
@@ -48,6 +55,12 @@ export class DocumentIdentityService {
     private readonly documents: DocumentRepository,
     @Inject(IMAGE_NORMALISER)
     private readonly images: ImageNormaliser,
+    /** Audit A1: the establishment is `organization`'s. */
+    @Inject(ESTABLISHMENT_LOGO)
+    private readonly establishments: EstablishmentLogo,
+    /** Audit A1: the practitioner is `staff`'s. */
+    @Inject(PRACTITIONER_IMAGES)
+    private readonly practitioners: PractitionerImages,
   ) {}
 
   /** DOC-057. The establishment's logo. */
@@ -57,7 +70,7 @@ export class DocumentIdentityService {
     uploadedById: string,
   ): Promise<StoredImageSummary> {
     const stored = await this.store(bytes, 'logo', uploadedById);
-    const attached = await this.documents.attachEstablishmentLogo(
+    const attached = await this.establishments.attachLogo(
       establishmentId,
       stored.id,
     );
@@ -83,7 +96,7 @@ export class DocumentIdentityService {
     uploadedById: string,
   ): Promise<StoredImageSummary> {
     const stored = await this.store(bytes, slot, uploadedById);
-    const attached = await this.documents.attachPractitionerImage(
+    const attached = await this.practitioners.attachImage(
       practitionerId,
       slot,
       stored.id,

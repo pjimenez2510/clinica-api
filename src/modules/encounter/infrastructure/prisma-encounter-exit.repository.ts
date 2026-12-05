@@ -7,6 +7,11 @@ import {
   type AttentionFact,
 } from '../../../shared/contracts/appointment-flow.port';
 import type { WriteAudit } from '../../../shared/audit/access-audit.port';
+import {
+  ORDER_ANNULMENT_DRAFTS,
+  PRESCRIPTION_ANNULMENT_DRAFTS,
+  type AnnulmentDrafts,
+} from '../../../shared/contracts/annulment-drafts.port';
 import type { TransactionScope } from '../../../shared/contracts/transaction-scope';
 import {
   recordInTransaction,
@@ -75,7 +80,35 @@ export class PrismaEncounterExitRepository implements EncounterExitRepository {
   constructor(
     private readonly prisma: PrismaService,
     @Inject(APPOINTMENT_FLOW) private readonly appointments: AppointmentFlow,
+    /** Audit A1: the prescription is `prescription`'s. */
+    @Inject(PRESCRIPTION_ANNULMENT_DRAFTS)
+    private readonly prescriptionDrafts: AnnulmentDrafts,
+    /** Audit A1: the order is `orders`'. */
+    @Inject(ORDER_ANNULMENT_DRAFTS)
+    private readonly orderDrafts: AnnulmentDrafts,
   ) {}
+
+  /**
+   * EN-218 (AT-22). The annuller's own drafts, discarded with the annulment
+   * —`hasOthersDrafts` already refused anybody else's—, each by its owner
+   * in this transaction.
+   */
+  private async discardDrafts(
+    tx: Prisma.TransactionClient,
+    encounterId: string,
+    actor: AnnulmentActor,
+    at: Date,
+  ): Promise<void> {
+    const scope = tx as unknown as TransactionScope;
+    const discard = {
+      encounterId,
+      authorId: actor.practitionerId,
+      userId: actor.userId,
+      at,
+    };
+    await this.prescriptionDrafts.discardOwnDrafts(scope, discard);
+    await this.orderDrafts.discardOwnDrafts(scope, discard);
+  }
 
   /** AG-215. The fact, said to the appointment in this transaction. */
   private async tellAppointment(
@@ -125,7 +158,7 @@ export class PrismaEncounterExitRepository implements EncounterExitRepository {
        * anything below refuses, the transaction rolls back and they are
        * drafts again.
        */
-      await discardDrafts(tx, current.id, actor, plan.at);
+      await this.discardDrafts(tx, current.id, actor, plan.at);
 
       /**
        * D-099 §1. What the attention already left in the chart is retracted
@@ -477,33 +510,6 @@ async function hasOthersDrafts(
     }),
   ]);
   return prescriptions + orders > 0;
-}
-
-/**
- * EN-218 (AT-22). The annuller's own drafts, discarded with the annulment —
- * `hasOthersDrafts` already refused anybody else's. The prescription keeps a
- * fixed reason so its list reads why it went; the order's discard has no
- * reason column.
- */
-async function discardDrafts(
-  tx: Prisma.TransactionClient,
-  encounterId: string,
-  actor: AnnulmentActor,
-  at: Date,
-): Promise<void> {
-  await tx.prescription.updateMany({
-    where: { encounterId, status: 'DRAFT', prescriberId: actor.practitionerId },
-    data: {
-      status: 'DISCARDED',
-      discardedAt: at,
-      discardedById: actor.userId,
-      discardReason: 'Atención anulada',
-    },
-  });
-  await tx.serviceOrder.updateMany({
-    where: { encounterId, status: 'DRAFT', orderedById: actor.practitionerId },
-    data: { status: 'DISCARDED', discardedAt: at, discardedById: actor.userId },
-  });
 }
 
 /**

@@ -8,6 +8,8 @@ import {
   contentHashOf,
   type NoteContent,
 } from '../../src/modules/encounter/domain/clinical-note';
+import { PrismaOrderAnnulmentDrafts } from '../../src/modules/orders/infrastructure/prisma-order-annulment-drafts';
+import { PrismaPrescriptionAnnulmentDrafts } from '../../src/modules/prescription/infrastructure/prisma-prescription-annulment-drafts';
 import { PrismaEncounterExitRepository } from '../../src/modules/encounter/infrastructure/prisma-encounter-exit.repository';
 import { planHold } from '../../src/modules/encounter/domain/encounter-state';
 import {
@@ -494,6 +496,8 @@ describe('la nota clínica firmada', () => {
     await new PrismaEncounterExitRepository(
       prisma as unknown as PrismaService,
       appointmentFlowOf(prisma),
+      new PrismaPrescriptionAnnulmentDrafts(),
+      new PrismaOrderAnnulmentDrafts(),
     ).hold(
       { encounterId: held.encounter.id, sites: [held.site.id] },
       (current) => planHold({ from: current.status, reason: 'Va a hacerse una imagen', now: SIGNED_AT }), // prettier-ignore

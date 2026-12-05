@@ -3,6 +3,7 @@ import { type DynamicModule, Module, type Type } from '@nestjs/common';
 
 import { ACCESS_AUDIT_RECORDER } from '../../shared/audit/access-audit.port';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
+import { PRACTITIONER_IMAGES } from '../../shared/contracts/identity-images.port';
 import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/prisma-access-audit.recorder';
 
 import { PractitionerAssignmentsService } from './application/practitioner-assignments.service';
@@ -12,6 +13,7 @@ import { ScheduleRulesService } from './application/schedule-rules.service';
 import { StaffAuditTrail } from './application/staff-audit.trail';
 import { SCHEDULE_RULE_REPOSITORY } from './domain/schedule-rule.repository';
 import { STAFF_REPOSITORY } from './domain/staff.repository';
+import { PrismaPractitionerImages } from './infrastructure/prisma-practitioner-images';
 import { PrismaScheduleRuleRepository } from './infrastructure/prisma-schedule-rule.repository';
 import { PrismaStaffRepository } from './infrastructure/prisma-staff.repository';
 import { StaffScheduleController } from './staff-schedule.controller';
@@ -54,15 +56,23 @@ import { StaffController } from './staff.controller';
     { provide: STAFF_REPOSITORY, useClass: PrismaStaffRepository },
     { provide: SCHEDULE_RULE_REPOSITORY, useClass: PrismaScheduleRuleRepository }, // prettier-ignore
     { provide: ACCESS_AUDIT_RECORDER, useClass: PrismaAccessAuditRecorder },
+    // Audit A1: `documents` points the practitioner at a seal or signature.
+    { provide: PRACTITIONER_IMAGES, useClass: PrismaPractitionerImages },
   ],
+  exports: [PRACTITIONER_IMAGES],
 })
 export class StaffModule {
   /**
-   * ST-061 (D-382 §2). The appointments are the agenda's (ADR-011): whoever
-   * composes the application hands in the module that provides
-   * `ATTENDANCE_WITHDRAWAL`, as `EncounterModule.withAppointments` does.
+   * The tables this module changes but does not own (ADR-011): whoever
+   * composes the application hands in their owners, as
+   * `EncounterModule.withOwners` does. ST-061 (D-382 §2): the agenda
+   * provides `ATTENDANCE_WITHDRAWAL`. Audit A1: `auth` provides
+   * `PRACTITIONER_ACCOUNT`, the account's cédula and ACESS.
    */
-  static withAgenda(agenda: Type): DynamicModule {
-    return { module: StaffModule, imports: [agenda] };
+  static withOwners(owners: {
+    agenda: Type | DynamicModule;
+    accounts: Type;
+  }): DynamicModule {
+    return { module: StaffModule, imports: [owners.agenda, owners.accounts] };
   }
 }

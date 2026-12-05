@@ -1,6 +1,8 @@
+import { PrismaPrescriptionAnnulmentDrafts } from './infrastructure/prisma-prescription-annulment-drafts';
 import './infrastructure/prescription.constraints';
 import { Module } from '@nestjs/common';
 
+import { PRESCRIPTION_ANNULMENT_DRAFTS } from '../../shared/contracts/annulment-drafts.port';
 import { ACCESS_AUDIT_RECORDER } from '../../shared/audit/access-audit.port';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import { SURVIVING_CHART_ALLERGY_READER } from '../../shared/clinical/patient-allergy.port';
@@ -70,6 +72,12 @@ import { PrismaPrescriptionRepository } from './infrastructure/prisma-prescripti
     // PR-117. The standing «sin alergias conocidas» the receta prints.
     { provide: ALLERGY_ABSENCE_READER, useClass: PrismaAllergyAbsenceReader },
     { provide: ACCESS_AUDIT_RECORDER, useClass: PrismaAccessAuditRecorder },
+    // Audit A1, EN-218: the annulment of an attention discards drafts here.
+    {
+      provide: PRESCRIPTION_ANNULMENT_DRAFTS,
+      useClass: PrismaPrescriptionAnnulmentDrafts,
+    },
   ],
+  exports: [PRESCRIPTION_ANNULMENT_DRAFTS],
 })
 export class PrescriptionModule {}

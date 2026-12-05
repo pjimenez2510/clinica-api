@@ -3,9 +3,9 @@ import { Injectable } from '@nestjs/common';
 import type {
   RecordingAuthorization,
   RecordingAuthorizationRecorder,
-} from '../../clinical/recording-authorization.port';
-import { chartScopeOfSurvivor } from '../prisma/patient-chart-scope';
-import { PrismaService } from '../prisma/prisma.service';
+} from '../../../shared/clinical/recording-authorization.port';
+import { chartScopeOfSurvivor } from '../../../shared/infrastructure/prisma/patient-chart-scope';
+import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 
 const PURPOSE = 'ASSISTANT_RECORDING';
 
@@ -14,6 +14,10 @@ const PURPOSE = 'ASSISTANT_RECORDING';
  * `ASSISTANT_RECORDING`, read across the person's charts
  * (`chartScopeOfSurvivor`) and written on the surviving one — where `privacy`
  * shows it and revokes it (PD-072, PD-073).
+ *
+ * Audit A1 (ADR-011): the table is `privacy`'s, so the adapter is too;
+ * `assistant` reaches it through `RECORDING_AUTHORIZATION`, which this
+ * module exports.
  */
 @Injectable()
 export class PrismaRecordingAuthorization implements RecordingAuthorization {
@@ -52,7 +56,9 @@ export class PrismaRecordingAuthorization implements RecordingAuthorization {
           },
           select: { id: true },
         });
-        // PD-074, as `privacy` writes it.
+        // PD-074, as `privacy` writes it. By hand, as it was in `shared`:
+        // the move to `recordInTransaction` (audit M6) would also null an
+        // address that is not `inet`, a change of behaviour of its own.
         await tx.accessAudit.create({
           data: {
             userId: by.userId,

@@ -34,7 +34,6 @@ const SHARED_CLINICAL_FILES = [
   'src/shared/infrastructure/clinical/prisma-note-draft-context.reader.ts',
   'src/shared/infrastructure/clinical/prisma-ordering-context.reader.ts',
   'src/shared/infrastructure/clinical/prisma-prescribing-context.reader.ts',
-  'src/shared/infrastructure/clinical/prisma-recording-authorization.ts',
   'src/shared/infrastructure/clinical/standing-allergy-absence.ts',
   'src/shared/infrastructure/clinical/substance-keys.ts',
 ];
@@ -79,10 +78,6 @@ const SHARED_CLINICAL_IMPORTS = [
   [
     'src/modules/assistant/assistant.module.ts',
     'src/shared/infrastructure/clinical/prisma-prescribing-context.reader.ts',
-  ],
-  [
-    'src/modules/assistant/assistant.module.ts',
-    'src/shared/infrastructure/clinical/prisma-recording-authorization.ts',
   ],
   [
     'src/modules/assistant/assistant.module.ts',

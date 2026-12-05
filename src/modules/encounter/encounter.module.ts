@@ -244,12 +244,21 @@ import { PrismaViolenceScreeningRepository } from './infrastructure/prisma-viole
 })
 export class EncounterModule {
   /**
-   * AG-215 (D-361 §1). The appointment is the agenda's: whoever composes the
-   * application hands in the module that provides `APPOINTMENT_FLOW`, so this
-   * file never names `agenda` (no module imports another) and no new
-   * `@Global` appears (M7).
+   * The tables this module changes but does not own (ADR-011): whoever
+   * composes the application hands in their owners, so this file never names
+   * them (no module imports another) and no new `@Global` appears (M7).
+   * AG-215 (D-361 §1): the agenda provides `APPOINTMENT_FLOW`. Audit A1,
+   * EN-218: `prescription` and `orders` provide the discard of the drafts an
+   * annulment takes with it.
    */
-  static withAppointments(appointments: Type): DynamicModule {
-    return { module: EncounterModule, imports: [appointments] };
+  static withOwners(owners: {
+    appointments: Type | DynamicModule;
+    prescriptions: Type | DynamicModule;
+    orders: Type | DynamicModule;
+  }): DynamicModule {
+    return {
+      module: EncounterModule,
+      imports: [owners.appointments, owners.prescriptions, owners.orders],
+    };
   }
 }

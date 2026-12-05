@@ -43,6 +43,16 @@ import type { Env } from './shared/config/env.schema';
 import { buildLoggerConfig } from './shared/observability/logger.config';
 
 /**
+ * ST-061: the file clears the agenda's marks through `ATTENDANCE_WITHDRAWAL`;
+ * audit A1: it changes the account's identity through `PRACTITIONER_ACCOUNT`.
+ * One value, imported by `DocumentsModule` too, so Nest builds one module.
+ */
+const STAFF = StaffModule.withOwners({
+  agenda: AgendaModule,
+  accounts: AuthModule,
+});
+
+/**
  * The root composition: validated configuration, PHI-redacting logging,
  * per-request context, rate limiting, every business module, and the global
  * problem-details filter, throttler guard and timeout interceptor.
@@ -119,22 +129,31 @@ import { buildLoggerConfig } from './shared/observability/logger.config';
     AuthModule,
     PatientsModule,
     IdentityLookupModule,
-    AssistantModule,
+    // Audit A1: the authorization to record is `privacy`'s.
+    AssistantModule.withPrivacy(PrivacyModule),
     AgendaModule,
     CatalogsModule,
     BillingModule,
     SriModule,
-    // AG-215: the attention asks the agenda through `APPOINTMENT_FLOW`.
-    EncounterModule.withAppointments(AgendaModule),
+    // AG-215: the attention asks the agenda through `APPOINTMENT_FLOW`;
+    // audit A1: an annulment discards drafts through their owners.
+    EncounterModule.withOwners({
+      appointments: AgendaModule,
+      prescriptions: PrescriptionModule,
+      orders: OrdersModule,
+    }),
     OrdersModule,
     PrescriptionModule,
     CertificatesModule,
     SpecialtiesModule,
     OrganizationModule,
-    // ST-061: the file clears the agenda's marks through `ATTENDANCE_WITHDRAWAL`.
-    StaffModule.withAgenda(AgendaModule),
+    STAFF,
     ConfigurationModule,
-    DocumentsModule,
+    // Audit A1: the visual identity repoints rows of `organization` and `staff`.
+    DocumentsModule.withOwners({
+      establishments: OrganizationModule,
+      practitioners: STAFF,
+    }),
     PrivacyModule,
     NoticesModule,
   ],
