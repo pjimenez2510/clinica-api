@@ -543,6 +543,14 @@ describe('los avisos en vivo de agenda, tableros, sala y caja por HTTP', () => {
     // Control positivo: B hears its own site's write, and only that one.
     await correct(doctorB.token, inB);
     await until(() => ofKind(streamB, 'encounter').length === 1);
+    // EN-336: the reference names the attention, not the site or the key.
+    const refOfB = await liveRefOf(doctorB.token, inB);
+    expect(JSON.parse(ofKind(streamB, 'encounter')[0]!.data)).toEqual({
+      kind: 'encounter',
+      siteId: siteB,
+      ref: refOfB,
+    });
+    expect(refOfB).not.toBe(await liveRefOf(doctorA.token, inA));
     await settled(streamA);
     expect(ofKind(streamA, 'encounter')).toHaveLength(1);
     expect(ofKind(streamB, 'encounter')).toHaveLength(1);
@@ -559,7 +567,7 @@ describe('los avisos en vivo de agenda, tableros, sala y caja por HTTP', () => {
         .expect(201);
 
     // At A: an attention still open. At B: nothing today —an attention
-    // already discharged and an appointment two days ahead do not count.
+    // annulled and an appointment two days ahead do not count.
     const patient = (await createPatient(prisma)).id;
     const openAtA = await createEncounter(prisma, { siteId: siteA, practitionerId, patientId: patient }); // prettier-ignore
     const ended = await createEncounter(prisma, { siteId: siteB, practitionerId, patientId: patient }); // prettier-ignore
