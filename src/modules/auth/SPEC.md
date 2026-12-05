@@ -1735,10 +1735,13 @@ línea como `\n`.
   destinatarios de AG-182); al navegador llega la referencia.
   > D-361 §7 (aprobada el 23-11-2026): «un identificador opaco» para que cada
   > pantalla relea sólo lo suyo. La referencia de una atención sólo la conoce
-  > quien la leyó con permiso (EN-336): a quien no la abrió, el aviso le
-  > enseña lo mismo que antes —que algo cambió en la sede—. La clave rota
-  > para que una referencia no sirva para seguir una atención más allá de su
-  > día; la relectura sigue pasando por permisos, alcance y bitácora (D-300
+  > quien la leyó con permiso (EN-336). A quien no la abrió, el aviso no le
+  > dice qué atención es, pero sí que los avisos con la misma referencia son
+  > de la misma atención durante la vida de la clave: puede contar cuántas
+  > veces cambió una atención ese día, sin saber de quién. Nunca el contenido,
+  > y quien recibe el aviso ya puede leer la atención con bitácora. La clave
+  > rota para que una referencia no sirva para seguir una atención más allá
+  > de su día; la relectura sigue pasando por permisos, alcance y bitácora (D-300
   > §2, OWASP IDOR: defensa adicional, no sustituto). En memoria y no en el
   > `.env`: con una sola instancia (D-361 §6) basta, y con varias, una
   > referencia de otra clave sólo hace releer, como antes.

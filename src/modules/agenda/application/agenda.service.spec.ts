@@ -87,7 +87,10 @@ import type {
   ScheduleRule,
 } from '../domain/slot-availability';
 import type { PresenceEntry } from '../domain/overbooking-policy';
-import { AgendaService } from './agenda.service';
+import {
+  AVAILABILITY_BATCH_CONCURRENCY,
+  AgendaService,
+} from './agenda.service';
 import { planEntryEdit } from '../domain/entry-edit-policy';
 import type { Requester } from '../../../shared/kernel/requester';
 import type { LiveEventBus } from '../../../shared/events/live-event-bus';
@@ -2729,6 +2732,38 @@ describe('the availability view', () => {
     expect(views.map((view) => view.practitionerId)).toEqual([OTHER, PRACTITIONER]); // prettier-ignore
     expect(views[1]?.view).toEqual(alone);
     expect(recorded.availability.map((asked) => asked.practitionerId)).toEqual([OTHER, PRACTITIONER, PRACTITIONER]); // prettier-ignore
+  });
+
+  it('AG-227 reads the site once and derives a bounded number of practitioners at a time', async () => {
+    const { repository } = repositoryDouble();
+    let siteReads = 0;
+    let running = 0;
+    let peak = 0;
+    const readSite = repository.siteParametersFor.bind(repository);
+    repository.siteParametersFor = (siteId) => {
+      siteReads += 1;
+      return readSite(siteId);
+    };
+    const readContext = repository.availabilityContextFor.bind(repository);
+    repository.availabilityContextFor = async (query) => {
+      running += 1;
+      peak = Math.max(peak, running);
+      await Promise.resolve();
+      try {
+        return await readContext(query);
+      } finally {
+        running -= 1;
+      }
+    };
+    const { alerts, bus } = effectsDouble();
+    const service = new AgendaService(repository, loggerDouble().logger, alerts, bus); // prettier-ignore
+    const ids = Array.from({ length: 10 }, (_, index) => `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`); // prettier-ignore
+
+    const views = await service.availabilities({ siteId: SITE, practitionerIds: ids, from: DATE, to: DATE }); // prettier-ignore
+
+    expect(views.map((view) => view.practitionerId)).toEqual(ids);
+    expect(siteReads).toBe(1);
+    expect(peak).toBe(AVAILABILITY_BATCH_CONCURRENCY);
   });
 
   it('AG-072 records no chart access while deriving availability', async () => {

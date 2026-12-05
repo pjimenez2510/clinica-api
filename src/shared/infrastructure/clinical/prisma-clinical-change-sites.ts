@@ -14,12 +14,16 @@ import { PrismaService } from '../prisma/prisma.service';
  * write committed.
  *
  * THE CHART IS NOT OF ONE SITE (ADR-007): its change goes to every site
- * where the person is today —an attention open or on hold, an appointment
- * on today's clinical day in Guayaquil that was not cancelled or missed— and
- * to no other. The PERSON, not the row: an attention opened on a chart that
- * admissions merged afterwards still shows the survivor's allergies
- * (`chartScopeOfSurvivor`, EN-237, PA-055). «Today» on the
- * application's clock, never on PostgreSQL's (the walkthroughs move it).
+ * where the person is today —an attention open or on hold, one started or
+ * finished today (a discharged one is still on the doctor's screen while the
+ * documents are handed over), an appointment on today's clinical day in
+ * Guayaquil that was not cancelled or missed— and to no other. The PERSON,
+ * not the row: an attention opened on a chart that admissions merged
+ * afterwards still shows the survivor's allergies (`chartScopeOfSurvivor`,
+ * EN-237, PA-055), and a chart joined to or parted from another today also
+ * reaches the other one's attentions, which showed its data until then.
+ * «Today» on the application's clock, never on PostgreSQL's (the
+ * walkthroughs move it).
  */
 @Injectable()
 export class PrismaClinicalChangeSites extends ClinicalChangeSites {
@@ -37,11 +41,15 @@ export class PrismaClinicalChangeSites extends ClinicalChangeSites {
     } as const;
     switch (subject) {
       case 'encounter': {
+        // The row's own id, not the URL's: the reference is an HMAC of it,
+        // and a UUID may arrive in capitals.
         const encounter = await this.prisma.encounter.findUnique({
           where: { id },
-          select: { siteId: true },
+          select: { siteId: true, id: true },
         });
-        return placeOf(encounter && { ...encounter, encounterId: id });
+        return placeOf(
+          encounter && { ...encounter, encounterId: encounter.id },
+        );
       }
       case 'prescription':
         return placeOf(await this.prisma.prescription.findUnique(where));
@@ -67,11 +75,32 @@ export class PrismaClinicalChangeSites extends ClinicalChangeSites {
     patientId: string,
   ): Promise<ClinicalChangePlace[]> {
     const today = clinicalDayBounds(clinicalDateOf(new Date()));
+    const during = { gte: today.startsAt, lt: today.endsAtExclusive };
+    const parted = await this.prisma.patientMerge.findMany({
+      where: { sourcePatientId: patientId, performedAt: during },
+      select: { targetPatientId: true },
+      distinct: ['targetPatientId'],
+    });
+    const charts = {
+      OR: [patientId, ...parted.map((row) => row.targetPatientId)].map(
+        chartScopeOfSurvivor,
+      ),
+    };
     const [attentions, appointments] = await Promise.all([
       this.prisma.encounter.findMany({
         where: {
-          ...chartScopeOfSurvivor(patientId),
-          status: { in: ['OPEN', 'ON_HOLD'] },
+          AND: [
+            charts,
+            {
+              OR: [
+                { status: { in: ['OPEN', 'ON_HOLD'] } },
+                {
+                  status: { not: 'ENTERED_IN_ERROR' },
+                  OR: [{ startedAt: during }, { endedAt: during }],
+                },
+              ],
+            },
+          ],
         },
         // EN-336. Every attention, not one per site: each screen reads its own.
         select: { siteId: true, id: true },
@@ -80,7 +109,7 @@ export class PrismaClinicalChangeSites extends ClinicalChangeSites {
       this.prisma.agendaEntry.findMany({
         where: {
           ...chartScopeOfSurvivor(patientId),
-          startsAt: { gte: today.startsAt, lt: today.endsAtExclusive },
+          startsAt: during,
           // Cancelled or not come: the person is not at that site today.
           status: { notIn: ['CANCELLED', 'NO_SHOW'] },
         },

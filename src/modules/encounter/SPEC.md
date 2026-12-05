@@ -5528,8 +5528,11 @@ anterior guardada, y se quita archivándolo, nunca borrándolo._
   aviso `encounter` por un cambio de una atención o de algo suyo (EN-285), el
   aviso DEBERÁ llevar la referencia opaca de esa atención (AU-097); CUANDO se
   publique por un cambio de la ficha (EN-286), DEBERÁ publicarse uno por cada
-  atención sin terminar de esa persona en cada sede, con su referencia, y uno
-  sin referencia en las sedes donde sólo tiene cita hoy; un cambio que no es
+  atención de esa persona —también las de las fichas que absorbió (PA-055)—
+  abierta o retenida, o empezada o terminada hoy y no anulada, en cada sede,
+  con su referencia, y uno sin referencia en las sedes donde sólo tiene cita
+  hoy; CUANDO la ficha se haya unido a otra o separado de ella hoy (PA-043,
+  PA-047), DEBERÁN contar también las atenciones de esa otra ficha. Un cambio que no es
   de ninguna atención (una orden sin atención) se publica sin referencia. La
   lectura de una atención (`GET /encounters/:id`) DEBERÁ devolver su
   referencia vigente (`liveRef`), y sólo a quien puede leerla.
@@ -5541,9 +5544,12 @@ anterior guardada, y se quita archivándolo, nunca borrándolo._
   de otra atención NO DEBERÁ releerla ni descontar su eco (EN-308). `resync`
   y la vuelta del canal tras un hueco SIEMPRE la releen.
   > La campana de avisos y la cola de órdenes siguen oyendo todo `encounter`
-  > de la sede: lo que miran no es una atención. A sabiendas: una atención ya
-  > terminada abierta en pantalla no se entera de un cambio de la ficha (sólo
-  > las sin terminar reciben su aviso); lo ve al volver a la ventana.
+  > de la sede: lo que miran no es una atención. La atención con alta dada
+  > sigue en la pantalla del médico mientras entrega los documentos, y la de
+  > la ficha superviviente mostraba los datos de la absorbida hasta que se
+  > deshizo la unión: por eso cuentan las de hoy y las de la otra ficha
+  > (revisión clínica del 04-12-2026). Una terminada otro día y abierta hoy
+  > sólo se entera al volver a la ventana.
 
 ---
 
