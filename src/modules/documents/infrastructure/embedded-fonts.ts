@@ -56,8 +56,8 @@ export const FONTS = {
   sansSemibold: loadFont('source-sans', 'SourceSans3-Semibold.ttf'),
   /** Labels, table headers, CONFIDENCIAL. */
   sansBold: loadFont('source-sans', 'SourceSans3-Bold.ttf'),
-  /** The establishment's name, the title and the headings. */
-  serifBold: loadFont('source-serif', 'SourceSerif4-Bold.ttf'),
+  /** DOC-132. The establishment's name in the letterhead, and nothing else. */
+  serifSemibold: loadFont('source-serif', 'SourceSerif4-Semibold.ttf'),
 } as const;
 
 export type FontName = keyof typeof FONTS;

@@ -61,30 +61,36 @@ import type {
  *     machine's clock (DOC-024).
  */
 
-/** DOC-025. The faces of `embedded-fonts.ts`, by the role they play. */
+/**
+ * DOC-025, DOC-132. The faces of `embedded-fonts.ts`, by the role they play:
+ * ONE family for everything that is read (Source Sans 3), and the serif only
+ * for the establishment's name, where it works as a wordmark.
+ */
 const SANS: FontName = 'sans';
 const SANS_SEMIBOLD: FontName = 'sansSemibold';
 const SANS_BOLD: FontName = 'sansBold';
-const SERIF_BOLD: FontName = 'serifBold';
+const SERIF_NAME: FontName = 'serifSemibold';
 
 /**
- * DOC-085. The approved template's palette (D-095). The accent comes from the
- * template; red is reserved for CONFIDENCIAL and what a composer emphasises.
+ * DOC-132. Stationery, not a screen: black ink, one neutral grey for labels,
+ * two greys of rule. No fills and no tints — a tinted band is an interface
+ * card, and it photocopies as a grey smudge. The template's accent survives in
+ * ONE place, the rule under the letterhead (DOC-080); red only for what a
+ * composer marks as an alert (the allergies, DOC-085).
  */
-const INK = '#1d2422';
-const LABEL = '#4a5450';
-const RULE_STRONG = '#b7c0bc';
-const RULE_LIGHT = '#dde3e0';
-const EMPTY_BOX = '#8a948f';
+const INK = '#1a1a1a';
+const LABEL = '#5c5c5c';
+const RULE_LIGHT = '#bdbdbd';
+const EMPTY_BOX = '#8c8c8c';
 const ALERT = '#8a2c1f';
-/** DOC-104. The band of general data. */
-const STRIP_FILL = '#f2f5f4';
-/** DOC-105, DOC-106. Title bars and table headers of the framed blocks. */
-const BAR_FILL = '#e6ecea';
-/** DOC-075. The ink of an informative note: the template's #3b4541. */
-const NOTE_INK = '#3b4541';
+/** DOC-075. The ink of an informative note. */
+const NOTE_INK = '#3d3d3d';
 /** DOC-038. The sample mark: light enough to read the document through. */
-const WATERMARK = '#e1e6e4';
+const WATERMARK = '#e4e4e4';
+
+/** DOC-132. Line weights, in points: a hairline and a rule. */
+const HAIRLINE = 0.4;
+const RULE = 0.75;
 
 /** Short alias: every coordinate below is written in millimetres. */
 const mm = millimetresToPoints;
@@ -94,18 +100,21 @@ const mm = millimetresToPoints;
  * place, so a document cannot drift by section.
  */
 const SIZE = {
-  name: 15,
-  title: 13.5,
-  /** DOC-106. The issuer's razón social in its box: the template's 15 px. */
-  boxName: 11.25,
-  heading: 10.5,
-  reference: 9.75,
-  body: 9,
+  name: 14,
+  /** DOC-132. The document's name: set small and in capitals, like a form's. */
+  title: 11,
+  /** DOC-106. The issuer's razón social in its box. */
+  boxName: 11,
+  heading: 9.5,
+  reference: 9,
+  body: 9.5,
   label: 7.5,
-  /** DOC-105. The labels of a form's cells: the template's 9 px. */
+  /** DOC-105. The labels of a form's cells. */
   cell: 6.75,
 } as const;
-const LINE_GAP = 1.5;
+const LINE_GAP = 1.8;
+/** DOC-132. The tracking of the few things set in capitals. */
+const CAPS_TRACKING = 0.6;
 
 /** What a heading reserves before it is painted. */
 const HEADING_HEIGHT = mm(9);
@@ -134,10 +143,6 @@ const LOGO_BOX_MM = { width: 23, height: 17 } as const;
 const RIDE_LOGO_HEIGHT_MM = 22;
 /** DOC-080. The right-hand column: title, reference, CONFIDENCIAL. */
 const TITLE_COLUMN_MM = 62;
-/** DOC-106. The radius of the RIDE's boxes: the template's 6 px. */
-const BOX_RADIUS_MM = 1.6;
-/** DOC-104. The radius of the grey band: the template's 4 px. */
-const STRIP_RADIUS_MM = 1.1;
 /** The room left after a framed block, before whatever follows it. */
 const BLOCK_GAP_MM = 3;
 
@@ -426,29 +431,29 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
       gap: number;
     };
     const establishment: Line[] = [
-      { text: header.establishmentName, font: SERIF_BOLD, size: SIZE.name, colour: INK, gap: 0 }, // prettier-ignore
+      { text: header.establishmentName, font: SERIF_NAME, size: SIZE.name, colour: INK, gap: 0 }, // prettier-ignore
       // DOC-081. Only with several sites; the composer of the frame decided it.
       ...(header.siteLine === null
         ? []
-        : [{ text: header.siteLine, font: SANS_SEMIBOLD, size: SIZE.body, colour: frame.accentColour, gap: 1 }]), // prettier-ignore
+        : [{ text: header.siteLine, font: SANS_SEMIBOLD, size: SIZE.label + 0.5, colour: INK, gap: 1.5 }]), // prettier-ignore
       ...[contact, registry]
         .map((line) =>
           line
             .filter((entry): entry is string => entry !== null && entry !== '')
-            .join(' · '),
+            .join('  ·  '),
         )
         .filter((text) => text !== '')
-        .map((text) => ({ text, font: SANS, size: SIZE.body, colour: LABEL, gap: 1 })), // prettier-ignore
+        .map((text, index) => ({ text, font: SANS, size: SIZE.label + 0.5, colour: LABEL, gap: index === 0 ? 2.5 : 0.5 })), // prettier-ignore
     ];
     const title: Line[] = [
-      { text: frame.title, font: SERIF_BOLD, size: SIZE.title, colour: frame.accentColour, spacing: 0.4, gap: 0 }, // prettier-ignore
+      { text: frame.title.toUpperCase(), font: SANS_SEMIBOLD, size: SIZE.title, colour: INK, spacing: CAPS_TRACKING, gap: 0 }, // prettier-ignore
       ...(frame.reference === null
         ? []
-        : [{ text: frame.reference, font: SANS_BOLD, size: SIZE.reference, colour: INK, gap: 2 }]), // prettier-ignore
+        : [{ text: frame.reference, font: SANS, size: SIZE.reference, colour: INK, gap: 1.5 }]), // prettier-ignore
       // DOC-082. A.M. 5216-A art. 33: health information is confidential, and
       // the legend says so on exactly the papers that carry a diagnosis.
       ...(frame.confidential
-        ? [{ text: 'CONFIDENCIAL', font: SANS_BOLD, size: SIZE.label, colour: ALERT, spacing: 0.6, gap: 2 }] // prettier-ignore
+        ? [{ text: 'Confidencial', font: SANS_SEMIBOLD, size: SIZE.label, colour: LABEL, gap: 1.5 }] // prettier-ignore
         : []),
     ];
 
@@ -501,15 +506,17 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     paint(establishment, textLeft, top + (height - textHeight) / 2, textWidth, 'left'); // prettier-ignore
     paint(title, titleLeft, top + (height - titleHeight) / 2, titleWidth, 'right'); // prettier-ignore
 
-    const ruleY = top + height + mm(3);
+    // DOC-080, DOC-132. The template's accent, once: a thin rule under the
+    // letterhead. Everything else on the page is ink.
+    const ruleY = top + height + mm(3.5);
     doc
       .moveTo(left, ruleY)
       .lineTo(left + width, ruleY)
-      .lineWidth(1.5)
+      .lineWidth(RULE)
       .strokeColor(frame.accentColour)
       .stroke();
 
-    cursor.y = ruleY + mm(5);
+    cursor.y = ruleY + mm(6);
   }
 
   /** The size an image takes inside a box, keeping its proportions. */
@@ -635,6 +642,10 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     inline: boolean,
   ): number {
     if (inline) {
+      // On one line when both runs, each in its own face, fit the width.
+      const label = doc.font(SANS_BOLD).fontSize(SIZE.body).widthOfString(`${entry.label}: `); // prettier-ignore
+      const value = doc.font(SANS).fontSize(SIZE.body).widthOfString(entry.value); // prettier-ignore
+      if (label + value <= width) return doc.currentLineHeight(true) + LINE_GAP;
       // Measured in bold, which is wider: the label is bold, and measured in
       // the regular face a «label: value» that wraps came out one line short —
       // the next entry was painted over its second line.
@@ -696,37 +707,47 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
         doc
           .moveTo(left, cursor.y)
           .lineTo(left + width, cursor.y)
-          .lineWidth(0.75)
-          .strokeColor(RULE_STRONG)
+          .lineWidth(HAIRLINE)
+          .strokeColor(RULE_LIGHT)
           .stroke();
         cursor.y += mm(3);
         return;
 
-      case 'heading':
-        // DOC-085, DOC-104. Section titles in the accent, as the template.
+      case 'heading': {
+        // DOC-132. A section title is ink in the text face, over a hairline
+        // that runs the width of the page: the form's own way of dividing.
         ensure(HEADING_HEIGHT);
+        const top = cursor.y + mm(1.5);
         doc
-          .font(SERIF_BOLD)
+          .font(SANS_SEMIBOLD)
           .fontSize(SIZE.heading)
-          .fillColor(accent)
-          .text(block.text, left, cursor.y, { width });
-        cursor.y = doc.y + mm(1.5);
+          .fillColor(INK)
+          .text(block.text, left, top, { width });
+        const under = doc.y + mm(0.8);
+        doc
+          .moveTo(left, under)
+          .lineTo(left + width, under)
+          .lineWidth(HAIRLINE)
+          .strokeColor(RULE_LIGHT)
+          .stroke();
+        cursor.y = under + mm(2.5);
         return;
+      }
 
       case 'title':
         ensure(mm(8));
         doc
-          .font(SERIF_BOLD)
-          .fontSize(SIZE.title)
-          .fillColor(accent)
-          .text(block.text, left, cursor.y, { width, characterSpacing: 0.5 });
+          .font(SANS_BOLD)
+          .fontSize(SIZE.title + 2)
+          .fillColor(INK)
+          .text(block.text.toUpperCase(), left, cursor.y, { width, characterSpacing: CAPS_TRACKING }); // prettier-ignore
         cursor.y = doc.y + mm(1.5);
         return;
 
       case 'name':
         ensure(mm(7));
         doc
-          .font(SERIF_BOLD)
+          .font(SERIF_NAME)
           .fontSize(SIZE.boxName)
           .fillColor(INK)
           .text(block.text, left, cursor.y, { width });
@@ -786,12 +807,15 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
                 })
                 .font(entry.alert === true ? SANS_SEMIBOLD : SANS)
                 .fillColor(colour)
-                .text(entry.value);
+                // The width again: PDFKit lays a continued run at the page's
+                // width otherwise, and a long buyer's name ran into the next
+                // column.
+                .text(entry.value, { width: cellWidth, lineGap: LINE_GAP });
               rowBottom = Math.max(rowBottom, doc.y);
               continue;
             }
             doc
-              .font(SANS_BOLD)
+              .font(SANS)
               .fontSize(SIZE.label)
               .fillColor(LABEL)
               .text(entry.label, x, rowTop, { width: cellWidth });
@@ -799,7 +823,7 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
               .font(entry.alert === true ? SANS_SEMIBOLD : SANS)
               .fontSize(SIZE.body)
               .fillColor(colour)
-              .text(entry.value, x, doc.y + 0.5, {
+              .text(entry.value, x, doc.y + 1, {
                 width: cellWidth,
                 lineGap: LINE_GAP,
               });
@@ -915,25 +939,24 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
         align: 'center',
         valign: 'center',
       });
-    } else {
-      // DOC-060. A LABELLED EMPTY BOX, never a drawn seal. The system cannot
-      // manufacture one, and art. 5.d.iii is textual: «no se aceptarán
-      // rúbricas o trazos por firma». An empty box is a document missing a
-      // seal; a squiggle would be a forged one.
-      doc
-        .rect(x, y, width, height)
-        .lineWidth(0.75)
-        .strokeColor(EMPTY_BOX)
-        .dash(2, { space: 2 })
-        .stroke()
-        .undash();
     }
+    // DOC-060, DOC-132. THE LINE WHERE A HAND SIGNS, never a drawn seal: the
+    // system cannot manufacture one, and art. 5.d.iii is textual: «no se
+    // aceptarán rúbricas o trazos por firma». The room above it is where the
+    // seal goes; the caption under it says what belongs there.
+    const line = y + height;
+    doc
+      .moveTo(x, line)
+      .lineTo(x + width, line)
+      .lineWidth(RULE)
+      .strokeColor(EMPTY_BOX)
+      .stroke();
 
     doc
       .font(SANS)
       .fontSize(captionSize)
       .fillColor(LABEL)
-      .text(block.caption, x, y + height + mm(1), { width, align: 'center' });
+      .text(block.caption, x, line + mm(1.2), { width, align: 'center' });
   }
 
   /** Paints a framed block from `top`; returns where it ends. */
@@ -1136,10 +1159,10 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     const padX = mm(3);
     let y = top;
     if (block.title !== undefined) {
+      // DOC-132. The title on the white of the paper, over a hairline.
       const barHeight = SIZE.label + mm(2.6);
-      doc.rect(left, top, width, barHeight).fillColor(BAR_FILL).fill();
       doc
-        .font(SANS_BOLD)
+        .font(SANS_SEMIBOLD)
         .fontSize(SIZE.label)
         .fillColor(INK)
         .text(block.title, left + mm(2.1), top + mm(1.3), {
@@ -1149,8 +1172,8 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
       doc
         .moveTo(left, y)
         .lineTo(left + width, y)
-        .lineWidth(0.75)
-        .strokeColor(RULE_STRONG)
+        .lineWidth(HAIRLINE)
+        .strokeColor(RULE_LIGHT)
         .stroke();
     }
 
@@ -1161,13 +1184,11 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     // The blocks leave their own gap under them; the frame closes just below.
     const bottom = Math.max(inner.y, stretchTo);
 
-    const frame =
-      block.rounded === true
-        ? doc.roundedRect(left, top, width, bottom - top, mm(BOX_RADIUS_MM))
-        : doc.rect(left, top, width, bottom - top);
-    frame
-      .lineWidth(0.75)
-      .strokeColor(block.light === true ? RULE_STRONG : INK)
+    // DOC-132. Square corners, always: a rounded box is an interface card.
+    doc
+      .rect(left, top, width, bottom - top)
+      .lineWidth(block.light === true ? HAIRLINE : RULE)
+      .strokeColor(block.light === true ? RULE_LIGHT : INK)
       .stroke();
     return bottom;
   }
@@ -1247,9 +1268,8 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     const rowsWidth = width - signatureWidth;
 
     const barHeight = SIZE.label + 2 * mm(1.1);
-    doc.rect(left, top, width, barHeight).fillColor(BAR_FILL).fill();
     doc
-      .font(SANS_BOLD)
+      .font(SANS_SEMIBOLD)
       .fontSize(SIZE.label)
       .fillColor(INK)
       .text(block.title.toUpperCase(), left + padX, top + mm(1.1), {
@@ -1260,7 +1280,7 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     const bodyTop = y;
 
     const hairline = (x1: number, y1: number, x2: number, y2: number): void => {
-      doc.moveTo(x1, y1).lineTo(x2, y2).lineWidth(0.5).strokeColor(RULE_STRONG).stroke(); // prettier-ignore
+      doc.moveTo(x1, y1).lineTo(x2, y2).lineWidth(HAIRLINE).strokeColor(RULE_LIGHT).stroke(); // prettier-ignore
     };
 
     block.rows.forEach((row, index) => {
@@ -1272,7 +1292,7 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
           const heights = row.cells.map((cell, at) => {
             const inner = (widths[at] ?? 0) - 2 * padX;
             return (
-              doc.font(SANS_BOLD).fontSize(SIZE.cell).heightOfString(cell.label, { width: inner }) + // prettier-ignore
+              doc.font(SANS).fontSize(SIZE.cell).heightOfString(cell.label, { width: inner }) + // prettier-ignore
               doc.font(cell.strong === true ? SANS_BOLD : SANS).fontSize(SIZE.body).heightOfString(cell.value, { width: inner }) // prettier-ignore
             );
           });
@@ -1281,7 +1301,7 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
           row.cells.forEach((cell, at) => {
             const cellWidth = widths[at] ?? 0;
             doc
-              .font(SANS_BOLD)
+              .font(SANS)
               .fontSize(SIZE.cell)
               .fillColor(LABEL)
               .text(cell.label, x + padX, y + padY, { width: cellWidth - 2 * padX }); // prettier-ignore
@@ -1352,10 +1372,10 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     doc
       .moveTo(left, bodyTop)
       .lineTo(left + width, bodyTop)
-      .lineWidth(0.75)
+      .lineWidth(HAIRLINE)
       .strokeColor(INK)
       .stroke();
-    doc.rect(left, top, width, bottom - top).lineWidth(0.75).strokeColor(INK).stroke(); // prettier-ignore
+    doc.rect(left, top, width, bottom - top).lineWidth(RULE).strokeColor(INK).stroke(); // prettier-ignore
     return bottom;
   }
 
@@ -1387,10 +1407,13 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
 
     ensure(height + mm(3));
     const top = cursor.y;
+    // DOC-132. A note is set apart by a rule at its left, not by a grey band.
     doc
-      .roundedRect(left, top, width, height, mm(STRIP_RADIUS_MM))
-      .fillColor(STRIP_FILL)
-      .fill();
+      .moveTo(left, top)
+      .lineTo(left, top + height)
+      .lineWidth(RULE)
+      .strokeColor(RULE_LIGHT)
+      .stroke();
     let y = top + padY;
     for (const line of block.lines) {
       doc.fontSize(SIZE.label).fillColor(NOTE_INK);
@@ -1420,19 +1443,19 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     cursor: Cursor,
     ensure: Ensure,
   ): void {
-    const padX = mm(3.2);
-    const padY = mm(2.6);
-    const gap = mm(3.2);
+    const padX = 0;
+    const padY = mm(2.2);
+    const gap = mm(4);
     if (block.entries.length === 0) return;
     const count = block.entries.length;
     const columnWidth = (width - 2 * padX - (count - 1) * gap) / count;
-    const labelOptions = { width: columnWidth, characterSpacing: 0.45 };
+    const labelOptions = { width: columnWidth };
 
     const height =
       Math.max(
         ...block.entries.map(
           (entry) =>
-            doc.font(SANS_BOLD).fontSize(SIZE.label).heightOfString(entry.label.toUpperCase(), labelOptions) + // prettier-ignore
+            doc.font(SANS).fontSize(SIZE.label).heightOfString(entry.label, labelOptions) + // prettier-ignore
             doc
               .font(SANS)
               .fontSize(SIZE.body)
@@ -1444,17 +1467,20 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
 
     ensure(height + mm(4));
     const top = cursor.y;
-    doc
-      .roundedRect(left, top, width, height, mm(STRIP_RADIUS_MM))
-      .fillColor(STRIP_FILL)
-      .fill();
+    // DOC-104, DOC-132. The general data between two hairlines: a form's
+    // row, not a tinted card.
+    const hairline = (at: number): void => {
+      doc.moveTo(left, at).lineTo(left + width, at).lineWidth(HAIRLINE).strokeColor(RULE_LIGHT).stroke(); // prettier-ignore
+    };
+    hairline(top);
+    hairline(top + height);
     block.entries.forEach((entry, index) => {
       const x = left + padX + index * (columnWidth + gap);
       doc
-        .font(SANS_BOLD)
+        .font(SANS)
         .fontSize(SIZE.label)
         .fillColor(LABEL)
-        .text(entry.label.toUpperCase(), x, top + padY, labelOptions);
+        .text(entry.label, x, top + padY, labelOptions);
       doc
         .font(SANS)
         .fontSize(SIZE.body)
@@ -1504,7 +1530,7 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     /** `noUncheckedIndexedAccess` is on, and the two arrays are the same length. */
     const widthAt = (index: number): number => widths[index] ?? 0;
 
-    const rule = (y: number, colour: string, lineWidth = 0.75): void => {
+    const rule = (y: number, colour: string, lineWidth = RULE): void => {
       doc
         .moveTo(left, y)
         .lineTo(left + width, y)
@@ -1520,11 +1546,11 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
         let x = left;
         widths.slice(0, -1).forEach((each) => {
           x += each;
-          doc.moveTo(x, top).lineTo(x, bottom).lineWidth(0.5).strokeColor(RULE_STRONG).stroke(); // prettier-ignore
+          doc.moveTo(x, top).lineTo(x, bottom).lineWidth(HAIRLINE).strokeColor(RULE_LIGHT).stroke(); // prettier-ignore
         });
       }
       doc.moveTo(left, top).lineTo(left, bottom).moveTo(left + width, top).lineTo(left + width, bottom) // prettier-ignore
-        .lineWidth(0.75).strokeColor(INK).stroke(); // prettier-ignore
+        .lineWidth(RULE).strokeColor(INK).stroke(); // prettier-ignore
     };
 
     const paintRow = (
@@ -1555,7 +1581,7 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
       Math.max(
         ...columns.map(
           (column, index) =>
-          doc.font(SANS_BOLD).fontSize(SIZE.label).heightOfString(column.header, { width: textWidth(index) }), // prettier-ignore
+          doc.font(SANS_SEMIBOLD).fontSize(SIZE.label).heightOfString(column.header, { width: textWidth(index) }), // prettier-ignore
         ),
       ) +
       2 * pad;
@@ -1565,15 +1591,17 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
         rule(cursor.y, INK);
         if (block.headless === true) return;
         const height = headerHeight();
-        paintRow(columns.map((c) => c.header), SANS_BOLD, SIZE.label, INK, BAR_FILL, height); // prettier-ignore
+        paintRow(columns.map((c) => c.header), SANS_SEMIBOLD, SIZE.label, INK, null, height); // prettier-ignore
         cursor.y += height;
-        rule(cursor.y, RULE_STRONG, 0.5);
+        rule(cursor.y, INK, HAIRLINE);
         return;
       }
+      // DOC-132. A booktabs table: a rule over the header, a hairline under
+      // it, a rule closing the table, and no vertical rules at all.
       rule(cursor.y, INK);
       cursor.y += mm(1.5);
       let x = left;
-      doc.font(SANS_BOLD).fontSize(SIZE.label).fillColor(LABEL);
+      doc.font(SANS_SEMIBOLD).fontSize(SIZE.label).fillColor(LABEL);
       columns.forEach((column, index) => {
         doc.text(column.header, x, cursor.y, {
           width: widthAt(index) - mm(1.5),
@@ -1582,7 +1610,7 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
         x += widthAt(index);
       });
       cursor.y += mm(4.5);
-      rule(cursor.y, RULE_STRONG);
+      rule(cursor.y, INK, HAIRLINE);
       cursor.y += mm(1.5);
     };
 
@@ -1608,6 +1636,8 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
         // its header again: a page of figures with no column names is a page
         // somebody reads wrong.
         const leaving = { page: lastPage(doc), y: cursor.y };
+        // DOC-132. VALOR TOTAL stands under a rule, in bold, on white.
+        if (emphasised) rule(cursor.y, INK);
         if (ensure(height)) {
           // The part left on the previous page is closed there in ink, as
           // the template's border; this page's part opens under its header.
@@ -1617,18 +1647,10 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
           doc.switchToPage(fresh);
           paintHeaderRow();
         }
-        paintRow(
-          row,
-          font,
-          SIZE.body,
-          INK,
-          emphasised ? BAR_FILL : null,
-          height,
-          inner,
-        );
+        paintRow(row, font, SIZE.body, INK, null, height, inner);
         cursor.y += height;
         const last = rowIndex === rows.length - 1;
-        if (!last) rule(cursor.y, framed === 'grid' ? RULE_STRONG : RULE_LIGHT, 0.5); // prettier-ignore
+        if (!last) rule(cursor.y, RULE_LIGHT, HAIRLINE);
         return;
       }
 
@@ -1637,7 +1659,8 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
       ensure(textHeight + 2 * pad);
       paintRow(row, font, SIZE.body, INK, null, textHeight);
       cursor.y += textHeight + pad;
-      rule(cursor.y, RULE_LIGHT);
+      const last = rowIndex === rows.length - 1;
+      rule(cursor.y, last ? INK : RULE_LIGHT, last ? RULE : HAIRLINE);
       cursor.y += pad;
     });
 
@@ -1734,8 +1757,7 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
       ...(verification === null
         ? []
         : [
-            `Documento electrónico generado por el sistema · código de verificación ${verification.code}`,
-            `Verifique en ${verification.url}`,
+            `Código de verificación ${verification.code}  ·  ${verification.url.replace(/^https?:\/\//, '')}`,
           ]),
       ...footer.notes,
       // The clinic's free footer, on ONE line: it may hold line breaks, and a
@@ -1765,8 +1787,8 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
       doc
         .moveTo(left, top)
         .lineTo(left + width, top)
-        .lineWidth(0.75)
-        .strokeColor(RULE_STRONG)
+        .lineWidth(HAIRLINE)
+        .strokeColor(RULE_LIGHT)
         .stroke();
 
       let y = top + mm(2);

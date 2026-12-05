@@ -149,7 +149,7 @@ describe('DOC-020 a DOC-024 el artefacto es PDF/A-1b de verdad', () => {
     );
 
     expect(families).toContain('SourceSans3-Regular');
-    expect(families).toContain('SourceSerif4-Bold');
+    expect(families).toContain('SourceSerif4-Semibold');
     expect(
       [...families].every(
         (family) =>
@@ -621,8 +621,8 @@ describe('DOC-080 a DOC-084 el marco aprobado, pintado', () => {
       ),
     );
 
-    expect(confidential).toContain('CONFIDENCIAL');
-    expect(plain).not.toContain('CONFIDENCIAL');
+    expect(confidential).toContain('Confidencial');
+    expect(plain).not.toContain('Confidencial');
   });
 
   it('DOC-071 DOC-083 el pie lleva página x de y, el código, la dirección y la nota', async () => {
@@ -630,7 +630,8 @@ describe('DOC-080 a DOC-084 el marco aprobado, pintado', () => {
 
     expect(text).toContain('Página 1 de 1');
     expect(text).toContain('RX-7Q2K');
-    expect(text).toContain('https://clinica.example/verificar/RX-7Q2K');
+    // The address without its scheme, as it is read aloud; the QR keeps it whole.
+    expect(text).toContain('clinica.example/verificar/RX-7Q2K');
     expect(text).toContain('Copia de respaldo conservada cinco años');
   });
 
@@ -708,7 +709,7 @@ describe('DOC-083 el pie nunca abre páginas', () => {
     const text = await textOf(
       await renderer.render(recetaWith(1), images, metadata),
     );
-    expect(text).toContain('Verifique en');
+    expect(text).toContain('Código de verificación');
     expect(text).toContain('Copia de respaldo conservada cinco años');
     expect(text).toContain('Clínica de especialidades · Guayaquil');
   });
@@ -831,11 +832,11 @@ describe('DOC-073 DOC-083 la hoja de indicaciones y el pie de la receta', () => 
 
     // Control positivo: la hoja 1 es la receta, con su verificación.
     expect(first).toContain('RECETA MÉDICA');
-    expect(first).toContain('Verifique en');
+    expect(first).toContain('Código de verificación');
     expect(second).toContain('INDICACIONES PARA EL PACIENTE');
     expect(second).toContain('no válida para dispensar');
     expect(second).not.toContain('RECETA MÉDICA');
-    expect(second).not.toContain('Verifique en');
+    expect(second).not.toContain('Código de verificación');
     expect(second).not.toContain('RX-7Q2K');
   });
 
@@ -938,7 +939,7 @@ async function pageText(pdf: Buffer, n: number): Promise<string> {
 }
 
 describe('DOC-085 la tinta y las etiquetas del marco aprobado', () => {
-  it('DOC-085 pinta el texto en tinta #1d2422 y las etiquetas en #4a5450, no en negro puro', async () => {
+  it('DOC-085 pinta el texto en tinta #1a1a1a y las etiquetas en #5c5c5c, no en negro puro', async () => {
     const pdf = await renderer.render(layout, images, metadata);
     let streams = '';
     for (const match of pdf
@@ -959,8 +960,8 @@ describe('DOC-085 la tinta y las etiquetas del marco aprobado', () => {
           .join(','),
     );
 
-    expect(fills).toContain('29,36,34'); // #1d2422
-    expect(fills).toContain('74,84,80'); // #4a5450
+    expect(fills).toContain('26,26,26'); // #1a1a1a
+    expect(fills).toContain('92,92,92'); // #5c5c5c
     expect(fills).not.toContain('0,0,0');
   });
 });
@@ -1030,15 +1031,18 @@ describe('DOC-103 DOC-104 la cabecera y los títulos como la plantilla', () => {
     );
 
     const image = /([\d.]+) 0 0 (-[\d.]+) ([\d.]+) ([\d.]+) cm\n\/I\d+ Do/.exec(content); // prettier-ignore
-    const rule = /[\d.]+ ([\d.]+) m\n[\d.]+ [\d.]+ l\n1.5 w/.exec(content);
+    const rule =
+      /[\d.]+ ([\d.]+) m\n[\d.]+ [\d.]+ l\n0.75 w\n(?:[^\n]*\n){0,2}0\.12\d* 0\.43\d* 0\.54\d* SCN/.exec(
+        content,
+      );
     expect(image).not.toBeNull();
     expect(rule).not.toBeNull();
 
     const logoHeight = -Number(image?.[2]);
     const logoTop = Number(image?.[4]) - logoHeight;
     const headerTop = millimetresToPoints(15);
-    // The rule sits 3 mm under the tallest column of the header.
-    const headerBottom = Number(rule?.[1]) - millimetresToPoints(3);
+    // The rule sits 3.5 mm under the tallest column of the header.
+    const headerBottom = Number(rule?.[1]) - millimetresToPoints(3.5);
 
     expect(logoTop).toBeGreaterThan(headerTop + millimetresToPoints(1));
     expect(
@@ -1066,20 +1070,25 @@ describe('DOC-103 DOC-104 la cabecera y los títulos como la plantilla', () => {
     );
   });
 
-  it('DOC-104 DOC-085 los títulos de sección van en el color de acento', async () => {
-    const fills = [
-      ...contentOf(await renderer.render(layout, images, metadata)).matchAll(
-        /([\d.]+) ([\d.]+) ([\d.]+) scn/g,
-      ),
-    ].map((fill) =>
-      [fill[1], fill[2], fill[3]]
-        .map((channel) => Math.round(Number(channel) * 255))
-        .join(','),
-    );
-    // #1f6f8b is the accent of this layout: the title AND «Paciente».
-    expect(
-      fills.filter((fill) => fill === '31,111,139').length,
-    ).toBeGreaterThanOrEqual(2);
+  it('DOC-104 DOC-085 el acento sólo en el filete del membrete: títulos y encabezados en tinta', async () => {
+    const content = contentOf(await renderer.render(layout, images, metadata));
+    const colours = (operator: 'scn' | 'SCN'): string[] =>
+      [
+        ...content.matchAll(
+          new RegExp(`([\\d.]+) ([\\d.]+) ([\\d.]+) ${operator}\\b`, 'g'),
+        ),
+      ].map(
+        // prettier-ignore
+        (colour) =>
+          [colour[1], colour[2], colour[3]]
+            .map((channel) => Math.round(Number(channel) * 255))
+            .join(','),
+      );
+    // #1f6f8b is the accent of this layout: stroked once per page, never a
+    // fill — the title and «Paciente» are ink.
+    expect(colours('SCN')).toContain('31,111,139');
+    expect(colours('scn')).not.toContain('31,111,139');
+    expect(colours('scn')).toContain('26,26,26');
   });
 });
 
@@ -1300,7 +1309,7 @@ describe('DOC-101 DOC-071 los trozos de un recuadro firmado', () => {
     `Valor ${n} ${'abcdefg '.repeat(14)}que en el ancho completo cabe en una línea pero no al lado del sello`;
   /** The footer's own lines, which live under its top by design. */
   const footer =
-    /^(Documento electrónico|Verifique|Copia de respaldo|Clínica de especialidades|Página|Receta · página|Indicaciones · página)/;
+    /^(Código de verificación|Copia de respaldo|Clínica de especialidades|Página|Receta · página|Indicaciones · página)/;
 
   it('DOC-101 el último trozo de un bloque firmado se mide con su sello, y nada pisa el pie', async () => {
     for (const count of [13, 15, 29, 44]) {
