@@ -485,6 +485,28 @@ describe('caja: los comprobantes de la sede (B25)', () => {
     expect(await ids(`?patientId=${maria}`)).toEqual([note.id, ofMaria.id]);
   });
 
+  it('BI-321 PA-055 la búsqueda y la ficha de la superviviente encuentran los comprobantes de la ficha que absorbió', async () => {
+    await ready();
+    const survivor = await prisma.patient.update({
+      where: { id: juan },
+      data: { familyName: 'Zambrano' },
+    });
+    const ofAbsorbed = await issue(maria, { identification: '0912345675', name: 'Pérez Juan' }); // prettier-ignore
+    // Control: before the merge, neither the survivor's name nor its chart
+    // reaches the other chart's document — and by María's own name it does.
+    expect(await ids('?search=zambrano')).toEqual([]);
+    expect(await ids(`?patientId=${survivor.id}`)).toEqual([]);
+    expect(await ids('?search=maria%20guaman')).toEqual([ofAbsorbed.id]);
+
+    await prisma.$executeRaw`
+      UPDATE patient SET merged_into_id = ${survivor.id}::uuid, merged_at = ${new Date()}
+       WHERE id = ${maria}::uuid`;
+
+    expect(await ids('?search=zambrano')).toEqual([ofAbsorbed.id]);
+    expect(await ids(`?search=${survivor.mrn}`)).toEqual([ofAbsorbed.id]);
+    expect(await ids(`?patientId=${survivor.id}`)).toEqual([ofAbsorbed.id]);
+  });
+
   it('BI-321 BI-002 las fechas son días de Ecuador, ambos incluidos', async () => {
     const today = clinicalDateOf(new Date());
     const yesterday = addDays(today, -1);
