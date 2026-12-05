@@ -29,6 +29,10 @@ import {
   SCENARIOS,
   vitalsFor,
 } from '../evaluation/clinical-content.mts';
+import type {
+  ATTEND_PERMISSION,
+  canAttendAt,
+} from '../../src/shared/authorisation/attendance.ts';
 import type { MovableClock } from '../evaluation/movable-clock.mts';
 import {
   scenarioOf,
@@ -101,6 +105,11 @@ export interface DemoOptions {
   log?: (line: string) => void;
   /** The hash no password produces (auth's `UNUSABLE_PASSWORD_HASH`). */
   passwordHashing: { UNUSABLE_PASSWORD_HASH: string };
+  /** Where a practitioner can attend (D-367): the agenda's own rule, from `dist/`. */
+  attendance: {
+    ATTEND_PERMISSION: typeof ATTEND_PERMISSION;
+    canAttendAt: typeof canAttendAt;
+  };
   /** Sign the invented invoices with an active certificate that is not the development one. */
   signWithActiveCertificate?: boolean;
   /** Only for the integration: «now» this far from the real clock. */
@@ -208,7 +217,22 @@ export async function seedDemo(
     select: { practitionerId: true, siteId: true, weekday: true, startTime: true, endTime: true, validFrom: true, validTo: true }, // prettier-ignore
   });
   const minuteOf = (time: Date) => time.getUTCHours() * 60 + time.getUTCMinutes(); // prettier-ignore
-  const rules: ScheduleRule[] = ruleRows.map((r) => ({
+  // AG-014, AG-218 (D-367). The agenda books a practitioner only at a site
+  // linked in `practitioner_site` whose account holds a live grant carrying
+  // the permission to attend there or clinic-wide — the same reading as the
+  // agenda's repository. A rule it would refuse is left out and counted: who
+  // attends where is the clinic's, not the demo's, so no role is granted.
+  const attendance = new Map(
+    (await prisma.practitioner.findMany({ select: { id: true, active: true, schedulable: true, sites: { select: { siteId: true } }, user: { select: { active: true, roleGrants: { where: { revokedAt: null, role: { active: true, permissions: { some: { permissionCode: options.attendance.ATTEND_PERMISSION } } } }, select: { siteId: true } } } } } })).map((x) => [x.id, x]), // prettier-ignore
+  );
+  const attendsAt = (practitionerId: string, siteId: string) => {
+    const p = attendance.get(practitionerId);
+    return !!p && p.active && p.schedulable && p.user.active && p.sites.some((x) => x.siteId === siteId) && options.attendance.canAttendAt(p.user.roleGrants.map((g) => g.siteId), siteId); // prettier-ignore
+  };
+  const attended = ruleRows.filter((r) => attendsAt(r.practitionerId, r.siteId)); // prettier-ignore
+  const unattended = ruleRows.length - attended.length;
+  if (unattended > 0) summary.omitted['regla de horario donde el profesional no puede atender (no se agenda en ella)'] = unattended; // prettier-ignore
+  const rules: ScheduleRule[] = attended.map((r) => ({
     practitionerId: r.practitionerId,
     siteId: r.siteId,
     weekday: r.weekday,
@@ -217,8 +241,11 @@ export async function seedDemo(
     validFrom: r.validFrom.toISOString().slice(0, 10),
     validTo: r.validTo?.toISOString().slice(0, 10) ?? null,
   }));
-  if (rules.length === 0) {
+  if (ruleRows.length === 0) {
     throw new Error('No hay horarios de profesionales: corra antes pnpm db:seed:agenda.'); // prettier-ignore
+  }
+  if (rules.length === 0) {
+    throw new Error('Ningún profesional puede atender donde tiene horario: su cuenta necesita un rol clínico en esa sede (Administración → Personal).'); // prettier-ignore
   }
   const practitioners = new Map(
     (
@@ -272,7 +299,23 @@ export async function seedDemo(
     TRANSFER: { id: await methodId('20'), sri: '20' as const },
   };
   // A prescription prints the prescriber's ACESS registration in force and the
-  // site's city (PR-034): where the base lacks either, visits go without one.
+  // site's city (PR-034), a certificate its canton (CER-036). A site without a
+  // parish would leave every visit there without either: it takes the parish
+  // of another site of the clinic or, when none has one, a parish of Quito,
+  // where the development seed puts its sites. Only what is missing.
+  const sites = await prisma.site.findMany({ where: { active: true }, select: { id: true, name: true, parishConceptId: true }, orderBy: { createdAt: 'asc' } }); // prettier-ignore
+  const withoutParish = sites.filter((x) => !x.parishConceptId);
+  if (withoutParish.length > 0) {
+    const parish =
+      sites.find((x) => x.parishConceptId)?.parishConceptId ??
+      (await prisma.catalogConcept.findFirst({ where: { system: { code: 'DPA' }, code: { startsWith: '1701', not: '1701' } }, orderBy: { code: 'asc' }, select: { id: true } }))?.id; // prettier-ignore
+    if (parish) {
+      for (const site of withoutParish) {
+        await prisma.site.update({ where: { id: site.id }, data: { parishConceptId: parish } }); // prettier-ignore
+        log(`${site.name} no tenía parroquia: toma la de la clínica para recetas y certificados`); // prettier-ignore
+      }
+    }
+  }
   const parishOf = new Map(
     (await prisma.site.findMany({ select: { id: true, parishConceptId: true } })).map((x) => [x.id, x.parishConceptId]), // prettier-ignore
   );

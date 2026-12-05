@@ -48,13 +48,35 @@ describe('db:seed:demo', () => {
     for (const seed of ['db:seed', 'db:seed:cie10', 'db:seed:specialties', 'db:seed:organization', 'db:seed:patients', 'db:seed:agenda', 'db:seed:staff', 'db:seed:configuration', 'db:seed:document-templates', 'db:seed:dpa']) {
       await pnpm(seed);
     } // prettier-ignore
-    // The main site may prescribe and certify (PR-034, CER-036).
+    // As in the author's base: medico@ attends at the main site only (D-367),
+    // though linked to the others.
     await db().$executeRaw`
-      UPDATE site SET parish_concept_id = (SELECT parish_concept_id FROM site WHERE parish_concept_id IS NOT NULL LIMIT 1)
-      WHERE parish_concept_id IS NULL AND sri_establishment_code IS NOT NULL`; // prettier-ignore
+      UPDATE user_role_grant SET revoked_at = ${new Date()}
+      WHERE user_id = (SELECT id FROM app_user WHERE email = 'medico@clinica.ec') AND site_id IS NULL`; // prettier-ignore
+    await db().$executeRaw`
+      INSERT INTO user_role_grant (user_id, role_id, site_id)
+      SELECT u.id, r.id, (SELECT id FROM site WHERE sri_establishment_code IS NOT NULL ORDER BY created_at LIMIT 1)
+      FROM app_user u, role r WHERE u.email = 'medico@clinica.ec' AND r.code = 'MEDICO'`; // prettier-ignore
+    // As there, one site has a parish (any of the catalogue) and the others
+    // none: they take the clinic's.
+    await db().$executeRaw`
+      UPDATE site SET parish_concept_id = (SELECT c.id FROM catalog_concept c JOIN catalog_system s ON s.id = c.system_id WHERE s.code = 'DPA' AND length(c.code) = 6 ORDER BY c.code LIMIT 1)
+      WHERE id = (SELECT id FROM site WHERE sri_establishment_code IS NOT NULL ORDER BY created_at LIMIT 1)`; // prettier-ignore
+    const parishes = () => db().site.findMany({ where: { active: true }, select: { parishConceptId: true } }); // prettier-ignore
+    expect(new Set((await parishes()).map((x) => x.parishConceptId)).size).toBe(2); // one parish and NULL
 
     const first = await pnpm('db:seed:demo', '--dias', '7', '--espera-sri', '0'); // prettier-ignore
     expect(first.stdout).toContain('Pacientes nuevos: 200');
+    // Every site prescribes and certifies (PR-034, CER-036): the one without a
+    // parish took one. And no visit is booked where the doctor cannot attend
+    // (AG-218): the rules there were left out, and said so.
+    const given = (await parishes()).map((x) => x.parishConceptId);
+    expect(given.every((x) => x !== null && x === given[0])).toBe(true);
+    expect(first.stdout).not.toContain('sin parroquia');
+    // Control: prescriptions were written, and each needs its site's parish.
+    expect(await db().prescription.count()).toBeGreaterThan(0);
+    expect(first.stdout).not.toContain('PractitionerCannotAttendAtSite');
+    expect(first.stdout).toContain('regla de horario donde el profesional no puede atender');
     const after = (await counts())[0]!;
 
     // Every past visit that was attended is closed and signed, with its

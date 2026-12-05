@@ -139,6 +139,7 @@ try {
     today: !values['sin-hoy'],
     signWithActiveCertificate: values['firmar-con-el-certificado-activo'],
     passwordHashing: { UNUSABLE_PASSWORD_HASH: load<string>('modules/auth/domain/password-hashing', 'UNUSABLE_PASSWORD_HASH') }, // prettier-ignore
+    attendance: { ATTEND_PERMISSION: load('shared/authorisation/attendance', 'ATTEND_PERMISSION'), canAttendAt: load('shared/authorisation/attendance', 'canAttendAt') }, // prettier-ignore
     // Test-only (test/integration/seed-demo.spec.ts): run as if on a later day.
     shiftMs: Number(process.env.DEMO_SHIFT_DAYS ?? 0) * 86_400_000,
     authorisationWaitMs: Math.max(0, Number(values['espera-sri']) || 0) * 1000,
