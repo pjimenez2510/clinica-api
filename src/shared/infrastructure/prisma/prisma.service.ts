@@ -23,6 +23,7 @@ import {
 } from './pg-adapter';
 import { SiteScopedPool } from './site-scoped-pool';
 import { type QueryTiming, slowQueryOf } from './slow-query';
+import { unbatchFindUniqueOutsideTransactions } from './unbatched-find-unique';
 
 /**
  * The query event, typed here rather than through the client's generics:
@@ -94,6 +95,7 @@ export class PrismaService
       log: [{ emit: 'event', level: 'query' }],
     });
     this.pool = pool;
+    unbatchFindUniqueOutsideTransactions(this);
     const thresholdMs = config.get('DB_SLOW_QUERY_MS', { infer: true });
     (this as unknown as QueryEvents).$on('query', (event) => {
       const slow = slowQueryOf(event, thresholdMs);

@@ -37,9 +37,11 @@ import { Pool, type PoolClient, type PoolConfig, type QueryConfig } from 'pg';
  *    table the statement does not read (there are no views, and the functions
  *    that read them run as their owner, AU-101).
  *
- * WITHOUT A SCOPE (`scopeOf()` is `undefined`) nothing is set and the policy
- * sees no row: a route or a job somebody forgot to scope reads nothing,
- * instead of everything (AU-098).
+ * WITHOUT A SCOPE (`scopeOf()` is `undefined`) the EMPTY scope is set, and the
+ * policy sees no row: a route or a job somebody forgot to scope reads nothing,
+ * instead of everything (AU-098). Set, not skipped: skipping would leave
+ * whatever the connection carried — a session-level value somebody set by
+ * hand, or the transaction a failed request left open — in charge.
  *
  * The scope is read from the async context at the moment of the statement:
  * Prisma runs each request in an `AsyncResource` created when it is awaited,
@@ -58,8 +60,10 @@ export const SITE_SCOPED_TABLES = [
   'document_render',
 ] as const;
 
+// Case-insensitive: unquoted identifiers are folded by PostgreSQL.
 const NAMES_A_SITE_SCOPED_TABLE = new RegExp(
   `\\b(${SITE_SCOPED_TABLES.join('|')})\\b`,
+  'i',
 );
 
 const SITE_ID =
@@ -90,10 +94,15 @@ function textOf(query: unknown): string {
   return '';
 }
 
-/** The statements that may precede the scope in a transaction. */
-function opensTheTransaction(text: string): boolean {
-  const head = text.trimStart().slice(0, 16).toUpperCase();
-  return head === 'BEGIN' || head.startsWith('SET TRANSACTION');
+/** `BEGIN` / `START TRANSACTION`, with or without their modes. */
+function beginsTheTransaction(text: string): boolean {
+  const head = text.trimStart().toUpperCase();
+  return head.startsWith('BEGIN') || head.startsWith('START TRANSACTION');
+}
+
+/** `SET TRANSACTION …`, which PostgreSQL refuses after any query. */
+function setsTheTransaction(text: string): boolean {
+  return text.trimStart().toUpperCase().startsWith('SET TRANSACTION');
 }
 
 type AnyQuery = (...args: unknown[]) => unknown;
@@ -126,21 +135,27 @@ export class SiteScopedPool extends Pool {
     ) => void,
   ): Promise<PoolClient> | void {
     if (callback) return super.connect(callback);
-    const scope = this.scopeOf();
+    let literal: string;
+    try {
+      // Checked BEFORE a connection is taken: one that threw after it would
+      // never go back to the pool.
+      literal = siteScopeLiteral(this.scopeOf() ?? '');
+    } catch (error) {
+      return Promise.reject(
+        error instanceof Error ? error : new Error(String(error)),
+      );
+    }
     return super
       .connect()
-      .then((client) =>
-        scope === undefined ? client : scopedTransactions(client, scope),
-      );
+      .then((client) => scopedTransactions(client, literal));
   }
 
   // `pg`'s overloads, every one of them: only the promise forms the adapter
   // uses are wrapped, the rest are handed on untouched.
   override query(...args: unknown[]): never {
-    const scope = this.scopeOf();
+    const scope = this.scopeOf() ?? '';
     const query = Reflect.get(Pool.prototype, 'query') as AnyQuery;
     if (
-      scope === undefined ||
       typeof args[args.length - 1] === 'function' ||
       !NAMES_A_SITE_SCOPED_TABLE.test(textOf(args[0]))
     ) {
@@ -196,10 +211,11 @@ export function scopedTransactions(
     const text = textOf(args[0]);
     const callback = typeof args[args.length - 1] === 'function';
     if (callback) return original.apply(client, args);
-    if (opensTheTransaction(text)) {
-      if (text.trimStart().toUpperCase().startsWith('BEGIN')) pending = true;
+    if (beginsTheTransaction(text)) {
+      pending = true;
       return original.apply(client, args);
     }
+    if (setsTheTransaction(text)) return original.apply(client, args);
     if (!pending) return original.apply(client, args);
     pending = false;
     return (
