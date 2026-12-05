@@ -47,6 +47,7 @@ import {
   CertifierProfileRequiredError,
   type PatientWorkField,
 } from '../domain/certificate.errors';
+import { assertCertifierLicensed } from '../domain/certifier-licence';
 import {
   composeForm117,
   type Form117,
@@ -285,6 +286,8 @@ export class CertificateService {
     const certifier: CertifierIdentity | null =
       await this.certificates.findCertifierByUser(requester.userId);
     if (!certifier) throw new CertifierProfileRequiredError();
+    // CER-059. On the day of issue in Ecuador, before anything is written.
+    assertCertifierLicensed(certifier, issueDate);
 
     const verificationCode = newVerificationCode();
 

@@ -68,6 +68,12 @@ const PRACTITIONER = 'practitioner-1';
 const NOW = new Date();
 const today: ClinicalDate = clinicalDateOf(NOW);
 
+/** CER-059. A registration in force for a month from the file's day. */
+const IN_FORCE = {
+  acessRegistration: 'ACESS-1001',
+  acessExpiresOn: new Date(`${addDays(today, 30)}T00:00:00.000Z`),
+};
+
 const requester: ScopedRequester = {
   userId: USER,
   sites: [SITE],
@@ -158,6 +164,7 @@ class FakeRepository implements CertificateRepository {
   certifier: CertifierIdentity | null = {
     practitionerId: PRACTITIONER,
     primarySpecialtyCode: null,
+    ...IN_FORCE,
   };
   snapshot: IssueSnapshot = aSnapshot({
     encounterStatus: 'OPEN',
@@ -499,6 +506,51 @@ describe('el servicio de certificados', () => {
     expect(revoked.revocationReason).toBe('Se emitió con el tipo equivocado');
   });
 
+  it('CER-059 rechaza emitir sin registro ACESS vigente: sin número, en blanco, sin caducidad o vencido ayer', async () => {
+    const yesterday = new Date(`${addDays(today, -1)}T00:00:00.000Z`);
+    const lapsed = [
+      { acessRegistration: null, acessExpiresOn: IN_FORCE.acessExpiresOn },
+      { acessRegistration: '  ', acessExpiresOn: IN_FORCE.acessExpiresOn },
+      { acessRegistration: 'ACESS-1001', acessExpiresOn: null },
+      { acessRegistration: 'ACESS-1001', acessExpiresOn: yesterday },
+    ];
+    for (const licence of lapsed) {
+      repository.certifier = {
+        practitionerId: PRACTITIONER,
+        primarySpecialtyCode: null,
+        ...licence,
+      };
+      await expect(
+        service.issue(attendance(), requester),
+      ).rejects.toMatchObject({ code: 'CERTIFIER_NOT_LICENSED' });
+    }
+    expect(repository.issued).toHaveLength(0);
+
+    // Positive control: in force through its expiry day, issued at 23:30 in
+    // Guayaquil, when the UTC date is already tomorrow.
+    repository.certifier = {
+      practitionerId: PRACTITIONER,
+      primarySpecialtyCode: null,
+      acessRegistration: 'ACESS-1001',
+      acessExpiresOn: new Date(`${today}T00:00:00.000Z`),
+    };
+    clockReads = atWallClock(today, WallClockTime.of(23, 30));
+    await expect(service.issue(attendance(), requester)).resolves.toBeDefined();
+  });
+
+  it('CER-059 CER-053 una corrección sin registro ACESS vigente no anula nada', async () => {
+    repository.certifier = {
+      practitionerId: PRACTITIONER,
+      primarySpecialtyCode: null,
+      acessRegistration: 'ACESS-1001',
+      acessExpiresOn: null,
+    };
+    await expect(
+      service.correct('certificate-1', { ...fieldsOf(rest(5)), reason: 'Error en las fechas' }, requester, []), // prettier-ignore
+    ).rejects.toMatchObject({ code: 'CERTIFIER_NOT_LICENSED' });
+    expect(repository.corrected).toHaveLength(0);
+  });
+
   it('CER-053 corrige en una sola llamada: anula con el motivo y la sesión, emite lo pedido a nombre de la sesión, y audita las dos', async () => {
     const fields = fieldsOf(rest(5));
     const corrected = await service.correct(
@@ -725,6 +777,7 @@ describe('el servicio de certificados', () => {
     repository.certifier = {
       practitionerId: PRACTITIONER,
       primarySpecialtyCode: 'pediatria',
+      ...IN_FORCE,
     };
     expect((await service.issue(rest(7), requester)).restNotices).toEqual([]);
     expect((await service.issue(rest(8), requester)).restNotices).toEqual([

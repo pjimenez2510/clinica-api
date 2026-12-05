@@ -71,6 +71,27 @@ export class CertifierProfileRequiredError extends ForbiddenError {
 }
 
 /**
+ * CER-059, ST-002, REQ-041. The certifier holds no ACESS registration in force
+ * on the day of issue: no number, no expiry date, or a date that has passed.
+ *
+ * A CODE OF ITS OWN and not `PRACTITIONER_NOT_LICENSED`: that one belongs to
+ * `encounter`, no module imports another, and the catalogue admits a code in
+ * one class only. Checked at the instant of issue: a registration that lapses
+ * on Tuesday stops enabling on Wednesday without anybody touching a row.
+ *
+ * NO DATE AND NO REGISTRATION NUMBER in the message: it reaches the logs.
+ */
+export class CertifierNotLicensedError extends ForbiddenError {
+  readonly code = 'CERTIFIER_NOT_LICENSED';
+  override readonly userTitle =
+    'Su registro ACESS no está vigente o le falta la fecha de caducidad, así que no puede emitir certificados. Actualícelo con administración';
+
+  constructor() {
+    super('Certifier holds no ACESS registration in force');
+  }
+}
+
+/**
  * CER-005. `FITNESS` and `DISABILITY_SUPPORT` are in the enum since the
  * clinical core, and neither is a form 117: disability is form 116 and a
  * process of the MSP. Printing them over a 117 would issue an official document

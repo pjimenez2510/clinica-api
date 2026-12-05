@@ -1342,6 +1342,11 @@ export const DOMAIN_ERROR_CODES = [
   'CERTIFICATE_REST_PERIOD_INVALID',
   'CERTIFICATE_TYPE_NOT_SUPPORTED',
   'CERTIFIER_PROFILE_REQUIRED',
+  //   * `CERTIFIER_NOT_LICENSED` (403) — CER-059. Quien emite no tiene registro
+  //     ACESS vigente el día de la emisión: sin número, sin caducidad o
+  //     vencido (ST-002, REQ-041). La regla de `PRACTITIONER_NOT_LICENSED`,
+  //     con código propio porque ningún módulo importa a otro.
+  'CERTIFIER_NOT_LICENSED',
   // ─── Orders, E1 a E6 (ORD-003 a ORD-009, ORD-032 a ORD-053, ORD-081).
   // Pedir un examen y recibir su resultado.
   //
