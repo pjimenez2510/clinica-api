@@ -149,7 +149,7 @@ describe('DOC-020 a DOC-024 el artefacto es PDF/A-1b de verdad', () => {
     );
 
     expect(families).toContain('SourceSans3-Regular');
-    expect(families).toContain('SourceSerif4-Bold');
+    expect(families).toContain('SourceSerif4-Semibold');
     expect(
       [...families].every(
         (family) =>
@@ -625,12 +625,120 @@ describe('DOC-080 a DOC-084 el marco aprobado, pintado', () => {
     expect(plain).not.toContain('CONFIDENCIAL');
   });
 
+  it('DOC-082 CONFIDENCIAL va en el gris de las etiquetas, nunca en rojo', async () => {
+    const fillsOf = async (confidential: boolean): Promise<string[]> =>
+      [
+        ...contentOf(
+          await renderer.render(
+            { ...layout, frame: { ...layout.frame, confidential } },
+            images,
+            metadata,
+          ),
+        ).matchAll(/([\d.]+) ([\d.]+) ([\d.]+) scn\b/g),
+      ].map((fill) =>
+        [fill[1], fill[2], fill[3]]
+          .map((channel) => Math.round(Number(channel) * 255))
+          .join(','),
+      );
+    const count = (fills: string[], colour: string): number =>
+      fills.filter((fill) => fill === colour).length;
+    const marked = await fillsOf(true);
+    const plain = await fillsOf(false);
+
+    // The legend adds one grey fill, and no red one.
+    expect(count(marked, '92,92,92')).toBe(count(plain, '92,92,92') + 1);
+    expect(count(marked, '138,44,31')).toBe(count(plain, '138,44,31'));
+  });
+
+  it('DOC-132 la firma es una línea continua bajo el sitio del sello, con su rótulo', async () => {
+    // The empty box's grey (#8c8c8c), stroked at 0.75 pt.
+    const line = /0\.75 w\n(?:[^\n]*\n){0,2}0\.549\d* 0\.549\d* 0\.549\d* SCN/;
+    const signed = contentOf(await renderer.render(layout, images, metadata));
+    const unsigned = contentOf(
+      await renderer.render(
+        {
+          ...layout,
+          blocks: layout.blocks.filter((block) => block.kind !== 'signature'),
+        },
+        images,
+        metadata,
+      ),
+    );
+
+    expect(signed).toMatch(line);
+    expect(unsigned).not.toMatch(line);
+    expect(
+      await textOf(await renderer.render(layout, images, metadata)),
+    ).toContain('Firma y sello del profesional');
+  });
+
+  it('DOC-104 la franja es una fila entre dos filetes finos, sin fondo', async () => {
+    const hairlines = (content: string): number =>
+      content.match(/0\.4 w\n(?:[^\n]*\n){0,2}0\.74\d* 0\.74\d* 0\.74\d* SCN/g)
+        ?.length ?? 0;
+    const without = contentOf(await renderer.render(layout, images, metadata));
+    const withStrip = contentOf(
+      await renderer.render(
+        {
+          ...layout,
+          blocks: [
+            {
+              kind: 'strip',
+              entries: [
+                { label: 'Fecha', value: '05/12/2026' },
+                { label: 'Prioridad', value: 'Rutina' },
+              ],
+            },
+            ...layout.blocks,
+          ],
+        },
+        images,
+        metadata,
+      ),
+    );
+
+    expect(hairlines(withStrip)).toBe(hairlines(without) + 2);
+  });
+
+  it('DOC-132 el pie no dice «generado por el sistema» ni lleva el esquema de la dirección', async () => {
+    const text = await textOf(await renderer.render(layout, images, metadata));
+
+    expect(text).toContain('Código de verificación RX-7Q2K');
+    expect(text).not.toContain('https://');
+    expect(text).not.toMatch(/generado por el sistema/i);
+  });
+
+  it('DOC-132 una dirección de verificación larga pasa a su propia línea, entera', async () => {
+    const url = `https://${'verificacion.'.repeat(5)}clinica.example/verificar/9D8C57BE57B7CAF5`; // prettier-ignore
+    const text = await textOf(
+      await renderer.render(
+        {
+          ...layout,
+          frame: {
+            ...layout.frame,
+            footer: {
+              ...layout.frame.footer,
+              verification: { code: '9D8C57BE57B7CAF5', url },
+            },
+          },
+        },
+        images,
+        metadata,
+      ),
+    );
+
+    expect(text).toContain('Código de verificación 9D8C57BE57B7CAF5');
+    expect(text).toContain(url.replace('https://', ''));
+    expect(text).not.toContain('…');
+  });
+
   it('DOC-071 DOC-083 el pie lleva página x de y, el código, la dirección y la nota', async () => {
     const text = await textOf(await renderer.render(layout, images, metadata));
 
     expect(text).toContain('Página 1 de 1');
     expect(text).toContain('RX-7Q2K');
-    expect(text).toContain('https://clinica.example/verificar/RX-7Q2K');
+    // The address without its scheme, as it is read aloud; the QR keeps it whole.
+    expect(text).toContain('clinica.example/verificar/RX-7Q2K');
     expect(text).toContain('Copia de respaldo conservada cinco años');
   });
 
@@ -708,7 +816,7 @@ describe('DOC-083 el pie nunca abre páginas', () => {
     const text = await textOf(
       await renderer.render(recetaWith(1), images, metadata),
     );
-    expect(text).toContain('Verifique en');
+    expect(text).toContain('Código de verificación');
     expect(text).toContain('Copia de respaldo conservada cinco años');
     expect(text).toContain('Clínica de especialidades · Guayaquil');
   });
@@ -831,11 +939,11 @@ describe('DOC-073 DOC-083 la hoja de indicaciones y el pie de la receta', () => 
 
     // Control positivo: la hoja 1 es la receta, con su verificación.
     expect(first).toContain('RECETA MÉDICA');
-    expect(first).toContain('Verifique en');
+    expect(first).toContain('Código de verificación');
     expect(second).toContain('INDICACIONES PARA EL PACIENTE');
     expect(second).toContain('no válida para dispensar');
     expect(second).not.toContain('RECETA MÉDICA');
-    expect(second).not.toContain('Verifique en');
+    expect(second).not.toContain('Código de verificación');
     expect(second).not.toContain('RX-7Q2K');
   });
 
@@ -938,7 +1046,7 @@ async function pageText(pdf: Buffer, n: number): Promise<string> {
 }
 
 describe('DOC-085 la tinta y las etiquetas del marco aprobado', () => {
-  it('DOC-085 pinta el texto en tinta #1d2422 y las etiquetas en #4a5450, no en negro puro', async () => {
+  it('DOC-085 pinta el texto en tinta #1a1a1a y las etiquetas en #5c5c5c, no en negro puro', async () => {
     const pdf = await renderer.render(layout, images, metadata);
     let streams = '';
     for (const match of pdf
@@ -959,8 +1067,8 @@ describe('DOC-085 la tinta y las etiquetas del marco aprobado', () => {
           .join(','),
     );
 
-    expect(fills).toContain('29,36,34'); // #1d2422
-    expect(fills).toContain('74,84,80'); // #4a5450
+    expect(fills).toContain('26,26,26'); // #1a1a1a
+    expect(fills).toContain('92,92,92'); // #5c5c5c
     expect(fills).not.toContain('0,0,0');
   });
 });
@@ -1030,15 +1138,18 @@ describe('DOC-103 DOC-104 la cabecera y los títulos como la plantilla', () => {
     );
 
     const image = /([\d.]+) 0 0 (-[\d.]+) ([\d.]+) ([\d.]+) cm\n\/I\d+ Do/.exec(content); // prettier-ignore
-    const rule = /[\d.]+ ([\d.]+) m\n[\d.]+ [\d.]+ l\n1.5 w/.exec(content);
+    const rule =
+      /[\d.]+ ([\d.]+) m\n[\d.]+ [\d.]+ l\n0.75 w\n(?:[^\n]*\n){0,2}0\.12\d* 0\.43\d* 0\.54\d* SCN/.exec(
+        content,
+      );
     expect(image).not.toBeNull();
     expect(rule).not.toBeNull();
 
     const logoHeight = -Number(image?.[2]);
     const logoTop = Number(image?.[4]) - logoHeight;
     const headerTop = millimetresToPoints(15);
-    // The rule sits 3 mm under the tallest column of the header.
-    const headerBottom = Number(rule?.[1]) - millimetresToPoints(3);
+    // The rule sits 3.5 mm under the tallest column of the header.
+    const headerBottom = Number(rule?.[1]) - millimetresToPoints(3.5);
 
     expect(logoTop).toBeGreaterThan(headerTop + millimetresToPoints(1));
     expect(
@@ -1066,20 +1177,25 @@ describe('DOC-103 DOC-104 la cabecera y los títulos como la plantilla', () => {
     );
   });
 
-  it('DOC-104 DOC-085 los títulos de sección van en el color de acento', async () => {
-    const fills = [
-      ...contentOf(await renderer.render(layout, images, metadata)).matchAll(
-        /([\d.]+) ([\d.]+) ([\d.]+) scn/g,
-      ),
-    ].map((fill) =>
-      [fill[1], fill[2], fill[3]]
-        .map((channel) => Math.round(Number(channel) * 255))
-        .join(','),
-    );
-    // #1f6f8b is the accent of this layout: the title AND «Paciente».
-    expect(
-      fills.filter((fill) => fill === '31,111,139').length,
-    ).toBeGreaterThanOrEqual(2);
+  it('DOC-132 DOC-085 DOC-104 el acento sólo en el filete del membrete: títulos y encabezados en tinta', async () => {
+    const content = contentOf(await renderer.render(layout, images, metadata));
+    const colours = (operator: 'scn' | 'SCN'): string[] =>
+      [
+        ...content.matchAll(
+          new RegExp(`([\\d.]+) ([\\d.]+) ([\\d.]+) ${operator}\\b`, 'g'),
+        ),
+      ].map(
+        // prettier-ignore
+        (colour) =>
+          [colour[1], colour[2], colour[3]]
+            .map((channel) => Math.round(Number(channel) * 255))
+            .join(','),
+      );
+    // #1f6f8b is the accent of this layout: stroked once per page, never a
+    // fill — the title and «Paciente» are ink.
+    expect(colours('SCN')).toContain('31,111,139');
+    expect(colours('scn')).not.toContain('31,111,139');
+    expect(colours('scn')).toContain('26,26,26');
   });
 });
 
@@ -1097,7 +1213,6 @@ describe('DOC-106 los campos «Etiqueta: valor» no se pisan', () => {
             left: [
               {
                 kind: 'box',
-                rounded: true,
                 blocks: [
                   {
                     kind: 'fields',
@@ -1300,7 +1415,7 @@ describe('DOC-101 DOC-071 los trozos de un recuadro firmado', () => {
     `Valor ${n} ${'abcdefg '.repeat(14)}que en el ancho completo cabe en una línea pero no al lado del sello`;
   /** The footer's own lines, which live under its top by design. */
   const footer =
-    /^(Documento electrónico|Verifique|Copia de respaldo|Clínica de especialidades|Página|Receta · página|Indicaciones · página)/;
+    /^(Código de verificación|Copia de respaldo|Clínica de especialidades|Página|Receta · página|Indicaciones · página)/;
 
   it('DOC-101 el último trozo de un bloque firmado se mide con su sello, y nada pisa el pie', async () => {
     for (const count of [13, 15, 29, 44]) {
@@ -1510,5 +1625,135 @@ describe('DOC-126 los resultados de una orden en dos hojas', () => {
     for (const page of pages) {
       expect(page.replace(/\s+/g, ' ')).toContain(who);
     }
+  });
+});
+
+describe('DOC-132 papelería: sin rellenos, sin curvas, sin punteados', () => {
+  const issuedAt = new Date();
+  const context = {
+    siteName: 'Sede Centro',
+    siteLine: null,
+    verificationBaseUrl: 'https://clinica.example/verificar',
+    establishment: {
+      name: 'Centro de Especialidades Bahía',
+      ruc: '0993123456001',
+      addressLine: 'Av. 9 de Octubre 123',
+      phone: '04-2345678',
+      logo: null,
+      keepsAccounting: true,
+      specialTaxpayerResolution: null,
+      withholdingAgentResolution: null,
+      rimpeRegime: 'NONE' as const,
+      tradeName: null,
+      email: null,
+      operatingPermit: null,
+      headOfficeAddress: null,
+    },
+  };
+  const templateOf = (kind: Parameters<typeof sampleSubject>[0]) => ({
+    id: 'template-1',
+    kind,
+    version: 1,
+    accentColour: '#1f6f8b',
+    footerText: null,
+    headerFields: [],
+    showEstablishmentRuc: false,
+    showEstablishmentAddress: false,
+    showEstablishmentPhone: false,
+    publishedAt: issuedAt,
+  });
+  /** Ink, the labels' grey, a note's ink and the allergies' red. */
+  const ALLOWED_FILLS = ['26,26,26', '92,92,92', '61,61,61', '138,44,31'];
+
+  it.each([
+    'PRESCRIPTION',
+    'SERVICE_ORDER',
+    'MEDICAL_CERTIFICATE',
+    'INVOICE_RIDE',
+    'CREDIT_NOTE_RIDE',
+    'ENCOUNTER_SUMMARY',
+    'CLINICAL_FORM',
+    'PATIENT_INSTRUCTIONS',
+    'ORDER_RESULTS',
+  ] as const)(
+    'DOC-132 %s no rellena nada de color ni redondea una esquina',
+    async (kind) => {
+      const composed = composeLayout(
+        sampleSubject(kind, issuedAt),
+        context,
+        templateOf(kind),
+      );
+      const content = contentOf(
+        await renderer.render(composed, images, metadata),
+      );
+      const fills = [
+        ...content.matchAll(/([\d.]+) ([\d.]+) ([\d.]+) scn\b/g),
+      ].map((fill) =>
+        [fill[1], fill[2], fill[3]]
+          .map((channel) => Math.round(Number(channel) * 255))
+          .join(','),
+      );
+
+      // Control positivo: the text is there, in ink.
+      expect(fills).toContain('26,26,26');
+      // The sample prescription records an allergy: the one red on paper.
+      if (kind === 'PRESCRIPTION') expect(fills).toContain('138,44,31');
+      expect(fills.filter((fill) => !ALLOWED_FILLS.includes(fill))).toEqual([]);
+      // A rounded corner is a Bézier curve; nothing on the page draws one.
+      expect(content).not.toMatch(/ c\n/);
+      // No dashed rule: the signature is a continuous line.
+      expect(content).not.toMatch(/\] [\d.]+ d\n/);
+    },
+  );
+
+  it('DOC-106 el número de autorización del RIDE cabe entero en una línea', async () => {
+    const accessKey = '0512202601210103102500110010010000005023975417317';
+    const sample = sampleSubject('INVOICE_RIDE', issuedAt);
+    if (sample.kind !== 'INVOICE_RIDE') throw new Error('sample kind');
+    const authorised = {
+      ...sample,
+      data: { ...sample.data, accessKey, authorisedAt: issuedAt },
+    };
+    const text = await textOf(
+      await renderer.render(
+        composeLayout(authorised, context, templateOf('INVOICE_RIDE')),
+        images,
+        metadata,
+      ),
+    );
+
+    // Twice whole: the authorisation number, and the key under the barcode.
+    // Split over two lines, the first one loses its last digits.
+    expect(text.split(accessKey).length - 1).toBe(2);
+  });
+
+  it('DOC-132 un encabezado sobre una tabla no dibuja su filete: la tabla trae el suyo', async () => {
+    /** Strokes in the light rule's grey, #bdbdbd. */
+    const lightRules = async (blocks: DocumentLayout['blocks']) =>
+      [
+        ...contentOf(
+          await renderer.render(
+            { ...layout, instructionsSheet: null, blocks },
+            images,
+            metadata,
+          ),
+        ).matchAll(/0\.74\d* 0\.74\d* 0\.74\d* SCN/g),
+      ].length;
+    const table = {
+      kind: 'table' as const,
+      columns: [{ header: 'Diagnóstico', width: 1 }],
+      rows: [['Hipertensión esencial (primaria)']],
+    };
+    const heading = { kind: 'heading' as const, text: 'Diagnósticos' };
+    const paragraph = { kind: 'paragraph' as const, text: 'Sin diagnósticos' };
+
+    // Control positivo: over a paragraph the heading draws its hairline.
+    expect(
+      (await lightRules([heading, paragraph])) -
+        (await lightRules([paragraph])),
+    ).toBe(1);
+    expect(
+      (await lightRules([heading, table])) - (await lightRules([table])),
+    ).toBe(0);
   });
 });

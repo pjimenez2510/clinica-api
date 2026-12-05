@@ -222,8 +222,8 @@ const prescription = (
   },
 });
 
-describe('DOC-104 los datos generales, en la franja gris de la plantilla', () => {
-  it('DOC-104 D-078 la receta abre con ciudad, fecha y hora de emisión, vigencia e historia clínica en una franja', () => {
+describe('DOC-104 los datos generales, en una fila entre filetes', () => {
+  it('DOC-104 D-078 la receta abre con ciudad, fecha y hora de emisión, vigencia e historia clínica en una fila', () => {
     const [first] = composeLayout(prescription(), context, template).blocks;
     expect(first?.kind).toBe('strip');
     // 01:00 UTC of the 21st is 20:00 of the 20th in Ecuador.
@@ -249,7 +249,7 @@ describe('DOC-104 los datos generales, en la franja gris de la plantilla', () =>
     ).toBe('—');
   });
 
-  it('DOC-104 una receta anulada lo dice antes de la franja', () => {
+  it('DOC-104 una receta anulada lo dice antes de la fila de datos', () => {
     const blocks = composeLayout(
       prescription({ status: 'CANCELLED' }),
       context,
@@ -893,7 +893,7 @@ describe('ORD-006 DOC-072 la orden impresa, como la plantilla aprobada (D-095)',
     },
   });
 
-  it('DOC-104 D-078 la orden abre con fecha y hora de solicitud, tipo, prioridad e historia clínica en una franja', () => {
+  it('DOC-104 D-078 la orden abre con fecha y hora de solicitud, tipo, prioridad e historia clínica en una fila', () => {
     const [first] = composeLayout(
       order({ requestedAt: new Date('2026-08-21T01:00:00Z') }), // fecha-fija: 20:00 of the day before in Ecuador
       context,
@@ -1621,8 +1621,8 @@ describe('DOC-076 a DOC-078 el RIDE de la factura', () => {
     ).toEqual(['logo', 'box']);
     const [issuer] = head.left.filter((block) => block.kind === 'box');
     const [voucher] = head.right;
-    expect(issuer?.kind === 'box' && issuer.rounded).toBe(true);
-    expect(voucher?.kind === 'box' && voucher.rounded).toBe(true);
+    expect(issuer?.kind).toBe('box');
+    expect(voucher?.kind).toBe('box');
     // The razón social heads the issuer; «FACTURA» the voucher, as a title.
     expect(issuer?.kind === 'box' && issuer.blocks[0]).toEqual({
       kind: 'name',
@@ -1642,7 +1642,7 @@ describe('DOC-076 a DOC-078 el RIDE de la factura', () => {
   it('DOC-106 comprador en recuadro, detalle con borde y rejilla, información adicional con barra de título y VALOR TOTAL resaltado', () => {
     const layout = composeLayout(ride, context, template);
     const [, buyer, detail, bottom] = layout.blocks;
-    expect(buyer?.kind === 'box' && buyer.rounded).toBe(true);
+    expect(buyer?.kind).toBe('box');
     expect(detail?.kind === 'table' && detail.framed).toBe('grid');
     if (bottom?.kind !== 'boxes') throw new Error('expected the two columns');
     const [additional, payment] = bottom.left;

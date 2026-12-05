@@ -250,14 +250,20 @@ contenido de cada documento lo compone su propia función.
 con dos, y comprobar en el texto extraído que la línea de sede sólo aparece en
 la segunda; validar el fichero con veraPDF.
 
-**Cubre:** DOC-025, DOC-080 a DOC-085, DOC-103 a DOC-107.
+**Cubre:** DOC-025, DOC-080 a DOC-085, DOC-103 a DOC-107, DOC-132.
+
+> **Papelería (`feat/pdf-profesional`, 05-12-2026, D-438).** El autor, de los
+> PDF: «se ven un diseño muy de IA, no tiene profesionalidad». El pintado de la
+> plantilla de septiembre (franja gris, recuadros redondeados, títulos en el
+> color de acento) cambia por la guía de DOC-132; DOC-082, DOC-085 y DOC-104 a
+> DOC-106 se reescriben. Ningún dato cambia de documento.
 
 > **Fidelidad (`fix/documentos-fidelidad`, 01-10-2026).** El autor revisó los
 > PDF reales: «no se siguió lo que definimos, más que todo la factura». DOC-103
 > a DOC-107 fijan **cómo se pinta** lo que DOC-072 a DOC-078 ya dicen; ninguno
 > añade ni quita contenido.
 
-**Solo servidor:** DOC-025, DOC-080 a DOC-085, DOC-103 a DOC-107. Son la
+**Solo servidor:** DOC-025, DOC-080 a DOC-085, DOC-103 a DOC-107, DOC-132. Son la
 cabecera, el pie, las fuentes y el pintado del PDF, que compone el servidor; la
 pantalla entrega esos bytes (DOC-002, DOC-006) y la vista previa de
 Administración → Identidad enseña el mismo PDF. Lo que se lee en el papel
@@ -1001,7 +1007,7 @@ registrar «Penicilina» sigue diciendo «Sulfas (sin confirmar)».
 
 - **DOC-075** — El **certificado médico** DEBERÁ componerse sobre la estructura
   del **formulario 117** del MSP. MIENTRAS sea de **reposo**, DEBERÁ llevar al
-  pie, en una franja gris, la nota de validación del IESS: hasta 8 días después
+  pie, como nota con un filete a la izquierda (DOC-132), la nota de validación del IESS: hasta 8 días después
   del fin del reposo; con firma por credencial se valida en ventanilla, y en
   línea exige firma electrónica; y, SI imprime el diagnóstico, «Contiene datos
   de salud: su uso lo autoriza el paciente.» (A.M. 5216-A, sin citarlo en el
@@ -1095,7 +1101,9 @@ registrar «Penicilina» sigue diciendo «Sulfas (sin confirmar)».
   del establecimiento (OR-011), cada uno si existe y su interruptor lo permite
   (DOC-034); el RUC si su interruptor lo permite, y el **permiso de
   funcionamiento** de la ACESS si existe (OR-012); y a la derecha el título, la
-  referencia del documento y, bajo la cabecera, una raya del color de acento.
+  referencia del documento en semibold —en la hoja de indicaciones lleva «no
+  válida para dispensar», y no debe perder peso— y, bajo la cabecera, una raya
+  del color de acento.
 
 - **DOC-081** — MIENTRAS el establecimiento tenga **más de una sede activa**, la
   cabecera DEBERÁ llevar bajo el nombre la línea de la sede que emite con su
@@ -1109,8 +1117,12 @@ registrar «Penicilina» sigue diciendo «Sulfas (sin confirmar)».
   > `feat/f05-ordenes-receta`, que rehace el 117 (CER-020 a CER-029).
 
 - **DOC-082** — MIENTRAS el documento imprima **un diagnóstico**, la cabecera
-  DEBERÁ llevar la leyenda **CONFIDENCIAL** en rojo `#8a2c1f`; y si no lo
-  imprime, **NO DEBERÁ** llevarla.
+  DEBERÁ llevar la leyenda **CONFIDENCIAL** bajo la referencia, pequeña y en
+  gris; y si no lo imprime, **NO DEBERÁ** llevarla.
+
+  > Antes en rojo `#8a2c1f` y en negrita: un sello de pantalla que gritaba
+  > más que el documento. Sigue en mayúsculas: es una palabra sola. El rojo queda para las alergias
+  > (D-438 §3).
 
   > A.M. 5216-A art. 33: la información de salud es confidencial. Un certificado
   > sin diagnóstico —el que pide el empleador, y el de por defecto— no la lleva:
@@ -1139,11 +1151,10 @@ registrar «Penicilina» sigue diciendo «Sulfas (sin confirmar)».
   cabecera es la del Anexo 2 (DOC-076), DOC-078 sigue en pie, y su pie DEBERÁ
   llevar la leyenda del RIDE y «Página x de y».
 
-- **DOC-085** — Todo documento DEBERÁ componerse en Source Sans 3 (cuerpo y
-  etiquetas) y Source Serif 4 (nombre del establecimiento, título y
-  encabezados), con tinta `#1d2422`, etiquetas `#4a5450` y tablas con fila de
-  cabecera y rayas de 1 px; el acento sólo en la raya de la cabecera, el título
-  y los encabezados.
+- **DOC-085** — Todo documento DEBERÁ componerse en Source Sans 3 (título,
+  encabezados, cuerpo y etiquetas) y Source Serif 4 **sólo** en el nombre del
+  establecimiento, con tinta `#1a1a1a` y etiquetas `#5c5c5c`; el color de
+  acento **sólo** en la raya bajo la cabecera (DOC-132, D-438).
 
 - **DOC-103** — La cabecera común DEBERÁ centrar **verticalmente** entre sí el
   logo, el bloque del establecimiento y la columna del título (plantilla:
@@ -1152,33 +1163,41 @@ registrar «Penicilina» sigue diciendo «Sulfas (sin confirmar)».
 
 - **DOC-104** — Los **datos generales** de la receta (ciudad, fecha y hora de
   emisión, vigencia, historia clínica) y de la orden (fecha y hora de solicitud,
-  tipo, prioridad, historia clínica) DEBERÁN ir en **una franja** de fondo
-  gris claro `#f2f5f4`, en una sola fila, con las etiquetas en mayúsculas
-  espaciadas; y los títulos de sección del cuerpo DEBERÁN pintarse en el color
-  de acento (DOC-085), no en tinta.
+  tipo, prioridad, historia clínica) DEBERÁN ir en **una sola fila entre dos
+  filetes finos**, sin fondo, con la etiqueta pequeña en gris sobre cada valor;
+  y los títulos de sección del cuerpo DEBERÁN pintarse **en tinta**, con un
+  filete fino debajo (DOC-132).
+
+  > Hasta D-438 era una franja gris redondeada con etiquetas en mayúsculas
+  > espaciadas y títulos en el color de acento: el autor la vio «muy de IA».
 
   > La hora va en `America/Guayaquil`, como toda fecha clínica, y el número de
   > historia clínica junto al documento de identidad es D-078. Los añadió la
   > principal el 01-10-2026: la plantilla aprobada los trae.
 
 - **DOC-105** — El **certificado** DEBERÁ pintar cada bloque A a E del 117 en un
-  **recuadro con borde** y **barra de título gris** `#e6ecea`, con sus datos en
-  celdas separadas por rayas finas, el diagnóstico como tabla dentro del bloque
+  **recuadro con borde** y su título sobre un filete, **sin relleno**, con sus
+  datos en celdas separadas por rayas finas, el diagnóstico como tabla dentro del bloque
   D y el recuadro de firma y sello **dentro** del bloque E, a la derecha.
 
   > Los títulos de los bloques son los del 117 (DOC-075), en mayúsculas; la
   > plantilla los abrevia («C. REPOSO») y ahí gana el formulario.
 
-- **DOC-106** — El **RIDE** DEBERÁ seguir la página «Factura» de la plantilla:
-  el logo **encima** del recuadro del emisor y centrado en la columna izquierda; los
-  recuadros del emisor, del comprobante y del comprador con **bordes
-  redondeados**; «FACTURA» en serif y color de acento; la clave de acceso una
-  sola vez, **bajo** su código de barras y centrada; el detalle como **tabla con
-  borde exterior**, cabecera gris `#e6ecea` y rayas entre celdas; «Información
-  adicional» en un recuadro con **barra de título gris**; la forma de pago como
-  tabla con borde; y los subtotales en una **tabla con borde**, sin cabecera, con
-  **VALOR TOTAL en negrita sobre gris**. Los dos recuadros de arriba DEBERÁN
-  acabar a la misma altura.
+- **DOC-106** — El **RIDE** DEBERÁ seguir las posiciones del Anexo 2: el logo
+  **encima** del recuadro del emisor y centrado en la columna izquierda; los
+  recuadros del emisor, del comprobante y del comprador con **esquinas
+  rectas**; «FACTURA» en mayúsculas y en tinta; la clave de acceso una sola
+  vez, **bajo** su código de barras y centrada; el detalle como **tabla con
+  borde exterior**, fila de cabecera sin relleno y rayas finas entre celdas;
+  «Información adicional» en un recuadro con su título sobre un filete; la
+  forma de pago como tabla con borde; y los subtotales en una **tabla con
+  borde**, sin cabecera, con **VALOR TOTAL en negrita bajo un filete**. Los dos
+  recuadros de arriba DEBERÁN acabar a la misma altura. El **número de
+  autorización** DEBERÁ caber entero en una línea: un valor de una sola palabra
+  más ancho que su celda se compone algo más pequeño, nunca partido.
+
+  > La ficha técnica fija **posiciones** (§8.19), no estilo: las esquinas
+  > redondeadas sólo están en su dibujo de ejemplo (D-438 §4).
 
 - **DOC-107** — El pintado **NO DEBERÁ** cambiar el contenido: cada documento
   DEBERÁ seguir imprimiendo los mismos datos con las mismas etiquetas que antes
@@ -1194,7 +1213,7 @@ registrar «Penicilina» sigue diciendo «Sulfas (sin confirmar)».
     un ordinal y no un dato.
   - **Añadidos por decisión de la principal el 01-10-2026** (la plantilla
     aprobada los trae): la hora de emisión o de solicitud, la historia clínica
-    en la franja (DOC-104), la nota del IESS (DOC-075) y PRE/DEF (CER-027).
+    en la fila de datos generales (DOC-104), la nota del IESS (DOC-075) y PRE/DEF (CER-027).
   - **Cambios de contenido posteriores, cada uno con su AG:** el recuadro de la
     banda de la receta, que pasa de «Sello del profesional» a «Firma y sello
     del profesional» con el registro ACESS (DOC-073), y «Ninguna conocida»,
@@ -1203,6 +1222,26 @@ registrar «Penicilina» sigue diciendo «Sulfas (sin confirmar)».
     <fecha>)» (DOC-116).
 
   > Lo comprueba `document-layout.spec.ts` contra lo que imprimía `main`.
+
+- **DOC-132** _(D-438)_ — Todo documento DEBERÁ pintarse como papelería:
+  - **sin rellenos de color** —ni franjas, ni barras de título, ni filas
+    sombreadas—: sólo tinta, el gris de las etiquetas y el rojo de las alergias
+    (DOC-085);
+  - con **esquinas rectas** en todo recuadro;
+  - las tablas sin marco, con un filete sobre la cabecera, uno fino bajo ella y
+    uno que las cierra, **sin rayas verticales**; un encabezado justo encima de
+    una tabla **NO DEBERÁ** dibujar su propio filete;
+  - la firma como **línea continua** con su rótulo debajo y el sitio del sello
+    encima (DOC-060), **nunca** un recuadro punteado;
+  - el pie con «Código de verificación <código> · <dirección sin esquema>» y
+    **sin** frases que digan quién generó el papel; SI la línea no cabe junto
+    al QR, ENTONCES la dirección DEBERÁ ir entera en su propia línea, nunca
+    recortada.
+
+  > La guía y sus fuentes —Butterick (sin punteados, mayúsculas sólo en textos
+  > cortos), booktabs (sin rayas verticales)— están en
+  > `clinica-docs/investigacion/pdf-profesional.md`. **No cambia el contenido:**
+  > DOC-107 sigue en pie.
 
 ---
 
@@ -1765,7 +1804,7 @@ Por qué no se construye hoy:
 | DOC-003, DOC-004, DOC-030, DOC-032, DOC-035, DOC-036 | Integración: son `CHECK`, `UNIQUE` y disparadores |
 | DOC-001, DOC-002, DOC-006, DOC-007, DOC-012, DOC-014 | Integración por HTTP: es donde el alcance de sedes y el permiso son reales |
 | DOC-108, DOC-109 | **Integración por HTTP** (`documents-http.spec.ts`): corregir sin motivo y con él; anular una receta, un certificado y un examen, y corregir una receta, archivan el que sustituye al vigente con su marca y su motivo; sin PDF previo no se archiva nada (control positivo); un fallo forzado de la base al archivar no impide la anulación, y «Corregir…» lo archiva después; cada respuesta lleva `documentArchived` (`true`, `false` con el fallo forzado, `null` sin PDF). Unitario: el motivo de cada causa, el vigente que se sustituye, el puerto que nunca lanza y responde `true`, `false` o `null`, el registro del fallo que sobrevive a la poda sin el mensaje, y que cada servicio lo llama tras anular o corregir y propaga la respuesta |
-| DOC-020 a DOC-025, DOC-070 a DOC-085 | Unitarias sobre los bytes generados: el PDF se inspecciona, no se cree; y veraPDF (`pnpm pdfa:check`) al cerrar |
+| DOC-020 a DOC-025, DOC-070 a DOC-085, DOC-132 | Unitarias sobre los bytes generados: el PDF se inspecciona, no se cree; y veraPDF (`pnpm pdfa:check`) al cerrar |
 | DOC-116 | Unitaria del layout (las tres frases, ninguna en rojo salvo las alergias) e **integración contra PostgreSQL real** del lector: la afirmación en pie, retirada, superada por una alergia posterior, hecha sobre una ficha absorbida, y la receta de una ficha que después se absorbió (no se imprime) |
 | DOC-131 | **Integración contra PostgreSQL real** del lector: la receta emitida con una alergia sin confirmar imprime «(sin confirmar)» tras confirmarla y tras registrar otra; control positivo: una emitida antes de PR-136 (sin copia) lee la ficha de hoy |
 | DOC-130 | **Integración contra PostgreSQL real** del lector: el resumen de una atención firmada con una alergia y con un «sin alergias» sin confirmar imprime «(sin confirmar)», y lo sigue imprimiendo tras confirmarlos y tras enmendar la nota; control positivo: el de una firmada tras confirmar no lo lleva (`encounter-http.spec.ts`, junto a EN-333, porque firma por HTTP). La copia firmada antes de EN-333 (sin la clave), unitaria de `background-lines` |
