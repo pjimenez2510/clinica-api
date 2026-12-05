@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { addDays, clinicalDateOf } from '../../../shared/domain/clinic-time';
 import {
   arrivalSchema,
+  availabilitiesQuerySchema,
   dailyAgendaQuerySchema,
   transitionStatusSchema,
   walkInSchema,
@@ -199,5 +200,37 @@ describe('the referral of an arrival body (E15)', () => {
         }),
       ),
     ).toEqual(['referral.referredOn']);
+  });
+});
+
+describe('the availability of several practitioners (E19)', () => {
+  const ids = (n: number) => Array.from({ length: n }, () => randomUUID());
+  const parse = (query: Record<string, unknown>) =>
+    availabilitiesQuerySchema.safeParse(query);
+
+  it('AG-227 takes the repeated parameter or one comma-separated value, and keeps the order', () => {
+    const [a, b] = ids(2) as [string, string];
+    const week = { from: TODAY, to: addDays(TODAY, 6) };
+
+    expect(parse({ practitionerIds: [a, b], ...week }).data?.practitionerIds).toEqual([a, b]); // prettier-ignore
+    expect(parse({ practitionerIds: `${b},${a}`, ...week }).data?.practitionerIds).toEqual([b, a]); // prettier-ignore
+    expect(parse({ practitionerIds: a, ...week }).success).toBe(true);
+    expect(parse({ practitionerIds: ids(50), ...week }).success).toBe(true);
+  });
+
+  it('AG-227 refuses repeated practitioners, more than 50, none, or a range of more than 7 days', () => {
+    const [a] = ids(1) as [string];
+    const day = { from: TODAY, to: TODAY };
+
+    expect(parse({ practitionerIds: [a, a], ...day }).success).toBe(false);
+    expect(parse({ practitionerIds: ids(51), ...day }).success).toBe(false);
+    expect(parse({ practitionerIds: [], ...day }).success).toBe(false);
+    expect(parse({ practitionerIds: 'no-es-uuid', ...day }).success).toBe(
+      false,
+    );
+    expect(
+      parse({ practitionerIds: [a], from: TODAY, to: addDays(TODAY, 7) })
+        .success,
+    ).toBe(false);
   });
 });

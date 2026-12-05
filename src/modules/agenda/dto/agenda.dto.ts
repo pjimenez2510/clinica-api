@@ -879,6 +879,51 @@ export const availabilityQuerySchema = z
     error: `El rango no puede superar ${MAX_RANGE_DAYS} días`,
     path: ['to'],
   });
+/** AG-227. Practitioners in one availability request: SC-003's site of 40, and margin. */
+export const MAX_AVAILABILITY_BATCH = 50;
+/** AG-227. A week: the batch is for a day or a week on screen, not a year of the site. */
+export const MAX_AVAILABILITY_BATCH_DAYS = 7;
+
+/**
+ * AG-227. Query of GET /agenda/sites/:siteId/availabilities: the parameter
+ * repeated (`practitionerIds=a&practitionerIds=b`, what the web client sends)
+ * or one comma-separated value. The order is kept: the answer follows it.
+ * One malformed or repeated id refuses the whole query.
+ */
+export const availabilitiesQuerySchema = z
+  .object({
+    practitionerIds: z.preprocess(
+      (value) =>
+        typeof value === 'string'
+          ? value.split(',').map((id) => id.trim())
+          : value,
+      z
+        .array(z.uuid('Seleccione un profesional de la lista'))
+        .min(1)
+        .max(MAX_AVAILABILITY_BATCH)
+        .refine((ids) => new Set(ids).size === ids.length, {
+          error: 'Un profesional aparece dos veces',
+        }),
+    ),
+    from: clinicalDateField('Indique la fecha inicial en formato AAAA-MM-DD'),
+    to: clinicalDateField('Indique la fecha final en formato AAAA-MM-DD'),
+  })
+  .refine((query) => clinicalDaySpan(query.from, query.to) > 0, {
+    error: 'La fecha final no puede ser anterior a la inicial',
+    path: ['to'],
+  })
+  .refine(
+    (query) =>
+      clinicalDaySpan(query.from, query.to) <= MAX_AVAILABILITY_BATCH_DAYS,
+    {
+      error: `El rango no puede superar ${MAX_AVAILABILITY_BATCH_DAYS} días`,
+      path: ['to'],
+    },
+  );
+export class AvailabilitiesQueryDto extends createZodDto(
+  availabilitiesQuerySchema,
+) {}
+
 /**
  * AG-219. Query of GET /agenda/sites/:siteId/practitioners/not-booking: the
  * range of the day or week on screen, with availability's same limits.
@@ -1033,6 +1078,13 @@ export const availabilitySchema = z.object({
 });
 /** Response of GET /agenda/sites/:siteId/availability. */
 export class AvailabilityDto extends createZodDto(availabilitySchema) {}
+
+/** AG-227. One AG-010 answer per practitioner asked, in the order asked. */
+export const availabilitiesSchema = z.object({
+  items: z.array(availabilitySchema),
+});
+export class AvailabilitiesDto extends createZodDto(availabilitiesSchema) {}
+export type AvailabilitiesResponse = z.infer<typeof availabilitiesSchema>;
 
 /**
  * SP-028. What recepción has picked so far, when it asks how long the

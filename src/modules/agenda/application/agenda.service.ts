@@ -594,6 +594,30 @@ export class AgendaService {
   }
 
   /**
+   * AG-227. The availability of several practitioners at one site, each as
+   * AG-010 answers it, in the order asked: the day view asks once instead of
+   * once per column. The same derivation, so the two can never disagree.
+   */
+  async availabilities(request: {
+    siteId: string;
+    practitionerIds: readonly string[];
+    from: ClinicalDate;
+    to: ClinicalDate;
+  }): Promise<{ practitionerId: string; view: AvailabilityView }[]> {
+    return Promise.all(
+      request.practitionerIds.map(async (practitionerId) => ({
+        practitionerId,
+        view: await this.availability({
+          siteId: request.siteId,
+          practitionerId,
+          from: request.from,
+          to: request.to,
+        }),
+      })),
+    );
+  }
+
+  /**
    * SP-028, SP-023. How long the appointment recepción is composing should
    * last, resolved through the hierarchy of D-010.
    *

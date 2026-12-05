@@ -52,6 +52,9 @@ import {
   WalkInPractitionersDto,
   type WalkInPractitionersResponse,
   type AgendaEntryResponse,
+  AvailabilitiesDto,
+  AvailabilitiesQueryDto,
+  type AvailabilitiesResponse,
   type AvailabilityResponse,
   type BookedAppointmentResponse,
   type TransitionOutcomeResponse,
@@ -233,6 +236,40 @@ export class AgendaController {
       from: query.from,
       to: query.to,
       ...toAvailabilityResponse(view),
+    };
+  }
+
+  /**
+   * AG-227 (D-361 §7). AG-010 for several practitioners in ONE request, in the
+   * order asked: the day view painted its columns with one request each. The
+   * same permission and site scope, and no audit row (AG-072): what is served
+   * is when, never who.
+   */
+  @Get('availabilities')
+  @RequirePermission('agenda:read', 'param:siteId')
+  @ApiOperation({
+    summary:
+      'Consultar los cupos disponibles de varios profesionales en una sede',
+  })
+  @ApiOkResponse({ type: AvailabilitiesDto })
+  async availabilities(
+    @Param('siteId', ParseUUIDPipe) siteId: string,
+    @Query() query: AvailabilitiesQueryDto,
+  ): Promise<AvailabilitiesResponse> {
+    const answers = await this.agenda.availabilities({
+      siteId,
+      practitionerIds: query.practitionerIds,
+      from: query.from,
+      to: query.to,
+    });
+    return {
+      items: answers.map(({ practitionerId, view }) => ({
+        siteId,
+        practitionerId,
+        from: query.from,
+        to: query.to,
+        ...toAvailabilityResponse(view),
+      })),
     };
   }
 

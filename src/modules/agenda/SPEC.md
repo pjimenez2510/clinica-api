@@ -1082,7 +1082,7 @@ blocks_calendar`, intervalo `[)`); y la lista de lo ocupado que acompaña a los
   mismo que AG-010 devolvería en esa sede y ese rango, con el mismo permiso
   (`agenda:read` en la sede) y sin bitácora por fila (AG-072); SI hay
   repetidos, más de 50 o el rango es mayor ENTONCES DEBERÁ rechazarla entera
-  (400) sin responder a ninguno.
+  (422, `VALIDATION_FAILED`) sin responder a ninguno.
   > La auditoría (FA-04) vio la vista de día pedir una vez por profesional.
   > 50 cubre la sede de 40 profesionales de SC-003; 7 días, la semana, para
   > que la petición no sea una forma de pedir el año de toda la sede.

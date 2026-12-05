@@ -2709,6 +2709,28 @@ describe('the availability view', () => {
     expect(view.occupied).toEqual([]);
   });
 
+  it('AG-227 answers several practitioners in one call, each as AG-010 would, in the order asked', async () => {
+    const OTHER = '00000000-0000-4000-8000-0000000000a2';
+    const { service, recorded } = serviceWith();
+
+    const views = await service.availabilities({
+      siteId: SITE,
+      practitionerIds: [OTHER, PRACTITIONER],
+      from: DATE,
+      to: DATE,
+    });
+    const alone = await service.availability({
+      siteId: SITE,
+      practitionerId: PRACTITIONER,
+      from: DATE,
+      to: DATE,
+    });
+
+    expect(views.map((view) => view.practitionerId)).toEqual([OTHER, PRACTITIONER]); // prettier-ignore
+    expect(views[1]?.view).toEqual(alone);
+    expect(recorded.availability.map((asked) => asked.practitionerId)).toEqual([OTHER, PRACTITIONER, PRACTITIONER]); // prettier-ignore
+  });
+
   it('AG-072 records no chart access while deriving availability', async () => {
     const { service } = serviceWith();
 
