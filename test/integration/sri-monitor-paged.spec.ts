@@ -18,6 +18,7 @@ import type { VoucherDispatchService } from '../../src/modules/sri/application/v
 import type { VoucherPreparationService } from '../../src/modules/sri/application/voucher-preparation.service';
 import { VoucherMonitorService } from '../../src/modules/sri/application/voucher-monitor.service';
 import type { SriWebService } from '../../src/modules/sri/domain/sri-web-service';
+import { PrismaVoucherDocuments } from '../../src/modules/billing/infrastructure/prisma-voucher-documents';
 import { PrismaElectronicVoucherRepository } from '../../src/modules/sri/infrastructure/prisma-electronic-voucher.repository';
 import { SqlVoucherAttention } from '../../src/modules/sri/infrastructure/sql-voucher-attention';
 import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
@@ -434,6 +435,7 @@ describe('SRI-117 SRI-118 el monitor del SRI paginado y en lote', () => {
           environment: '1',
           softwareProviderRuc: null,
         }),
+        new PrismaVoucherDocuments(),
       );
       const service = new VoucherMonitorService(
         vouchers,

@@ -9,6 +9,11 @@ import {
 } from '../../../shared/infrastructure/prisma/electronic-voucher-attention';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import { siteSql } from '../../../shared/infrastructure/prisma/site-sql';
+import type { TransactionScope } from '../../../shared/contracts/transaction-scope';
+import {
+  VOUCHER_DOCUMENTS,
+  type VoucherDocuments,
+} from '../../../shared/contracts/voucher-documents.port';
 import type { SriEnvironment } from '../domain/access-key';
 import {
   documentTypeOf,
@@ -66,6 +71,10 @@ const VOUCHER_SELECT = {
 type VoucherRow = Prisma.ElectronicVoucherGetPayload<{
   select: typeof VOUCHER_SELECT;
 }>;
+
+/** The open transaction, opaque for the port of the other module. */
+const scopeOf = (tx: Prisma.TransactionClient): TransactionScope =>
+  tx as unknown as TransactionScope;
 
 /**
  * The invoice a voucher belongs to, on the paths that only concern invoices.
@@ -278,6 +287,9 @@ export class PrismaElectronicVoucherRepository implements ElectronicVoucherRepos
     /** SRI-062, SRI-117. The monitor's order, the rule `billing` filters by. */
     @Inject(ELECTRONIC_VOUCHER_ATTENTION)
     private readonly attention: ElectronicVoucherAttention,
+    /** Audit A1: the invoice and the credit note are `billing`'s. */
+    @Inject(VOUCHER_DOCUMENTS)
+    private readonly documents: VoucherDocuments,
   ) {}
 
   async preparationSource(
@@ -445,17 +457,11 @@ export class PrismaElectronicVoucherRepository implements ElectronicVoucherRepos
         });
         // SRI-007, SRI-086. The key on its document, in the same breath, so
         // the RIDE handed over now already carries it (SRI-071).
-        if (document.kind === 'INVOICE') {
-          await tx.invoice.update({
-            where: { id: document.invoiceId },
-            data: { accessKey: voucher.accessKey },
-          });
-        } else {
-          await tx.creditNote.update({
-            where: { id: document.creditNoteId },
-            data: { accessKey: voucher.accessKey },
-          });
-        }
+        await this.documents.stampAccessKey(
+          scopeOf(tx),
+          document,
+          voucher.accessKey,
+        );
         return toRecord(created);
       });
     } catch (error) {
@@ -610,17 +616,7 @@ export class PrismaElectronicVoucherRepository implements ElectronicVoucherRepos
       });
       if (voucher.count === 0) return false;
       // SRI-058. Back to ISSUED: it is not rejected while it is being re-sent.
-      if (document.kind === 'INVOICE') {
-        await tx.invoice.updateMany({
-          where: { id: document.invoiceId, status: 'REJECTED' },
-          data: { status: 'ISSUED' },
-        });
-      } else {
-        await tx.creditNote.updateMany({
-          where: { id: document.creditNoteId, status: 'REJECTED' },
-          data: { status: 'ISSUED' },
-        });
-      }
+      await this.documents.reopenRejected(scopeOf(tx), document);
       return true;
     });
   }
@@ -752,17 +748,7 @@ export class PrismaElectronicVoucherRepository implements ElectronicVoucherRepos
       });
       // SRI-111. The document first: it stops naming the old key, so the
       // voucher can let go of it.
-      if (document.kind === 'INVOICE') {
-        await tx.invoice.update({
-          where: { id: document.invoiceId },
-          data: { sequential, accessKey: null, status: 'ISSUED' },
-        });
-      } else {
-        await tx.creditNote.update({
-          where: { id: document.creditNoteId },
-          data: { sequential, accessKey: null, status: 'ISSUED' },
-        });
-      }
+      await this.documents.renumber(scopeOf(tx), document, sequential);
       await tx.electronicVoucher.update({
         where: { id },
         data: {
@@ -843,30 +829,23 @@ export class PrismaElectronicVoucherRepository implements ElectronicVoucherRepos
         },
       });
 
-      if (effect.documentStatus !== null && locked.credit_note_id !== null) {
-        // SRI-087. The credit note follows its voucher the same way.
-        await tx.creditNote.updateMany({
-          where: {
-            id: locked.credit_note_id,
-            status: { in: ['ISSUED', 'REJECTED'] },
-          },
-          data: { status: effect.documentStatus },
-        });
-      } else if (effect.documentStatus !== null && locked.invoice_id !== null) {
-        // Only an invoice still in the SRI's hands: a voided one (billing B3)
-        // keeps its status whatever answer arrives late.
-        await tx.invoice.updateMany({
-          where: {
-            id: locked.invoice_id,
-            status: { in: ['ISSUED', 'REJECTED'] },
-          },
-          data: {
-            status: effect.documentStatus,
-            ...(effect.authorisation
-              ? { authorisedAt: effect.authorisation.authorisedAt }
-              : {}),
-          },
-        });
+      // SRI-087. The document follows its voucher, only while it is still in
+      // the SRI's hands: a voided invoice (billing B3) keeps its status
+      // whatever answer arrives late. The credit note is looked at first, as
+      // it always was; a voucher carries one of the two.
+      const followed =
+        locked.credit_note_id !== null
+          ? { kind: 'CREDIT_NOTE' as const, creditNoteId: locked.credit_note_id }
+          : locked.invoice_id !== null
+            ? { kind: 'INVOICE' as const, invoiceId: locked.invoice_id }
+            : null;
+      if (effect.documentStatus !== null && followed !== null) {
+        await this.documents.followAnswer(
+          scopeOf(tx),
+          followed,
+          effect.documentStatus,
+          effect.authorisation?.authorisedAt ?? null,
+        );
       }
       return true;
     });

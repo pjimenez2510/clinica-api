@@ -1,6 +1,7 @@
 import './infrastructure/billing.constraints';
 import { Global, Module } from '@nestjs/common';
 
+import { VOUCHER_DOCUMENTS } from '../../shared/contracts/voucher-documents.port';
 import { ACCESS_AUDIT_RECORDER } from '../../shared/audit/access-audit.port';
 import { CONSULTATION_REPRICER } from '../../shared/billing/consultation-repricer.port';
 import { PROCEDURE_CHARGE_SYNC } from '../../shared/billing/procedure-charge-sync.port';
@@ -57,6 +58,7 @@ import { PrismaCashReviewRepository } from './infrastructure/prisma-cash-review.
 import { PrismaCashReportsQueries } from './infrastructure/prisma-cash-reports.queries';
 import { PrismaCashRepository } from './infrastructure/prisma-cash.repository';
 import { PrismaClinicalActsRepository } from './infrastructure/prisma-clinical-acts.repository';
+import { PrismaVoucherDocuments } from './infrastructure/prisma-voucher-documents';
 import { PrismaCreditNoteRepository } from './infrastructure/prisma-credit-note.repository';
 import { PrismaBillingCatalogueRepository } from './infrastructure/prisma-billing-catalogue.repository';
 import { PrismaTariffPublicationRepository } from './infrastructure/prisma-tariff-publication.repository';
@@ -192,7 +194,9 @@ import { PrismaTariffPublicationRepository } from './infrastructure/prisma-tarif
       provide: CLINICAL_ACTS_REPOSITORY,
       useClass: PrismaClinicalActsRepository,
     },
+    // Audit A1: `sri` moves the invoice and the credit note through this.
+    { provide: VOUCHER_DOCUMENTS, useClass: PrismaVoucherDocuments },
   ],
-  exports: [CONSULTATION_REPRICER, PROCEDURE_CHARGE_SYNC],
+  exports: [CONSULTATION_REPRICER, PROCEDURE_CHARGE_SYNC, VOUCHER_DOCUMENTS],
 })
 export class BillingModule {}

@@ -379,20 +379,6 @@ const EXCEPTIONS: readonly ForeignWrite[] = [
     finding: A1,
   },
   {
-    file: 'src/modules/sri/infrastructure/prisma-electronic-voucher.repository.ts',
-    model: 'Invoice',
-    writes: 4,
-    since: FROZEN,
-    finding: A1,
-  },
-  {
-    file: 'src/modules/sri/infrastructure/prisma-electronic-voucher.repository.ts',
-    model: 'CreditNote',
-    writes: 4,
-    since: FROZEN,
-    finding: A1,
-  },
-  {
     file: 'src/shared/infrastructure/clinical/prisma-recording-authorization.ts',
     model: 'PatientAuthorization',
     writes: 1,
