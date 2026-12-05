@@ -823,7 +823,7 @@ export class ClinicalNoteService {
         sites: requester.sites,
       });
       if (encounter) {
-        announceEncounterChange(this.liveEvents, encounter.siteId, { ended });
+        announceEncounterChange(this.liveEvents, encounter, { ended });
       }
     } catch {
       // Nothing to undo: the event is a courtesy to the open screens.

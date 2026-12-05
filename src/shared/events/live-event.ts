@@ -101,11 +101,21 @@ export const liveEventSchema = z
      * `{ kind, siteId }` (AU-055).
      */
     userIds: z.array(z.uuid()).min(1).max(50).optional(),
+    /**
+     * AU-097, EN-336. The attention an `encounter` is about. Like `userIds`,
+     * it travels between API instances and NEVER to a browser: the stream
+     * turns it into the attention's opaque reference.
+     */
+    encounterId: z.uuid().optional(),
   })
   // AU-060. An addressed kind without its addressees is not an event: refused
   // on the wire, as the type below refuses it in the code.
   .refine((event) => !ADDRESSED_KINDS.has(event.kind) || event.userIds, {
     message: 'an addressed kind names its addressees',
+  })
+  // AU-097. Only `encounter` is about an attention.
+  .refine((event) => event.kind === 'encounter' || !event.encounterId, {
+    message: 'only an encounter event names its attention',
   });
 
 /**
@@ -113,7 +123,18 @@ export const liveEventSchema = z
  * without `userIds` (AU-060), so «it reached nobody» cannot be a silent bug.
  */
 export type LiveEvent =
-  | { kind: SiteLiveEventKind; siteId: string; userIds?: string[] }
+  | {
+      kind: Exclude<SiteLiveEventKind, 'encounter'>;
+      siteId: string;
+      userIds?: string[];
+    }
+  /** AU-097, EN-336. `encounterId` when the change is of one attention. */
+  | {
+      kind: 'encounter';
+      siteId: string;
+      encounterId?: string;
+      userIds?: string[];
+    }
   | { kind: AddressedLiveEventKind; siteId: string; userIds: string[] };
 
 /**

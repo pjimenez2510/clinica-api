@@ -38,18 +38,33 @@ export interface ClinicalChangeTarget {
 }
 
 /**
- * EN-285, EN-286. Where a change of this subject is shown today. An abstract
- * class so it doubles as its own injection token; the database answers it
- * (`PrismaClinicalChangeSites`).
+ * EN-336. One site where a change is shown today, and the attentions of it
+ * the change is about —the open attention screens that must read again—.
+ * Empty where the person only has an appointment today, or for something that
+ * hangs from no attention.
+ */
+export interface ClinicalChangePlace {
+  siteId: string;
+  encounterIds: string[];
+}
+
+/**
+ * EN-285, EN-286, EN-336. Where a change of this subject is shown today. An
+ * abstract class so it doubles as its own injection token; the database
+ * answers it (`PrismaClinicalChangeSites`).
  */
 export abstract class ClinicalChangeSites {
   /**
-   * The sites of the attention (or of the attention the receta, order or
-   * certificate belongs to); for a chart, those where the person has an
-   * attention still open or on hold, or an appointment today (EN-286).
-   * Empty when the subject does not exist.
+   * The site of the attention (or of the attention the receta, order or
+   * certificate belongs to), with that attention; for a chart, those where
+   * the person has an attention still open or on hold —with those
+   * attentions— or an appointment today (EN-286). Empty when the subject
+   * does not exist.
    */
-  abstract sitesOf(subject: ClinicalSubject, id: string): Promise<string[]>;
+  abstract placesOf(
+    subject: ClinicalSubject,
+    id: string,
+  ): Promise<ClinicalChangePlace[]>;
 }
 
 export const ANNOUNCES_CLINICAL_CHANGE_KEY = 'live:announces-clinical-change';
@@ -96,7 +111,7 @@ const KINDS: Record<ClinicalSubject, SiteLiveEventKind[]> = {
  * `encounter` of its site is its own echo, and does not read again what it
  * just saved and read. Only the kinds —no site, no id—: the sites are looked
  * up after answering (AU-058), and the channel itself stays `{ kind, siteId }`
- * (AU-055). Exposed by CORS in `bootstrap.ts`.
+ * and an opaque reference (AU-055, AU-097). Exposed by CORS in `bootstrap.ts`.
  */
 export const LIVE_ANNOUNCES_HEADER = 'X-Live-Announces';
 
@@ -156,18 +171,29 @@ export class AnnounceClinicalChangeInterceptor implements NestInterceptor {
   }
 
   private async announce(subject: ClinicalSubject, id: string): Promise<void> {
-    let siteIds: string[];
+    let places: ClinicalChangePlace[];
     try {
-      siteIds = await this.sites.sitesOf(subject, id);
+      places = await this.sites.placesOf(subject, id);
     } catch {
       // Losing the event leaves the screen as it was: it reads again on focus.
       return;
     }
-    for (const siteId of siteIds) {
+    for (const { siteId, encounterIds } of places) {
       for (const kind of KINDS[subject]) {
-        // The same validation as on the way in from Redis (AU-055).
-        const event = liveEventSchema.safeParse({ kind, siteId });
-        if (event.success) this.bus.publish(event.data as LiveEvent);
+        // EN-336. `encounter` once per attention it is about, so each open
+        // attention reads only its own; once without one where there is
+        // none (the bell and the orders queue still hear it). The rest, once
+        // per site.
+        const about = kind === 'encounter' && encounterIds.length > 0;
+        for (const encounterId of about ? encounterIds : [undefined]) {
+          // The same validation as on the way in from Redis (AU-055).
+          const event = liveEventSchema.safeParse({
+            kind,
+            siteId,
+            encounterId,
+          });
+          if (event.success) this.bus.publish(event.data as LiveEvent);
+        }
       }
     }
   }

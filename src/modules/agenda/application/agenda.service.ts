@@ -9,6 +9,8 @@ import {
   type AgendaEntryVersion,
   type AgendaEntryView,
   type AgendaRepository,
+  type AvailabilityContext,
+  type StoredSiteParameters,
   type EntryEdit,
   type OnDutyPractitioner,
   type OverbookingRecord,
@@ -545,52 +547,61 @@ export class AgendaService {
    * SC-004): nothing served here is clinical content.
    */
   async availability(request: AvailabilityRequest): Promise<AvailabilityView> {
-    // AG-001. The range runs from the first midnight to the last, both read in
-    // Ecuador: a range cut in UTC would drop a 20:30 appointment out of its own
-    // day and then offer a slot that is already taken.
-    const { startsAt } = clinicalDayBounds(request.from);
-    const { endsAtExclusive } = clinicalDayBounds(request.to);
-
     /**
      * D-021, AG-094, AG-095. The grid is the SITE's now, so availability
      * resolves it exactly as booking does — same port, same chain, same
      * defaults. Asked in parallel with the context: the two answer different
      * questions and neither waits on the other.
      */
-    const [{ practitioner, rules, entries, holidays, calendarYears }, stored] =
-      await Promise.all([
-        this.agenda.availabilityContextFor({
-          practitionerId: request.practitionerId,
-          siteId: request.siteId,
-          fromDate: request.from,
-          toDate: request.to,
-          from: startsAt,
-          untilExclusive: endsAtExclusive,
-        }),
-        this.agenda.siteParametersFor(request.siteId),
-      ]);
+    const [context, stored] = await Promise.all([
+      this.availabilityContextOf(request),
+      this.agenda.siteParametersFor(request.siteId),
+    ]);
+    return availabilityFrom(request, context, stored);
+  }
 
-    return deriveAvailability({
-      // An identifier that matches nobody offers nothing. The fallback states
-      // that explicitly rather than letting `undefined` reach the derivation.
-      practitioner: practitioner ?? {
-        practitionerId: request.practitionerId,
-        schedulable: false,
-        siteIds: [],
-        attendScopes: [],
-      },
+  private availabilityContextOf(
+    request: AvailabilityRequest,
+  ): Promise<AvailabilityContext> {
+    // AG-001. The range runs from the first midnight to the last, both read in
+    // Ecuador: a range cut in UTC would drop a 20:30 appointment out of its own
+    // day and then offer a slot that is already taken.
+    const { startsAt } = clinicalDayBounds(request.from);
+    const { endsAtExclusive } = clinicalDayBounds(request.to);
+    return this.agenda.availabilityContextFor({
+      practitionerId: request.practitionerId,
       siteId: request.siteId,
-      rules,
-      entries,
-      slotAtomMinutes: resolveBookingParameters(stored).slotAtomMinutes,
-      // AG-015, AG-016, AG-093. Handed over as they were READ: what the site
-      // observes and which years are loaded are two domain decisions, and the
-      // service resolving either of them would put the rule in a second place.
-      holidays,
-      calendarYears,
-      from: request.from,
-      to: request.to,
+      fromDate: request.from,
+      toDate: request.to,
+      from: startsAt,
+      untilExclusive: endsAtExclusive,
     });
+  }
+
+  /**
+   * AG-227. The availability of several practitioners at one site, each as
+   * AG-010 answers it, in the order asked: the day view asks once instead of
+   * once per column. The same derivation, so the two can never disagree.
+   */
+  async availabilities(request: {
+    siteId: string;
+    practitionerIds: readonly string[];
+    from: ClinicalDate;
+    to: ClinicalDate;
+  }): Promise<{ practitionerId: string; view: AvailabilityView }[]> {
+    // The site's parameters once for the whole batch, and a few practitioners
+    // at a time: fifty contexts at once would take every connection of the
+    // pool for a single request (review of 04-12-2026).
+    const stored = await this.agenda.siteParametersFor(request.siteId);
+    return mapBounded(
+      request.practitionerIds,
+      AVAILABILITY_BATCH_CONCURRENCY,
+      async (practitionerId) => {
+        const one = { ...request, practitionerId };
+        const context = await this.availabilityContextOf(one);
+        return { practitionerId, view: availabilityFrom(one, context, stored) };
+      },
+    );
   }
 
   /**
@@ -2228,4 +2239,66 @@ export class AgendaService {
       throw new ConsultationNotFoundError();
     }
   }
+}
+
+/**
+ * AG-227. How many practitioners of one batch are derived at once. Each
+ * context is five reads in parallel: three keep a batch inside the pool
+ * (`DB_POOL_MAX`) and leave room for every other request.
+ */
+export const AVAILABILITY_BATCH_CONCURRENCY = 3;
+
+/** AG-010. The derivation of one practitioner from what was read for it. */
+function availabilityFrom(
+  request: AvailabilityRequest,
+  {
+    practitioner,
+    rules,
+    entries,
+    holidays,
+    calendarYears,
+  }: AvailabilityContext,
+  stored: StoredSiteParameters | null,
+): AvailabilityView {
+  return deriveAvailability({
+    // An identifier that matches nobody offers nothing. The fallback states
+    // that explicitly rather than letting `undefined` reach the derivation.
+    practitioner: practitioner ?? {
+      practitionerId: request.practitionerId,
+      schedulable: false,
+      siteIds: [],
+      attendScopes: [],
+    },
+    siteId: request.siteId,
+    rules,
+    entries,
+    slotAtomMinutes: resolveBookingParameters(stored).slotAtomMinutes,
+    // AG-015, AG-016, AG-093. Handed over as they were READ: what the site
+    // observes and which years are loaded are two domain decisions, and the
+    // service resolving either of them would put the rule in a second place.
+    holidays,
+    calendarYears,
+    from: request.from,
+    to: request.to,
+  });
+}
+
+/** Each item through `work`, at most `limit` at a time, answers in order. */
+async function mapBounded<T, R>(
+  items: readonly T[],
+  limit: number,
+  work: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const answers: R[] = new Array<R>(items.length);
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < items.length) {
+      const index = next++;
+      answers[index] = await work(items[index] as T);
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, worker),
+  );
+  return answers;
 }

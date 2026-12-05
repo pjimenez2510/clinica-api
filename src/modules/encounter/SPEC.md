@@ -815,6 +815,20 @@ permiso en el mismo commit, no «después», y `route-authorisation.spec.ts` ya 
 comprueba sobre las rutas que NestJS registró de verdad. Es la misma decisión que
 `agenda` tomó con AG-070 a AG-074.
 
+### H31 — Cada consulta relee sólo lo suyo (D-361 §7) _(P2, 04-12-2026)_
+
+D-361 §7 (aprobada el 23-11-2026), auditoría M20 y FA-06.
+`planes/feat-aviso-opaco-y-disponibilidad.md`. Con M consultorios abiertos,
+cada guardado en uno hacía releer las M atenciones: hasta M × 14 lecturas,
+cada una con su fila de bitácora.
+**Prueba independiente:** tres atenciones abiertas en la sede: guardar en una
+relee esa y no las otras dos (se cuentan las lecturas antes y después); una
+alergia registrada desde recepción relee la atención de ese paciente y no las
+demás; tras renovarse la clave, el primer aviso relee y la pantalla aprende la
+referencia nueva.
+
+**Cubre:** EN-336, EN-337. **Solo servidor:** EN-336. **Solo interfaz:** EN-337.
+
 ## Criterios de éxito
 
 Medibles, sin nombrar tecnología, verificados con carga, e2e u observación.
@@ -5509,6 +5523,33 @@ anterior guardada, y se quita archivándolo, nunca borrándolo._
   > aviso se toma por el eco y se ve al volver a la ventana o con el aviso
   > siguiente. Los guardados que publican desde su servicio y no por la ruta
   > —los signos, la firma— no llevan la cabecera: siguen releyendo su eco.
+
+- **EN-336** _(enmienda EN-285, EN-286; D-361 §7)_ — CUANDO se publique el
+  aviso `encounter` por un cambio de una atención o de algo suyo (EN-285), el
+  aviso DEBERÁ llevar la referencia opaca de esa atención (AU-097); CUANDO se
+  publique por un cambio de la ficha (EN-286), DEBERÁ publicarse uno por cada
+  atención de esa persona —también las de las fichas que absorbió (PA-055)—
+  abierta o retenida, o empezada o terminada hoy y no anulada, en cada sede,
+  con su referencia, y uno sin referencia en las sedes donde sólo tiene cita
+  hoy; CUANDO la ficha se haya unido a otra o separado de ella hoy (PA-043,
+  PA-047), DEBERÁN contar también las atenciones de esa otra ficha. Un cambio que no es
+  de ninguna atención (una orden sin atención) se publica sin referencia. La
+  lectura de una atención (`GET /encounters/:id`) DEBERÁ devolver su
+  referencia vigente (`liveRef`), y sólo a quien puede leerla.
+- **EN-337** _(solo interfaz; enmienda EN-287 y EN-308; D-361 §7)_ — MIENTRAS
+  una atención esté abierta en pantalla, CUANDO llegue un aviso `encounter`
+  de su sede con referencia, la pantalla DEBERÁ releerla (EN-287) sólo si la
+  referencia es la suya, o si es de una clave distinta de la que conoce —no
+  puede saberlo, y releer le trae la nueva—; un aviso sin referencia o con la
+  de otra atención NO DEBERÁ releerla ni descontar su eco (EN-308). `resync`
+  y la vuelta del canal tras un hueco SIEMPRE la releen.
+  > La campana de avisos y la cola de órdenes siguen oyendo todo `encounter`
+  > de la sede: lo que miran no es una atención. La atención con alta dada
+  > sigue en la pantalla del médico mientras entrega los documentos, y la de
+  > la ficha superviviente mostraba los datos de la absorbida hasta que se
+  > deshizo la unión: por eso cuentan las de hoy y las de la otra ficha
+  > (revisión clínica del 04-12-2026). Una terminada otro día y abierta hoy
+  > sólo se entera al volver a la ventana.
 
 ---
 

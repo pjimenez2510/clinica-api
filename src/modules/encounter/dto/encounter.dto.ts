@@ -500,6 +500,12 @@ export const encounterDetailSchema = encounterSchema.extend({
    * name: the attention already says whose it is.
    */
   mergedInto: z.object({ patientId: z.uuid(), mrn: z.string() }).nullable(),
+  /**
+   * EN-336, AU-097. The opaque reference the `encounter` events of THIS
+   * attention carry: the screen reads itself again when one arrives with it.
+   * Changes when the key rotates; it says nothing about the attention.
+   */
+  liveRef: z.string(),
 });
 /** Response of GET /encounters/:id. */
 export class EncounterDetailDto extends createZodDto(encounterDetailSchema) {}

@@ -351,6 +351,18 @@ escucha sigue.
 **Solo interfaz:** AU-093 a AU-096. La duración del token y la política de
 sesión no cambian: la API no se toca.
 
+### A19 — El aviso dice qué atención cambió sin decir cuál (D-361 §7) _(P2, 04-12-2026)_
+
+Cada guardado en un consultorio hacía releer todas las atenciones abiertas de
+la sede, cada una con su fila de bitácora (auditoría M20, FA-06): el aviso
+`encounter` no decía cuál cambió (AU-055). `planes/feat-aviso-opaco-y-disponibilidad.md`.
+
+**Prueba independiente:** con dos atenciones abiertas en la sede, el aviso de
+una lleva una referencia que no es su identificador ni lo deja calcular, y es
+la misma que lee quien abre esa atención; renovada la clave, la referencia
+cambia; un tipo que no es `encounter` con referencia se rechaza.
+**Cubre:** AU-097. **Solo servidor:** AU-097.
+
 ---
 
 ## Requisitos
@@ -1709,6 +1721,30 @@ línea como `\n`.
   > eran 200 sin cuerpo. `openapi-fetch` no toca un cuerpo vacío y Chromium
   > marca `ERR_ABORTED` el que nadie leyó (reproducido aislado: el mismo
   > `fetch` leído sale limpio y sin leer, en rojo).
+
+### El aviso dice qué atención, sin decir cuál (D-361 §7)
+
+- **AU-097** _(enmienda AU-055)_ — El aviso `encounter` PODRÁ llevar, además
+  de su tipo y su sede, una **referencia opaca** de la atención que cambió:
+  `<clave>.<HMAC-SHA-256 truncado del identificador de la atención>`, con una
+  clave de 256 bits que el servidor genera al azar, que no sale de él, que
+  NO DEBERÁ durar más de **24 h** y que se renueva también al arrancar. NINGÚN
+  otro tipo de aviso DEBERÁ llevar referencia, y el aviso NO DEBERÁ llevar el
+  identificador de la atención ni nada que permita deducirlo o deducir el
+  paciente. El identificador viaja sólo entre instancias de la API (como los
+  destinatarios de AG-182); al navegador llega la referencia.
+  > D-361 §7 (aprobada el 23-11-2026): «un identificador opaco» para que cada
+  > pantalla relea sólo lo suyo. La referencia de una atención sólo la conoce
+  > quien la leyó con permiso (EN-336). A quien no la abrió, el aviso no le
+  > dice qué atención es, pero sí que los avisos con la misma referencia son
+  > de la misma atención durante la vida de la clave: puede contar cuántas
+  > veces cambió una atención ese día, sin saber de quién. Nunca el contenido,
+  > y quien recibe el aviso ya puede leer la atención con bitácora. La clave
+  > rota para que una referencia no sirva para seguir una atención más allá
+  > de su día; la relectura sigue pasando por permisos, alcance y bitácora (D-300
+  > §2, OWASP IDOR: defensa adicional, no sustituto). En memoria y no en el
+  > `.env`: con una sola instancia (D-361 §6) basta, y con varias, una
+  > referencia de otra clave sólo hace releer, como antes.
 
 ## Códigos de error
 

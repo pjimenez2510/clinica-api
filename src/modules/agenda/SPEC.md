@@ -626,6 +626,20 @@ datos» en las demás.
 **Cubre:** AG-208, AG-210, AG-213, AG-214. **Solo servidor:** AG-208, AG-213.
 **Solo interfaz:** AG-210, AG-214.
 
+### E19 — La vista de día en una sola petición (D-361 §7) _(P2, 04-12-2026)_
+
+D-361 §7 (aprobada el 23-11-2026), auditoría FA-04.
+`planes/feat-aviso-opaco-y-disponibilidad.md`. La vista de día pedía la
+disponibilidad una vez por profesional.
+
+**Prueba independiente:** contra PostgreSQL, por HTTP: tres profesionales en
+una petición devuelven lo mismo, en el orden pedido, que tres peticiones de
+AG-010; repetidos, más de 50 o un rango de más de 7 días se rechazan; sin
+`agenda:read` en la sede, 403. `recepcion@` abre la vista de día con varios
+profesionales: una sola petición de disponibilidad, y el diálogo de reservar
+un cupo no vuelve a preguntar.
+**Cubre:** AG-227, AG-228. **Solo servidor:** AG-227. **Solo interfaz:** AG-228.
+
 ## Criterios de éxito
 
 Medibles y sin nombrar tecnología. Son la respuesta a «¿esto quedó bien?» cuando
@@ -1060,6 +1074,23 @@ blocks_calendar`, intervalo `[)`); y la lista de lo ocupado que acompaña a los
   > Es el contrato del índice parcial que ya existe:
   > `agenda_entry_daily_agenda … WHERE released_at IS NULL`. Un listado que
   > mezcle liberadas por defecto no puede usarlo y deja de cumplir SC-003.
+
+- **AG-227** _(D-361 §7)_ — CUANDO se consulte
+  `GET /agenda/sites/:siteId/availabilities?practitionerIds=…&from&to` con
+  entre 1 y **50** profesionales distintos y un rango de como mucho **7**
+  días, el sistema DEBERÁ devolver, en el orden pedido, para cada uno lo
+  mismo que AG-010 devolvería en esa sede y ese rango, con el mismo permiso
+  (`agenda:read` en la sede) y sin bitácora por fila (AG-072); SI hay
+  repetidos, más de 50 o el rango es mayor ENTONCES DEBERÁ rechazarla entera
+  (422, `VALIDATION_FAILED`) sin responder a ninguno.
+  > La auditoría (FA-04) vio la vista de día pedir una vez por profesional.
+  > 50 cubre la sede de 40 profesionales de SC-003; 7 días, la semana, para
+  > que la petición no sea una forma de pedir el año de toda la sede.
+- **AG-228** _(solo interfaz; enmienda AG-170)_ — La vista de día DEBERÁ
+  pedir la disponibilidad de todas sus columnas en UNA petición (AG-227), y
+  DEBERÁ dejar la respuesta de cada profesional en la misma entrada que leerá
+  el diálogo de reservar o reprogramar ese cupo, que así no vuelve a
+  preguntar.
 
 ## 3. Reserva de cita
 

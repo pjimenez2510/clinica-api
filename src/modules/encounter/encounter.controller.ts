@@ -20,6 +20,7 @@ import {
 import type { Request } from 'express';
 
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
+import { LiveEventRefs } from '../../shared/events/live-event-ref';
 import {
   assertSiteInScope,
   toSiteScope,
@@ -100,6 +101,8 @@ export class EncounterController {
      */
     private readonly allergies: PatientAllergyService,
     private readonly currentUser: CurrentUserService,
+    /** EN-336. The reference its `encounter` events will carry (AU-097). */
+    private readonly liveRefs: LiveEventRefs,
   ) {}
 
   /**
@@ -290,6 +293,8 @@ export class EncounterController {
         mergedInto === null
           ? null
           : { patientId: mergedInto.id, mrn: mergedInto.mrn },
+      // EN-336. Only to whoever just read it: the key to «this event is mine».
+      liveRef: this.liveRefs.refOf(encounter.id),
     };
   }
 

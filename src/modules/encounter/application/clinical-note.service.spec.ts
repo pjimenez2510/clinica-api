@@ -913,7 +913,7 @@ describe('los casos de uso de la nota clínica', () => {
     expect(heard).toEqual([
       { kind: 'agenda', siteId: SITE },
       { kind: 'waiting-room', siteId: SITE },
-      { kind: 'encounter', siteId: SITE },
+      { kind: 'encounter', siteId: SITE, encounterId: ENCOUNTER },
       { kind: 'billing', siteId: SITE },
     ]);
   });

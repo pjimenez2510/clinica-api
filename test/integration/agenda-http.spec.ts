@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { Test } from '@nestjs/testing';
 import { ThrottlerStorage } from '@nestjs/throttler';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -14,7 +16,11 @@ import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/ro
 import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { addDays, clinicalDateOf } from '../../src/shared/domain/clinic-time';
+import {
+  addDays,
+  type ClinicalDate,
+  clinicalDateOf,
+} from '../../src/shared/domain/clinic-time';
 import { useDatabase } from './setup/database';
 import {
   createConsultation,
@@ -756,6 +762,58 @@ describe('la agenda por HTTP', () => {
       // Ni siquiera el identificador de la cita: sin él esta respuesta no se
       // puede cruzar con nada para deducir quién ocupa qué hora.
       expect(response.text).not.toContain(patientId);
+    });
+
+    describe('AG-227 varios profesionales en una petición', () => {
+      const DAY = '2026-09-14'; // fecha-fija: el lunes de la regla que siembra este archivo, como AG-003
+      const DAY_AFTER_A_WEEK = addDays(DAY as ClinicalDate, 7);
+      const batchOf = (ids: string[], to = DAY, site = siteId) => {
+        const search = new URLSearchParams({ from: DAY, to });
+        for (const id of ids) search.append('practitionerIds', id);
+        return request(app.getHttpServer())
+          .get(
+            `/api/v1/agenda/sites/${site}/availabilities?${search.toString()}`,
+          )
+          .set('Authorization', `Bearer ${token}`);
+      };
+
+      it('AG-227 responde a cada uno lo mismo que AG-010, en el orden pedido', async () => {
+        await book(anAppointment()).expect(201);
+        const nobody = randomUUID();
+
+        const batch = (await batchOf([nobody, practitionerId]).expect(200))
+          .body as { items: AvailabilityBody[] };
+        const alone = (await availabilityOf().expect(200)).body as AvailabilityBody; // prettier-ignore
+        const nobodyAlone =
+          (await availabilityOf({ practitionerId: nobody }).expect(200)) // prettier-ignore
+          .body as AvailabilityBody;
+
+        expect(batch.items.map((item) => item.practitionerId)).toEqual([nobody, practitionerId]); // prettier-ignore
+        // Control positivo: el profesional de la regla tiene cupos y la cita resta uno.
+        expect(alone.slots).toHaveLength(11);
+        expect(batch.items[1]).toEqual(alone);
+        expect(batch.items[0]).toEqual(nobodyAlone);
+      });
+
+      it('AG-227 rechaza entera la petición con un profesional repetido o más de 7 días', async () => {
+        await batchOf([practitionerId]).expect(200);
+
+        const twice = await batchOf([practitionerId, practitionerId]).expect(
+          422,
+        );
+        expect((twice.body as Problem).code).toBe('VALIDATION_FAILED');
+        const week = await batchOf([practitionerId], DAY_AFTER_A_WEEK).expect(
+          422,
+        );
+        expect((week.body as Problem).errors?.[0]).toMatchObject({
+          field: 'to',
+        });
+      });
+
+      it('AG-227 rechaza la sede fuera de alcance como AG-071', async () => {
+        const response = await batchOf([practitionerId], DAY, otherSiteId).expect(403); // prettier-ignore
+        expect((response.body as Problem).code).toBe('SITE_SCOPE_DENIED');
+      });
     });
 
     it('AG-072 no registra un acceso a historia clínica al consultar la disponibilidad', async () => {

@@ -73,7 +73,7 @@ describe('las sedes donde se anuncia un cambio clínico', () => {
     });
   }
 
-  it('EN-285: la sede de la atención y la de su receta; nada para un identificador que no existe', async () => {
+  it('EN-285, EN-336: la sede de la atención y la de su receta, con esa atención; nada para un identificador que no existe', async () => {
     const patientId = (await createPatient(prisma)).id;
     const encounter = await createEncounter(prisma, { siteId: siteB, practitionerId, patientId }); // prettier-ignore
     const prescription = await createIssuedPrescription(prisma, {
@@ -87,19 +87,20 @@ describe('las sedes donde se anuncia un cambio clínico', () => {
       },
     });
 
-    expect(await sites.sitesOf('encounter', encounter.id)).toEqual([siteB]);
-    expect(await sites.sitesOf('prescription', prescription.id)).toEqual([siteB]); // prettier-ignore
+    const place = [{ siteId: siteB, encounterIds: [encounter.id] }];
+    expect(await sites.placesOf('encounter', encounter.id)).toEqual(place);
+    expect(await sites.placesOf('prescription', prescription.id)).toEqual(place); // prettier-ignore
     for (const subject of [
       'encounter',
       'prescription',
       'order',
       'certificate',
     ] as const) {
-      expect(await sites.sitesOf(subject, patientId)).toEqual([]);
+      expect(await sites.placesOf(subject, patientId)).toEqual([]);
     }
   });
 
-  it('EN-286: la ficha, donde la persona está hoy —atención abierta o retenida, cita de hoy— y en ninguna otra sede', async () => {
+  it('EN-286, EN-336: la ficha, donde la persona está hoy —atención abierta o retenida, con ella; cita de hoy, sin atención— y en ninguna otra sede', async () => {
     const patientId = (await createPatient(prisma)).id;
     const held = await createEncounter(prisma, { siteId: siteA, practitionerId, patientId }); // prettier-ignore
     const holder = await prisma.user.findFirstOrThrow();
@@ -115,17 +116,29 @@ describe('las sedes donde se anuncia un cambio clínico', () => {
     await appointment(siteB, patientId, 0, 'CANCELLED');
     await appointment(siteB, patientId, 0, 'NO_SHOW');
 
-    expect(await sites.sitesOf('patient', patientId)).toEqual([siteA]);
+    expect(await sites.placesOf('patient', patientId)).toEqual([
+      { siteId: siteA, encounterIds: [held.id] },
+    ]);
 
-    // Control positivo: an appointment of today at B counts.
+    // Control positivo: an appointment of today at B counts, with no attention.
     await appointment(siteB, patientId, 0);
-    expect((await sites.sitesOf('patient', patientId)).sort()).toEqual([siteA, siteB].sort()); // prettier-ignore
+    const bySite = (await sites.placesOf('patient', patientId)).sort((a, b) =>
+      a.siteId.localeCompare(b.siteId),
+    );
+    expect(bySite).toEqual(
+      [
+        { siteId: siteA, encounterIds: [held.id] },
+        { siteId: siteB, encounterIds: [] },
+      ].sort((a, b) => a.siteId.localeCompare(b.siteId)),
+    );
   });
 
   it('EN-286: una atención terminada no cuenta (control: la misma, abierta, sí)', async () => {
     const patientId = (await createPatient(prisma)).id;
     const encounter = await createEncounter(prisma, { siteId: siteA, practitionerId, patientId }); // prettier-ignore
-    expect(await sites.sitesOf('patient', patientId)).toEqual([siteA]);
+    expect(await sites.placesOf('patient', patientId)).toEqual([
+      { siteId: siteA, encounterIds: [encounter.id] },
+    ]);
 
     const annuller = await prisma.user.findFirstOrThrow();
     const endedAt = new Date();
@@ -133,6 +146,122 @@ describe('las sedes donde se anuncia un cambio clínico', () => {
       where: { id: encounter.id },
       data: { status: 'ENTERED_IN_ERROR', endedAt, enteredInErrorById: annuller.id, enteredInErrorAt: endedAt }, // prettier-ignore
     });
-    expect(await sites.sitesOf('patient', patientId)).toEqual([]);
+    expect(await sites.placesOf('patient', patientId)).toEqual([]);
+  });
+
+  const bySiteOf = (places: { siteId: string; encounterIds: string[] }[]) =>
+    [...places].sort((a, b) => a.siteId.localeCompare(b.siteId));
+
+  it('EN-285, EN-336: la orden, su informe y el certificado, con la atención que los emitió', async () => {
+    const patientId = (await createPatient(prisma)).id;
+    const encounter = await createEncounter(prisma, { siteId: siteB, practitionerId, patientId }); // prettier-ignore
+    const order = await prisma.serviceOrder.create({
+      data: { encounterId: encounter.id, siteId: siteB, orderedById: practitionerId, category: 'LABORATORY', status: 'ISSUED' }, // prettier-ignore
+    });
+    const report = await prisma.diagnosticReport.create({
+      data: { serviceOrderId: order.id, status: 'FINAL', issuedAt: new Date(), recordedById: (await prisma.user.findFirstOrThrow()).id }, // prettier-ignore
+    });
+    const certificate = await prisma.medicalCertificate.create({
+      data: { encounterId: encounter.id, patientId, issuedById: practitionerId, type: 'ATTENDANCE', siteId: siteB, verificationCode: `C-${encounter.id.slice(-12)}` }, // prettier-ignore
+    });
+
+    const place = [{ siteId: siteB, encounterIds: [encounter.id] }];
+    expect(await sites.placesOf('order', order.id)).toEqual(place);
+    expect(await sites.placesOf('report', report.id)).toEqual(place);
+    expect(await sites.placesOf('certificate', certificate.id)).toEqual(place);
+    // Control: the report of another order says nothing for this one.
+    expect(await sites.placesOf('report', order.id)).toEqual([]);
+  });
+
+  it('EN-336: la atención de una sede sale por la fila de la base, aunque el identificador llegue en mayúsculas', async () => {
+    const patientId = (await createPatient(prisma)).id;
+    const encounter = await createEncounter(prisma, { siteId: siteA, practitionerId, patientId }); // prettier-ignore
+    expect(
+      await sites.placesOf('encounter', encounter.id.toUpperCase()),
+    ).toEqual([{ siteId: siteA, encounterIds: [encounter.id] }]);
+  });
+
+  it('EN-336: la atención con alta dada hoy cuenta; la terminada otro día no (control: la misma, abierta)', async () => {
+    const patientId = (await createPatient(prisma)).id;
+    const older = await createEncounter(prisma, { siteId: siteA, practitionerId, patientId }); // prettier-ignore
+    expect(await sites.placesOf('patient', patientId)).toEqual([
+      { siteId: siteA, encounterIds: [older.id] },
+    ]);
+    // Started on another day and finished then: no screen holds it today.
+    const closer = await prisma.user.findFirstOrThrow();
+    const endedAt = new Date(older.startedAt.getTime() + 30 * MINUTE_MS);
+    await prisma.encounter.update({
+      where: { id: older.id },
+      data: { status: 'COMPLETED', dischargeCondition: 'ALIVE', endedAt, closedAt: endedAt, closedByUserId: closer.id }, // prettier-ignore
+    });
+    expect(await sites.placesOf('patient', patientId)).toEqual([]);
+
+    const today = await createEncounter(prisma, { siteId: siteB, practitionerId, patientId, startedAt: new Date(Date.now() - 30 * MINUTE_MS) }); // prettier-ignore
+    await prisma.encounter.update({
+      where: { id: today.id },
+      data: {
+        status: 'DISCHARGED',
+        dischargeCondition: 'ALIVE',
+        endedAt: new Date(),
+      },
+    });
+    expect(await sites.placesOf('patient', patientId)).toEqual([
+      { siteId: siteB, encounterIds: [today.id] },
+    ]);
+  });
+
+  it('EN-336: con la ficha unificada, cada atención abierta de la sede —la de la absorbida también—, una por una', async () => {
+    const survivor = (await createPatient(prisma)).id;
+    const absorbed = (await createPatient(prisma)).id;
+    const other = (await createPractitioner(prisma)).id;
+    await linkPractitionerToSite(prisma, other, siteA);
+    const own = await createEncounter(prisma, { siteId: siteA, practitionerId, patientId: survivor }); // prettier-ignore
+    const inherited = await createEncounter(prisma, { siteId: siteA, practitionerId: other, patientId: absorbed }); // prettier-ignore
+
+    // Control: before the merge the survivor's change reaches only its own.
+    expect(await sites.placesOf('patient', survivor)).toEqual([
+      { siteId: siteA, encounterIds: [own.id] },
+    ]);
+    await prisma.patient.update({
+      where: { id: absorbed },
+      data: { mergedIntoId: survivor, mergedAt: new Date() },
+    });
+    expect(await sites.placesOf('patient', survivor)).toEqual([
+      { siteId: siteA, encounterIds: [own.id, inherited.id].sort() },
+    ]);
+  });
+
+  it('EN-336: unir o deshacer la unión hoy avisa también a la atención de la otra ficha (control: sin unión, no)', async () => {
+    const survivor = (await createPatient(prisma)).id;
+    const absorbed = (await createPatient(prisma)).id;
+    const held = await createEncounter(prisma, { siteId: siteB, practitionerId, patientId: survivor }); // prettier-ignore
+    const author = await prisma.user.findFirstOrThrow();
+
+    // Control: two people who were never joined do not hear each other.
+    expect(await sites.placesOf('patient', absorbed)).toEqual([]);
+
+    // The merge and undo routes announce the ABSORBED chart (`:id`).
+    const merge = await prisma.patientMerge.create({
+      data: { event: 'MERGE', sourcePatientId: absorbed, targetPatientId: survivor, performedBy: author.id, sourceSnapshot: {} }, // prettier-ignore
+    });
+    await prisma.patient.update({
+      where: { id: absorbed },
+      data: { mergedIntoId: survivor, mergedAt: new Date() },
+    });
+    expect(await sites.placesOf('patient', absorbed)).toEqual([
+      { siteId: siteB, encounterIds: [held.id] },
+    ]);
+
+    await prisma.patientMerge.create({
+      data: { event: 'UNDO', undoesMergeId: merge.id, sourcePatientId: absorbed, targetPatientId: survivor, performedBy: author.id }, // prettier-ignore
+    });
+    await prisma.patient.update({
+      where: { id: absorbed },
+      data: { mergedIntoId: null, mergedAt: null },
+    });
+    // The survivor's screen was showing the absorbed chart's data: it rereads.
+    expect(bySiteOf(await sites.placesOf('patient', absorbed))).toEqual([
+      { siteId: siteB, encounterIds: [held.id] },
+    ]);
   });
 });
