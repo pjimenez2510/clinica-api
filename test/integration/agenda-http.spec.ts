@@ -16,7 +16,11 @@ import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/ro
 import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { addDays, clinicalDateOf } from '../../src/shared/domain/clinic-time';
+import {
+  addDays,
+  type ClinicalDate,
+  clinicalDateOf,
+} from '../../src/shared/domain/clinic-time';
 import { useDatabase } from './setup/database';
 import {
   createConsultation,
@@ -761,8 +765,8 @@ describe('la agenda por HTTP', () => {
     });
 
     describe('AG-227 varios profesionales en una petición', () => {
-      // fecha-fija: el lunes de la regla de horario que siembra este archivo.
-      const DAY = '2026-09-14';
+      const DAY = '2026-09-14'; // fecha-fija: el lunes de la regla que siembra este archivo, como AG-003
+      const DAY_AFTER_A_WEEK = addDays(DAY as ClinicalDate, 7);
       const batchOf = (ids: string[], to = DAY, site = siteId) => {
         const search = new URLSearchParams({ from: DAY, to });
         for (const id of ids) search.append('practitionerIds', id);
@@ -798,7 +802,9 @@ describe('la agenda por HTTP', () => {
           422,
         );
         expect((twice.body as Problem).code).toBe('VALIDATION_FAILED');
-        const week = await batchOf([practitionerId], '2026-09-21').expect(422);
+        const week = await batchOf([practitionerId], DAY_AFTER_A_WEEK).expect(
+          422,
+        );
         expect((week.body as Problem).errors?.[0]).toMatchObject({
           field: 'to',
         });
