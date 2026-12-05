@@ -408,6 +408,14 @@ export class PrismaServiceOrderRepository implements ServiceOrderRepository {
           status: true,
           siteId: true,
           orderedById: true,
+          // ORD-193. The signer's registration, read on the locked order.
+          orderedBy: {
+            select: {
+              user: {
+                select: { acessRegistration: true, acessExpiresOn: true },
+              },
+            },
+          },
           category: true,
           priority: true,
           clinicalNoteText: true,
@@ -429,6 +437,11 @@ export class PrismaServiceOrderRepository implements ServiceOrderRepository {
       if (!admitsNewOrders(current.encounter.status)) {
         throw new OrderEncounterNotOpenError(current.encounter.status);
       }
+      // ORD-193, D-440. Correcting only serves to issue again, and the draft
+      // could not be issued (ORD-192): refused BEFORE a line is cancelled, by
+      // the issue's own rule on the clinical day of the application's clock.
+      const correctedAt = new Date();
+      assertIssuerLicensed(current.orderedBy.user, correctedAt);
       const pending = current.items.filter((item) => isPending(item.status));
       if (pending.length === 0) throw new OrderItemNotPendingError();
       // ORD-131 (D-139.1). A pending line with some result stays as it was,
@@ -442,7 +455,7 @@ export class PrismaServiceOrderRepository implements ServiceOrderRepository {
         where: { id: { in: live.map((item) => item.id) } },
         data: {
           status: 'CANCELLED',
-          completedAt: new Date(),
+          completedAt: correctedAt,
           cancelledById: query.cancelledById,
         },
       });

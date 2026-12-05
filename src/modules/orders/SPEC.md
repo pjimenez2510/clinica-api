@@ -584,6 +584,19 @@ hacer, y no toma número; con la caducidad vigente se emite.
 **Cubre:** ORD-192. **Solo servidor:** ORD-192. La pantalla muestra el rechazo
 como cualquier otro, sin lógica propia.
 
+### E30 — Sólo corrige órdenes quien tiene el registro ACESS vigente _(P1, 05-12-2026)_
+
+D-440 (autor, 05-12-2026). Plan: `planes/fix-corregir-orden-acess.md`.
+
+**Por qué es P1:** corregir con el registro vencido anula los exámenes
+pendientes del laboratorio y abre un borrador que nadie puede emitir.
+**Prueba independiente:** con el registro de `medico@` vencido, «Corregir» una
+orden emitida se rechaza con el mismo mensaje que la emisión, y sus exámenes
+siguen pendientes; con el registro vigente se corrige. Anular un examen suelto
+sigue funcionando con el registro vencido.
+**Cubre:** ORD-193. **Solo servidor:** ORD-193. La pantalla muestra el rechazo
+como cualquier otro, sin lógica propia.
+
 ### Fuera de las ocho
 
 **Transcripción masiva y gráficas de evolución.** Se transcribe **solo lo que se
@@ -1823,6 +1836,9 @@ se anula y se pide de nuevo, y la pantalla lo hace en un paso (D-127.4)._
   no la firma, ENTONCES con `ORDER_OF_ANOTHER_PRACTITIONER`; y SI la atención
   ya no admite órdenes, ENTONCES con `ORDER_ENCOUNTER_NOT_OPEN` (ORD-005), sin
   anular nada.
+  > **Ampliado por ORD-193 (D-440, 05-12-2026):** tampoco corrige quien no
+  > tiene el registro ACESS vigente (`ORDER_ISSUER_NOT_LICENSED`).
+  >
   > **Una línea con su resultado no se anula ni se vuelve a pedir:** ORD-008
   > ya rechaza anular una línea `COMPLETED`, y pedirla otra vez repetiría un
   > examen que ya volvió. Queda como estaba en la orden original. La pantalla
@@ -2956,7 +2972,23 @@ clínico**; lo construido se cambia sin tocar datos._
   > módulo importa a otro y el catálogo admite un código en una sola clase.
   > Componer, reescribir y descartar el borrador no la miran: no sale nada a
   > nombre del profesional hasta emitir. Corregir una orden emitida (ORD-118)
-  > tampoco: abre un borrador, y emitirlo vuelve a pasar por aquí.
+  > sí la mira, antes de anular nada (ORD-193, D-440).
+
+## 26. Sólo corrige quien podrá volver a emitir (D-440)
+
+- **ORD-193** — CUANDO quien firma una orden emitida la corrija (ORD-118), SI
+  no tiene número de registro ACESS, no tiene su fecha de caducidad, o esa
+  fecha es anterior al día de la corrección en Ecuador,
+  ENTONCES el sistema DEBERÁ rechazarla con `ORDER_ISSUER_NOT_LICENSED` sin
+  anular ningún examen, sin abrir borrador y sin escribir nada (D-440,
+  ORD-192, REQ-041).
+
+  > La misma regla de ORD-192, juzgada en la transacción de la corrección
+  > sobre la orden ya bloqueada y con el reloj de la aplicación. Corregir sólo
+  > sirve para volver a emitir: con el registro vencido, anular los exámenes y
+  > abrir un borrador que nadie puede emitir deja al paciente peor que antes.
+  > Anular un examen suelto (ORD-007) **no** la mira: queda para quien se
+  > equivocó, con o sin registro.
 
 ---
 
@@ -3016,7 +3048,7 @@ contrato —`code`, estado y mensaje—.
 | `ANALYTE_UNIT_WITH_RANGES` | 409 | Cambiar la unidad mientras tiene rangos escritos en la vieja | ORD-106 |
 | `EXAM_HAS_OPEN_ORDERS` | 409 | Cambiar las determinaciones de un examen con órdenes esperando resultado | ORD-110 |
 | `ORDER_DRAFT_OF_ANOTHER_PRACTITIONER` | 403 | Corregir, emitir o descartar el borrador que firma otro profesional | ORD-096, D-123 |
-| `ORDER_ISSUER_NOT_LICENSED` | 403 | Quien emite la orden no tiene registro ACESS vigente el día de la emisión: sin número, sin caducidad o vencido. **Distinto de `PRACTITIONER_NOT_LICENSED`, `PRESCRIBER_NOT_LICENSED` y `CERTIFIER_NOT_LICENSED`**, de otros módulos | ORD-192 |
+| `ORDER_ISSUER_NOT_LICENSED` | 403 | Quien emite **o corrige** la orden no tiene registro ACESS vigente ese día: sin número, sin caducidad o vencido. **Distinto de `PRACTITIONER_NOT_LICENSED`, `PRESCRIBER_NOT_LICENSED` y `CERTIFIER_NOT_LICENSED`**, de otros módulos | ORD-192, ORD-193 |
 | `EXAM_CATEGORY_MISMATCH` | 422 | Un examen de la orden no es del tipo de la orden. Rechaza la orden **entera**, como ORD-003 | ORD-097 |
 | `RESULT_ALREADY_REPORTED` | 409 | Un informe que no corrige a otro trae una determinación que ya tiene valor en un informe vigente de la orden: se usa la corrección del informe vigente. Lo arbitra también `observation_result_one_standing_per_analyte` | ORD-170 |
 | `CRITICAL_NOTICE_CALLER_INCOMPLETE` | 422 | Quien llamó, escrito, tiene menos de dos palabras sin el tratamiento: no nombra a nadie | ORD-175 |
@@ -3148,6 +3180,7 @@ columnas donde registrar quién lo decidió y por qué.
 | ORD-184, ORD-185 | Interfaz | Foco, comunes, secciones plegadas, Intro, filas de una línea, lo pedido fijo y la preparación junto a «Emitir» son de la pantalla: pruebas del componente y el recorrido `f05-ordenes-y-receta`, que mide lo fijo bajo la banda y la preparación entera a la vista al emitir. |
 | ORD-178, ORD-180 | Interfaz | El aviso en un clic y el toast de la primera lectura son de la pantalla; el medio `WHATSAPP` se prueba además contra la base. |
 | ORD-192 | Unitario e integración | La regla es pura y se prueba con el reloj derivado (sin número, en blanco, sin caducidad, vencido ayer; vigente hasta su último día a las 23:30 de Guayaquil); por HTTP, sin caducidad responde 403 y la orden sigue en borrador sin número, con control positivo. |
+| ORD-193 | Integración | Contra la base, con el servicio: vencido ayer, número en blanco y sin caducidad rechazan la corrección y no cambian ni las líneas anuladas ni las órdenes de la atención (contadas antes y después); caduca hoy en Guayaquil, corrige (control positivo). Anular un examen suelto (ORD-007) con el registro vencido sigue anulando. |
 | Todos los códigos de error | Unitario | Contrato: `code`, categoría y mensaje. |
 
 ---
