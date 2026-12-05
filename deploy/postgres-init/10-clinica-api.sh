@@ -22,6 +22,10 @@ END
 $$;
 CREATE ROLE clinica_api LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE
   IN ROLE clinica_app PASSWORD :'api_password';
+-- D-436: muchas consultas cortas; el JIT gastaba ~290 ms compilando la lista
+-- «con saldo» (390 ms con él, 89 ms sin él). En la cuenta que entra, no en la
+-- base: un ajuste de rol se aplica a quien inicia sesión, no a sus grupos.
+ALTER ROLE clinica_api SET jit = off;
 -- pg-boss corre dentro de la API, con su cuenta, y crea sus tablas aquí.
 CREATE SCHEMA pgboss AUTHORIZATION clinica_api;
 SQL
