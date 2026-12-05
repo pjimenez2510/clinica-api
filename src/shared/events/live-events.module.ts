@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.schema';
 
 import { InProcessLiveEventBus, LiveEventBus } from './live-event-bus';
+import { LiveEventRefs } from './live-event-ref';
 import { LIVE_HEARTBEAT, LIVE_HEARTBEAT_MS } from './live-event-stream';
 import { RedisLiveEventBus } from './redis-live-event-bus';
 
@@ -35,7 +36,9 @@ import { RedisLiveEventBus } from './redis-live-event-bus';
       },
     },
     { provide: LIVE_HEARTBEAT, useValue: LIVE_HEARTBEAT_MS },
+    // AU-097. One key per process; a factory, as its constructor takes the clock.
+    { provide: LiveEventRefs, useFactory: () => new LiveEventRefs() },
   ],
-  exports: [LiveEventBus, LIVE_HEARTBEAT],
+  exports: [LiveEventBus, LIVE_HEARTBEAT, LiveEventRefs],
 })
 export class LiveEventsModule {}

@@ -22,6 +22,7 @@ import {
 } from '../../shared/authorisation/current-user.service';
 import { Principal } from '../../shared/authorisation/principal';
 import { LiveEventBus } from '../../shared/events/live-event-bus';
+import { LiveEventRefs } from '../../shared/events/live-event-ref';
 import { LIVE_STREAM_PERMISSIONS } from '../../shared/events/live-event';
 import {
   LIVE_HEARTBEAT,
@@ -83,6 +84,7 @@ export class LiveEventsController implements BeforeApplicationShutdown {
     private readonly roles: RolePermissionRegistry,
     private readonly cls: ClsService,
     @Inject(LIVE_HEARTBEAT) private readonly heartbeatMs: number,
+    private readonly refs: LiveEventRefs,
   ) {}
 
   // AU-061: the stream holds no data (AU-055), and `no-store` makes Chromium
@@ -94,7 +96,7 @@ export class LiveEventsController implements BeforeApplicationShutdown {
   @ApiOperation({
     summary: 'Avisos en vivo: qué cambió, nunca el dato (D-187)',
     description:
-      'Flujo `text/event-stream`. Un `ready` al abrir, un `heartbeat` cada 20 s y, por cada cambio en una sede del alcance de la sesión, un evento con `{ kind, siteId }`. Se corta al caducar el token o al cerrarse la sesión; el cliente renueva y vuelve a abrir.',
+      'Flujo `text/event-stream`. Un `ready` al abrir, un `heartbeat` cada 20 s y, por cada cambio en una sede del alcance de la sesión, un evento con `{ kind, siteId }` (y en `encounter`, la referencia opaca `ref` de la atención, AU-097). Se corta al caducar el token o al cerrarse la sesión; el cliente renueva y vuelve a abrir.',
   })
   @ApiProduces('text/event-stream')
   @ApiOkResponse({ description: 'El flujo de avisos.' })
@@ -114,6 +116,7 @@ export class LiveEventsController implements BeforeApplicationShutdown {
       bus: this.bus,
       principal,
       heartbeatMs: this.heartbeatMs,
+      refOf: (encounterId) => this.refs.refOf(encounterId),
       register: (end) => this.streams.track(claims.sub, end),
       lifetimeMs:
         claims.exp === undefined

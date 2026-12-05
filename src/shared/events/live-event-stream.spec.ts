@@ -31,6 +31,7 @@ function open(options: {
     recheck: options.recheck ?? (() => Promise.resolve(principal)),
     lifetimeMs: options.lifetimeMs ?? 60_000,
     heartbeatMs: HEARTBEAT,
+    refOf: (encounterId) => `ref-of-${encounterId.slice(-2)}`,
   }).subscribe({
     next: (message) => received.push(message),
     complete: () => {
@@ -80,6 +81,24 @@ describe('el flujo de avisos en vivo', () => {
         data: { kind: 'critical-results', siteId: SITE_A },
       },
     ]);
+    stream.subscription.unsubscribe();
+  });
+
+  it('AU-097: el aviso encounter llega con su referencia y nunca con el identificador de la atención', () => {
+    const stream = open({ principal: readerAt(SITE_A) });
+    const encounterId = '01990000-0000-7000-8000-0000000000e1';
+
+    stream.bus.publish({ kind: 'encounter', siteId: SITE_A, encounterId });
+    stream.bus.publish({ kind: 'encounter', siteId: SITE_A });
+
+    expect(stream.received.slice(1)).toEqual([
+      {
+        type: 'encounter',
+        data: { kind: 'encounter', siteId: SITE_A, ref: 'ref-of-e1' },
+      },
+      { type: 'encounter', data: { kind: 'encounter', siteId: SITE_A } },
+    ]);
+    expect(JSON.stringify(stream.received)).not.toContain(encounterId);
     stream.subscription.unsubscribe();
   });
 
@@ -158,6 +177,7 @@ describe('el flujo de avisos en vivo', () => {
       recheck: () => Promise.resolve(readerAt(SITE_A)),
       lifetimeMs: 60_000,
       heartbeatMs: HEARTBEAT,
+      refOf: () => 'ref',
     }).subscribe((message) => received.push(message));
 
     healthy = false;
@@ -187,6 +207,7 @@ describe('el flujo de avisos en vivo', () => {
       principal: readerAt(SITE_A),
       recheck: () => Promise.resolve(readerAt(SITE_A)),
       lifetimeMs: 60_000,
+      refOf: () => 'ref',
       register: (fn) => {
         end = fn;
         return () => {

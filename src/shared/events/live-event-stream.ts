@@ -45,6 +45,8 @@ export interface LiveStreamOptions {
    * user, the shutdown); returns what forgets it. Optional for tests.
    */
   register?: (end: () => void) => () => void;
+  /** AU-097. The opaque reference an `encounter` event carries to the browser. */
+  refOf: (encounterId: string) => string;
 }
 
 /**
@@ -61,7 +63,8 @@ function status(bus: LiveEventBus): { now: string; degraded: boolean } {
  *
  * WHAT THE BROWSER RECEIVES: one `ready` with the reconnection delay, then
  * only the events whose kind and site this caller may read (AU-056), each as
- * `{ kind, siteId }` and nothing else (AU-055), and a `heartbeat` every
+ * `{ kind, siteId }` —and an attention's opaque `ref`, AU-097— and nothing
+ * else (AU-055), and a `heartbeat` every
  * `heartbeatMs` so no proxy closes it as idle.
  *
  * IT ENDS BY ITSELF, AND THAT IS THE POINT (AU-057): when the access token
@@ -87,11 +90,16 @@ export function liveEventStream(
     const stopListening = options.bus.subscribe((event) => {
       if (!mayReceive(principal, event)) return;
       // Rebuilt field by field, never the object as it arrived: what the
-      // browser receives is exactly the two fields AU-055 allows.
-      subscriber.next({
-        type: event.kind,
-        data: { kind: event.kind, siteId: event.siteId },
-      });
+      // browser receives is exactly the two fields AU-055 allows, and for an
+      // attention its opaque reference and never its identifier (AU-097).
+      const data: { kind: string; siteId: string; ref?: string } = {
+        kind: event.kind,
+        siteId: event.siteId,
+      };
+      if (event.kind === 'encounter' && event.encounterId) {
+        data.ref = options.refOf(event.encounterId);
+      }
+      subscriber.next({ type: event.kind, data });
     });
 
     const heartbeat = setInterval(() => {

@@ -46,6 +46,25 @@ describe('el aviso en vivo', () => {
     }
   });
 
+  it('AU-097: sólo `encounter` puede nombrar su atención, y sólo con un uuid', () => {
+    const encounterId = '01990000-0000-7000-8000-0000000000e1';
+    expect(
+      parseLiveEvent(
+        JSON.stringify({ kind: 'encounter', siteId: SITE_A, encounterId }),
+      ),
+    ).toEqual({ kind: 'encounter', siteId: SITE_A, encounterId });
+    expect(
+      parseLiveEvent(
+        JSON.stringify({ kind: 'agenda', siteId: SITE_A, encounterId }),
+      ),
+    ).toBeNull();
+    expect(
+      parseLiveEvent(
+        JSON.stringify({ kind: 'encounter', siteId: SITE_A, encounterId: 'x' }),
+      ),
+    ).toBeNull();
+  });
+
   it('AU-056: un tipo sin permiso declarado, o un cuerpo que no es un aviso, no pasa', () => {
     expect(
       parseLiveEvent(JSON.stringify({ kind: 'screening', siteId: SITE_A })),
