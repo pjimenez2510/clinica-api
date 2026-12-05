@@ -37,6 +37,7 @@ import {
   createPatient,
   createSite,
   createUser,
+  createLicensedPractitioner,
 } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
 
@@ -276,7 +277,7 @@ describe('el certificado medico por HTTP', () => {
       },
     });
     const practitioner = withPractitioner
-      ? await prisma.practitioner.create({ data: { userId: user.id } })
+      ? await createLicensedPractitioner(prisma, user.id)
       : undefined;
     for (const code of typeof roleCode === 'string' ? [roleCode] : roleCode) {
       const role = await prisma.role.findUniqueOrThrow({ where: { code } });

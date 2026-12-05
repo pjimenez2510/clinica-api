@@ -24,6 +24,7 @@ import {
   createPatient,
   createSite,
   createUser,
+  createLicensedPractitioner,
 } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
 
@@ -114,9 +115,7 @@ describe('los resultados por HTTP', () => {
       },
     });
     doctorUserId = user.id;
-    const practitioner = await prisma.practitioner.create({
-      data: { userId: user.id },
-    });
+    const practitioner = await createLicensedPractitioner(prisma, user.id);
     const role = await prisma.role.findUniqueOrThrow({
       where: { code: 'MEDICO' },
     });

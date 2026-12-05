@@ -29,6 +29,7 @@ import {
   createPatient,
   createSite,
   hourSlot,
+  createLicensedPractitioner,
 } from './setup/fixtures';
 import { expectPublicTariffCacheable } from './setup/no-store';
 import { closeApp, listenForTests } from './setup/http-server';
@@ -223,7 +224,7 @@ describe('la atención por HTTP', () => {
     });
 
     const practitioner = withPractitioner
-      ? await prisma.practitioner.create({ data: { userId: user.id } })
+      ? await createLicensedPractitioner(prisma, user.id)
       : undefined;
 
     const role = await prisma.role.findUniqueOrThrow({

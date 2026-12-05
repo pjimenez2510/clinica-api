@@ -24,6 +24,7 @@ import {
   createPatient,
   createSite,
   hourSlot,
+  createLicensedPractitioner,
 } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
 
@@ -149,7 +150,7 @@ describe('la atención por HTTP: su historial, su lugar y su conservación', () 
       },
     });
     const practitioner = withPractitioner
-      ? await prisma.practitioner.create({ data: { userId: user.id } })
+      ? await createLicensedPractitioner(prisma, user.id)
       : undefined;
     const role = await prisma.role.findUniqueOrThrow({
       where: { code: roleCode },

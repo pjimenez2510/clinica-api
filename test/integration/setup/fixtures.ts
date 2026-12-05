@@ -1,5 +1,9 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { ATTEND_PERMISSION } from '../../../src/shared/authorisation/attendance';
+import {
+  addDays,
+  clinicalDateOf,
+} from '../../../src/shared/domain/clinic-time';
 
 /**
  * Minimum rows needed before anything clinical can exist.
@@ -203,6 +207,35 @@ export async function declareEvaluationDatabase(prisma: PrismaClient) {
   });
 }
 
+/**
+ * EN-029, PR-034, CER-059, ST-002. An ACESS registration in force for a year
+ * from the clinic's day of the run: a number AND its expiry date, which is
+ * what every signature demands. Derived from the clock, never typed.
+ */
+export function acessInForce(now = new Date()): {
+  acessRegistration: string;
+  acessExpiresOn: Date;
+} {
+  return {
+    acessRegistration: `ACESS-${next()}`,
+    acessExpiresOn: new Date(
+      `${addDays(clinicalDateOf(now), 365)}T00:00:00.000Z`,
+    ),
+  };
+}
+
+/**
+ * EN-029, PR-034, CER-059. The clinical profile of an account that signs:
+ * the account gets an ACESS registration in force (`acessInForce`) first.
+ */
+export async function createLicensedPractitioner(
+  prisma: PrismaClient,
+  userId: string,
+) {
+  await prisma.user.update({ where: { id: userId }, data: acessInForce() });
+  return prisma.practitioner.create({ data: { userId } });
+}
+
 export async function createPractitioner(prisma: PrismaClient) {
   const user = await prisma.user.create({
     data: {
@@ -212,6 +245,8 @@ export async function createPractitioner(prisma: PrismaClient) {
       passwordHash: 'not-a-real-hash',
       firstName: 'Ana',
       lastName: 'Villacís',
+      // A practitioner here is somebody who signs.
+      ...acessInForce(),
     },
   });
   return prisma.practitioner.create({ data: { userId: user.id } });

@@ -20,7 +20,12 @@ import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.ser
 import { aTariffConcept, seedExams } from './orders-fixtures';
 import { useDatabase } from './setup/database';
 import { withReadRevision } from './setup/read-revision';
-import { createEncounter, createPatient, createSite } from './setup/fixtures';
+import {
+  createEncounter,
+  createPatient,
+  createSite,
+  createLicensedPractitioner,
+} from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
 
 /**
@@ -112,9 +117,7 @@ describe('los resultados de una orden en PDF por HTTP', () => {
       },
     });
     doctorUserId = user.id;
-    const practitioner = await prisma.practitioner.create({
-      data: { userId: user.id },
-    });
+    const practitioner = await createLicensedPractitioner(prisma, user.id);
     const role = await prisma.role.findUniqueOrThrow({
       where: { code: 'MEDICO' },
     });
@@ -218,9 +221,7 @@ describe('los resultados de una orden en PDF por HTTP', () => {
         }),
       },
     });
-    const practitioner = await prisma.practitioner.create({
-      data: { userId: user.id },
-    });
+    const practitioner = await createLicensedPractitioner(prisma, user.id);
     const role = await prisma.role.findUniqueOrThrow({ where: { code: 'MEDICO' } }); // prettier-ignore
     await prisma.userRoleGrant.create({
       data: { userId: user.id, roleId: role.id, siteId: site },

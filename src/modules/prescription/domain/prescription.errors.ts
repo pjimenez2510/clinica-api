@@ -421,7 +421,7 @@ export class PrescriberProfileRequiredError extends ForbiddenError {
 export class PrescriberNotLicensedError extends ForbiddenError {
   readonly code = 'PRESCRIBER_NOT_LICENSED';
   override readonly userTitle =
-    'La receta lleva impreso su número de registro ACESS vigente, y el suyo no lo está. Actualícelo con administración';
+    'La receta lleva impreso su número de registro ACESS vigente, y el suyo no lo está o le falta la fecha de caducidad. Actualícelo con administración';
 
   constructor() {
     super('Prescriber holds no ACESS registration in force');

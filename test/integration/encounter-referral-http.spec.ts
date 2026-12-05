@@ -22,6 +22,7 @@ import {
   createEncounter,
   createPatient,
   createSite,
+  createLicensedPractitioner,
 } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
 
@@ -147,9 +148,7 @@ describe('la referencia y la interconsulta por HTTP, con sesiones reales (EN-100
         }),
       },
     });
-    const practitioner = await prisma.practitioner.create({
-      data: { userId: user.id },
-    });
+    const practitioner = await createLicensedPractitioner(prisma, user.id);
     const role = await prisma.role.findUniqueOrThrow({
       where: { code: roleCode },
     });

@@ -322,11 +322,11 @@ export async function seedDemo(
   const licence = new Map(
     (await prisma.practitioner.findMany({ select: { id: true, user: { select: { acessRegistration: true, acessExpiresOn: true } } } })).map((x) => [x.id, x.user]), // prettier-ignore
   );
-  /** Only who holds an ACESS registration in force that day attends and signs (EN-029). */
+  /** Only who holds an ACESS registration in force that day attends and signs (EN-029, ST-002: a number and its expiry date). */
   const attendsOn = (practitionerId: string, date: string) => {
     const acess = licence.get(practitionerId);
     if (!acess?.acessRegistration?.trim()) return false;
-    return !acess.acessExpiresOn || acess.acessExpiresOn.toISOString().slice(0, 10) >= date; // prettier-ignore
+    return !!acess.acessExpiresOn && acess.acessExpiresOn.toISOString().slice(0, 10) >= date; // prettier-ignore
   };
   const openSlots = (date: string) =>
     slotsOf(date, rules).filter((slot) => attendsOn(slot.practitionerId, date));
@@ -487,7 +487,8 @@ export async function seedDemo(
     const today = clinicalDateOf(new Date());
     const reason = !parishOf.get(siteId) ? 'receta: sede sin parroquia'
       : !acess?.acessRegistration?.trim() ? 'receta: profesional sin ACESS'
-      : acess.acessExpiresOn && acess.acessExpiresOn.toISOString().slice(0, 10) < today ? 'receta: ACESS vencido'
+      : !acess.acessExpiresOn ? 'receta: ACESS sin caducidad'
+      : acess.acessExpiresOn.toISOString().slice(0, 10) < today ? 'receta: ACESS vencido'
       : null; // prettier-ignore
     if (reason) bump(summary.omitted, reason);
     return reason === null;

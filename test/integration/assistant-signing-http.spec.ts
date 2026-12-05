@@ -55,6 +55,7 @@ import {
   createSite,
   enableAssistant,
   authorizeRecording,
+  createLicensedPractitioner,
 } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
 import { withReadRevision } from './setup/read-revision';
@@ -240,7 +241,7 @@ describe('la revisión al firmar por HTTP (AS-140 a AS-147)', () => {
         }),
       },
     });
-    const practitioner = await prisma.practitioner.create({ data: { userId: user.id } }); // prettier-ignore
+    const practitioner = await createLicensedPractitioner(prisma, user.id); // prettier-ignore
     const role = await prisma.role.findUniqueOrThrow({ where: { code: roleCode } }); // prettier-ignore
     await prisma.userRoleGrant.create({ data: { userId: user.id, roleId: role.id, siteId: atSite } }); // prettier-ignore
     const response = await request(app.getHttpServer())

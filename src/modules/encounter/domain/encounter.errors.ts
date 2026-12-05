@@ -395,7 +395,7 @@ export class PractitionerProfileRequiredError extends ForbiddenError {
 export class PractitionerNotLicensedError extends ForbiddenError {
   readonly code = 'PRACTITIONER_NOT_LICENSED';
   override readonly userTitle =
-    'Su registro ACESS no está vigente, así que no puede firmar historia clínica. Actualícelo con administración';
+    'Su registro ACESS no está vigente o le falta la fecha de caducidad, así que no puede firmar historia clínica. Actualícelo con administración';
 
   constructor() {
     super('Signing practitioner holds no ACESS registration in force');
