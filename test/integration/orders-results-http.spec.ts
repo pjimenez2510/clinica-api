@@ -24,6 +24,7 @@ import {
   createPatient,
   createSite,
   createUser,
+  acessInForce,
   createLicensedPractitioner,
 } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
@@ -287,6 +288,32 @@ describe('los resultados por HTTP', () => {
 
     // Control positivo.
     const issued = await tab('post', `/orders/${id}/issue`, `"${now}"`, {}).expect(200); // prettier-ignore
+    expect(issued.body).toMatchObject({ status: 'ISSUED' });
+  });
+
+  it('ORD-192 sin caducidad del registro ACESS responde 403 ORDER_ISSUER_NOT_LICENSED y la orden sigue en borrador sin número; vigente, emite', async () => {
+    const draft = await post(`/encounters/${encounterId}/orders`, {
+      category: 'LABORATORY',
+      items: [{ serviceId: glucoseExamId }],
+    }).expect(201);
+    const { id } = draft.body as { id: string };
+    await prisma.user.update({
+      where: { id: doctorUserId },
+      data: { acessExpiresOn: null },
+    });
+
+    const refused = await post(`/orders/${id}/issue`, {}).expect(403);
+    expect(refused.body).toMatchObject({ code: 'ORDER_ISSUER_NOT_LICENSED' });
+    expect(
+      await prisma.serviceOrder.findUniqueOrThrow({ where: { id } }),
+    ).toMatchObject({ status: 'DRAFT', number: null });
+
+    // Positive control: the registration in force, the same draft.
+    await prisma.user.update({
+      where: { id: doctorUserId },
+      data: { acessExpiresOn: acessInForce().acessExpiresOn },
+    });
+    const issued = await post(`/orders/${id}/issue`, {}).expect(200);
     expect(issued.body).toMatchObject({ status: 'ISSUED' });
   });
 

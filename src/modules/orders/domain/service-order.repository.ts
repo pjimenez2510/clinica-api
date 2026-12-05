@@ -294,7 +294,9 @@ export interface ServiceOrderRepository {
   /**
    * ORD-098. Issues a draft: the database gives it its number and the request
    * instant is the issue's. ORD-003 and ORD-005 are checked again, inside the
-   * transaction.
+   * transaction, and so is the issuer's ACESS registration on the clinical
+   * day of that instant (ORD-192): `ORDER_ISSUER_NOT_LICENSED`, with nothing
+   * written and no number taken.
    */
   issue(query: DraftIssue): Promise<ServiceOrderView>;
 

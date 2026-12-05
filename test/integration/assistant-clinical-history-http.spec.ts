@@ -34,6 +34,7 @@ import { useDatabase } from './setup/database';
 import {
   createEncounter,
   createIssuedPrescription,
+  createLicensedPractitioner,
   createPatient,
   createSite,
   createUser,
@@ -177,9 +178,8 @@ describe('la historia sin modelo por HTTP', () => {
         }),
       },
     });
-    const practitioner = await prisma.practitioner.create({
-      data: { userId: user.id },
-    });
+    // ORD-192. The scene issues orders: a registration in force.
+    const practitioner = await createLicensedPractitioner(prisma, user.id);
     const role = await prisma.role.findUniqueOrThrow({
       where: { code: roleCode },
     });

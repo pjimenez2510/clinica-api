@@ -200,6 +200,29 @@ export class OrderNotDiscardedError extends ConflictError {
 }
 
 /**
+ * ORD-192, ST-002, REQ-041, D-437 §1. Whoever issues the order holds no ACESS
+ * registration in force on the day of issue: no number, no expiry date, or a
+ * date that has passed.
+ *
+ * A CODE OF ITS OWN and not `PRACTITIONER_NOT_LICENSED`,
+ * `PRESCRIBER_NOT_LICENSED` or `CERTIFIER_NOT_LICENSED`: those belong to other
+ * modules, no module imports another, and the catalogue admits a code in one
+ * class only. Checked at the instant of issue: a registration that lapses on
+ * Tuesday stops enabling on Wednesday without anybody touching a row.
+ *
+ * NO DATE AND NO REGISTRATION NUMBER in the message: it reaches the logs.
+ */
+export class OrderIssuerNotLicensedError extends ForbiddenError {
+  readonly code = 'ORDER_ISSUER_NOT_LICENSED';
+  override readonly userTitle =
+    'Su registro ACESS no está vigente o le falta la fecha de caducidad, así que no puede emitir órdenes de exámenes. Actualícelo con administración';
+
+  constructor() {
+    super('Order issuer holds no ACESS registration in force');
+  }
+}
+
+/**
  * ORD-103 (D-123). A draft is corrected, issued or discarded only by the
  * professional the order is signed by — as a receta draft only by its
  * prescriber (PR-100): a colleague's issue would put an order under

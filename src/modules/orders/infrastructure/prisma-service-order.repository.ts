@@ -31,6 +31,7 @@ import {
   STALE_DRAFT_AFTER_MS,
 } from '../domain/service-order';
 import { ageingOf } from '../domain/order-ageing';
+import { assertIssuerLicensed } from '../domain/issuer-licence';
 import { orderCategoryOf } from '../domain/exam-catalogue.repository';
 import { ORDERABLE } from './prisma-exam-catalogue.repository';
 import type {
@@ -256,9 +257,29 @@ export class PrismaServiceOrderRepository implements ServiceOrderRepository {
       // instant this module writes (a cancellation, a discard): PostgreSQL's
       // own `now()` is a second clock, and the order was born «yesterday»
       // wherever the two disagreed (seen in the walks, which move the first).
+      const issuedAt = new Date();
+
+      // ORD-192, D-437 §1. The issuer's ACESS registration in force on the
+      // clinical day of THIS instant, read inside the transaction like the
+      // other checks of the issue: a registration lapses without anybody
+      // writing, and the order goes out under the signer's name.
+      const { orderedBy } = await tx.serviceOrder.findUniqueOrThrow({
+        where: { id: draft.id },
+        select: {
+          orderedBy: {
+            select: {
+              user: {
+                select: { acessRegistration: true, acessExpiresOn: true },
+              },
+            },
+          },
+        },
+      });
+      assertIssuerLicensed(orderedBy.user, issuedAt);
+
       await tx.serviceOrder.update({
         where: { id: draft.id },
-        data: { status: 'ISSUED', requestedAt: new Date() },
+        data: { status: 'ISSUED', requestedAt: issuedAt },
       });
       await recordInTransaction(tx, query.audit, draft.id);
 
