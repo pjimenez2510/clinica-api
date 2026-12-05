@@ -3,9 +3,11 @@ import { Injectable } from '@nestjs/common';
 import type {
   RecordingAuthorization,
   RecordingAuthorizationRecorder,
-} from '../../clinical/recording-authorization.port';
-import { chartScopeOfSurvivor } from '../prisma/patient-chart-scope';
-import { PrismaService } from '../prisma/prisma.service';
+} from '../../../shared/clinical/recording-authorization.port';
+import { writeAudit } from '../../../shared/audit/access-audit.port';
+import { recordInTransaction } from '../../../shared/infrastructure/audit/access-audit-in-transaction';
+import { chartScopeOfSurvivor } from '../../../shared/infrastructure/prisma/patient-chart-scope';
+import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 
 const PURPOSE = 'ASSISTANT_RECORDING';
 
@@ -14,6 +16,10 @@ const PURPOSE = 'ASSISTANT_RECORDING';
  * `ASSISTANT_RECORDING`, read across the person's charts
  * (`chartScopeOfSurvivor`) and written on the surviving one — where `privacy`
  * shows it and revokes it (PD-072, PD-073).
+ *
+ * Audit A1 (ADR-011): the table is `privacy`'s, so the adapter is too;
+ * `assistant` reaches it through `RECORDING_AUTHORIZATION`, which this
+ * module exports.
  */
 @Injectable()
 export class PrismaRecordingAuthorization implements RecordingAuthorization {
@@ -52,17 +58,12 @@ export class PrismaRecordingAuthorization implements RecordingAuthorization {
           },
           select: { id: true },
         });
-        // PD-074, as `privacy` writes it.
-        await tx.accessAudit.create({
-          data: {
-            userId: by.userId,
-            resourceType: 'patient_authorization',
-            resourceId: created.id,
-            action: 'CREATE',
-            ip: by.ip,
-            userAgent: by.userAgent?.slice(0, 512),
-          },
-        });
+        // PD-074, by the one shared writer of the trail (ADR-011).
+        await recordInTransaction(
+          tx,
+          writeAudit(by, 'patient_authorization', 'CREATE'),
+          created.id,
+        );
       });
     } catch (error) {
       // PD-071: two at once — `trg_patient_authorization_one_standing` lets

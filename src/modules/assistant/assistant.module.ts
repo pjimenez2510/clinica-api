@@ -8,6 +8,7 @@ import { PgAssistantInstanceLock } from './infrastructure/pg-assistant-instance.
 import { randomUUID } from 'node:crypto';
 
 import {
+  type DynamicModule,
   Global,
   Inject,
   Logger,
@@ -18,6 +19,7 @@ import {
   type OnModuleInit,
   Optional,
   RequestMethod,
+  type Type,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
@@ -51,7 +53,6 @@ import { PrismaCie10Lookup } from '../../shared/infrastructure/clinical/prisma-c
 import { PrismaActiveAllergyReader } from '../../shared/infrastructure/clinical/prisma-active-allergy.reader';
 import { PrismaAssistantSiteSwitch } from '../../shared/infrastructure/clinical/prisma-assistant-site-switch';
 import { PrismaHistorySummarySwitch } from '../../shared/infrastructure/clinical/prisma-history-summary-switch';
-import { PrismaRecordingAuthorization } from '../../shared/infrastructure/clinical/prisma-recording-authorization';
 import { PrismaCodingContextReader } from '../../shared/infrastructure/clinical/prisma-coding-context.reader';
 import { PrismaArrivalReferralReader } from '../../shared/infrastructure/clinical/prisma-arrival-referral.reader';
 import { PrismaNoteDraftContextReader } from '../../shared/infrastructure/clinical/prisma-note-draft-context.reader';
@@ -472,7 +473,6 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     { provide: BACKGROUND_PRINCIPAL, useClass: PrismaBackgroundPrincipals },
     { provide: HISTORY_SUMMARY_SWITCH, useClass: PrismaHistorySummarySwitch },
     // AS-165 to AS-168. The patient's authorization to record (D-221 §3).
-    { provide: RECORDING_AUTHORIZATION, useClass: PrismaRecordingAuthorization }, // prettier-ignore
     DiagnosisProposalService,
     // AS-063 to AS-078 (D2). The receta: the cuadro and the receta of the
     // attention, and the allergies through the SAME reader the receta checks
@@ -640,6 +640,16 @@ export class AssistantModule
   private audioTimer: NodeJS.Timeout | undefined;
   private finalPassTimer: NodeJS.Timeout | undefined;
   private abandonedTimer: NodeJS.Timeout | undefined;
+
+  /**
+   * Audit A1 (ADR-011). The authorization to record (AS-164 to AS-168) is a
+   * row of `patient_authorization`, `privacy`'s: whoever composes the
+   * application hands in the module that provides `RECORDING_AUTHORIZATION`,
+   * as `EncounterModule.withOwners` does.
+   */
+  static withPrivacy(privacy: Type): DynamicModule {
+    return { module: AssistantModule, imports: [privacy] };
+  }
 
   constructor(
     @Inject(AI_RUN_STORE) private readonly store: AiRunStore,

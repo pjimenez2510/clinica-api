@@ -19,7 +19,7 @@ import { ClinicaAiFinalPass } from '../../src/modules/assistant/infrastructure/c
 import { PrismaFinalPassStore } from '../../src/modules/assistant/infrastructure/prisma-final-pass.store';
 import { PrismaListeningAudioStore } from '../../src/modules/assistant/infrastructure/prisma-listening-audio.store';
 import { S3ListeningAudioVault } from '../../src/modules/assistant/infrastructure/s3-listening-audio.vault';
-import { PrismaRecordingAuthorization } from '../../src/shared/infrastructure/clinical/prisma-recording-authorization';
+import { PrismaRecordingAuthorization } from '../../src/modules/privacy/infrastructure/prisma-recording-authorization';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';

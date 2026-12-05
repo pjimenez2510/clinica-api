@@ -129,7 +129,8 @@ const STAFF = StaffModule.withOwners({
     AuthModule,
     PatientsModule,
     IdentityLookupModule,
-    AssistantModule,
+    // Audit A1: the authorization to record is `privacy`'s.
+    AssistantModule.withPrivacy(PrivacyModule),
     AgendaModule,
     CatalogsModule,
     BillingModule,

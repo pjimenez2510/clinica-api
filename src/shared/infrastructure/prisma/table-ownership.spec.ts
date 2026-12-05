@@ -343,13 +343,6 @@ const EXCEPTIONS: readonly ForeignWrite[] = [
     since: FROZEN,
     finding: A1,
   },
-  {
-    file: 'src/shared/infrastructure/clinical/prisma-recording-authorization.ts',
-    model: 'PatientAuthorization',
-    writes: 1,
-    since: FROZEN,
-    finding: A1,
-  },
 ];
 
 const WRITE_OPERATIONS = new Set([
