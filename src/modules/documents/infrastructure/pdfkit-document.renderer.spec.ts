@@ -1589,6 +1589,8 @@ describe('DOC-132 papelería: sin rellenos, sin curvas, sin punteados', () => {
 
       // Control positivo: the text is there, in ink.
       expect(fills).toContain('26,26,26');
+      // The sample prescription records an allergy: the one red on paper.
+      if (kind === 'PRESCRIPTION') expect(fills).toContain('138,44,31');
       expect(fills.filter((fill) => !ALLOWED_FILLS.includes(fill))).toEqual([]);
       // A rounded corner is a Bézier curve; nothing on the page draws one.
       expect(content).not.toMatch(/ c\n/);
@@ -1596,6 +1598,27 @@ describe('DOC-132 papelería: sin rellenos, sin curvas, sin punteados', () => {
       expect(content).not.toMatch(/\] [\d.]+ d\n/);
     },
   );
+
+  it('DOC-106 el número de autorización del RIDE cabe entero en una línea', async () => {
+    const accessKey = '0512202601210103102500110010010000005023975417317';
+    const sample = sampleSubject('INVOICE_RIDE', issuedAt);
+    if (sample.kind !== 'INVOICE_RIDE') throw new Error('sample kind');
+    const authorised = {
+      ...sample,
+      data: { ...sample.data, accessKey, authorisedAt: issuedAt },
+    };
+    const text = await textOf(
+      await renderer.render(
+        composeLayout(authorised, context, templateOf('INVOICE_RIDE')),
+        images,
+        metadata,
+      ),
+    );
+
+    // Twice whole: the authorisation number, and the key under the barcode.
+    // Split over two lines, the first one loses its last digits.
+    expect(text.split(accessKey).length - 1).toBe(2);
+  });
 
   it('DOC-132 un encabezado sobre una tabla no dibuja su filete: la tabla trae el suyo', async () => {
     /** Strokes in the light rule's grey, #bdbdbd. */

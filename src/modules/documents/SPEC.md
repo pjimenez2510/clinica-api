@@ -1101,7 +1101,9 @@ registrar «Penicilina» sigue diciendo «Sulfas (sin confirmar)».
   del establecimiento (OR-011), cada uno si existe y su interruptor lo permite
   (DOC-034); el RUC si su interruptor lo permite, y el **permiso de
   funcionamiento** de la ACESS si existe (OR-012); y a la derecha el título, la
-  referencia del documento y, bajo la cabecera, una raya del color de acento.
+  referencia del documento en semibold —en la hoja de indicaciones lleva «no
+  válida para dispensar», y no debe perder peso— y, bajo la cabecera, una raya
+  del color de acento.
 
 - **DOC-081** — MIENTRAS el establecimiento tenga **más de una sede activa**, la
   cabecera DEBERÁ llevar bajo el nombre la línea de la sede que emite con su
@@ -1190,7 +1192,9 @@ registrar «Penicilina» sigue diciendo «Sulfas (sin confirmar)».
   «Información adicional» en un recuadro con su título sobre un filete; la
   forma de pago como tabla con borde; y los subtotales en una **tabla con
   borde**, sin cabecera, con **VALOR TOTAL en negrita bajo un filete**. Los dos
-  recuadros de arriba DEBERÁN acabar a la misma altura.
+  recuadros de arriba DEBERÁN acabar a la misma altura. El **número de
+  autorización** DEBERÁ caber entero en una línea: un valor de una sola palabra
+  más ancho que su celda se compone algo más pequeño, nunca partido.
 
   > La ficha técnica fija **posiciones** (§8.19), no estilo: las esquinas
   > redondeadas sólo están en su dibujo de ejemplo (D-438 §4).

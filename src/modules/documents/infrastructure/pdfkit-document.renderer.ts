@@ -448,7 +448,7 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
       { text: frame.title.toUpperCase(), font: SANS_SEMIBOLD, size: SIZE.title, colour: INK, spacing: CAPS_TRACKING, gap: 0 }, // prettier-ignore
       ...(frame.reference === null
         ? []
-        : [{ text: frame.reference, font: SANS, size: SIZE.reference, colour: INK, gap: 1.5 }]), // prettier-ignore
+        : [{ text: frame.reference, font: SANS_SEMIBOLD, size: SIZE.reference, colour: INK, gap: 1.5 }]), // prettier-ignore
       // DOC-082. A.M. 5216-A art. 33: health information is confidential, and
       // the legend says so on exactly the papers that carry a diagnosis.
       ...(frame.confidential
@@ -664,8 +664,26 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
         .heightOfString(`${entry.label}: ${entry.value}`, { width, lineGap: LINE_GAP }); // prettier-ignore
     }
     const label = doc.font(SANS_BOLD).fontSize(SIZE.label).heightOfString(entry.label, { width }); // prettier-ignore
-    const value = doc.font(SANS).fontSize(SIZE.body).heightOfString(entry.value, { width, lineGap: LINE_GAP }); // prettier-ignore
+    const size = this.valueSize(doc, entry.value, width);
+    const value = doc.font(SANS).fontSize(size).heightOfString(entry.value, { width, lineGap: LINE_GAP }); // prettier-ignore
     return label + value + 0.5;
+  }
+
+  /**
+   * DOC-106. The size a value is set in: the body's, unless it is ONE word
+   * wider than its cell — the RIDE's 49-digit authorisation number — which is
+   * set smaller, down to the labels' size, rather than broken. Broken, the
+   * first line read as the whole number and its last digits were lost.
+   */
+  private valueSize(
+    doc: PDFKit.PDFDocument,
+    value: string,
+    width: number,
+  ): number {
+    if (/\s/.test(value)) return SIZE.body;
+    const natural = doc.font(SANS).fontSize(SIZE.body).widthOfString(value);
+    if (natural <= width) return SIZE.body;
+    return Math.max(SIZE.label, Math.floor((SIZE.body * width * 10) / natural) / 10); // prettier-ignore
   }
 
   /** What `paintBlock` advances for a `fields` block, measured before painting. */
@@ -812,7 +830,7 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
               .text(entry.label, x, rowTop, { width: cellWidth });
             doc
               .font(entry.alert === true ? SANS_SEMIBOLD : SANS)
-              .fontSize(SIZE.body)
+              .fontSize(this.valueSize(doc, entry.value, cellWidth))
               .fillColor(colour)
               .text(entry.value, x, doc.y + 1, {
                 width: cellWidth,
