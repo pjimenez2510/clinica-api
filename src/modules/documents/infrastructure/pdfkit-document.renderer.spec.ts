@@ -1070,7 +1070,7 @@ describe('DOC-103 DOC-104 la cabecera y los títulos como la plantilla', () => {
     );
   });
 
-  it('DOC-104 DOC-085 el acento sólo en el filete del membrete: títulos y encabezados en tinta', async () => {
+  it('DOC-132 DOC-085 DOC-104 el acento sólo en el filete del membrete: títulos y encabezados en tinta', async () => {
     const content = contentOf(await renderer.render(layout, images, metadata));
     const colours = (operator: 'scn' | 'SCN'): string[] =>
       [
@@ -1106,7 +1106,6 @@ describe('DOC-106 los campos «Etiqueta: valor» no se pisan', () => {
             left: [
               {
                 kind: 'box',
-                rounded: true,
                 blocks: [
                   {
                     kind: 'fields',
@@ -1519,5 +1518,112 @@ describe('DOC-126 los resultados de una orden en dos hojas', () => {
     for (const page of pages) {
       expect(page.replace(/\s+/g, ' ')).toContain(who);
     }
+  });
+});
+
+describe('DOC-132 papelería: sin rellenos, sin curvas, sin punteados', () => {
+  const issuedAt = new Date();
+  const context = {
+    siteName: 'Sede Centro',
+    siteLine: null,
+    verificationBaseUrl: 'https://clinica.example/verificar',
+    establishment: {
+      name: 'Centro de Especialidades Bahía',
+      ruc: '0993123456001',
+      addressLine: 'Av. 9 de Octubre 123',
+      phone: '04-2345678',
+      logo: null,
+      keepsAccounting: true,
+      specialTaxpayerResolution: null,
+      withholdingAgentResolution: null,
+      rimpeRegime: 'NONE' as const,
+      tradeName: null,
+      email: null,
+      operatingPermit: null,
+      headOfficeAddress: null,
+    },
+  };
+  const templateOf = (kind: Parameters<typeof sampleSubject>[0]) => ({
+    id: 'template-1',
+    kind,
+    version: 1,
+    accentColour: '#1f6f8b',
+    footerText: null,
+    headerFields: [],
+    showEstablishmentRuc: false,
+    showEstablishmentAddress: false,
+    showEstablishmentPhone: false,
+    publishedAt: issuedAt,
+  });
+  /** Ink, the labels' grey, a note's ink and the allergies' red. */
+  const ALLOWED_FILLS = ['26,26,26', '92,92,92', '61,61,61', '138,44,31'];
+
+  it.each([
+    'PRESCRIPTION',
+    'SERVICE_ORDER',
+    'MEDICAL_CERTIFICATE',
+    'INVOICE_RIDE',
+    'CREDIT_NOTE_RIDE',
+    'ENCOUNTER_SUMMARY',
+    'CLINICAL_FORM',
+    'PATIENT_INSTRUCTIONS',
+    'ORDER_RESULTS',
+  ] as const)(
+    'DOC-132 %s no rellena nada de color ni redondea una esquina',
+    async (kind) => {
+      const composed = composeLayout(
+        sampleSubject(kind, issuedAt),
+        context,
+        templateOf(kind),
+      );
+      const content = contentOf(
+        await renderer.render(composed, images, metadata),
+      );
+      const fills = [
+        ...content.matchAll(/([\d.]+) ([\d.]+) ([\d.]+) scn\b/g),
+      ].map((fill) =>
+        [fill[1], fill[2], fill[3]]
+          .map((channel) => Math.round(Number(channel) * 255))
+          .join(','),
+      );
+
+      // Control positivo: the text is there, in ink.
+      expect(fills).toContain('26,26,26');
+      expect(fills.filter((fill) => !ALLOWED_FILLS.includes(fill))).toEqual([]);
+      // A rounded corner is a Bézier curve; nothing on the page draws one.
+      expect(content).not.toMatch(/ c\n/);
+      // No dashed rule: the signature is a continuous line.
+      expect(content).not.toMatch(/\] [\d.]+ d\n/);
+    },
+  );
+
+  it('DOC-132 un encabezado sobre una tabla no dibuja su filete: la tabla trae el suyo', async () => {
+    /** Strokes in the light rule's grey, #bdbdbd. */
+    const lightRules = async (blocks: DocumentLayout['blocks']) =>
+      [
+        ...contentOf(
+          await renderer.render(
+            { ...layout, instructionsSheet: null, blocks },
+            images,
+            metadata,
+          ),
+        ).matchAll(/0\.74\d* 0\.74\d* 0\.74\d* SCN/g),
+      ].length;
+    const table = {
+      kind: 'table' as const,
+      columns: [{ header: 'Diagnóstico', width: 1 }],
+      rows: [['Hipertensión esencial (primaria)']],
+    };
+    const heading = { kind: 'heading' as const, text: 'Diagnósticos' };
+    const paragraph = { kind: 'paragraph' as const, text: 'Sin diagnósticos' };
+
+    // Control positivo: over a paragraph the heading draws its hairline.
+    expect(
+      (await lightRules([heading, paragraph])) -
+        (await lightRules([paragraph])),
+    ).toBe(1);
+    expect(
+      (await lightRules([heading, table])) - (await lightRules([table])),
+    ).toBe(0);
   });
 });

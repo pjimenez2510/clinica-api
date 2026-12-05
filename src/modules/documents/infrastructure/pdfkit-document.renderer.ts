@@ -264,7 +264,6 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     });
 
     const left = mm(PAGE_MARGIN_MM);
-    const accent = layout.frame.accentColour;
 
     // The first page is added by hand (`autoFirstPage: false`) so the fonts are
     // registered before anything can be written in one that cannot be embedded.
@@ -311,7 +310,7 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
       if (group !== null && group < (bottomLimit - mm(PAGE_MARGIN_MM)) / 2) {
         ensure(group);
       }
-      index += this.paintBlockAt(doc, layout.blocks, index, images, left, contentWidth, cursor, ensure, accent, room); // prettier-ignore
+      index += this.paintBlockAt(doc, layout.blocks, index, images, left, contentWidth, cursor, ensure, room); // prettier-ignore
     }
 
     // DOC-073 (D-306 §7). The patient's sheet ALWAYS opens a page of its own:
@@ -587,12 +586,22 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     width: number,
     cursor: Cursor,
     ensure: Ensure,
-    accent: string,
     room: Room = UNBOUNDED,
   ): number {
     const block = blocks[index];
     const next = blocks[index + 1];
     if (block === undefined) return 0;
+    // DOC-132. A table opens with its own rule: the heading over it draws
+    // none, or the two lie one on the other.
+    if (
+      block.kind === 'heading' &&
+      next?.kind === 'table' &&
+      next.framed === undefined
+    ) {
+      // prettier-ignore
+      this.paintHeading(doc, block.text, left, width, cursor, ensure, false);
+      return 0;
+    }
     if (block.kind === 'fields' && next?.kind === 'signature') {
       const height = this.signedFieldsHeight(doc, block, width);
       ensure(height);
@@ -600,13 +609,13 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
       const beside = width - mm(SIGNATURE_BOX_MM.width) - mm(SIGNATURE_GAP_MM);
       const fieldsHeight = this.fieldsHeight(doc, block, beside);
       const fields: Cursor = { y: top + height - fieldsHeight };
-      this.paintBlock(doc, block, images, left, beside, fields, NEVER_BREAKS, accent); // prettier-ignore
+      this.paintBlock(doc, block, images, left, beside, fields, NEVER_BREAKS); // prettier-ignore
       const seal: Cursor = { y: top + height - SIGNATURE_HEIGHT };
-      this.paintBlock(doc, next, images, left, width, seal, NEVER_BREAKS, accent); // prettier-ignore
+      this.paintBlock(doc, next, images, left, width, seal, NEVER_BREAKS); // prettier-ignore
       cursor.y = top + height;
       return 1;
     }
-    this.paintBlock(doc, block, images, left, width, cursor, ensure, accent, room); // prettier-ignore
+    this.paintBlock(doc, block, images, left, width, cursor, ensure, room); // prettier-ignore
     return 0;
   }
 
@@ -694,7 +703,6 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     width: number,
     cursor: Cursor,
     ensure: Ensure,
-    accent: string,
     room: Room = UNBOUNDED,
   ): void {
     switch (block.kind) {
@@ -713,26 +721,9 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
         cursor.y += mm(3);
         return;
 
-      case 'heading': {
-        // DOC-132. A section title is ink in the text face, over a hairline
-        // that runs the width of the page: the form's own way of dividing.
-        ensure(HEADING_HEIGHT);
-        const top = cursor.y + mm(1.5);
-        doc
-          .font(SANS_SEMIBOLD)
-          .fontSize(SIZE.heading)
-          .fillColor(INK)
-          .text(block.text, left, top, { width });
-        const under = doc.y + mm(0.8);
-        doc
-          .moveTo(left, under)
-          .lineTo(left + width, under)
-          .lineWidth(HAIRLINE)
-          .strokeColor(RULE_LIGHT)
-          .stroke();
-        cursor.y = under + mm(2.5);
+      case 'heading':
+        this.paintHeading(doc, block.text, left, width, cursor, ensure, true);
         return;
-      }
 
       case 'title':
         ensure(mm(8));
@@ -896,7 +887,7 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
         // DOC-071. Taller than a page, it is cut into pieces that each fit
         // —rows whole, each piece framed and titled— instead of spilling over
         // the footer and PDFKit opening a page per line.
-        const pieces = this.piecesOf(block, images, width, accent, room);
+        const pieces = this.piecesOf(block, images, width, room);
         for (const { piece, height } of pieces) {
           ensure(height);
           const bottom = this.paintFramed(
@@ -906,13 +897,43 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
             left,
             width,
             cursor.y,
-            accent,
           );
           cursor.y = bottom + mm(BLOCK_GAP_MM);
         }
         return;
       }
     }
+  }
+
+  /**
+   * DOC-132. A section title: ink in the text face and, when `ruled`, over a
+   * hairline the width of the page — the form's own way of dividing.
+   */
+  private paintHeading(
+    doc: PDFKit.PDFDocument,
+    text: string,
+    left: number,
+    width: number,
+    cursor: Cursor,
+    ensure: Ensure,
+    ruled: boolean,
+  ): void {
+    ensure(HEADING_HEIGHT);
+    doc
+      .font(SANS_SEMIBOLD)
+      .fontSize(SIZE.heading)
+      .fillColor(INK)
+      .text(text, left, cursor.y + mm(1.5), { width });
+    const under = doc.y + mm(0.8);
+    if (ruled) {
+      doc
+        .moveTo(left, under)
+        .lineTo(left + width, under)
+        .lineWidth(HAIRLINE)
+        .strokeColor(RULE_LIGHT)
+        .stroke();
+    }
+    cursor.y = under + mm(ruled ? 2.5 : 0.8);
   }
 
   /** The seal, or the labelled empty box where it goes, with its caption. */
@@ -967,13 +988,12 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     left: number,
     width: number,
     top: number,
-    accent: string,
   ): number {
     switch (block.kind) {
       case 'box':
-        return this.paintBox(doc, block, images, left, width, top, accent);
+        return this.paintBox(doc, block, images, left, width, top);
       case 'boxes':
-        return this.paintColumns(doc, block, images, left, width, top, accent);
+        return this.paintColumns(doc, block, images, left, width, top);
       case 'section':
         return this.paintSection(doc, block, images, left, width, top);
     }
@@ -1000,10 +1020,9 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     block: Extract<Block, { kind: 'box' | 'boxes' | 'section' }>,
     images: LayoutImages,
     width: number,
-    accent: string,
   ): number {
     return this.measure((scratch) =>
-      this.paintFramed(scratch, block, images, 0, width, 0, accent),
+      this.paintFramed(scratch, block, images, 0, width, 0),
     );
   }
 
@@ -1026,11 +1045,10 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     block: Framed,
     images: LayoutImages,
     width: number,
-    accent: string,
     room: Room,
   ): { piece: Framed; height: number }[] {
     const heightOf = (piece: Framed): number =>
-      this.heightOfFramed(piece, images, width, accent) + mm(BLOCK_GAP_MM);
+      this.heightOfFramed(piece, images, width) + mm(BLOCK_GAP_MM);
     const whole = heightOf(block);
     if (block.kind === 'boxes' || whole <= room.left()) {
       return [{ piece: block, height: whole }];
@@ -1142,8 +1160,8 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
   }
 
   /**
-   * A framed group: rounded for the RIDE (DOC-106), with a grey title bar when
-   * it has a title. Its content is painted first and the frame drawn round it,
+   * A framed group with square corners (DOC-132), with a title over a
+   * hairline when it has one. Its content is painted first and the frame drawn round it,
    * down to `stretchTo` when the box has to finish level with its neighbour.
    */
   private paintBox(
@@ -1153,7 +1171,6 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     left: number,
     width: number,
     top: number,
-    accent: string,
     stretchTo = 0,
   ): number {
     const padX = mm(3);
@@ -1179,7 +1196,7 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
 
     const inner: Cursor = { y: y + mm(2.4) };
     for (let index = 0; index < block.blocks.length; index += 1) {
-      index += this.paintBlockAt(doc, block.blocks, index, images, left + padX, width - 2 * padX, inner, NEVER_BREAKS, accent); // prettier-ignore
+      index += this.paintBlockAt(doc, block.blocks, index, images, left + padX, width - 2 * padX, inner, NEVER_BREAKS); // prettier-ignore
     }
     // The blocks leave their own gap under them; the frame closes just below.
     const bottom = Math.max(inner.y, stretchTo);
@@ -1205,7 +1222,6 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     left: number,
     width: number,
     top: number,
-    accent: string,
   ): number {
     const gap = mm(4);
     const leftWidth = (width - gap) * (block.leftShare ?? 0.5);
@@ -1224,11 +1240,11 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
         const child = blocks[index];
         if (child?.kind === 'box') {
           const last = index === blocks.length - 1;
-          bottom = this.paintBox(target, child, images, x, columnWidth, inner.y, accent, last ? stretchTo : 0); // prettier-ignore
+          bottom = this.paintBox(target, child, images, x, columnWidth, inner.y, last ? stretchTo : 0); // prettier-ignore
           inner.y = bottom + mm(BLOCK_GAP_MM);
           continue;
         }
-        index += this.paintBlockAt(target, blocks, index, images, x, columnWidth, inner, NEVER_BREAKS, accent); // prettier-ignore
+        index += this.paintBlockAt(target, blocks, index, images, x, columnWidth, inner, NEVER_BREAKS); // prettier-ignore
         bottom = inner.y;
       }
       return bottom;
@@ -1249,7 +1265,7 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
   }
 
   /**
-   * DOC-105. One block of the 117: a framed box, a grey title bar, and its
+   * DOC-105. One block of the 117: a framed box, its title over a rule, and its
    * data in cells divided by fine rules; the seal, when it has one, inside it
    * on the right. Titles in capitals, as the form prints them.
    */
@@ -1380,7 +1396,7 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
   }
 
   /**
-   * DOC-075. An informative note on the light grey band, small and in a
+   * DOC-075. An informative note, set off by a rule at its left, small and in a
    * softer ink: read by whoever holds the paper, not part of its data.
    */
   private paintNote(
@@ -1432,8 +1448,8 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
   }
 
   /**
-   * DOC-104. The general data on one grey band, in one row: labels in
-   * spaced capitals, the value under each.
+   * DOC-104. The general data in one row between two hairlines: the label
+   * small and grey, the value under each.
    */
   private paintStrip(
     doc: PDFKit.PDFDocument,
@@ -1492,10 +1508,10 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
 
   /**
    * DOC-085. A table whose column widths are fractions of the text width, with
-   * a header row and 1 px rules. Rows are measured before painting and moved
+   * a header row and booktabs rules (DOC-132). Rows are measured before painting and moved
    * to the next page whole.
    *
-   * DOC-106. FRAMED, it is the RIDE's: an outer border, a grey header and —
+   * DOC-106. FRAMED, it is the RIDE's: an outer border, a header row and —
    * `grid`— a rule between every cell. A framed table that turns a page
    * repeats its header there, and each page's part of it is closed.
    */
@@ -1692,7 +1708,6 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
   ): void {
     const sheet = layout.instructionsSheet;
     if (sheet === null) return;
-    const accent = layout.frame.accentColour;
     const identification: Block = {
       kind: 'fields',
       columns: 2,
@@ -1706,9 +1721,9 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     const opening = (caption: string | null): void => {
       if (caption !== null) {
         const title: Block = { kind: 'heading', text: caption };
-        this.paintBlock(doc, title, images, left, width, cursor, NEVER_BREAKS, accent); // prettier-ignore
+        this.paintBlock(doc, title, images, left, width, cursor, NEVER_BREAKS); // prettier-ignore
       }
-      this.paintBlock(doc, identification, images, left, width, cursor, NEVER_BREAKS, accent); // prettier-ignore
+      this.paintBlock(doc, identification, images, left, width, cursor, NEVER_BREAKS); // prettier-ignore
       bodyTop = cursor.y;
     };
 
@@ -1730,7 +1745,7 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
         const group = this.fieldsHeight(doc, block, width) + SIGNATURE_HEIGHT + mm(BLOCK_GAP_MM); // prettier-ignore
         if (group < (bottom - bodyTop) / 2) ensure(group);
       }
-      this.paintBlock(doc, block, images, left, width, cursor, ensure, accent); // prettier-ignore
+      this.paintBlock(doc, block, images, left, width, cursor, ensure); // prettier-ignore
     });
   }
 

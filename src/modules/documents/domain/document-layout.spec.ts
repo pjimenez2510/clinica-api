@@ -1621,8 +1621,8 @@ describe('DOC-076 a DOC-078 el RIDE de la factura', () => {
     ).toEqual(['logo', 'box']);
     const [issuer] = head.left.filter((block) => block.kind === 'box');
     const [voucher] = head.right;
-    expect(issuer?.kind === 'box' && issuer.rounded).toBe(true);
-    expect(voucher?.kind === 'box' && voucher.rounded).toBe(true);
+    expect(issuer?.kind).toBe('box');
+    expect(voucher?.kind).toBe('box');
     // The razón social heads the issuer; «FACTURA» the voucher, as a title.
     expect(issuer?.kind === 'box' && issuer.blocks[0]).toEqual({
       kind: 'name',
@@ -1642,7 +1642,7 @@ describe('DOC-076 a DOC-078 el RIDE de la factura', () => {
   it('DOC-106 comprador en recuadro, detalle con borde y rejilla, información adicional con barra de título y VALOR TOTAL resaltado', () => {
     const layout = composeLayout(ride, context, template);
     const [, buyer, detail, bottom] = layout.blocks;
-    expect(buyer?.kind === 'box' && buyer.rounded).toBe(true);
+    expect(buyer?.kind).toBe('box');
     expect(detail?.kind === 'table' && detail.framed).toBe('grid');
     if (bottom?.kind !== 'boxes') throw new Error('expected the two columns');
     const [additional, payment] = bottom.left;

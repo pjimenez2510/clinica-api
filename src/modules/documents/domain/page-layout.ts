@@ -85,12 +85,12 @@ export type Block =
    */
   | { readonly kind: 'fields'; readonly columns: 1 | 2 | 3 | 4; readonly entries: readonly LabelledValue[]; readonly inline?: boolean } // prettier-ignore
   /**
-   * DOC-104. The general data of a document, on one grey band: city, date,
-   * validity; date, type, priority.
+   * DOC-104. The general data of a document, in one row between two
+   * hairlines: city, date, validity; date, type, priority.
    */
   | { readonly kind: 'strip'; readonly entries: readonly LabelledValue[] }
   /**
-   * An informative note on a light grey band, small: what the paper's holder
+   * An informative note, small and set off by a rule: what the paper's holder
    * should know and is not data of the document — the IESS validation of a
    * rest (DOC-075). `label`, when present, is set in bold before the text.
    */
@@ -100,16 +100,16 @@ export type Block =
    * reads one by one — the RIDE's ten subtotals (DOC-076), which the approved
    * page fits beside the payment box on one sheet.
    *
-   * `framed` (DOC-106): `grid` is the RIDE's detail —outer border, grey header,
-   * a rule between every cell—; `box` an outer border with rules between rows
-   * only. `headless` drops the header row; `emphasiseLast` sets the last row in
-   * bold on grey (VALOR TOTAL).
+   * `framed` (DOC-106): `grid` is the RIDE's detail —outer border, a header
+   * row, a rule between every cell—; `box` an outer border with rules between
+   * rows only. `headless` drops the header row; `emphasiseLast` sets the last
+   * row in bold under a rule (VALOR TOTAL).
    */
   | { readonly kind: 'table'; readonly columns: readonly TableColumn[]; readonly rows: readonly (readonly string[])[]; readonly dense?: boolean; readonly framed?: 'grid' | 'box'; readonly headless?: boolean; readonly emphasiseLast?: boolean } // prettier-ignore
   | { readonly kind: 'spacer'; readonly millimetres: number }
   | { readonly kind: 'rule' }
   | { readonly kind: 'signature'; readonly caption: string; readonly image: SignatureImageSlot } // prettier-ignore
-  /** DOC-106. A document's own name inside its box: «FACTURA», in the accent. */
+  /** DOC-106. A document's own name inside its box: «FACTURA», in capitals. */
   | { readonly kind: 'title'; readonly text: string }
   /** DOC-106. A legal name heading a box: the issuer's razón social. */
   | { readonly kind: 'name'; readonly text: string }
@@ -121,11 +121,11 @@ export type Block =
    */
   | { readonly kind: 'logo' }
   /**
-   * A framed group. `rounded` is the RIDE's box (DOC-106); `title` adds a grey
-   * title bar («Información adicional»); `light` frames with a light rule,
+   * A framed group, with square corners (DOC-132). `title` heads it over a
+   * hairline («Información adicional»); `light` frames with a light rule,
    * for a note rather than a datum (the order's indications).
    */
-  | { readonly kind: 'box'; readonly blocks: readonly Block[]; readonly rounded?: boolean; readonly title?: string; readonly light?: boolean } // prettier-ignore
+  | { readonly kind: 'box'; readonly blocks: readonly Block[]; readonly title?: string; readonly light?: boolean } // prettier-ignore
   /**
    * Two columns side by side, starting at the same top.
    *
@@ -137,8 +137,8 @@ export type Block =
    */
   | { readonly kind: 'boxes'; readonly left: readonly Block[]; readonly right: readonly Block[]; readonly leftShare?: number } // prettier-ignore
   /**
-   * DOC-105. One block of a form — the 117's A to E—: a framed box with a grey
-   * title bar and its data in cells. With `signature`, the box for the seal
+   * DOC-105. One block of a form — the 117's A to E—: a framed box with its
+   * title over a hairline and its data in cells. With `signature`, the box for the seal
    * sits inside it, on the right, beside the rows.
    */
   | { readonly kind: 'section'; readonly title: string; readonly rows: readonly SectionRow[]; readonly signature?: { readonly caption: string; readonly image: SignatureImageSlot } } // prettier-ignore

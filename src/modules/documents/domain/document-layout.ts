@@ -1091,9 +1091,9 @@ function rideHead(
       ...(context.establishment.logo === null
         ? []
         : [{ kind: 'logo' } as const]),
-      { kind: 'box', rounded: true, blocks: issuerBox },
+      { kind: 'box', blocks: issuerBox },
     ],
-    right: [{ kind: 'box', rounded: true, blocks: voucherBox }],
+    right: [{ kind: 'box', blocks: voucherBox }],
   };
 }
 
@@ -1221,7 +1221,6 @@ export function composeInvoiceLayout(
       ),
       {
         kind: 'box',
-        rounded: true,
         blocks: [
           {
             kind: 'fields',
@@ -1317,7 +1316,6 @@ export function composeCreditNoteLayout(
       ),
       {
         kind: 'box',
-        rounded: true,
         blocks: [
           {
             kind: 'fields',
