@@ -56,6 +56,11 @@ const realNow = new Date();
 const compiled = createRequire(import.meta.url);
 const load = <T,>(path: string, name: string): T =>
   (compiled(`../../dist/${path}.js`) as Record<string, T>)[name]!;
+// AU-102 (D-439 §1). A writer with no person behind it: as `clinica_app`
+// (DB_SESSION_ROLE of the development `.env`) with no site scope, the five
+// tables of each site read empty and refuse its rows. It writes as the owner,
+// like the seeds. Before AppModule is loaded: its configuration reads it then.
+process.env.DB_SESSION_ROLE = '';
 const AppModule = load<typeof AppModuleType>('app.module', 'AppModule');
 
 const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error'] }); // prettier-ignore

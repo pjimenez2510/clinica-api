@@ -14,6 +14,11 @@ import { branchDatabaseRefusal, provenDevLogin } from './dev-api-target.mts';
 // build`): Node strips types but does not run decorators, and the orders
 // service is what computes each flag — it is used, not imitated.
 const compiled = createRequire(import.meta.url);
+// AU-102 (D-439 §1). A writer with no person behind it: as `clinica_app`
+// (DB_SESSION_ROLE of the development `.env`) with no site scope, the five
+// tables of each site read empty and refuse its rows. It writes as the owner,
+// like the seeds. Before AppModule is loaded: its configuration reads it then.
+process.env.DB_SESSION_ROLE = '';
 const { AppModule } = compiled('../dist/app.module.js') as { AppModule: typeof AppModuleType }; // prettier-ignore
 const { DiagnosticReportService } = compiled('../dist/modules/orders/application/diagnostic-report.service.js') as { DiagnosticReportService: typeof ReportsType }; // prettier-ignore
 const { PrismaServiceOrderRepository } = compiled('../dist/modules/orders/infrastructure/prisma-service-order.repository.js') as { PrismaServiceOrderRepository: typeof OrdersType }; // prettier-ignore
