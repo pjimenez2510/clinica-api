@@ -89,8 +89,17 @@ const NOT_CALLABLE: Record<string, string> = {
  * A query the DTO alone cannot tell: the ones whose fields are each optional
  * and a refinement asks for one of them.
  */
-const QUERIES: Record<string, (day: string) => Record<string, string>> = {
-  'AgendaController.dailyAgenda': (day) => ({ date: day }),
+const QUERIES: Record<
+  string,
+  (world: Pick<TwoSites, 'day' | 'practitionerId'>) => Record<string, string>
+> = {
+  'AgendaController.dailyAgenda': ({ day }) => ({ date: day }),
+  // AG-227: the DTO's range is any; the route admits seven days at most.
+  'AgendaController.availabilities': ({ day, practitionerId }) => ({
+    practitionerIds: practitionerId,
+    from: day,
+    to: day,
+  }),
 };
 
 /**
@@ -101,6 +110,7 @@ const PROVEN_WITH_DATA = [
   // AU-077 (D-375 §4): the account with roles only at Sur, sown below.
   'AuthAdminController.listUsers',
   'AgendaController.availability',
+  'AgendaController.availabilities',
   'AgendaController.dailyAgenda',
   'AgendaMetricsController.noShowRate',
   'AgendaReferenceController.sites',
@@ -300,7 +310,7 @@ describe('AU-070 una sede no ve lo de otra, ruta por ruta', () => {
     }
     const query = new URLSearchParams();
     const fixed =
-      QUERIES[route.route]?.(world.day) ?? queryOf(route.queryDto, site);
+      QUERIES[route.route]?.(world) ?? queryOf(route.queryDto, site);
     for (const [name, value] of Object.entries(fixed)) {
       const items: unknown[] = Array.isArray(value) ? value : [value];
       for (const item of items) {

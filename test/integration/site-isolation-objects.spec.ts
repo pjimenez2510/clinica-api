@@ -514,6 +514,23 @@ const NOT_REFUSED: Record<string, string> = {
     'responde INTEGRITY_RULE_FAILED (422), lo mismo que a una cita que no existe: la base refusa la cita de otra sede (AU-072) sin decir que existe',
 };
 
+/**
+ * A query the DTO accepts, where the one built from it does not: merged over
+ * it, as `BODIES` is for bodies.
+ */
+const QUERIES: Record<
+  string,
+  (ids: { day: string; practitionerId: string }) => Record<string, string>
+> = {
+  // AG-227: the DTO's range is any; the route admits seven days at most. The
+  // practitioners are a list, which the generic query leaves out.
+  'AgendaController.availabilities': ({ day, practitionerId }) => ({
+    practitionerIds: practitionerId,
+    from: day,
+    to: day,
+  }),
+};
+
 /** Refused to Norte, but the clinic-wide account is refused too: why. */
 const SIN_CONTROL: Record<string, string> = {
   'AgendaController.book':
@@ -836,9 +853,10 @@ describe('AU-072 una ruta de objeto o una escritura con el id de otra sede no le
     }
     if (problems.length > 0) return { skip: problems.join('; ') };
     const query = new URLSearchParams();
-    for (const [name, value] of Object.entries(
-      objectOf(world, schemaOf(route.queryDto), site),
-    )) {
+    for (const [name, value] of Object.entries({
+      ...objectOf(world, schemaOf(route.queryDto), site),
+      ...QUERIES[route.route]?.(world),
+    })) {
       if (typeof value === 'string') query.append(name, value);
       else if (typeof value === 'number' || typeof value === 'boolean') {
         query.append(name, value.toString());
