@@ -40,9 +40,13 @@ export const DEV_PASSWORD = 'el caballo come alfalfa';
 /** Strips the seed-only `role` field before writing to the user table. */
 function userColumns({
   role: _role,
+  oneSite: _oneSite,
   acessExpiresInDays,
   ...columns
-}: (typeof USERS)[number] & { acessExpiresInDays?: number }) {
+}: (typeof USERS)[number] & {
+  acessExpiresInDays?: number;
+  oneSite?: unknown;
+}) {
   return {
     ...columns,
     acessExpiresOn:
@@ -96,6 +100,24 @@ const DEV_SUPERUSER_ROLE = {
   name: 'Desarrollo (todos los permisos)',
   description:
     'Rol de pruebas con todos los permisos. NO debe existir en produccion.',
+} as const;
+
+/**
+ * AU-098 (D-439 §2). The front desk of ONE site: reception and cash at «Sede
+ * Norte» and nowhere else. Every other account of this seed holds the whole
+ * clinic, and under the row security of each site a whole-clinic account sees
+ * everything: a read that comes back empty for a one-site account in
+ * production (nine of them, review of feat/rls-por-sede) was invisible on
+ * every screen of development and every walk. This one sees what a small
+ * site's receptionist would.
+ *
+ * Its grants are NOT given here: there are no sites yet when this seed runs.
+ * `seed-agenda.mts`, which creates Norte, grants them (`grantOneSiteAccount`).
+ */
+export const ONE_SITE_ACCOUNT = {
+  email: 'recepcion.norte@clinica.ec',
+  roles: ['RECEPCION', 'CAJA'],
+  siteMspUnicode: 'DEV-NORTE',
 } as const;
 
 const USERS = [
@@ -174,6 +196,15 @@ const USERS = [
     cedula: '1715554448',
     acessRegistration: null,
     role: 'PANTALLA_SALA',
+  },
+  {
+    email: ONE_SITE_ACCOUNT.email,
+    firstName: 'Elena',
+    lastName: 'Mora',
+    cedula: '1718022336',
+    acessRegistration: null,
+    role: 'RECEPCION',
+    oneSite: true,
   },
 ];
 
@@ -327,9 +358,12 @@ export async function seedDevelopment(prisma: PrismaClient): Promise<void> {
    *
    * Without this every account signs in with NOTHING — which is the correct
    * closed-by-default behaviour, and makes the app look broken in development.
-   * Global scope (`siteId: null`) because there are no sites seeded yet.
+   * Global scope (`siteId: null`) because there are no sites seeded yet —
+   * except `ONE_SITE_ACCOUNT`, which `seed-agenda.mts` grants at its site.
    */
   for (const user of USERS) {
+    // Granted at its site by `seed-agenda.mts`, never for the whole clinic.
+    if ('oneSite' in user) continue;
     const [account, role] = await Promise.all([
       prisma.user.findUniqueOrThrow({ where: { email: user.email } }),
       prisma.role.findUnique({ where: { code: user.role } }),
@@ -389,4 +423,44 @@ if (process.argv[1]?.endsWith('seed.mts')) {
     console.error(error);
     process.exit(1);
   });
+}
+
+/**
+ * Grants `ONE_SITE_ACCOUNT` its roles at `siteId` and only there. Idempotent,
+ * and it REVOKES any grant of the account elsewhere — at another site or for
+ * the whole clinic — so «una sola sede» stays true whatever a manual test left.
+ * Called by `seed-agenda.mts` once the site exists.
+ */
+export async function grantOneSiteAccount(
+  prisma: PrismaClient,
+  siteId: string,
+): Promise<void> {
+  const account = await prisma.user.findUnique({
+    where: { email: ONE_SITE_ACCOUNT.email },
+    select: { id: true },
+  });
+  if (!account) return;
+  const roles = await prisma.role.findMany({
+    where: { code: { in: [...ONE_SITE_ACCOUNT.roles] } },
+    select: { id: true },
+  });
+  const roleIds = roles.map((role) => role.id);
+  await prisma.userRoleGrant.updateMany({
+    where: {
+      userId: account.id,
+      revokedAt: null,
+      OR: [{ siteId: { not: siteId } }, { siteId: null }, { roleId: { notIn: roleIds } }], // prettier-ignore
+    },
+    data: { revokedAt: new Date() },
+  });
+  for (const roleId of roleIds) {
+    const existing = await prisma.userRoleGrant.findFirst({
+      where: { userId: account.id, roleId, siteId, revokedAt: null },
+    });
+    if (!existing) {
+      await prisma.userRoleGrant.create({
+        data: { userId: account.id, roleId, siteId },
+      });
+    }
+  }
 }
