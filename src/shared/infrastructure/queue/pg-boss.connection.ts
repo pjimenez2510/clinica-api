@@ -10,6 +10,7 @@ import {
 } from 'pg-boss';
 import type { z } from 'zod';
 
+import { asEverySite } from '../../authorisation/database-site-scope';
 import type { Env } from '../../config/env.schema';
 
 /**
@@ -185,7 +186,11 @@ export class PgBossConnection implements OnApplicationShutdown {
               );
             }
           }
-          if (valid.length > 0) await handler(valid);
+          // D-361 §8 (AU-100). A job has no person: it reads the five
+          // site-scoped tables of every site, as the clinic's own work.
+          if (valid.length > 0) {
+            await asEverySite('background-job', () => handler(valid));
+          }
         });
       },
       schedule: async (cron) => {

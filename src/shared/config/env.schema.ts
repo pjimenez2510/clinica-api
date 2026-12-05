@@ -70,6 +70,20 @@ export const envSchema = z.object({
   DB_POOL_CONNECTION_TIMEOUT_MS: z.coerce.number().int().min(100).max(60_000).default(5_000), // prettier-ignore
   /** pg-boss keeps its own pool; it only polls and fetches, so it stays small. */
   DB_QUEUE_POOL_MAX: z.coerce.number().int().min(1).max(20).default(4),
+  /**
+   * AU-102, D-361 §8. A role the API's pool takes at the start of every
+   * connection (`-c role=…`), for development, the walks and the tests to run
+   * under the row level security of `clinica_app` without a password of its
+   * own. NOT the production boundary: there the API logs in as `clinica_api`
+   * (DESPLIEGUE.md), which no `RESET ROLE` can widen.
+   */
+  DB_SESSION_ROLE: z.preprocess(
+    emptyAsUndefined,
+    z
+      .string()
+      .regex(/^[a-z_][a-z0-9_]{0,62}$/)
+      .optional(),
+  ),
   /** AU-066. A query of the API slower than this leaves `slow query` in the log. */
   DB_SLOW_QUERY_MS: z.coerce.number().int().min(1).max(600_000).default(500),
   /**

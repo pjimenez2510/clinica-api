@@ -363,6 +363,21 @@ la misma que lee quien abre esa atención; renovada la clave, la referencia
 cambia; un tipo que no es `encounter` con referencia se rechaza.
 **Cubre:** AU-097. **Solo servidor:** AU-097.
 
+### A20 — La base tampoco deja ver lo de otra sede (D-361 §8) _(P1, 05-12-2026)_
+
+D-361 §8, aprobada el 23-11-2026: antes del primer despliegue real, RLS en
+`agenda_entry`, `invoice`, `payment`, `cash_session` y `document_render`,
+sólo para el rol de la API. A10 y A11 dejaron el filtro de la aplicación en un
+solo sitio; esto es la segunda pared. `planes/feat-rls-por-sede.md`.
+
+**Prueba independiente:** contra PostgreSQL real, con filas de dos sedes en
+las cinco tablas, el rol de la API con la sede de una ve sólo esa (el dueño, las
+dos); sin sede no ve ninguna; no escribe en la otra ni mueve una fila a ella;
+una conexión del pool no lleva a la siguiente transacción la sede de la
+anterior; y a través del `PrismaService` de la aplicación, una consulta suelta,
+SQL crudo y las dos clases de transacción ven sólo las sedes de la petición.
+**Cubre:** AU-098 a AU-102. **Solo servidor:** AU-098 a AU-102.
+
 ---
 
 ## Requisitos
@@ -1675,6 +1690,36 @@ línea como `\n`.
   > Origen: D-381 §1 (26-11-2026). Una cuenta vaciada por Sur o por toda la
   > clínica (AU-078) no es de ninguna sede: sin esto Norte la devolvía, y con
   > la ficha en Sur volvía a poder atender allí.
+
+- **AU-098** — MIENTRAS la API se conecte con el rol `clinica_app` (o un
+  miembro suyo), una sentencia sobre `agenda_entry`, `invoice`, `payment`,
+  `cash_session` o `document_render` DEBERÁ leer, cambiar y borrar sólo filas
+  de las sedes de su transacción (`app.site_ids`), y NO DEBERÁ escribir una
+  fila en otra sede ni moverla a ella; SI la transacción no lleva sedes,
+  ENTONCES NO DEBERÁ ver ninguna fila (nunca todas).
+  > Origen: D-361 §8 (23-11-2026). Las demás tablas siguen igual.
+- **AU-099** — Las sedes DEBERÁN fijarse dentro de cada transacción
+  (`set_config(…, true)`) y NO DEBERÁN sobrevivir a ella: una conexión que
+  vuelve al pool NO DEBERÁ llevar a la siguiente transacción las sedes de la
+  anterior.
+- **AU-100** — Las sedes de una petición DEBERÁN ser aquellas donde la cuenta
+  tiene alguna concesión con permisos, y todas SI alguna es de toda la
+  clínica; el filtro por permiso de AU-069 a AU-073 sigue aplicándose. Un
+  trabajo en segundo plano y las lecturas que necesitan a propósito todas las
+  sedes DEBERÁN pedirlo con un motivo de una lista cerrada, y una prueba DEBERÁ
+  fallar CUANDO el código nombre un motivo que no está en ella.
+  > Origen: D-361 §8. Hoy: los trabajos de pg-boss, los barridos del asistente
+  > y la ocupación del profesional en cualquier sede (AG-144).
+- **AU-101** — Una función de la base que lea una de esas cinco tablas para
+  mantener una garantía DEBERÁ ejecutarse con los derechos de su dueño
+  (`SECURITY DEFINER`, `search_path` fijo), para que la garantía no dependa de
+  las sedes de quien escribe; una prueba DEBERÁ fallar CUANDO una función de
+  `public` las lea sin serlo.
+- **AU-102** — `clinica_app` NO DEBERÁ poder iniciar sesión, saltarse la
+  seguridad por filas ni ser dueño de ninguna tabla; las migraciones, la
+  semilla y los guiones DEBERÁN seguir corriendo con el dueño.
+  > Origen: D-361 §8 («rol aparte sin BYPASSRLS»). En producción la API entra
+  > como `clinica_api`, miembro de `clinica_app` (DESPLIEGUE.md).
 
 ### Ninguna petición propia en rojo (D-420 §2 A)
 

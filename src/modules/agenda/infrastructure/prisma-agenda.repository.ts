@@ -83,6 +83,7 @@ import {
   WallClockTime,
 } from '../../../shared/domain/clinic-time';
 import { type Holiday, yearOf } from '../domain/holiday-calendar';
+import { asEverySite } from '../../../shared/authorisation/database-site-scope';
 import { checkBookingChannel } from '../domain/booking-policy';
 import type {
   AgendaOccupancy,
@@ -852,19 +853,23 @@ export class PrismaAgendaRepository implements AgendaRepository {
           notAfter: new Date(`${query.toDate}T00:00:00Z`),
           notBefore: new Date(`${query.fromDate}T00:00:00Z`),
         }),
-        this.prisma.agendaEntry.findMany({
-          // AG-144: NO `siteId` here. The practitioner's time elsewhere is
-          // subtracted too; the domain keeps it out of what is shown.
-          where: {
-            practitionerId: query.practitionerId,
-            blocksCalendar: true,
-            releasedAt: null,
-            startsAt: { lt: query.untilExclusive },
-            endsAt: { gt: query.from },
-          },
-          orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
-          select: OCCUPANCY_SELECT,
-        }),
+        // AG-144: NO `siteId` here, and every site for the database too
+        // (D-361 §8): the practitioner's time elsewhere is subtracted; only
+        // its hours leave this query, and the domain keeps the rest of
+        // another site's entry out of what is shown.
+        asEverySite('practitioner-occupancy', async () =>
+          this.prisma.agendaEntry.findMany({
+            where: {
+              practitionerId: query.practitionerId,
+              blocksCalendar: true,
+              releasedAt: null,
+              startsAt: { lt: query.untilExclusive },
+              endsAt: { gt: query.from },
+            },
+            orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+            select: OCCUPANCY_SELECT,
+          }),
+        ),
         this.loadHolidays(query.siteId, query.fromDate, query.toDate),
         this.loadCalendarYears(query.siteId, query.fromDate, query.toDate),
       ]);
