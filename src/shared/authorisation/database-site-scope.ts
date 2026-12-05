@@ -31,11 +31,46 @@ export const EVERY_SITE_REASONS = {
   /** Timers of a module (sweeps, retries): the clinic's work, no person. */
   'background-timer': 'barrido periódico, sin persona',
   /**
-   * AG-144. The practitioner's time taken AT ANY SITE: what the `EXCLUDE`
-   * refuses. Only the hours leave the query; the domain keeps the rest of
-   * another site's entry out of what is shown.
+   * AG-144, AG-151, AG-152. The practitioner's time taken AT ANY SITE: what
+   * the `EXCLUDE` refuses, where they are when an overbooking is asked for,
+   * the appointments a week of leave would land on. Only the hours (and the
+   * site's id) leave the query; the domain keeps the rest of another site's
+   * entry out of what is shown.
    */
   'practitioner-occupancy': 'ocupación del profesional en cualquier sede',
+  /**
+   * ST-060, ST-061 (D-380 §3). Before a practitioner stops taking
+   * appointments: how many patients are waiting at EVERY site, each marked
+   * by whether the caller reads it. Counts, never a row.
+   */
+  'practitioner-pending-elsewhere':
+    'citas pendientes del profesional en otras sedes',
+  /**
+   * EN-185. «First time» in a service is true only if the patient was never
+   * attended in it at ANY site — it is what is charged. A yes or no.
+   */
+  'first-visit-anywhere': 'primera vez en el servicio, en cualquier sede',
+  /**
+   * EN-285, EN-286. The sites where the person has an appointment today,
+   * so a change to the chart refreshes the screens of every one of them.
+   * Site ids only.
+   */
+  'clinical-change-sites': 'sedes donde la persona tiene cita hoy',
+  /**
+   * AG-175. An emergency notice is addressed to the ACCOUNT, at whatever
+   * site the patient is: the recipient's own notices, never a list.
+   */
+  'emergency-alert-recipient': 'aviso de emergencia dirigido a la cuenta',
+  /**
+   * PD-076 (LOPDP, derecho de acceso). The subject's export is the whole
+   * chart, of every site: the board's notes of all their appointments.
+   */
+  'data-subject-export': 'exportación de los datos del interesado',
+  /**
+   * PA-049. How many rows of the absorbed chart stayed where they were:
+   * a count over the whole chart, which belongs to no site (ADR-007).
+   */
+  'patient-merge-counts': 'conteo de la fusión de fichas',
 } as const;
 
 export type EverySiteReason = keyof typeof EVERY_SITE_REASONS;

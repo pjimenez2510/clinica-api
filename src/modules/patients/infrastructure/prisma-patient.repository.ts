@@ -83,6 +83,7 @@ import {
   type PriorityGroup,
   type PriorityGroupOrigin,
 } from '../domain/priority-groups';
+import { asEverySite } from '../../../shared/authorisation/database-site-scope';
 
 /**
  * Rows in, domain shapes out.
@@ -2310,7 +2311,10 @@ export class PrismaPatientRepository implements PatientRepository {
   private async countLinkedRecords(
     patientId: string,
   ): Promise<LinkedRecordCounts> {
-    const rows = await this.prisma.$queryRaw<LinkedRecordCounts[]>`
+    const rows = await asEverySite(
+      'patient-merge-counts',
+      async () =>
+        this.prisma.$queryRaw<LinkedRecordCounts[]>`
       SELECT
         (SELECT count(*) FROM agenda_entry
           WHERE patient_id = ${patientId}::uuid)::int AS "appointments",
@@ -2330,7 +2334,8 @@ export class PrismaPatientRepository implements PatientRepository {
           WHERE patient_id = ${patientId}::uuid)::int AS "priorityGroups",
         (SELECT count(*) FROM waitlist_entry
           WHERE patient_id = ${patientId}::uuid)::int AS "waitlistEntries"
-    `;
+    `,
+    );
 
     // A `SELECT` with no `FROM` returns exactly one row; `findUniqueOrThrow`
     // has no equivalent here, so the impossible case is stated rather than

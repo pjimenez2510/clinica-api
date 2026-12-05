@@ -299,6 +299,69 @@ describe('D-361 §8 — row level security by site', () => {
     expect(seen).toEqual({ direct: 0, used: 1 });
   });
 
+  it('AU-101 the helpers that read past the policy cannot be called by the API role, except the one number it reads', async () => {
+    const can = only(
+      await db().$queryRaw<
+        {
+          clear: boolean;
+          settle: boolean;
+          used: boolean;
+          publicUsed: boolean;
+        }[]
+      >`
+        SELECT
+          has_function_privilege('clinica_app', 'clear_pending_attendance_confirmations(uuid, uuid)', 'EXECUTE') AS clear,
+          has_function_privilege('clinica_app', 'encounter_completes_when_settled(uuid)', 'EXECUTE') AS settle,
+          has_function_privilege('clinica_app', 'emission_point_used_sequential(uuid, character)', 'EXECUTE') AS used,
+          EXISTS (
+            SELECT 1 FROM pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) acl
+             WHERE p.proname IN ('clear_pending_attendance_confirmations',
+                                 'encounter_completes_when_settled',
+                                 'emission_point_used_sequential')
+               AND acl.grantee = 0 AND acl.privilege_type = 'EXECUTE'
+          ) AS "publicUsed"`,
+    );
+    // Control: the numbering screen's one number stays callable.
+    expect(can).toEqual({
+      clear: false,
+      settle: false,
+      used: true,
+      publicUsed: false,
+    });
+    await expect(
+      asApp('*', (c) =>
+        c.query(
+          `SELECT clear_pending_attendance_confirmations(uuidv7(), NULL)`,
+        ),
+      ),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  it('AU-101 AG-192 a practitioner on leave at another site is blocked for whoever asks', async () => {
+    // Who is on duty (AG-129, AG-192) excludes a practitioner under a live
+    // block at ANY site: the database answers it past the policy, yes or no.
+    const { norte, sur } = await twoSitesWithRows(db());
+    const block = only(
+      await db().$queryRaw<{ practitioner: string; at: Date }[]>`
+        SELECT practitioner_id::text AS practitioner, starts_at + interval '1 second' AS at
+          FROM agenda_entry WHERE site_id = ${sur}::uuid AND kind = 'BLOCK'`,
+    );
+
+    const seen = await asApp(norte, async (c) => {
+      const direct = await c.query(
+        `SELECT 1 FROM agenda_entry WHERE practitioner_id = $1::uuid`,
+        [block.practitioner],
+      );
+      const blocked = await c.query<{ blocked: boolean }>(
+        `SELECT practitioner_blocked_at($1::uuid, $2::timestamptz) AS blocked`,
+        [block.practitioner, block.at],
+      );
+      return { direct: direct.rowCount, blocked: only(blocked.rows).blocked };
+    });
+    // Control: the policy hides Sur's block from the role itself.
+    expect(seen).toEqual({ direct: 0, blocked: true });
+  });
+
   it('AU-098 the policy is an index condition on the site, not a filter after the scan', async () => {
     const { norte } = await twoSitesWithRows(db());
     const plan = await asApp(norte, async (c) => {
@@ -416,6 +479,57 @@ describe('D-361 §8 — PrismaService scopes every statement by the request', ()
         sitesOf(prisma.invoice.findMany({ select: { siteId: true } })),
       ),
     ).toEqual([norte, sur]);
+  });
+
+  it('AU-099 findUnique of two requests in the same tick is not merged into one scope', async () => {
+    // Prisma merges same-shaped `findUnique` calls of one tick into one
+    // statement, sent from the context of the first: Norte's request would
+    // read Sur's invoice, or Sur's would get null for its own.
+    const { norte, sur } = await twoSitesWithRows(db());
+    const prisma = service();
+    const idAt = async (siteId: string) =>
+      only(
+        await db().$queryRaw<{ id: string }[]>`
+          SELECT id::text AS id FROM invoice WHERE site_id = ${siteId}::uuid`,
+      ).id;
+    const [atNorte, atSur] = [await idAt(norte), await idAt(sur)];
+    // Awaited INSIDE the request: a Prisma query starts when it is awaited.
+    const find = async (id: string) =>
+      await prisma.invoice.findUnique({
+        where: { id },
+        select: { siteId: true },
+      });
+
+    const [own, other, theirs] = await Promise.all([
+      as(at(norte), () => find(atNorte)),
+      as(at(norte), () => find(atSur)),
+      as(at(sur), () => find(atSur)),
+    ]);
+    // Positive control: each request reads its own; the wall still holds.
+    expect(own?.siteId).toBe(norte);
+    expect(theirs?.siteId).toBe(sur);
+    expect(other).toBeNull();
+  });
+
+  it('AU-098 a value of app.site_ids left on the connection is not inherited by work with no scope', async () => {
+    await twoSitesWithRows(db());
+    const prisma = service({ DB_POOL_MAX: '1' });
+    // A session-level value, as a hand-written `SET` would leave it.
+    await as(undefined, () =>
+      prisma.$executeRawUnsafe(`SELECT set_config('app.site_ids', '*', false)`),
+    );
+    expect(
+      await as(undefined, () =>
+        sitesOf(prisma.invoice.findMany({ select: { siteId: true } })),
+      ),
+    ).toEqual([]);
+    expect(
+      await as(undefined, () =>
+        prisma.$transaction(async (tx) =>
+          sitesOf(tx.invoice.findMany({ select: { siteId: true } })),
+        ),
+      ),
+    ).toEqual([]);
   });
 
   it('AU-099 a connection does not carry the sites of one request to the next', async () => {

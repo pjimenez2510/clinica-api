@@ -11,6 +11,7 @@ import {
   personCharts,
 } from '../prisma/patient-chart-scope';
 import { PrismaService } from '../prisma/prisma.service';
+import { asEverySite } from '../../authorisation/database-site-scope';
 
 /**
  * EN-285, EN-286. Where a clinical change is shown today, read after the
@@ -110,16 +111,18 @@ export class PrismaClinicalChangeSites extends ClinicalChangeSites {
         select: { siteId: true, id: true },
         orderBy: { id: 'asc' },
       }),
-      this.prisma.agendaEntry.findMany({
-        where: {
-          ...chartScopeOfSurvivor(persons[0]!),
-          startsAt: during,
-          // Cancelled or not come: the person is not at that site today.
-          status: { notIn: ['CANCELLED', 'NO_SHOW'] },
-        },
-        select: { siteId: true },
-        distinct: ['siteId'],
-      }),
+      asEverySite('clinical-change-sites', async () =>
+        this.prisma.agendaEntry.findMany({
+          where: {
+            ...chartScopeOfSurvivor(persons[0]!),
+            startsAt: during,
+            // Cancelled or not come: the person is not at that site today.
+            status: { notIn: ['CANCELLED', 'NO_SHOW'] },
+          },
+          select: { siteId: true },
+          distinct: ['siteId'],
+        }),
+      ),
     ]);
     const places = new Map<string, string[]>();
     for (const { siteId, id } of attentions) {

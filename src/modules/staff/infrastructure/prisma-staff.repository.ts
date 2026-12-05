@@ -43,6 +43,7 @@ import {
   isForeignKeyRestriction,
   isRecordNotFound,
 } from './staff-database-errors';
+import { asEverySite } from '../../../shared/authorisation/database-site-scope';
 
 /**
  * Rows in, domain shapes out.
@@ -451,20 +452,27 @@ export class PrismaStaffRepository implements StaffRepository {
       // 10:15 is still pending.
       startsAt: { gte: clinicalDayBounds(clinicalDateOf(now)).startsAt },
     };
+    // The counts are of EVERY site, the caller's or not (D-380 §3).
+    const everySite = <T>(work: () => Promise<T>) =>
+      asEverySite('practitioner-pending-elsewhere', work);
     const [groups, present, first, confirmed, attendable] = await Promise.all([
-      this.prisma.agendaEntry.groupBy({
-        by: ['siteId'],
-        where: upcoming,
-        _count: { _all: true },
-      }),
-      this.prisma.agendaEntry.groupBy({
-        by: ['siteId'],
-        where: {
-          ...base,
-          status: { in: ['CHECKED_IN' as const, 'IN_PROGRESS' as const] },
-        },
-        _count: { _all: true },
-      }),
+      everySite(async () =>
+        this.prisma.agendaEntry.groupBy({
+          by: ['siteId'],
+          where: upcoming,
+          _count: { _all: true },
+        }),
+      ),
+      everySite(async () =>
+        this.prisma.agendaEntry.groupBy({
+          by: ['siteId'],
+          where: {
+            ...base,
+            status: { in: ['CHECKED_IN' as const, 'IN_PROGRESS' as const] },
+          },
+          _count: { _all: true },
+        }),
+      ),
       // ST-060 (D-380 §3): the first one, only where the caller reads.
       this.prisma.agendaEntry.findFirst({
         where: { ...upcoming, ...siteWhere(sites) },
@@ -472,11 +480,13 @@ export class PrismaStaffRepository implements StaffRepository {
         select: { siteId: true, startsAt: true },
       }),
       // ST-061 (D-382 §2): of those, the ones confirmed to be attended.
-      this.prisma.agendaEntry.groupBy({
-        by: ['siteId'],
-        where: { ...upcoming, attendanceConfirmedAt: { not: null } },
-        _count: { _all: true },
-      }),
+      everySite(async () =>
+        this.prisma.agendaEntry.groupBy({
+          by: ['siteId'],
+          where: { ...upcoming, attendanceConfirmedAt: { not: null } },
+          _count: { _all: true },
+        }),
+      ),
       this.attendableSites(practitionerId),
     ]);
     const siteIds = [

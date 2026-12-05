@@ -60,6 +60,7 @@ import {
 } from '../domain/legal-due-date';
 
 import { recordVersionsOfChart } from './record-version-subjects';
+import { asEverySite } from '../../../shared/authorisation/database-site-scope';
 
 /** Every request is read with its latest review: the one that stands (PD-061). */
 const WITH_REVIEW = {
@@ -501,175 +502,179 @@ export class PrismaDataSubjectRequestRepository implements DataSubjectRequestRep
     requester: PrivacyRequester,
     now: Date,
   ): Promise<DataExportDocument> {
-    return this.prisma.$transaction(async (tx) => {
-      // THE CHART THE PERSON HAS TODAY, not the one the request was written
-      // on: if that chart was absorbed afterwards, its documents moved to the
-      // survivor (PA-043) and everything since lives there. Merges never chain
-      // (PA-046), so one hop is the whole resolution.
-      const written = await tx.patient.findUniqueOrThrow({
-        where: { id: patientId },
-        select: { mergedIntoId: true },
-      });
-      const rootId = written.mergedIntoId ?? patientId;
-      const ids = await chartIds(tx, rootId);
-      // One after another: a transaction is one connection, and Prisma does
-      // not run queries concurrently on it.
-      const charts = await tx.patient.findMany({
-        where: { id: { in: ids } },
-        select: EXPORTED_PATIENT,
-      });
-      const identifiers = await tx.patientIdentifier.findMany({
-        where: { patientId: { in: ids } },
-        orderBy: { createdAt: 'asc' },
-      });
-      const authorizations = await tx.patientAuthorization.findMany({
-        where: chartScope(rootId),
-        orderBy: [{ recordedAt: 'asc' }, { id: 'asc' }],
-        include: { revocation: true },
-      });
-      // PD-073: who recorded and who revoked each one, by name.
-      const authorizationStaff = await staffNames(
-        tx,
-        authorizations.flatMap((row) => [
-          row.recordedBy,
-          row.revocation?.revokedBy ?? null,
-        ]),
-      );
-      const requestRows = await tx.dataSubjectRequest.findMany({
-        where: chartScope(rootId),
-        orderBy: { receivedAt: 'asc' },
-        include: WITH_REVIEW,
-      });
-      const requests = await this.views(tx, requestRows);
-      // PD-076 (D-176 §3b). The note the board holds today about each of the
-      // subject's appointments; earlier ones are not kept anywhere (AG-185).
-      const boardNotes = await tx.agendaEntry.findMany({
-        where: { ...chartScope(rootId), boardNote: { not: null } },
-        orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
-        select: {
-          patientId: true,
-          startsAt: true,
-          boardNote: true,
-          boardNoteAt: true,
-        },
-      });
-      // PD-048 (D-131.1). The saved versions of the subject's rows; PD-067
-      // (D-203 §10), the clinical ones only as far as the caller's
-      // `record:read` reaches, with the shared rule of the key.
-      const scope = requester.recordScope ?? [];
-      const keyed = holdsRecordKey(scope, await copySitesOf(tx, rootId));
-      const versions = await recordVersionsOfChart(tx, rootId, {
-        recordScope: scope,
-        holdsKey: keyed,
-      });
-      const clinicalOmission = await clinicalVersionsOmission(
-        tx,
-        rootId,
-        scope,
-        keyed,
-      );
-      const concepts = await conceptsOf(tx, charts);
-      const mrnOf = new Map(charts.map((chart) => [chart.id, chart.mrn]));
-      const main = charts.find((chart) => chart.id === rootId)!;
+    // The whole chart, of every site: the transaction is scoped as it begins.
+    return asEverySite('data-subject-export', async () =>
+      this.prisma.$transaction(async (tx) => {
+        // THE CHART THE PERSON HAS TODAY, not the one the request was written
+        // on: if that chart was absorbed afterwards, its documents moved to the
+        // survivor (PA-043) and everything since lives there. Merges never chain
+        // (PA-046), so one hop is the whole resolution.
+        const written = await tx.patient.findUniqueOrThrow({
+          where: { id: patientId },
+          select: { mergedIntoId: true },
+        });
+        const rootId = written.mergedIntoId ?? patientId;
+        const ids = await chartIds(tx, rootId);
+        // One after another: a transaction is one connection, and Prisma does
+        // not run queries concurrently on it.
+        const charts = await tx.patient.findMany({
+          where: { id: { in: ids } },
+          select: EXPORTED_PATIENT,
+        });
+        const identifiers = await tx.patientIdentifier.findMany({
+          where: { patientId: { in: ids } },
+          orderBy: { createdAt: 'asc' },
+        });
+        const authorizations = await tx.patientAuthorization.findMany({
+          where: chartScope(rootId),
+          orderBy: [{ recordedAt: 'asc' }, { id: 'asc' }],
+          include: { revocation: true },
+        });
+        // PD-073: who recorded and who revoked each one, by name.
+        const authorizationStaff = await staffNames(
+          tx,
+          authorizations.flatMap((row) => [
+            row.recordedBy,
+            row.revocation?.revokedBy ?? null,
+          ]),
+        );
+        const requestRows = await tx.dataSubjectRequest.findMany({
+          where: chartScope(rootId),
+          orderBy: { receivedAt: 'asc' },
+          include: WITH_REVIEW,
+        });
+        const requests = await this.views(tx, requestRows);
+        // PD-076 (D-176 §3b). The note the board holds today about each of the
+        // subject's appointments; earlier ones are not kept anywhere (AG-185).
+        const boardNotes = await tx.agendaEntry.findMany({
+          where: { ...chartScope(rootId), boardNote: { not: null } },
+          orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+          select: {
+            patientId: true,
+            startsAt: true,
+            boardNote: true,
+            boardNoteAt: true,
+          },
+        });
+        // PD-048 (D-131.1). The saved versions of the subject's rows; PD-067
+        // (D-203 §10), the clinical ones only as far as the caller's
+        // `record:read` reaches, with the shared rule of the key.
+        const scope = requester.recordScope ?? [];
+        const keyed = holdsRecordKey(scope, await copySitesOf(tx, rootId));
+        const versions = await recordVersionsOfChart(tx, rootId, {
+          recordScope: scope,
+          holdsKey: keyed,
+        });
+        const clinicalOmission = await clinicalVersionsOmission(
+          tx,
+          rootId,
+          scope,
+          keyed,
+        );
+        const concepts = await conceptsOf(tx, charts);
+        const mrnOf = new Map(charts.map((chart) => [chart.id, chart.mrn]));
+        const main = charts.find((chart) => chart.id === rootId)!;
 
-      // PD-043. In the same transaction as the reads: if this row cannot be
-      // written, the transaction fails and the document is never returned.
-      // One row per chart whose data left, the absorbed ones included: the
-      // trail of a chart absorbed later must still show that its data was
-      // handed over.
-      for (const chartId of ids) {
+        // PD-043. In the same transaction as the reads: if this row cannot be
+        // written, the transaction fails and the document is never returned.
+        // One row per chart whose data left, the absorbed ones included: the
+        // trail of a chart absorbed later must still show that its data was
+        // handed over.
+        for (const chartId of ids) {
+          await writeTrail(
+            tx,
+            { resourceType: 'patient', resourceId: chartId, action: 'EXPORT' },
+            requester,
+          );
+        }
+        // And which request it answered: the trail says not only whose data
+        // left, but why (Reglamento D.E. 904 art. 15, «el detalle de la
+        // atención dada»).
         await writeTrail(
           tx,
-          { resourceType: 'patient', resourceId: chartId, action: 'EXPORT' },
+          {
+            resourceType: 'data_subject_request',
+            resourceId: requestId,
+            action: 'EXPORT',
+          },
           requester,
         );
-      }
-      // And which request it answered: the trail says not only whose data
-      // left, but why (Reglamento D.E. 904 art. 15, «el detalle de la
-      // atención dada»).
-      await writeTrail(
-        tx,
-        {
-          resourceType: 'data_subject_request',
-          resourceId: requestId,
-          action: 'EXPORT',
-        },
-        requester,
-      );
 
-      return {
-        format: 'clinica.privacy.export',
-        // 3: `authorizations` instead of `consents` (D-221).
-        formatVersion: 3,
-        generatedAt: now.toISOString(),
-        patient: {
-          ...exportedPatient(main, concepts),
-          mergedCharts: charts
-            .filter((chart) => chart.id !== rootId)
-            .map((chart) => ({ mrn: chart.mrn, mergedAt: chart.mergedAt })),
-        },
-        identifiers: identifiers.map((row) => ({
-          chart: mrnOf.get(row.patientId),
-          type: row.type,
-          issuingCountry: row.issuingCountry,
-          value: row.value,
-          use: row.use,
-          validFrom: row.validFrom && toClinicalDate(row.validFrom),
-          validTo: row.validTo && toClinicalDate(row.validTo),
-        })),
-        // PD-040, PD-073. Every authorization, the revoked ones too: what
-        // the holder allowed and when they withdrew it.
-        authorizations: authorizations.map((row) => ({
-          chart: mrnOf.get(row.patientId),
-          purpose: row.purpose,
-          channel: row.channel,
-          recordedAt: row.recordedAt.toISOString(),
-          recordedBy: nameOf(authorizationStaff, row.recordedBy).fullName,
-          revokedAt: row.revocation?.revokedAt.toISOString() ?? null,
-          revokedBy: row.revocation
-            ? nameOf(authorizationStaff, row.revocation.revokedBy).fullName
-            : null,
-        })),
-        requests: requests.map((row) => ({
-          chart: mrnOf.get(row.patientId),
-          right: row.right,
-          requestedBy: row.requestedBy,
-          // PD-066. Of an authority, never the text of what it asked.
-          description: row.requestedBy === 'AUTHORITY' ? null : row.description,
-          receivedAt: row.receivedAt.toISOString(),
-          // Format v1 says a date; the instant is the request's (PD-054).
-          dueOn: row.dueOn,
-          // PD-047. The answer that stands, and the ones it rectified.
-          outcome: row.answer?.outcome ?? null,
-          response: row.answer?.response ?? null,
-          answeredAt: row.answer?.answeredAt.toISOString() ?? null,
-          previousAnswers: row.previousAnswers.map((previous) => ({
-            outcome: previous.outcome,
-            response: previous.response,
-            answeredAt: previous.answeredAt.toISOString(),
+        return {
+          format: 'clinica.privacy.export',
+          // 3: `authorizations` instead of `consents` (D-221).
+          formatVersion: 3,
+          generatedAt: now.toISOString(),
+          patient: {
+            ...exportedPatient(main, concepts),
+            mergedCharts: charts
+              .filter((chart) => chart.id !== rootId)
+              .map((chart) => ({ mrn: chart.mrn, mergedAt: chart.mergedAt })),
+          },
+          identifiers: identifiers.map((row) => ({
+            chart: mrnOf.get(row.patientId),
+            type: row.type,
+            issuingCountry: row.issuingCountry,
+            value: row.value,
+            use: row.use,
+            validFrom: row.validFrom && toClinicalDate(row.validFrom),
+            validTo: row.validTo && toClinicalDate(row.validTo),
           })),
-        })),
-        // PD-076. Without who wrote it: what the holder is owed is what was
-        // said about them; the author is in the clinic's own trail.
-        boardNotes: boardNotes.map((row) => ({
-          chart: row.patientId ? mrnOf.get(row.patientId) : undefined,
-          appointmentStartsAt: row.startsAt.toISOString(),
-          note: row.boardNote,
-          writtenAt: row.boardNoteAt?.toISOString() ?? null,
-        })),
-        // PD-066 (D-203 §9). Each copy of the record that was authorised.
-        deliveries: requests
-          .filter(
-            (row) =>
-              row.clinicalRecordCopy &&
-              (row.answer?.outcome === 'GRANTED' ||
-                row.answer?.outcome === 'PARTIALLY_GRANTED'),
-          )
-          .map((row) => deliveryOf(row, mrnOf.get(row.patientId))),
-        versions,
-        omitted: clinicalOmission ? [...omitted, clinicalOmission] : omitted,
-      };
-    });
+          // PD-040, PD-073. Every authorization, the revoked ones too: what
+          // the holder allowed and when they withdrew it.
+          authorizations: authorizations.map((row) => ({
+            chart: mrnOf.get(row.patientId),
+            purpose: row.purpose,
+            channel: row.channel,
+            recordedAt: row.recordedAt.toISOString(),
+            recordedBy: nameOf(authorizationStaff, row.recordedBy).fullName,
+            revokedAt: row.revocation?.revokedAt.toISOString() ?? null,
+            revokedBy: row.revocation
+              ? nameOf(authorizationStaff, row.revocation.revokedBy).fullName
+              : null,
+          })),
+          requests: requests.map((row) => ({
+            chart: mrnOf.get(row.patientId),
+            right: row.right,
+            requestedBy: row.requestedBy,
+            // PD-066. Of an authority, never the text of what it asked.
+            description:
+              row.requestedBy === 'AUTHORITY' ? null : row.description,
+            receivedAt: row.receivedAt.toISOString(),
+            // Format v1 says a date; the instant is the request's (PD-054).
+            dueOn: row.dueOn,
+            // PD-047. The answer that stands, and the ones it rectified.
+            outcome: row.answer?.outcome ?? null,
+            response: row.answer?.response ?? null,
+            answeredAt: row.answer?.answeredAt.toISOString() ?? null,
+            previousAnswers: row.previousAnswers.map((previous) => ({
+              outcome: previous.outcome,
+              response: previous.response,
+              answeredAt: previous.answeredAt.toISOString(),
+            })),
+          })),
+          // PD-076. Without who wrote it: what the holder is owed is what was
+          // said about them; the author is in the clinic's own trail.
+          boardNotes: boardNotes.map((row) => ({
+            chart: row.patientId ? mrnOf.get(row.patientId) : undefined,
+            appointmentStartsAt: row.startsAt.toISOString(),
+            note: row.boardNote,
+            writtenAt: row.boardNoteAt?.toISOString() ?? null,
+          })),
+          // PD-066 (D-203 §9). Each copy of the record that was authorised.
+          deliveries: requests
+            .filter(
+              (row) =>
+                row.clinicalRecordCopy &&
+                (row.answer?.outcome === 'GRANTED' ||
+                  row.answer?.outcome === 'PARTIALLY_GRANTED'),
+            )
+            .map((row) => deliveryOf(row, mrnOf.get(row.patientId))),
+          versions,
+          omitted: clinicalOmission ? [...omitted, clinicalOmission] : omitted,
+        };
+      }),
+    );
   }
 
   private async views(db: Db, rows: RequestRow[]): Promise<DataRequestView[]> {

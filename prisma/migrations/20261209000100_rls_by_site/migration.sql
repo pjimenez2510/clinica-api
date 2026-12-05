@@ -125,3 +125,48 @@ ALTER FUNCTION trg_payment_guard() SECURITY DEFINER SET search_path = public, pg
 ALTER FUNCTION trg_payment_only_reverses() SECURITY DEFINER SET search_path = public, pg_temp;
 ALTER FUNCTION voucher_renumbering_is_due() SECURITY DEFINER SET search_path = public, pg_temp;
 ALTER FUNCTION waitlist_entry_conversion_is_consented() SECURITY DEFINER SET search_path = public, pg_temp;
+
+-- ── The three helpers: not for anyone to call ──────────────────────────────
+-- Unlike a trigger function, a helper CAN be called by hand, and as its owner
+-- it reads past the policy. `clear_pending_attendance_confirmations` with a
+-- NULL site clears marks at every site and writes the audit trail;
+-- `encounter_completes_when_settled` closes an attention. Nobody but their
+-- triggers calls them: those triggers run as the owner too, and EXECUTE is
+-- taken from everybody else (PostgreSQL grants it to PUBLIC by default).
+-- `emission_point_used_sequential` answers one number of one emission point,
+-- and the numbering screen and `next_voucher_sequential` read it: the API's
+-- role keeps it, nobody else.
+ALTER FUNCTION practitioner_schedulable_clears_attendance_confirmation() SECURITY DEFINER SET search_path = public, pg_temp;
+ALTER FUNCTION practitioner_site_clears_attendance_confirmation() SECURITY DEFINER SET search_path = public, pg_temp;
+ALTER FUNCTION patient_account_closes_its_encounter() SECURITY DEFINER SET search_path = public, pg_temp;
+ALTER FUNCTION service_order_draft_resolved_closes_encounter() SECURITY DEFINER SET search_path = public, pg_temp;
+REVOKE EXECUTE ON FUNCTION clear_pending_attendance_confirmations(uuid, uuid) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION encounter_completes_when_settled(uuid) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION emission_point_used_sequential(uuid, character) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION emission_point_used_sequential(uuid, character) TO clinica_app;
+
+-- ── A practitioner's leave, at any site (AG-129, AG-192, AG-218) ───────────
+-- Who is on duty here and now: nobody under a live block, WHEREVER the block
+-- was recorded — a week of leave is the person's, not one site's (AG-038,
+-- AG-152). It is read inside the emergency alert's transaction, scoped to
+-- the request, where the API cannot widen one statement: the database
+-- answers it, as their owner, and only a yes or no leaves.
+CREATE FUNCTION practitioner_blocked_at(p_practitioner uuid, p_at timestamptz)
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM agenda_entry b
+     WHERE b.practitioner_id = p_practitioner
+       AND b.kind = 'BLOCK'
+       AND b.released_at IS NULL
+       AND b.starts_at <= p_at
+       AND b.ends_at > p_at
+  )
+$$;
+REVOKE EXECUTE ON FUNCTION practitioner_blocked_at(uuid, timestamptz) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION practitioner_blocked_at(uuid, timestamptz) TO clinica_app;
+
+-- The migrations' ledger is the owner's business.
+REVOKE ALL ON TABLE _prisma_migrations FROM clinica_app;
