@@ -14,6 +14,7 @@ import type {
 import {
   chartScope,
   chartScopeOfSurvivor,
+  personCharts,
 } from '../prisma/patient-chart-scope';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -100,11 +101,11 @@ export class PrismaActiveAllergyReader
     chartId: string,
     reach: 'CHART' | 'SURVIVOR',
   ): Promise<readonly ActiveAllergy[]> {
+    const charts =
+      reach === 'SURVIVOR' ? await personCharts(this.prisma, chartId) : null;
     const rows = await this.prisma.patientAllergy.findMany({
       where: {
-        ...(reach === 'SURVIVOR'
-          ? chartScopeOfSurvivor(chartId)
-          : chartScope(chartId)),
+        ...(charts ? chartScopeOfSurvivor(charts) : chartScope(chartId)),
         refutedAt: null,
       },
       select: ALLERGY_SELECT,

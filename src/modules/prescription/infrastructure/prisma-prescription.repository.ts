@@ -11,7 +11,10 @@ import {
   recordInTransaction,
   recordManyInTransaction,
 } from '../../../shared/infrastructure/audit/access-audit-in-transaction';
-import { chartScopeOfSurvivor } from '../../../shared/infrastructure/prisma/patient-chart-scope';
+import {
+  chartScopeOfSurvivor,
+  personCharts,
+} from '../../../shared/infrastructure/prisma/patient-chart-scope';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import {
   matchingPresentations,
@@ -483,9 +486,10 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
        * from there `chartScope` never climbs to the chart that holds the
        * allergy.
        */
+      const charts = await personCharts(tx, current.encounter.patientId);
       const allergies = await tx.patientAllergy.findMany({
         where: {
-          ...chartScopeOfSurvivor(current.encounter.patientId),
+          ...chartScopeOfSurvivor(charts),
           refutedAt: null,
         },
         select: {
