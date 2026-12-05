@@ -2,7 +2,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 
 import { ensureDevelopmentEstablishment } from './seed-organization.mts';
-import { grantOneSiteAccount } from './seed.mts';
+import { grantOneSiteAccount } from './seed-one-site-account.mts';
 
 /**
  * Development seed for the AGENDA screens (E1/E2).
@@ -183,7 +183,7 @@ async function main() {
   });
 
   // AU-098 (D-439 §2). The one-site front desk, at Norte and nowhere else.
-  await grantOneSiteAccount(prisma, norte.id);
+  await grantOneSiteAccount(prisma);
 
   for (const site of [norte, sur]) {
     if (newSites.has(site.mspUnicode)) {

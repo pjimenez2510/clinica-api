@@ -19,6 +19,7 @@ import {
   SEEDABLE_PERMISSIONS,
 } from '../src/shared/authorisation/permission.catalogue.ts';
 import { syncAuthorisation } from './seed-authorisation.mts';
+import { ONE_SITE_ACCOUNT } from './seed-one-site-account.mts';
 import { seedBilling } from './seed-billing.mts';
 import { seedClinicalCatalogues } from './seed-clinical-catalogues.mts';
 import { seedCountries } from './seed-countries.mts';
@@ -102,24 +103,6 @@ const DEV_SUPERUSER_ROLE = {
     'Rol de pruebas con todos los permisos. NO debe existir en produccion.',
 } as const;
 
-/**
- * AU-098 (D-439 §2). The front desk of ONE site: reception and cash at «Sede
- * Norte» and nowhere else. Every other account of this seed holds the whole
- * clinic, and under the row security of each site a whole-clinic account sees
- * everything: a read that comes back empty for a one-site account in
- * production (nine of them, review of feat/rls-por-sede) was invisible on
- * every screen of development and every walk. This one sees what a small
- * site's receptionist would.
- *
- * Its grants are NOT given here: there are no sites yet when this seed runs.
- * `seed-agenda.mts`, which creates Norte, grants them (`grantOneSiteAccount`).
- */
-export const ONE_SITE_ACCOUNT = {
-  email: 'recepcion.norte@clinica.ec',
-  roles: ['RECEPCION', 'CAJA'],
-  siteMspUnicode: 'DEV-NORTE',
-} as const;
-
 const USERS = [
   {
     email: 'admin@clinica.ec',
@@ -198,12 +181,15 @@ const USERS = [
     role: 'PANTALLA_SALA',
   },
   {
-    email: ONE_SITE_ACCOUNT.email,
+    // Written out, and tied to the constant by its type: the walks look for
+    // each account's address in this file (clinica-web e2e/support/accounts.ts).
+    email: 'recepcion.norte@clinica.ec' satisfies typeof ONE_SITE_ACCOUNT.email,
     firstName: 'Elena',
     lastName: 'Mora',
     cedula: '1718022336',
     acessRegistration: null,
-    role: 'RECEPCION',
+    // Its roles are `ONE_SITE_ACCOUNT.roles`, granted by `seed-agenda.mts`.
+    role: ONE_SITE_ACCOUNT.roles[0],
     oneSite: true,
   },
 ];
@@ -359,7 +345,8 @@ export async function seedDevelopment(prisma: PrismaClient): Promise<void> {
    * Without this every account signs in with NOTHING — which is the correct
    * closed-by-default behaviour, and makes the app look broken in development.
    * Global scope (`siteId: null`) because there are no sites seeded yet —
-   * except `ONE_SITE_ACCOUNT`, which `seed-agenda.mts` grants at its site.
+   * except `ONE_SITE_ACCOUNT` (`seed-one-site-account.mts`), which
+   * `seed-agenda.mts` grants at its site once the site exists.
    */
   for (const user of USERS) {
     // Granted at its site by `seed-agenda.mts`, never for the whole clinic.
@@ -423,44 +410,4 @@ if (process.argv[1]?.endsWith('seed.mts')) {
     console.error(error);
     process.exit(1);
   });
-}
-
-/**
- * Grants `ONE_SITE_ACCOUNT` its roles at `siteId` and only there. Idempotent,
- * and it REVOKES any grant of the account elsewhere — at another site or for
- * the whole clinic — so «una sola sede» stays true whatever a manual test left.
- * Called by `seed-agenda.mts` once the site exists.
- */
-export async function grantOneSiteAccount(
-  prisma: PrismaClient,
-  siteId: string,
-): Promise<void> {
-  const account = await prisma.user.findUnique({
-    where: { email: ONE_SITE_ACCOUNT.email },
-    select: { id: true },
-  });
-  if (!account) return;
-  const roles = await prisma.role.findMany({
-    where: { code: { in: [...ONE_SITE_ACCOUNT.roles] } },
-    select: { id: true },
-  });
-  const roleIds = roles.map((role) => role.id);
-  await prisma.userRoleGrant.updateMany({
-    where: {
-      userId: account.id,
-      revokedAt: null,
-      OR: [{ siteId: { not: siteId } }, { siteId: null }, { roleId: { notIn: roleIds } }], // prettier-ignore
-    },
-    data: { revokedAt: new Date() },
-  });
-  for (const roleId of roleIds) {
-    const existing = await prisma.userRoleGrant.findFirst({
-      where: { userId: account.id, roleId, siteId, revokedAt: null },
-    });
-    if (!existing) {
-      await prisma.userRoleGrant.create({
-        data: { userId: account.id, roleId, siteId },
-      });
-    }
-  }
 }
