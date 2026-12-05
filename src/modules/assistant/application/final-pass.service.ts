@@ -604,7 +604,7 @@ export class FinalPassService {
       if (!changed) return;
       if (!this.extras.events) return;
       const subject = await this.store.subject(listening.encounterId);
-      if (subject) this.extras.events.publish({ kind: 'encounter', siteId: subject.siteId }); // prettier-ignore
+      if (subject) this.extras.events.publish({ kind: 'encounter', siteId: subject.siteId, encounterId: listening.encounterId }); // prettier-ignore
     } catch {
       this.warn(listening, 'final-pass-notice', 'the progress of the final pass could not be told'); // prettier-ignore
     }

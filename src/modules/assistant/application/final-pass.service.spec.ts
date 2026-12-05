@@ -1071,7 +1071,9 @@ describe('AS-595 what each saved progress tells', () => {
     // The closing pass, in one request: told once, with the state it leaves.
     listening.close(ENCOUNTER, 15_000, DOCTOR);
     await settle(finalPass);
-    expect(published).toEqual([{ kind: 'encounter', siteId: SITE }]);
+    expect(published).toEqual([
+      { kind: 'encounter', siteId: SITE, encounterId: ENCOUNTER },
+    ]);
   });
 
   it('AS-595 a closing pass of several requests, with the channel closed, is told to the site once', async () => {
@@ -1084,7 +1086,9 @@ describe('AS-595 what each saved progress tells', () => {
     await settle(finalPass);
 
     expect((recognizer as ReturnType<typeof clinicaAi>).asks.length).toBeGreaterThanOrEqual(3); // prettier-ignore
-    expect(published).toEqual([{ kind: 'encounter', siteId: SITE }]);
+    expect(published).toEqual([
+      { kind: 'encounter', siteId: SITE, encounterId: ENCOUNTER },
+    ]);
   });
 
   it('AS-595 an end that changes nothing tells nobody', async () => {
@@ -1104,7 +1108,9 @@ describe('AS-595 what each saved progress tells', () => {
     await settle(finalPass);
     published.length = 0;
     await listening.end(ENCOUNTER, { missing: 'authorization-revoked', untilMs: 5_000 }); // prettier-ignore
-    expect(published).toEqual([{ kind: 'encounter', siteId: SITE }]);
+    expect(published).toEqual([
+      { kind: 'encounter', siteId: SITE, encounterId: ENCOUNTER },
+    ]);
   });
 });
 
@@ -1317,8 +1323,8 @@ describe('AS-634 to AS-638 the whole pass after the closing pass', () => {
     await fake.hosts[0]!.tell(REF, await store.progress(REF));
 
     expect(published).toEqual([
-      { kind: 'encounter', siteId: SITE },
-      { kind: 'encounter', siteId: SITE },
+      { kind: 'encounter', siteId: SITE, encounterId: ENCOUNTER },
+      { kind: 'encounter', siteId: SITE, encounterId: ENCOUNTER },
     ]);
   });
 

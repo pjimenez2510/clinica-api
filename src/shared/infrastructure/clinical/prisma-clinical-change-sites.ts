@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 import {
+  type ClinicalChangePlace,
   ClinicalChangeSites,
   type ClinicalSubject,
 } from '../../events/announces-clinical-change';
@@ -26,30 +27,45 @@ export class PrismaClinicalChangeSites extends ClinicalChangeSites {
     super();
   }
 
-  async sitesOf(subject: ClinicalSubject, id: string): Promise<string[]> {
-    const where = { where: { id }, select: { siteId: true } } as const;
+  async placesOf(
+    subject: ClinicalSubject,
+    id: string,
+  ): Promise<ClinicalChangePlace[]> {
+    const where = {
+      where: { id },
+      select: { siteId: true, encounterId: true },
+    } as const;
     switch (subject) {
-      case 'encounter':
-        return siteOf(await this.prisma.encounter.findUnique(where));
+      case 'encounter': {
+        const encounter = await this.prisma.encounter.findUnique({
+          where: { id },
+          select: { siteId: true },
+        });
+        return placeOf(encounter && { ...encounter, encounterId: id });
+      }
       case 'prescription':
-        return siteOf(await this.prisma.prescription.findUnique(where));
+        return placeOf(await this.prisma.prescription.findUnique(where));
       case 'order':
-        return siteOf(await this.prisma.serviceOrder.findUnique(where));
+        return placeOf(await this.prisma.serviceOrder.findUnique(where));
       case 'report': {
         const report = await this.prisma.diagnosticReport.findUnique({
           where: { id },
-          select: { serviceOrder: { select: { siteId: true } } },
+          select: {
+            serviceOrder: { select: { siteId: true, encounterId: true } },
+          },
         });
-        return siteOf(report?.serviceOrder ?? null);
+        return placeOf(report?.serviceOrder ?? null);
       }
       case 'certificate':
-        return siteOf(await this.prisma.medicalCertificate.findUnique(where));
+        return placeOf(await this.prisma.medicalCertificate.findUnique(where));
       case 'patient':
-        return this.sitesOfPatientToday(id);
+        return this.placesOfPatientToday(id);
     }
   }
 
-  private async sitesOfPatientToday(patientId: string): Promise<string[]> {
+  private async placesOfPatientToday(
+    patientId: string,
+  ): Promise<ClinicalChangePlace[]> {
     const today = clinicalDayBounds(clinicalDateOf(new Date()));
     const [attentions, appointments] = await Promise.all([
       this.prisma.encounter.findMany({
@@ -57,8 +73,9 @@ export class PrismaClinicalChangeSites extends ClinicalChangeSites {
           ...chartScopeOfSurvivor(patientId),
           status: { in: ['OPEN', 'ON_HOLD'] },
         },
-        select: { siteId: true },
-        distinct: ['siteId'],
+        // EN-336. Every attention, not one per site: each screen reads its own.
+        select: { siteId: true, id: true },
+        orderBy: { id: 'asc' },
       }),
       this.prisma.agendaEntry.findMany({
         where: {
@@ -71,12 +88,22 @@ export class PrismaClinicalChangeSites extends ClinicalChangeSites {
         distinct: ['siteId'],
       }),
     ]);
-    return [
-      ...new Set([...attentions, ...appointments].map((row) => row.siteId)),
-    ];
+    const places = new Map<string, string[]>();
+    for (const { siteId, id } of attentions) {
+      places.set(siteId, [...(places.get(siteId) ?? []), id]);
+    }
+    for (const { siteId } of appointments) {
+      if (!places.has(siteId)) places.set(siteId, []);
+    }
+    return [...places].map(([siteId, encounterIds]) => ({
+      siteId,
+      encounterIds,
+    }));
   }
 }
 
-function siteOf(row: { siteId: string } | null): string[] {
-  return row ? [row.siteId] : [];
+function placeOf(
+  row: { siteId: string; encounterId: string } | null,
+): ClinicalChangePlace[] {
+  return row ? [{ siteId: row.siteId, encounterIds: [row.encounterId] }] : [];
 }

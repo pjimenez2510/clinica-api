@@ -163,7 +163,7 @@ export class EncounterExitService {
       { site_id: annulled.siteId, action: 'ENCOUNTER_ENTERED_IN_ERROR' },
       'encounter annulled',
     );
-    announceEncounterChange(this.liveEvents, annulled.siteId, { ended: true });
+    announceEncounterChange(this.liveEvents, annulled, { ended: true });
     // AS-143. An attention opened on the wrong patient: what the assistant
     // was hearing or drafting for it stops now, not at the next check.
     this.assistant.signed(annulled.id).catch(() => undefined);
@@ -270,7 +270,7 @@ export class EncounterExitService {
       ),
     );
 
-    announceEncounterChange(this.liveEvents, discontinued.siteId, { ended: true }); // prettier-ignore
+    announceEncounterChange(this.liveEvents, discontinued, { ended: true }); // prettier-ignore
     // AG-182, AG-175 enmendado (audit M32): the appointment left the
     // building, and its emergency notices leave every banner. Never throws.
     if (discontinued.agendaEntryId !== null) {
@@ -312,7 +312,7 @@ export class EncounterExitService {
       { site_id: held.siteId, action: 'ENCOUNTER_PUT_ON_HOLD' },
       'encounter put on hold',
     );
-    announceEncounterChange(this.liveEvents, held.siteId, { ended: false });
+    announceEncounterChange(this.liveEvents, held, { ended: false });
     return held;
   }
 
@@ -332,7 +332,7 @@ export class EncounterExitService {
       { site_id: resumed.siteId, action: 'ENCOUNTER_RESUMED' },
       'encounter resumed',
     );
-    announceEncounterChange(this.liveEvents, resumed.siteId, { ended: false });
+    announceEncounterChange(this.liveEvents, resumed, { ended: false });
     return resumed;
   }
 

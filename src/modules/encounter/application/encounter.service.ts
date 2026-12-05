@@ -211,7 +211,7 @@ export class EncounterService {
       { site_id: encounter.siteId, action: 'ENCOUNTER_OPENED' },
       'encounter opened',
     );
-    announceEncounterChange(this.liveEvents, encounter.siteId, { ended: false }); // prettier-ignore
+    announceEncounterChange(this.liveEvents, encounter, { ended: false }); // prettier-ignore
 
     return encounter;
   }
@@ -372,7 +372,7 @@ export class EncounterService {
       now: new Date(),
     });
     // AG-179. «En signos» on the board.
-    announceEncounterChange(this.liveEvents, encounter.siteId, { ended: false }); // prettier-ignore
+    announceEncounterChange(this.liveEvents, encounter, { ended: false }); // prettier-ignore
 
     return encounter;
   }
@@ -489,10 +489,10 @@ export class EncounterService {
 
     // AG-179. «Lista para pasar» on the board (revisión clínica M1).
     if (!correctingAfterDischarge) {
-      announceEncounterChange(this.liveEvents, encounter.siteId, { ended: false }); // prettier-ignore
+      announceEncounterChange(this.liveEvents, encounter, { ended: false }); // prettier-ignore
     } else {
       // EN-285. The board does not move, but the attention open elsewhere does.
-      this.liveEvents.publish({ kind: 'encounter', siteId: encounter.siteId });
+      this.liveEvents.publish({ kind: 'encounter', siteId: encounter.siteId, encounterId: encounter.id }); // prettier-ignore
     }
 
     return {

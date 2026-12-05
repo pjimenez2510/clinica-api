@@ -8,6 +8,7 @@ import {
   AnnounceClinicalChangeInterceptor,
   ClinicalChangeSites,
   LIVE_ANNOUNCES_HEADER,
+  type ClinicalChangePlace,
   type ClinicalChangeTarget,
   type ClinicalSubject,
 } from './announces-clinical-change';
@@ -17,13 +18,17 @@ import { InProcessLiveEventBus } from './live-event-bus';
 const SITE_A = '01990000-0000-7000-8000-00000000000a';
 const SITE_B = '01990000-0000-7000-8000-00000000000b';
 const ID = '01990000-0000-7000-8000-0000000000e1';
+const ENCOUNTER_2 = '01990000-0000-7000-8000-0000000000e2';
 
 class FakeSites extends ClinicalChangeSites {
   readonly asked: [ClinicalSubject, string][] = [];
-  constructor(private readonly answer: () => Promise<string[]>) {
+  constructor(private readonly answer: () => Promise<ClinicalChangePlace[]>) {
     super();
   }
-  sitesOf(subject: ClinicalSubject, id: string): Promise<string[]> {
+  placesOf(
+    subject: ClinicalSubject,
+    id: string,
+  ): Promise<ClinicalChangePlace[]> {
     this.asked.push([subject, id]);
     return this.answer();
   }
@@ -69,7 +74,8 @@ function contextFor(
 }
 
 function setUp(
-  answer: () => Promise<string[]> = () => Promise.resolve([SITE_A]),
+  answer: () => Promise<ClinicalChangePlace[]> = () =>
+    Promise.resolve([{ siteId: SITE_A, encounterIds: [ID] }]),
 ) {
   const bus = new InProcessLiveEventBus();
   const heard: LiveEvent[] = [];
@@ -82,7 +88,7 @@ function setUp(
 const answers = (value: unknown): CallHandler => ({ handle: () => of(value) });
 
 describe('AnnouncesClinicalChange', () => {
-  it('EN-285: una escritura de la atención que termina bien publica `encounter` en la sede de la atención, sólo tipo y sede', async () => {
+  it('EN-285, EN-336: una escritura de la atención que termina bien publica `encounter` en la sede de la atención, con la atención y nada más', async () => {
     const { interceptor, heard, sites } = setUp();
     const context = contextFor(
       { subject: 'encounter', param: 'encounterId' },
@@ -91,13 +97,16 @@ describe('AnnouncesClinicalChange', () => {
 
     await lastValueFrom(interceptor.intercept(context, answers({ id: 'd' })));
 
-    await vi.waitFor(() => expect(heard).toEqual([{ kind: 'encounter', siteId: SITE_A }])); // prettier-ignore
+    await vi.waitFor(() => expect(heard).toEqual([{ kind: 'encounter', siteId: SITE_A, encounterId: ID }])); // prettier-ignore
     expect(sites.asked).toEqual([['encounter', ID]]);
   });
 
-  it('EN-286: un cambio de la ficha publica `encounter` y `agenda` en cada sede donde la persona está hoy', async () => {
+  it('EN-286, EN-336: un cambio de la ficha publica `agenda` una vez por sede, y `encounter` por cada atención sin terminar o sin atención donde sólo hay cita', async () => {
     const { interceptor, heard } = setUp(() =>
-      Promise.resolve([SITE_A, SITE_B]),
+      Promise.resolve([
+        { siteId: SITE_A, encounterIds: [ID, ENCOUNTER_2] },
+        { siteId: SITE_B, encounterIds: [] },
+      ]),
     );
     const context = contextFor(
       { subject: 'patient', param: 'patientId' },
@@ -106,9 +115,10 @@ describe('AnnouncesClinicalChange', () => {
 
     await lastValueFrom(interceptor.intercept(context, answers({})));
 
-    await vi.waitFor(() => expect(heard).toHaveLength(4));
+    await vi.waitFor(() => expect(heard).toHaveLength(5));
     expect(heard).toEqual([
-      { kind: 'encounter', siteId: SITE_A },
+      { kind: 'encounter', siteId: SITE_A, encounterId: ID },
+      { kind: 'encounter', siteId: SITE_A, encounterId: ENCOUNTER_2 },
       { kind: 'agenda', siteId: SITE_A },
       { kind: 'encounter', siteId: SITE_B },
       { kind: 'agenda', siteId: SITE_B },
@@ -253,6 +263,6 @@ describe('AnnouncesClinicalChange', () => {
 
     // Control positivo: once it is sent, the event goes.
     held.close!();
-    await vi.waitFor(() => expect(heard).toEqual([{ kind: 'encounter', siteId: SITE_A }])); // prettier-ignore
+    await vi.waitFor(() => expect(heard).toEqual([{ kind: 'encounter', siteId: SITE_A, encounterId: ID }])); // prettier-ignore
   });
 });

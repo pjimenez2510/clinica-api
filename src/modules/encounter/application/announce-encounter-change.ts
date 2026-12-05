@@ -8,16 +8,18 @@ import type { LiveEventBus } from '../../../shared/events/live-event-bus';
  * the attention's own screen, open somewhere else, reads itself (EN-285).
  *
  * CALLED LAST, after the write committed, as `orders` does (ORD-164). The
- * events say the kind and the site and nothing else (AU-055), and `publish`
+ * events say the kind and the site and nothing else (AU-055) —`encounter`,
+ * which attention, as an opaque reference (EN-336, AU-097)—, and `publish`
  * never throws (AU-058).
  */
 export function announceEncounterChange(
   bus: LiveEventBus,
-  siteId: string,
+  encounter: { id: string; siteId: string },
   options: { ended: boolean },
 ): void {
+  const { siteId } = encounter;
   bus.publish({ kind: 'agenda', siteId });
   bus.publish({ kind: 'waiting-room', siteId });
-  bus.publish({ kind: 'encounter', siteId });
+  bus.publish({ kind: 'encounter', siteId, encounterId: encounter.id });
   if (options.ended) bus.publish({ kind: 'billing', siteId });
 }

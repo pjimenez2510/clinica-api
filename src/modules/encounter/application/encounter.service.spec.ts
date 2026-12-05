@@ -330,7 +330,7 @@ describe('los casos de uso de la atención', () => {
     expect(heard).toEqual([
       { kind: 'agenda', siteId: SITE },
       { kind: 'waiting-room', siteId: SITE },
-      { kind: 'encounter', siteId: SITE },
+      { kind: 'encounter', siteId: SITE, encounterId: 'encounter-1' },
     ]);
 
     heard.length = 0;
@@ -508,10 +508,10 @@ describe('los casos de uso de la atención', () => {
     expect(heard).toEqual([
       { kind: 'agenda', siteId: SITE },
       { kind: 'waiting-room', siteId: SITE },
-      { kind: 'encounter', siteId: SITE },
+      { kind: 'encounter', siteId: SITE, encounterId: 'encounter-1' },
       { kind: 'agenda', siteId: SITE },
       { kind: 'waiting-room', siteId: SITE },
-      { kind: 'encounter', siteId: SITE },
+      { kind: 'encounter', siteId: SITE, encounterId: 'encounter-1' },
     ]);
   });
 
@@ -665,7 +665,9 @@ describe('los casos de uso de la atención', () => {
         { ...nurse, signSites: [SITE] },
       );
 
-      expect(heard).toEqual([{ kind: 'encounter', siteId: SITE }]);
+      expect(heard).toEqual([
+        { kind: 'encounter', siteId: SITE, encounterId: 'encounter-1' },
+      ]);
     });
 
     it('EN-228 D-140.4 tras el alta, quien firma en la sede sin perfil de profesional recibe PRACTITIONER_PROFILE_REQUIRED y la toma queda intacta', async () => {
