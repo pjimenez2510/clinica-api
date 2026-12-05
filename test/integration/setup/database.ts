@@ -1,7 +1,38 @@
+import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
+import { ClsServiceManager } from 'nestjs-cls';
 import { afterAll, afterEach, beforeAll, inject } from 'vitest';
 
-import { createPgAdapter } from '../../../src/shared/infrastructure/prisma/pg-adapter';
+import { databaseSiteScopeOf } from '../../../src/shared/authorisation/database-site-scope';
+import type { Principal } from '../../../src/shared/authorisation/principal';
+import { PRINCIPAL } from '../../../src/shared/http/auth.decorators';
+import {
+  createPgAdapter,
+  pgPoolConfigOf,
+} from '../../../src/shared/infrastructure/prisma/pg-adapter';
+import { SiteScopedPool } from '../../../src/shared/infrastructure/prisma/site-scoped-pool';
+
+/**
+ * D-361 §8 (AU-098 to AU-100). `INTEGRATION_DB_ROLE=clinica_app` runs the
+ * suite under the row level security of the API's role, through the API's
+ * own `SiteScopedPool`: a request is scoped by the principal its guard left
+ * in CLS, as in the application. What has no principal — the fixtures, a
+ * service called by hand — runs with every site: the harness writes the
+ * rows of both sites, and a test that never builds a request is not about
+ * sites. Off by default: the container's superuser, as always.
+ */
+function adapterFor(url: string): PrismaPg {
+  const role = process.env.INTEGRATION_DB_ROLE;
+  if (!role) return createPgAdapter(url);
+  return new PrismaPg(
+    new SiteScopedPool(pgPoolConfigOf(url, undefined, role), () => {
+      const principal = ClsServiceManager.getClsService().get<
+        Principal | undefined
+      >(PRINCIPAL);
+      return databaseSiteScopeOf(principal) ?? '*';
+    }),
+  );
+}
 
 /**
  * A Prisma client bound to the throwaway container, plus isolation between
@@ -30,7 +61,7 @@ export function useDatabase(): () => PrismaClient {
     // that built its own connection differently would prove a guarantee the
     // running system does not have.
     prisma = new PrismaClient({
-      adapter: createPgAdapter(inject('databaseUrl')),
+      adapter: adapterFor(inject('databaseUrl')),
     });
     await prisma.$connect();
 
@@ -69,6 +100,10 @@ export function useDatabase(): () => PrismaClient {
     // elsewhere from stalling the run for the full three-minute hook timeout.
     await prisma.$transaction(
       async (tx) => {
+        // Back to the container's superuser when the suite runs as the API's
+        // role (`INTEGRATION_DB_ROLE`): truncating and replica mode are the
+        // harness's, not the application's. A no-op otherwise.
+        await tx.$executeRawUnsafe(`SELECT set_config('role', session_user, true)`); // prettier-ignore
         await tx.$executeRawUnsafe(`SET LOCAL session_replication_role = 'replica'`); // prettier-ignore
         await tx.$executeRawUnsafe(`SET LOCAL lock_timeout = '5s'`);
         // AU-062: the adapter gives every statement 10 s, and this one was
