@@ -65,7 +65,7 @@ export class StaffModule {
   /**
    * The tables this module changes but does not own (ADR-011): whoever
    * composes the application hands in their owners, as
-   * `EncounterModule.withAppointments` does. ST-061 (D-382 §2): the agenda
+   * `EncounterModule.withOwners` does. ST-061 (D-382 §2): the agenda
    * provides `ATTENDANCE_WITHDRAWAL`. Audit A1: `auth` provides
    * `PRACTITIONER_ACCOUNT`, the account's cédula and ACESS.
    */

@@ -134,8 +134,13 @@ const STAFF = StaffModule.withOwners({
     CatalogsModule,
     BillingModule,
     SriModule,
-    // AG-215: the attention asks the agenda through `APPOINTMENT_FLOW`.
-    EncounterModule.withAppointments(AgendaModule),
+    // AG-215: the attention asks the agenda through `APPOINTMENT_FLOW`;
+    // audit A1: an annulment discards drafts through their owners.
+    EncounterModule.withOwners({
+      appointments: AgendaModule,
+      prescriptions: PrescriptionModule,
+      orders: OrdersModule,
+    }),
     OrdersModule,
     PrescriptionModule,
     CertificatesModule,
