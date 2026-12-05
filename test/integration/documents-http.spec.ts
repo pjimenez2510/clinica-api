@@ -993,9 +993,11 @@ describe('los documentos por HTTP', () => {
         select: { encounter: { select: { patient: { select: { mrn: true } } } } }, // prettier-ignore
       });
       const text = await draftText();
-      // Control: the band is there, labelled, and holds THIS chart's number.
-      expect(text).toContain('HISTORIA CLÍNICA');
-      expect(text).toContain(encounter.patient.mrn);
+      // Control: the band is there, labelled, and holds THIS chart's number
+      // under its label (DOC-132 sets labels in lower case).
+      expect(text.replace(/\s+/g, ' ')).toContain(
+        `Historia clínica ${encounter.patient.mrn}`,
+      );
     });
 
     it('DOC-080 OR-010 la cabecera imprime el nombre comercial, el correo y el permiso guardados', async () => {
@@ -2576,7 +2578,8 @@ describe('los documentos por HTTP', () => {
         'responsabilidad del cuidado y manejo de la información',
       );
       expect(text).toContain('Documentos recibidos el oficio de la autoridad');
-      expect(text).toContain(`TOTAL DE PÁGINAS ${proxy.numPages}`);
+      // The label as DOC-132 sets it, with the PDF's own page count after it.
+      expect(text).toContain(`Total de páginas ${proxy.numPages}`);
     });
 
     it('DOC-121 cada atención lleva los resultados que había al autorizar y sus notas de evolución; la corrección posterior sólo se anuncia', async () => {
