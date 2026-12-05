@@ -210,6 +210,9 @@ export class OrderNotDiscardedError extends ConflictError {
  * class only. Checked at the instant of issue: a registration that lapses on
  * Tuesday stops enabling on Wednesday without anybody touching a row.
  *
+ * Also refuses «Corregir» an issued order (ORD-193, D-440): its draft could
+ * not be issued, so its exams are not cancelled.
+ *
  * NO DATE AND NO REGISTRATION NUMBER in the message: it reaches the logs.
  */
 export class OrderIssuerNotLicensedError extends ForbiddenError {
