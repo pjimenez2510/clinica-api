@@ -819,8 +819,9 @@ describe('D-109 y D-110 lo que acota el reposo de maternidad', () => {
   /**
    * The last day another birth is still «nine months or less» after `birth`.
    * CER-050 judges from BOTH births: when `birth` is the last of its month, the
-   * whole end of the target month clamps back onto it (31-08 − 9 = 30-11), so
-   * the edge is that month's last day, not `birth + 9 months`.
+   * whole end of the target month clamps back onto it (parto 30-11: el borde
+   * es el 31-08, no el 30-08, porque 31-08 − 9 = 30-11), so the edge is that
+   * month's last day, not `birth + 9 months`.
    */
   const lastDayWithin = (birth: ClinicalDate): ClinicalDate => {
     const endOfMonth = (day: ClinicalDate) =>
@@ -828,20 +829,20 @@ describe('D-109 y D-110 lo que acota el reposo de maternidad', () => {
     const nine = addMonths(birth, 9);
     return birth === endOfMonth(birth) ? endOfMonth(nine) : nine;
   };
-  // fecha-fija: los partos de fin de mes son el caso (el recorte de addMonths);
-  // hoy − 5 sigue el día real.
-  const BIRTHS: ClinicalDate[] = [
-    addDays(today, -5),
-    '2026-11-30' as ClinicalDate, // fecha-fija: fin de mes de 30
-    '2026-12-31' as ClinicalDate, // fecha-fija: fin de mes de 31
-    '2026-08-31' as ClinicalDate, // fecha-fija: + 9 meses cae en mayo, de 31
-    '2027-02-28' as ClinicalDate, // fecha-fija: febrero común
-    '2028-02-29' as ClinicalDate, // fecha-fija: febrero bisiesto
+  // fecha-fija: los partos de fin de mes son el caso (el recorte de addMonths).
+  const BIRTHS: { label: string; birth: ClinicalDate }[] = [
+    { label: 'hoy − 5', birth: addDays(today, -5) }, // sigue el día real
+    { label: '2026-11-30', birth: '2026-11-30' as ClinicalDate }, // fecha-fija: fin de mes de 30
+    { label: '2026-12-31', birth: '2026-12-31' as ClinicalDate }, // fecha-fija: fin de mes de 31
+    { label: '2026-08-31', birth: '2026-08-31' as ClinicalDate }, // fecha-fija: + 9 meses cae en mayo, de 31
+    { label: '2027-02-28', birth: '2027-02-28' as ClinicalDate }, // fecha-fija: febrero común
+    { label: '2028-02-29', birth: '2028-02-29' as ClinicalDate }, // fecha-fija: febrero bisiesto
+    { label: '2026-05-30', birth: '2026-05-30' as ClinicalDate }, // fecha-fija: no es fin de mes, + 9 se recorta a febrero
   ];
 
   it.each(BIRTHS)(
-    'CER-050 otra maternidad de la paciente con otro parto a 9 meses o menos se rechaza nombrando ese parto (D-110 §2) — parto %s',
-    (birth) => {
+    'CER-050 otra maternidad de la paciente con otro parto a 9 meses o menos se rechaza nombrando ese parto (D-110 §2) — parto $label',
+    ({ birth }) => {
       const period = { from: birth, to: addDays(birth, 5) };
       const chained = (otherBirth: ClinicalDate) => [
         { from: addDays(birth, -200), to: addDays(birth, -190), maternityBirthOn: otherBirth }, // prettier-ignore
