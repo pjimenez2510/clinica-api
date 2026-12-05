@@ -1241,12 +1241,11 @@ export const DOMAIN_ERROR_CODES = [
   //   * `PRESCRIBER_PROFILE_REQUIRED` (403) — la cuenta no tiene ficha
   //     profesional. `prescription.prescriber_id` es clave foránea a
   //     `practitioner` y no a `app_user`.
-  //   * `PRESCRIBER_NOT_LICENSED` (403) — sin registro ACESS, o vencido en la
-  //     fecha clínica de la emisión. **Es una regla MÁS ESTRICTA que
-  //     `PRACTITIONER_NOT_LICENSED`**, no la misma: aquélla no refuta al
-  //     profesional que no tiene registro anotado —si hace falta tenerlo es
-  //     pregunta de `staff`— y aquí el art. 5.d.ii imprime el número DENTRO del
-  //     documento, así que sin número no hay receta que emitir.
+  //   * `PRESCRIBER_NOT_LICENSED` (403) — sin número de registro ACESS, sin
+  //     su caducidad o vencido en la fecha clínica de la emisión (PR-034,
+  //     ST-002). La misma regla que `PRACTITIONER_NOT_LICENSED` con código
+  //     propio: ningún módulo importa a otro, y aquí el art. 5.d.ii imprime el
+  //     número DENTRO del documento.
   //   * `PRESCRIBER_CONTACT_REQUIRED` (422) — la ficha profesional no tiene
   //     teléfono de contacto permanente (art. 5.e.vi, PR-040): la receta lo
   //     imprime junto a los signos de alarma y no se emite sin él.
