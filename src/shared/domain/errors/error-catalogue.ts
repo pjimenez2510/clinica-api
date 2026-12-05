@@ -1436,7 +1436,8 @@ export const DOMAIN_ERROR_CODES = [
   //     orden no tiene registro ACESS vigente el día de la emisión: sin
   //     número, sin caducidad o vencido (ST-002, REQ-041). La regla de
   //     `PRACTITIONER_NOT_LICENSED`, con código propio porque ningún módulo
-  //     importa a otro.
+  //     importa a otro. También rechaza corregir una orden emitida (ORD-193,
+  //     D-440), antes de anular nada.
   'ORDER_ISSUER_NOT_LICENSED',
   // ORD-118. Corregir una orden emitida que firma otro: el borrador nuevo
   // saldría a nombre de quien corrige. Sus exámenes sí se pueden anular.

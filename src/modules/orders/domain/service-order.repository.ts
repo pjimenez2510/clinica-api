@@ -315,6 +315,9 @@ export interface ServiceOrderRepository {
    * anything fails, no line is cancelled. `OrderNotIssuedError` for an order
    * that is not issued, `OrderEncounterNotOpenError` when the attention no
    * longer admits orders, `OrderItemNotPendingError` when no line is live.
+   * `OrderIssuerNotLicensedError` when the signer's ACESS registration is not
+   * in force on the clinical day of the correction (ORD-193), before any line
+   * is cancelled.
    */
   correct(request: OrderCorrection): Promise<CorrectedOrder>;
 
