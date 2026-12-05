@@ -20,6 +20,7 @@ import {
   ExamNotOrderableError,
   OrderEncounterNotFoundError,
   OrderDraftOfAnotherPractitionerError,
+  OrderIssuerNotLicensedError,
   OrderNotDiscardedError,
   OrderNotDraftError,
   OrderNotIssuedError,
@@ -69,6 +70,7 @@ const EVERY_ERROR: readonly DomainError[] = [
   new OrderNotDiscardedError(),
   new OrderNotIssuedError(),
   new OrderDraftOfAnotherPractitionerError(),
+  new OrderIssuerNotLicensedError(),
   new ExamCategoryMismatchError(),
   new ReportAlreadyCorrectedError(),
   new ResultAlreadyReportedError(),
@@ -122,6 +124,15 @@ describe('el contrato de errores de las órdenes', () => {
         /\d+[,.]\d+/,
       );
     }
+  });
+
+  it('ORD-192 responde 403 ORDER_ISSUER_NOT_LICENSED y nombra lo que falta y qué hacer', () => {
+    const error = new OrderIssuerNotLicensedError();
+    expect(error).toBeInstanceOf(ForbiddenError);
+    expect(error.code).toBe('ORDER_ISSUER_NOT_LICENSED');
+    expect(error.userTitle).toContain('registro ACESS');
+    expect(error.userTitle).toContain('fecha de caducidad');
+    expect(error.userTitle).toContain('administración');
   });
 
   it('ORD-009 responde lo mismo para «no existe» y para «es de otra sede»', () => {
