@@ -3,6 +3,10 @@ import {
   SuggestionChartMismatchError,
   SuggestionOrderMismatchError,
 } from '../domain/assistant.errors';
+import {
+  driverCauseOf,
+  sqlStateOf,
+} from '../../../shared/infrastructure/prisma/prisma-error';
 
 /**
  * AS-124. A question, or its review, kept after the 002 was signed: the
@@ -18,20 +22,6 @@ import {
  * it, or from the head of the trigger's RAISE (`<name>: …`) — the offending row rides in its detail and never leaves (as
  * `specialties-database-errors.ts`).
  */
-interface PrismaErrorLike {
-  code?: unknown;
-  meta?: {
-    driverAdapterError?: {
-      cause?: {
-        code?: unknown;
-        originalCode?: unknown;
-        originalMessage?: unknown;
-        constraint?: { index?: unknown };
-      };
-    };
-  };
-}
-
 const ONE_PER_ORDERED_EXAM = 'ai_suggestion_one_per_ordered_exam';
 const QUESTION_OF_A_DRAFT = 'note_question_of_a_draft';
 /** AS-265, AS-266. A chart record answers one proposal, the one it was made for. */
@@ -95,9 +85,8 @@ function refusedBy(
   names: (message: string) => boolean,
   constraint: string,
 ): boolean {
-  if (typeof error !== 'object' || error === null) return false;
-  const cause = (error as PrismaErrorLike).meta?.driverAdapterError?.cause;
-  if ((cause?.code ?? cause?.originalCode) !== sqlState) return false;
+  if (sqlStateOf(error) !== sqlState) return false;
+  const cause = driverCauseOf(error);
   const message = cause?.originalMessage;
   return (
     cause?.constraint?.index === constraint ||

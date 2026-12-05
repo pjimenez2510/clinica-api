@@ -1,6 +1,11 @@
 import { HttpStatus } from '@nestjs/common';
 
 import type { DomainFieldError } from '../domain/errors/domain-error';
+import {
+  driverCauseOf,
+  isPrismaError,
+  sqlStateOf,
+} from '../infrastructure/prisma/prisma-error';
 import { constraintMeaningOf } from './constraint-meanings';
 import './pending-constraints';
 import './record-version.constraints';
@@ -309,10 +314,6 @@ const IMMUTABILITY_TRIGGER =
   /append-only|never deleted|cannot be modified|is signed/i;
 
 /**
- * Duck-typed on what every Prisma client error carries — a `P` code of four
- * digits and a `clientVersion` — so this layer needs no Prisma import.
- */
-/**
  * The error as Prisma's shape, or `undefined` when it is none of ours.
  *
  * ⚠️ A DEFERRED CONSTRAINT FAILS AT THE COMMIT, and the commit of an
@@ -345,18 +346,6 @@ function asPrismaError(
     };
   }
   return undefined;
-}
-
-function isPrismaError(
-  exception: unknown,
-): exception is PrismaErrorLike & { code: string } {
-  if (typeof exception !== 'object' || exception === null) return false;
-  const candidate = exception as PrismaErrorLike;
-  return (
-    typeof candidate.code === 'string' &&
-    /^P\d{4}$/.test(candidate.code) &&
-    typeof candidate.clientVersion === 'string'
-  );
 }
 
 /**
@@ -429,9 +418,7 @@ export function extractDatabaseProblem(
 
   if (UNAVAILABLE.has(exception.code)) return { ...DATABASE_UNAVAILABLE };
 
-  const cause = exception.meta?.driverAdapterError?.cause;
-  const rawState = cause?.code ?? cause?.originalCode;
-  const sqlState = typeof rawState === 'string' ? rawState : undefined;
+  const sqlState = sqlStateOf(exception);
 
   if (
     isTransactionDeadline(exception) ||
@@ -442,7 +429,7 @@ export function extractDatabaseProblem(
 
   // A real privilege failure must not be dressed up as a business conflict.
   if (sqlState === '42501') {
-    const message = cause?.originalMessage;
+    const message = driverCauseOf(exception)?.originalMessage;
     const isOurTrigger =
       typeof message === 'string' && IMMUTABILITY_TRIGGER.test(message);
     if (!isOurTrigger) return undefined;

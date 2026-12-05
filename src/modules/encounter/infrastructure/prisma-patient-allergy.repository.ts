@@ -53,6 +53,10 @@ import type {
   RefutedAndAsserted,
   RetractNoKnownAllergies,
 } from '../domain/patient-allergy.repository';
+import {
+  driverCauseOf,
+  sqlStateOf,
+} from '../../../shared/infrastructure/prisma/prisma-error';
 
 /**
  * Rows in, domain shapes out — the same contract as every other adapter here.
@@ -800,24 +804,10 @@ function stampAfter(previous: Date | null, now: Date): Date {
  * without importing the HTTP mapping, which lives in another layer.
  */
 function isActiveAllergiesRefusal(error: unknown): boolean {
-  const cause = (error as PrismaErrorLike | null)?.meta?.driverAdapterError
-    ?.cause;
-  const sqlState = cause?.code ?? cause?.originalCode;
+  const cause = driverCauseOf(error);
   return (
-    sqlState === '23000' &&
+    sqlStateOf(error) === '23000' &&
     typeof cause?.originalMessage === 'string' &&
     cause.originalMessage.includes('has active allergies')
   );
-}
-
-interface PrismaErrorLike {
-  meta?: {
-    driverAdapterError?: {
-      cause?: {
-        code?: unknown;
-        originalCode?: unknown;
-        originalMessage?: unknown;
-      };
-    };
-  };
 }

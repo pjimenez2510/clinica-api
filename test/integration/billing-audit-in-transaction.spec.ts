@@ -5,10 +5,8 @@ import { seedBilling } from '../../prisma/seed-billing.mts';
 import { seedSpecialties } from '../../prisma/seed-specialties.mts';
 import type { BillingTrail } from '../../src/modules/billing/domain/billing-trail';
 import { Quantity } from '../../src/modules/billing/domain/money';
-import {
-  PrismaBillingAccountRepository,
-  databaseMessageOf,
-} from '../../src/modules/billing/infrastructure/prisma-billing-account.repository';
+import { PrismaBillingAccountRepository } from '../../src/modules/billing/infrastructure/prisma-billing-account.repository';
+import { databaseMessageOf } from '../../src/shared/infrastructure/prisma/prisma-error';
 import { PaymentMethodInactiveError } from '../../src/modules/billing/domain/billing.errors';
 import { PrismaCreditNoteRepository } from '../../src/modules/billing/infrastructure/prisma-credit-note.repository';
 import { clinicalDateOf } from '../../src/shared/domain/clinic-time';

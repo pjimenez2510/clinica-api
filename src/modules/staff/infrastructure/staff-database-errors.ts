@@ -1,12 +1,17 @@
+import {
+  isPrismaError,
+  sqlStateOf,
+} from '../../../shared/infrastructure/prisma/prisma-error';
+
 /**
  * Reads what PostgreSQL refused, so the repository can throw the domain error
  * whose code the SPEC fixes.
  *
- * SAME SHAPE AS `specialties-database-errors.ts` AND `organization-…`, AND NOT
- * SHARED WITH THEM. The duplication is two small predicates; sharing them
- * would put a file in `shared/` that three modules must agree on before
- * changing, and the only part that matters — which refusal means what HERE —
- * has nothing in common between the three. See that file for why the shared
+ * THE READING IS SHARED, THE MEANING IS NOT. How Prisma's error is read lives
+ * in `shared/infrastructure/prisma/prisma-error.ts` (audit M17): it is the same
+ * for every module and it is what a Prisma upgrade changes. Which refusal means
+ * what HERE — the list below — stays in this file. See
+ * `specialties-database-errors.ts` for why the shared
  * `constraint-meanings` registry cannot do this job: it upgrades the CODE of a
  * response, but the STATUS still comes from the SQLSTATE, and a foreign-key
  * violation is 422 there — right for "you referenced a row that does not
@@ -18,41 +23,6 @@
  * SQLSTATE and the constraint NAME are ever read here; every message thrown is
  * written by hand in the domain error classes.
  */
-
-/** Shape of a Prisma error. Local so this file does not import Prisma. */
-interface PrismaErrorLike {
-  code?: unknown;
-  clientVersion?: unknown;
-  meta?: {
-    driverAdapterError?: {
-      cause?: {
-        code?: unknown;
-        originalCode?: unknown;
-      };
-    };
-  };
-}
-
-/**
- * A Prisma client error, recognised by its `P####` code and `clientVersion`
- * without importing Prisma — anything else is never read as a refusal.
- */
-function isPrismaError(exception: unknown): exception is PrismaErrorLike {
-  if (typeof exception !== 'object' || exception === null) return false;
-  const candidate = exception as PrismaErrorLike;
-  return (
-    typeof candidate.code === 'string' &&
-    /^P\d{4}$/.test(candidate.code) &&
-    typeof candidate.clientVersion === 'string'
-  );
-}
-
-/** The SQLSTATE the driver adapter reported, under whichever of its two keys it came. */
-function sqlStateOf(error: PrismaErrorLike): string | undefined {
-  const cause = error.meta?.driverAdapterError?.cause;
-  const raw = cause?.code ?? cause?.originalCode;
-  return typeof raw === 'string' ? raw : undefined;
-}
 
 /**
  * What a refused DELETE looks like from Prisma 7 over the PG driver adapter:
