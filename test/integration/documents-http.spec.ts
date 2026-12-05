@@ -28,6 +28,7 @@ import {
   createPatient,
   createSite,
   createUser,
+  acessInForce,
 } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
 
@@ -215,7 +216,7 @@ describe('los documentos por HTTP', () => {
         lastName: 'Villacís',
         cedula,
         acessRegistration: withPractitioner ? `ACESS-${cedula}` : null,
-        acessExpiresOn: withPractitioner ? new Date('2030-01-01') : null,
+        acessExpiresOn: withPractitioner ? acessInForce().acessExpiresOn : null,
         passwordHash: await argon2.hash(PASSWORD, {
           type: argon2.argon2id,
           memoryCost: PASSWORD_HASHING.memoryCost,

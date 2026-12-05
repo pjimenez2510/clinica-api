@@ -18,7 +18,10 @@ import { useDatabase } from './setup/database';
 import {
   createConsultation,
   createPatient,
-  createSite, acessInForce, createLicensedPractitioner } from './setup/fixtures';
+  createSite,
+  acessInForce,
+  createLicensedPractitioner,
+} from './setup/fixtures';
 import { addDays, clinicalDateOf } from '../../src/shared/domain/clinic-time';
 import { closeApp, listenForTests } from './setup/http-server';
 

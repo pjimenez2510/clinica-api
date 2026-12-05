@@ -22,6 +22,7 @@ import {
   createEncounter,
   createPatient,
   createSite,
+  acessInForce,
   createLicensedPractitioner,
 } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
@@ -261,6 +262,24 @@ describe('la referencia y la interconsulta por HTTP, con sesiones reales (EN-100
         specialties: expect.arrayContaining([{ id: cardiology.id, name: 'Cardiología' }]), // prettier-ignore
       });
       expect(await trail('referral', encounterId, 'READ')).toBe(1);
+    });
+
+    it('EN-029 EN-100 sin caducidad del registro ACESS la referencia responde 403 PRACTITIONER_NOT_LICENSED y no escribe nada; vigente, se emite', async () => {
+      const encounterId = await openEncounter();
+      await createDiagnosis(prisma, encounterId, 'R07.4', 'Dolor torácico, no especificado'); // prettier-ignore
+      await prisma.user.update({ where: { id: doctorUserId }, data: { acessExpiresOn: null } }); // prettier-ignore
+      try {
+        const refused = await send('post', `/encounters/${encounterId}/referrals`, doctorToken, REFERRAL).expect(403); // prettier-ignore
+        expect((refused.body as { code: string }).code).toBe('PRACTITIONER_NOT_LICENSED'); // prettier-ignore
+        expect(await prisma.referral.count({ where: { encounterId } })).toBe(0);
+        expect(await prisma.clinicalNote.count({ where: { encounterId, formCode: '053' } })).toBe(0); // prettier-ignore
+      } finally {
+        await prisma.user.update({ where: { id: doctorUserId }, data: { acessExpiresOn: acessInForce().acessExpiresOn } }); // prettier-ignore
+      }
+
+      // Positive control: the same referral with the registration in force.
+      const issued = await issue(encounterId);
+      expect(issued.status).toBe('ISSUED');
     });
 
     it('EN-101 EN-106 el formulario sin destino o sin motivo se rechaza por campo, y no escribe nada', async () => {

@@ -1279,7 +1279,7 @@ describe('los casos de uso de la nota clínica', () => {
     }
   });
 
-  it('EN-029 rechaza firmar y enmendar sin fecha de caducidad del registro ACESS (ST-002)', async () => {
+  it('EN-029 rechaza firmar sin fecha de caducidad del registro ACESS (ST-002)', async () => {
     /**
      * ST-002: without the number AND its expiry date the practitioner is not
      * qualified to sign. No signature passes through `staff`, so the refusal
@@ -1311,6 +1311,41 @@ describe('los casos de uso de la nota clínica', () => {
         requester,
       ),
     ).resolves.toMatchObject({ status: 'SIGNED' });
+  });
+
+  it('EN-029 EN-025 rechaza enmendar sin fecha de caducidad del registro ACESS (ST-002)', async () => {
+    notes.stored = aNote({
+      status: 'SIGNED',
+      signedById: PRACTITIONER,
+      signedAt: new Date(Date.now() - 24 * 3_600_000),
+      contentHash: 'a'.repeat(64),
+    });
+    const amendment = {
+      encounterId: ENCOUNTER,
+      noteId: 'note-1',
+      content: { ...COMPLETE_002, planTratamiento: 'Dieta absoluta' },
+      amendmentReason: 'Se anotó el plan de la paciente anterior',
+    };
+    encounters.practitioner = {
+      practitionerId: PRACTITIONER,
+      acessRegistration: 'ACESS-1001',
+      acessExpiresOn: null,
+    };
+
+    await expect(service.amend(amendment, requester)).rejects.toBeInstanceOf(
+      PractitionerNotLicensedError,
+    );
+    expect(notes.amendment).toBeUndefined();
+
+    // Positive control: the same amendment with an expiry date in force.
+    encounters.practitioner = {
+      practitionerId: PRACTITIONER,
+      acessRegistration: 'ACESS-1001',
+      acessExpiresOn: new Date(Date.now() + 30 * 24 * 3_600_000),
+    };
+    await expect(service.amend(amendment, requester)).resolves.toMatchObject({
+      version: 2,
+    });
   });
 
   it('EN-029 rechaza firmar sin número de registro ACESS anotado', async () => {

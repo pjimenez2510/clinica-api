@@ -37,6 +37,7 @@ import {
   createPatient,
   createSite,
   createUser,
+  acessInForce,
   createLicensedPractitioner,
 } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
@@ -453,6 +454,28 @@ describe('el certificado medico por HTTP', () => {
     await aDiagnosis(encounterId);
     const issued = await issue(attendance({ includeDiagnosis: true }));
     expect(issued.certificate.includeDiagnosis).toBe(true);
+  });
+
+  it('CER-059 sin caducidad del registro ACESS responde 403 CERTIFIER_NOT_LICENSED y no numera nada; vigente, emite el número 1', async () => {
+    await prisma.user.update({
+      where: { id: doctor.userId },
+      data: { acessExpiresOn: null },
+    });
+    const refused = await post(
+      `/encounters/${encounterId}/certificates`,
+      doctor.token,
+      attendance(),
+    ).expect(403);
+    expect((refused.body as Problem).code).toBe('CERTIFIER_NOT_LICENSED');
+    expect(await prisma.medicalCertificate.count()).toBe(0);
+
+    // Positive control: the registration in force, the same certificate.
+    await prisma.user.update({
+      where: { id: doctor.userId },
+      data: { acessExpiresOn: acessInForce().acessExpiresOn },
+    });
+    const issued = await issue(attendance());
+    expect(issued.certificate.number).toBe(1);
   });
 
   it('CER-003 rechaza emitir en una atencion cerrada', async () => {
