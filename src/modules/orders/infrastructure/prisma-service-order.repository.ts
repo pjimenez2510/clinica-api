@@ -440,7 +440,8 @@ export class PrismaServiceOrderRepository implements ServiceOrderRepository {
       // ORD-193, D-440. Correcting only serves to issue again, and the draft
       // could not be issued (ORD-192): refused BEFORE a line is cancelled, by
       // the issue's own rule on the clinical day of the application's clock.
-      assertIssuerLicensed(current.orderedBy.user, new Date());
+      const correctedAt = new Date();
+      assertIssuerLicensed(current.orderedBy.user, correctedAt);
       const pending = current.items.filter((item) => isPending(item.status));
       if (pending.length === 0) throw new OrderItemNotPendingError();
       // ORD-131 (D-139.1). A pending line with some result stays as it was,
@@ -454,7 +455,7 @@ export class PrismaServiceOrderRepository implements ServiceOrderRepository {
         where: { id: { in: live.map((item) => item.id) } },
         data: {
           status: 'CANCELLED',
-          completedAt: new Date(),
+          completedAt: correctedAt,
           cancelledById: query.cancelledById,
         },
       });

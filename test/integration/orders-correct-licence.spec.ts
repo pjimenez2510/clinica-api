@@ -138,8 +138,13 @@ describe('ORD-193 corregir una orden exige el registro ACESS vigente', () => {
     const { signer, order, licence } = await anIssuedOrder(prisma);
     const [first, second] = order.items;
     await licence({ acessExpiresOn: clinicDay(-1) });
+    const service = serviceOf(prisma);
+    // Control: the same lapsed registration does refuse the correction.
+    await expect(service.correct(order.id, signer)).rejects.toMatchObject({
+      code: 'ORDER_ISSUER_NOT_LICENSED',
+    });
 
-    await serviceOf(prisma).cancelItem(order.id, first!.id, signer);
+    await service.cancelItem(order.id, first!.id, signer);
 
     const rows = await prisma.serviceOrderItem.findMany({
       where: { serviceOrderId: order.id },

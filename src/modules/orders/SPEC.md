@@ -1836,6 +1836,9 @@ se anula y se pide de nuevo, y la pantalla lo hace en un paso (D-127.4)._
   no la firma, ENTONCES con `ORDER_OF_ANOTHER_PRACTITIONER`; y SI la atención
   ya no admite órdenes, ENTONCES con `ORDER_ENCOUNTER_NOT_OPEN` (ORD-005), sin
   anular nada.
+  > **Ampliado por ORD-193 (D-440, 05-12-2026):** tampoco corrige quien no
+  > tiene el registro ACESS vigente (`ORDER_ISSUER_NOT_LICENSED`).
+  >
   > **Una línea con su resultado no se anula ni se vuelve a pedir:** ORD-008
   > ya rechaza anular una línea `COMPLETED`, y pedirla otra vez repetiría un
   > examen que ya volvió. Queda como estaba en la orden original. La pantalla
