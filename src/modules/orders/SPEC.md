@@ -572,6 +572,18 @@ también con la bitácora caída.
 **Cubre:** ORD-191. **Solo servidor:** ORD-191 (una garantía de la
 transacción: se demuestra con un disparador que rechaza la fila).
 
+### E29 — Sólo emite órdenes quien tiene el registro ACESS vigente _(P1, 05-12-2026)_
+
+REQ-041, ST-002, D-437 §1 (autor, 05-12-2026). Plan: `planes/fix-orden-acess.md`.
+
+**Por qué es P1:** la orden lleva el nombre del profesional y el laboratorio
+la atiende; un registro vencido no debe seguir generando documentos.
+**Prueba independiente:** borrar la caducidad del registro de `medico@` y
+emitir un borrador de orden: se rechaza con un mensaje que dice qué falta y qué
+hacer, y no toma número; con la caducidad vigente se emite.
+**Cubre:** ORD-192. **Solo servidor:** ORD-192. La pantalla muestra el rechazo
+como cualquier otro, sin lógica propia.
+
 ### Fuera de las ocho
 
 **Transcripción masiva y gráficas de evolución.** Se transcribe **solo lo que se
@@ -2931,6 +2943,20 @@ clínico**; lo construido se cambia sin tocar datos._
   > Deja sin efecto D-126 en este punto (D-308). El servidor no cambia:
   > ORD-116 sigue sin pedir motivo, y la confirmación es de la pantalla.
 
+## 25. Sólo emite quien tiene el registro ACESS vigente (D-437 §1)
+
+- **ORD-192** — CUANDO se emita una orden en borrador (ORD-098), SI el
+  profesional de la sesión no tiene número de registro ACESS, no tiene su
+  fecha de caducidad, o esa fecha es anterior al día de la emisión en Ecuador,
+  ENTONCES el sistema DEBERÁ rechazarla con `ORDER_ISSUER_NOT_LICENSED` sin
+  emitirla, sin darle número y sin escribir nada (REQ-041, ST-002, D-437 §1).
+
+  > La regla de EN-029, PR-034 y CER-059, con código propio porque ningún
+  > módulo importa a otro y el catálogo admite un código en una sola clase.
+  > Componer, reescribir y descartar el borrador no la miran: no sale nada a
+  > nombre del profesional hasta emitir. Corregir una orden emitida (ORD-118)
+  > tampoco: abre un borrador, y emitirlo vuelve a pasar por aquí.
+
 ---
 
 ## Códigos de error nuevos
@@ -2989,6 +3015,7 @@ contrato —`code`, estado y mensaje—.
 | `ANALYTE_UNIT_WITH_RANGES` | 409 | Cambiar la unidad mientras tiene rangos escritos en la vieja | ORD-106 |
 | `EXAM_HAS_OPEN_ORDERS` | 409 | Cambiar las determinaciones de un examen con órdenes esperando resultado | ORD-110 |
 | `ORDER_DRAFT_OF_ANOTHER_PRACTITIONER` | 403 | Corregir, emitir o descartar el borrador que firma otro profesional | ORD-096, D-123 |
+| `ORDER_ISSUER_NOT_LICENSED` | 403 | Quien emite la orden no tiene registro ACESS vigente el día de la emisión: sin número, sin caducidad o vencido. **Distinto de `PRACTITIONER_NOT_LICENSED`, `PRESCRIBER_NOT_LICENSED` y `CERTIFIER_NOT_LICENSED`**, de otros módulos | ORD-192 |
 | `EXAM_CATEGORY_MISMATCH` | 422 | Un examen de la orden no es del tipo de la orden. Rechaza la orden **entera**, como ORD-003 | ORD-097 |
 | `RESULT_ALREADY_REPORTED` | 409 | Un informe que no corrige a otro trae una determinación que ya tiene valor en un informe vigente de la orden: se usa la corrección del informe vigente. Lo arbitra también `observation_result_one_standing_per_analyte` | ORD-170 |
 | `CRITICAL_NOTICE_CALLER_INCOMPLETE` | 422 | Quien llamó, escrito, tiene menos de dos palabras sin el tratamiento: no nombra a nadie | ORD-175 |
@@ -3119,6 +3146,7 @@ columnas donde registrar quién lo decidió y por qué.
 | ORD-186, ORD-187 | Interfaz | Desplegable con grupos, catálogo en panel lateral, una sola tabla con sugeridos y pedidos, aviso de preparación y «Emitir orden» con su porqué: pruebas del componente y el recorrido `f05-ordenes-y-receta`. |
 | ORD-184, ORD-185 | Interfaz | Foco, comunes, secciones plegadas, Intro, filas de una línea, lo pedido fijo y la preparación junto a «Emitir» son de la pantalla: pruebas del componente y el recorrido `f05-ordenes-y-receta`, que mide lo fijo bajo la banda y la preparación entera a la vista al emitir. |
 | ORD-178, ORD-180 | Interfaz | El aviso en un clic y el toast de la primera lectura son de la pantalla; el medio `WHATSAPP` se prueba además contra la base. |
+| ORD-192 | Unitario e integración | La regla es pura y se prueba con el reloj derivado (sin número, en blanco, sin caducidad, vencido ayer; vigente hasta su último día a las 23:30 de Guayaquil); por HTTP, sin caducidad responde 403 y la orden sigue en borrador sin número, con control positivo. |
 | Todos los códigos de error | Unitario | Contrato: `code`, categoría y mensaje. |
 
 ---
