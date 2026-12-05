@@ -35,6 +35,14 @@ describe('db:seed:demo', () => {
              (SELECT count(*) FROM cash_session) AS closes`;
 
   it('DEMO-4 siembra días pasados y hoy por los servicios, y la segunda corrida no añade nada', { timeout: 900_000 }, async () => {
+    // The payment methods come with the installation — a migration inserts
+    // them, no seed does — and the truncate after every earlier test of the
+    // suite took them away: put back, as the installation names them, the
+    // ones the demo cashes with.
+    await db().$executeRaw`
+      INSERT INTO payment_method (name, sri_code, display_order)
+      SELECT * FROM (VALUES ('Efectivo', '01', 1), ('Tarjeta de crédito', '19', 2), ('Transferencia', '20', 4)) AS installed(name, sri_code, display_order)
+      WHERE NOT EXISTS (SELECT 1 FROM payment_method)`; // prettier-ignore
     // The catalogues of a development database, in the order the base of the
     // branch was built.
     for (const seed of ['db:seed', 'db:seed:cie10', 'db:seed:specialties', 'db:seed:organization', 'db:seed:patients', 'db:seed:agenda', 'db:seed:staff', 'db:seed:configuration', 'db:seed:document-templates', 'db:seed:dpa']) {

@@ -261,8 +261,11 @@ export async function seedDemo(
     AGREEMENT: firstActive('CONVENIO-EMPRESA-EJEMPLO') ?? particular,
     PUBLIC: firstActive('IESS', 'MSP', 'ISSFA', 'ISSPOL', 'CONVENIO-EMPRESA-EJEMPLO') ?? particular, // prettier-ignore
   };
-  const methodId = async (sriCode: string) =>
-    (await prisma.paymentMethod.findFirstOrThrow({ where: { sriCode, active: true }, select: { id: true } })).id; // prettier-ignore
+  const methodId = async (sriCode: string) => {
+    const method = await prisma.paymentMethod.findFirst({ where: { sriCode, active: true }, select: { id: true } }); // prettier-ignore
+    if (!method) throw new Error(`Falta una forma de pago activa con el código SRI ${sriCode}: actívela en Administración → Formas de pago.`); // prettier-ignore
+    return method.id;
+  };
   const METHODS = {
     CASH: { id: await methodId('01'), sri: '01' as const },
     CARD: { id: await methodId('19'), sri: '19' as const },
