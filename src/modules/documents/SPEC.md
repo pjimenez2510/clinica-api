@@ -1115,11 +1115,11 @@ registrar «Penicilina» sigue diciendo «Sulfas (sin confirmar)».
   > `feat/f05-ordenes-receta`, que rehace el 117 (CER-020 a CER-029).
 
 - **DOC-082** — MIENTRAS el documento imprima **un diagnóstico**, la cabecera
-  DEBERÁ llevar la leyenda **Confidencial** bajo la referencia, en gris; y si
-  no lo imprime, **NO DEBERÁ** llevarla.
+  DEBERÁ llevar la leyenda **CONFIDENCIAL** bajo la referencia, pequeña y en
+  gris; y si no lo imprime, **NO DEBERÁ** llevarla.
 
-  > Antes en rojo `#8a2c1f` y en mayúsculas espaciadas: un sello de pantalla
-  > que gritaba más que el documento. El rojo queda para las alergias
+  > Antes en rojo `#8a2c1f` y en negrita: un sello de pantalla que gritaba
+  > más que el documento. Sigue en mayúsculas: es una palabra sola. El rojo queda para las alergias
   > (D-438 §3).
 
   > A.M. 5216-A art. 33: la información de salud es confidencial. Un certificado

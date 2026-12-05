@@ -621,8 +621,8 @@ describe('DOC-080 a DOC-084 el marco aprobado, pintado', () => {
       ),
     );
 
-    expect(confidential).toContain('Confidencial');
-    expect(plain).not.toContain('Confidencial');
+    expect(confidential).toContain('CONFIDENCIAL');
+    expect(plain).not.toContain('CONFIDENCIAL');
   });
 
   it('DOC-071 DOC-083 el pie lleva página x de y, el código, la dirección y la nota', async () => {

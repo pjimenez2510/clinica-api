@@ -452,7 +452,7 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
       // DOC-082. A.M. 5216-A art. 33: health information is confidential, and
       // the legend says so on exactly the papers that carry a diagnosis.
       ...(frame.confidential
-        ? [{ text: 'Confidencial', font: SANS_SEMIBOLD, size: SIZE.label, colour: LABEL, gap: 1.5 }] // prettier-ignore
+        ? [{ text: 'CONFIDENCIAL', font: SANS_SEMIBOLD, size: SIZE.label - 0.5, colour: LABEL, spacing: CAPS_TRACKING, gap: 1.5 }] // prettier-ignore
         : []),
     ];
 
