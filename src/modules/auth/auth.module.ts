@@ -5,9 +5,11 @@ import { APP_GUARD } from '@nestjs/core';
 
 import { ACCESS_AUDIT_RECORDER } from '../../shared/audit/access-audit.port';
 import type { Env } from '../../shared/config/env.schema';
+import { PRACTITIONER_ACCOUNT } from '../../shared/contracts/practitioner-account.port';
 import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/prisma-access-audit.recorder';
 import { NodemailerMailer } from '../../shared/infrastructure/mail/nodemailer.mailer';
 import { MAILER } from '../../shared/mail/mail.port';
+import { PrismaPractitionerAccount } from './infrastructure/prisma-practitioner-account';
 import { AccountAdministrationScope } from './application/account-administration.scope';
 import { AccountsService } from './application/accounts.service';
 import { AttendanceImpactController } from './attendance-impact.controller';
@@ -90,6 +92,8 @@ import { TotpService } from './infrastructure/totp.service';
   ],
   providers: [
     AuthService,
+    // Audit A1: `staff` changes a practitioner's account identity through this.
+    { provide: PRACTITIONER_ACCOUNT, useClass: PrismaPractitionerAccount },
     MfaEnrolmentService,
     /**
      * AU-003, AU-005, AU-037. Two application collaborators, not use cases:
@@ -212,6 +216,11 @@ import { TotpService } from './infrastructure/totp.service';
    * `CurrentUserService` stays a class: it is the request-scoped reader of the
    * CLS context, not an adapter behind a port, and there is nothing to swap.
    */
-  exports: [TOKEN_ISSUER, PASSWORD_HASHER, CurrentUserService],
+  exports: [
+    TOKEN_ISSUER,
+    PASSWORD_HASHER,
+    CurrentUserService,
+    PRACTITIONER_ACCOUNT,
+  ],
 })
 export class AuthModule {}

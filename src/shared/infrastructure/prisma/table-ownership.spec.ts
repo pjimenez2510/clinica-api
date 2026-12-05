@@ -230,13 +230,6 @@ const M6 =
 /** The foreign writes of 23-11-2026. Remove a line when its write is gone. */
 const EXCEPTIONS: readonly ForeignWrite[] = [
   {
-    file: 'src/modules/staff/infrastructure/prisma-staff.repository.ts',
-    model: 'User',
-    writes: 1,
-    since: FROZEN,
-    finding: A1,
-  },
-  {
     file: 'src/modules/agenda/infrastructure/prisma-agenda.repository.ts',
     model: 'AccessAudit',
     writes: 1,

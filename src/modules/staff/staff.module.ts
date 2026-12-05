@@ -58,11 +58,13 @@ import { StaffController } from './staff.controller';
 })
 export class StaffModule {
   /**
-   * ST-061 (D-382 §2). The appointments are the agenda's (ADR-011): whoever
-   * composes the application hands in the module that provides
-   * `ATTENDANCE_WITHDRAWAL`, as `EncounterModule.withAppointments` does.
+   * The tables this module changes but does not own (ADR-011): whoever
+   * composes the application hands in their owners, as
+   * `EncounterModule.withAppointments` does. ST-061 (D-382 §2): the agenda
+   * provides `ATTENDANCE_WITHDRAWAL`. Audit A1: `auth` provides
+   * `PRACTITIONER_ACCOUNT`, the account's cédula and ACESS.
    */
-  static withAgenda(agenda: Type): DynamicModule {
-    return { module: StaffModule, imports: [agenda] };
+  static withOwners(owners: { agenda: Type; accounts: Type }): DynamicModule {
+    return { module: StaffModule, imports: [owners.agenda, owners.accounts] };
   }
 }

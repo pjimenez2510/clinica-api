@@ -131,8 +131,9 @@ import { buildLoggerConfig } from './shared/observability/logger.config';
     CertificatesModule,
     SpecialtiesModule,
     OrganizationModule,
-    // ST-061: the file clears the agenda's marks through `ATTENDANCE_WITHDRAWAL`.
-    StaffModule.withAgenda(AgendaModule),
+    // ST-061: the file clears the agenda's marks through `ATTENDANCE_WITHDRAWAL`;
+    // audit A1: it changes the account's identity through `PRACTITIONER_ACCOUNT`.
+    StaffModule.withOwners({ agenda: AgendaModule, accounts: AuthModule }),
     ConfigurationModule,
     DocumentsModule,
     PrivacyModule,
