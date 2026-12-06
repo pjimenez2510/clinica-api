@@ -7,9 +7,9 @@ import {
   type ActiveAllergyReader,
 } from '../../../shared/clinical/patient-allergy.port';
 import {
-  ENCOUNTER_REPOSITORY,
-  type EncounterRepository,
-} from '../domain/encounter.repository';
+  PATIENT_CHART_LOOKUP,
+  type PatientChartLookup,
+} from '../../../shared/contracts/patient-chart.port';
 import {
   BULK_REFUTATION_NOTE,
   refutedOnlyAlone,
@@ -53,8 +53,8 @@ export class NoKnownAllergiesService {
     private readonly allergies: PatientAllergyRepository,
     @Inject(ACTIVE_ALLERGY_READER)
     private readonly activeAllergies: ActiveAllergyReader,
-    @Inject(ENCOUNTER_REPOSITORY)
-    private readonly encounters: EncounterRepository,
+    @Inject(PATIENT_CHART_LOOKUP)
+    private readonly charts: PatientChartLookup,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(NoKnownAllergiesService.name);
@@ -241,7 +241,7 @@ export class NoKnownAllergiesService {
 
   /** EN-001, PA-045. The chart exists and no merge absorbed it. */
   private async requireOpenChart(patientId: string): Promise<void> {
-    const chart = await this.encounters.findPatientChart(patientId);
+    const chart = await this.charts.findPatientChart(patientId);
     if (!chart || chart.mergedIntoId !== null) {
       throw new PatientChartNotOpenError();
     }

@@ -7,9 +7,9 @@ import {
   writeAudit,
 } from '../../../shared/audit/access-audit.port';
 import {
-  ENCOUNTER_REPOSITORY,
-  type EncounterRepository,
-} from '../domain/encounter.repository';
+  PATIENT_CHART_LOOKUP,
+  type PatientChartLookup,
+} from '../../../shared/contracts/patient-chart.port';
 import {
   PatientChartNotOpenError,
   PatientHistoryNotFoundError,
@@ -63,8 +63,8 @@ export class PatientHistoryService {
   constructor(
     @Inject(PATIENT_HISTORY_REPOSITORY)
     private readonly history: PatientHistoryRepository,
-    @Inject(ENCOUNTER_REPOSITORY)
-    private readonly encounters: EncounterRepository,
+    @Inject(PATIENT_CHART_LOOKUP)
+    private readonly charts: PatientChartLookup,
     @Inject(ACCESS_AUDIT_RECORDER)
     private readonly audit: AccessAuditRecorder,
     private readonly logger: PinoLogger,
@@ -267,14 +267,14 @@ export class PatientHistoryService {
    * survivor. Whether a chart exists is the network's (`GET /patients/:id`).
    */
   private async requireChart(patientId: string): Promise<void> {
-    if (!(await this.encounters.findPatientChart(patientId))) {
+    if (!(await this.charts.findPatientChart(patientId))) {
       throw new PatientHistoryNotFoundError();
     }
   }
 
   /** The chart must exist and not be absorbed (PA-055): read the survivor. */
   private async requireOpenChart(patientId: string): Promise<string> {
-    const chart = await this.encounters.findPatientChart(patientId);
+    const chart = await this.charts.findPatientChart(patientId);
     if (!chart || chart.mergedIntoId !== null) {
       throw new PatientChartNotOpenError();
     }

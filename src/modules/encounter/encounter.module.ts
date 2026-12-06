@@ -265,10 +265,16 @@ export class EncounterModule {
     appointments: Type | DynamicModule;
     prescriptions: Type | DynamicModule;
     orders: Type | DynamicModule;
+    charts: Type | DynamicModule;
   }): DynamicModule {
     return {
       module: EncounterModule,
-      imports: [owners.appointments, owners.prescriptions, owners.orders],
+      imports: [
+        owners.appointments,
+        owners.prescriptions,
+        owners.orders,
+        owners.charts,
+      ],
     };
   }
 }

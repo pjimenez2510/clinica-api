@@ -5,7 +5,7 @@ import type {
   AccessAuditEntry,
   AccessAuditRecorder,
 } from '../../../shared/audit/access-audit.port';
-import type { EncounterRepository } from '../domain/encounter.repository';
+import type { PatientChartLookup } from '../../../shared/contracts/patient-chart.port';
 import {
   PatientChartNotOpenError,
   PatientHistoryOutOfScopeError,
@@ -129,7 +129,7 @@ describe('los antecedentes del paciente', () => {
     };
     const encounters = {
       findPatientChart: () => Promise.resolve(chart),
-    } as unknown as EncounterRepository;
+    } as unknown as PatientChartLookup;
     const logger = {
       setContext: () => undefined,
       info: () => undefined,

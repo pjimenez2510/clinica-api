@@ -141,6 +141,7 @@ const STAFF = StaffModule.withOwners({
       appointments: AgendaModule,
       prescriptions: PrescriptionModule,
       orders: OrdersModule,
+      charts: PatientsModule,
     }),
     OrdersModule,
     PrescriptionModule,

@@ -13,9 +13,9 @@ import {
   type SurvivingChartAllergyReader,
 } from '../../../shared/clinical/patient-allergy.port';
 import {
-  ENCOUNTER_REPOSITORY,
-  type EncounterRepository,
-} from '../domain/encounter.repository';
+  PATIENT_CHART_LOOKUP,
+  type PatientChartLookup,
+} from '../../../shared/contracts/patient-chart.port';
 import {
   PatientAllergyNotFoundError,
   PatientChartNotOpenError,
@@ -144,8 +144,8 @@ export class PatientAllergyService {
      */
     @Inject(SURVIVING_CHART_ALLERGY_READER)
     private readonly activeAllergies: SurvivingChartAllergyReader,
-    @Inject(ENCOUNTER_REPOSITORY)
-    private readonly encounters: EncounterRepository,
+    @Inject(PATIENT_CHART_LOOKUP)
+    private readonly charts: PatientChartLookup,
     @Inject(ACCESS_AUDIT_RECORDER)
     private readonly audit: AccessAuditRecorder,
     private readonly logger: PinoLogger,
@@ -423,14 +423,14 @@ export class PatientAllergyService {
   /**
    * EN-001, PA-045. The chart exists and no merge absorbed it.
    *
-   * REUSES `EncounterRepository.findPatientChart` rather than asking the same
-   * question a second way. A chart that does not exist and one that was
+   * ASKS `patients` (`PATIENT_CHART_LOOKUP`), the owner of the chart, rather
+   * than asking the same question a second way. A chart that does not exist and one that was
    * absorbed answer the same refusal, for the reason written on
    * `PatientChartNotOpenError`: the surviving MRN of somebody else's chart is
    * not a datum this module hands out one guess at a time.
    */
   private async requireOpenChart(patientId: string): Promise<string> {
-    const chart = await this.encounters.findPatientChart(patientId);
+    const chart = await this.charts.findPatientChart(patientId);
     if (!chart || chart.mergedIntoId !== null) {
       throw new PatientChartNotOpenError();
     }
