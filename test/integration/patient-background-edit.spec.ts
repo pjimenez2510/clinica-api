@@ -16,7 +16,7 @@ import { PrismaPatientHistoryRepository } from '../../src/modules/encounter/infr
 import { PrismaActiveAllergyReader } from '../../src/shared/infrastructure/clinical/prisma-active-allergy.reader';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import { auditBy } from './setup/write-audit';
 import {
   createPatient,
@@ -35,6 +35,7 @@ import {
  * whatever it is told.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 const allergiesOf = (prisma: PrismaClient) =>
   new PrismaPatientAllergyRepository(prisma as unknown as PrismaService);
@@ -512,7 +513,7 @@ describe('EN-225 editar en su fila, con la versión anterior guardada', () => {
         ),
       ).rejects.toThrow(/never deleted/);
       await expect(
-        prisma.$executeRawUnsafe(`TRUNCATE ${table} CASCADE`),
+        owner().$executeRawUnsafe(`TRUNCATE ${table} CASCADE`),
       ).rejects.toThrow(/never deleted/);
     }
 

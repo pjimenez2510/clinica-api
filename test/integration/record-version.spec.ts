@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { extractDatabaseProblem } from '../../src/shared/http/database-problem';
 import '../../src/modules/encounter/infrastructure/encounter.constraints';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createEncounter,
   createPatient,
@@ -23,6 +23,7 @@ import type { PrismaClient } from '@prisma/client';
  * positivo: la misma fila, con sello, entra.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 /** The stamps come from the test's clock: one minute apart, in order. */
 const clock = () => new Date();
@@ -186,10 +187,10 @@ describe('record_version: la versión anterior la guarda la base', () => {
     // mark (EN-305) references the version, so a plain TRUNCATE is refused by
     // the foreign key first; CASCADE goes past it and meets the trigger.
     await expect(
-      prisma.$executeRawUnsafe(`TRUNCATE record_version`),
+      owner().$executeRawUnsafe(`TRUNCATE record_version`),
     ).rejects.toThrow(/foreign key/);
     await expect(
-      prisma.$executeRawUnsafe(`TRUNCATE record_version CASCADE`),
+      owner().$executeRawUnsafe(`TRUNCATE record_version CASCADE`),
       // Its own trigger, by name: the cascaded tables have one each too.
     ).rejects.toThrow(/record_version is insert-only/);
     expect((await versionsOf(prisma, encounter.id)).length).toBe(1);

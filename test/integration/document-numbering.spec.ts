@@ -2,7 +2,7 @@ import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
 import { aScene } from './orders-fixtures';
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import { createEncounter, createSite } from './setup/fixtures';
 
 /**
@@ -21,6 +21,7 @@ import { createEncounter, createSite } from './setup/fixtures';
  * trigger assigns it and not the repository.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 /** One order inserted the way any writer can: raw SQL, no repository. */
 async function insertOrder(
@@ -184,7 +185,7 @@ describe('ORD-006 el número de orden: propio, consecutivo, sin huecos e inmutab
     // que se demuestra es que, si el disparador faltara, la base seguiría
     // diciendo que no.
     await expect(
-      prisma.$transaction(async (tx) => {
+      owner().$transaction(async (tx) => {
         await tx.$executeRaw`ALTER TABLE service_order DISABLE TRIGGER service_order_number_immutable`;
         await tx.$executeRaw`UPDATE service_order SET number = 1 WHERE number = 2`;
       }),
@@ -286,7 +287,7 @@ describe('PR-020 la numeración secuencial de la receta: al emitir, por sede, si
     const draft = await insertDraft(prisma, ids);
 
     await expect(
-      prisma.$transaction(async (tx) => {
+      owner().$transaction(async (tx) => {
         await tx.$executeRaw`ALTER TABLE prescription DISABLE TRIGGER prescription_number_immutable`;
         await tx.$executeRaw`UPDATE prescription SET sequence_number = 7 WHERE id = ${draft}::uuid`;
       }),

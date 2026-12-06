@@ -61,7 +61,7 @@ import {
 } from '../sri-double/sri-double';
 import { createTestPkcs12 } from '../support/test-pkcs12';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import { FakeMailer } from './setup/fake-mailer';
 import { createPatient, createSite, createUser } from './setup/fixtures';
 import { giveSiteAnIssuer } from './setup/sri-fixtures';
@@ -82,6 +82,7 @@ import { InProcessLiveEventBus } from '../../src/shared/events/live-event-bus';
  * next step is persisted, singleton per key.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 const silentLogger = {
   setContext: () => undefined,
@@ -341,9 +342,9 @@ describe('SRI-001, SRI-041 preparar al emitir, sin bloquear nunca la factura', (
     const invoice = await issueInvoice();
     // As an invoice issued before the column existed: lifting the table's
     // triggers for the one statement that empties it.
-    await prisma.$executeRaw`ALTER TABLE "invoice" DISABLE TRIGGER USER`;
+    await owner().$executeRaw`ALTER TABLE "invoice" DISABLE TRIGGER USER`;
     await prisma.$executeRaw`UPDATE "invoice" SET "payment_method" = NULL WHERE "id" = ${invoice.id}::uuid`;
-    await prisma.$executeRaw`ALTER TABLE "invoice" ENABLE TRIGGER USER`;
+    await owner().$executeRaw`ALTER TABLE "invoice" ENABLE TRIGGER USER`;
     await preparation.prepare(invoice.id);
     expect(await voucherOf(invoice.id)).toMatchObject({
       status: 'PREPARED',

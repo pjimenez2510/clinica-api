@@ -7,7 +7,7 @@ import { GEMINI_MODELS } from '../../src/modules/assistant/infrastructure/model-
 import { PrismaTranscriptErasureStore } from '../../src/modules/assistant/infrastructure/prisma-transcript-erasure.store';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createEncounter,
   createPatient,
@@ -26,6 +26,7 @@ import { sayLines } from '../support/transcript-words';
  * proposals and the runs (the positive controls).
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 const store = (prisma: PrismaClient) =>
   new PrismaTranscriptErasureStore(prisma as unknown as PrismaService);
@@ -427,7 +428,7 @@ describe('transcript_erasure (AS-520, AS-521, AS-523 a AS-525, AS-530)', () => {
       prisma.transcriptErasure.delete({ where: { id: erasure.id! } }),
     ).rejects.toThrow(/transcript_erasure_is_kept/);
     await expect(
-      prisma.$executeRaw`TRUNCATE "transcript_erasure" CASCADE`,
+      owner().$executeRaw`TRUNCATE "transcript_erasure" CASCADE`,
     ).rejects.toThrow(/transcript_erasure_is_kept/);
     await expect(
       prisma.$executeRaw`UPDATE "transcript_erasure_encounter" SET "encounter_id" = "encounter_id"`,
@@ -436,7 +437,7 @@ describe('transcript_erasure (AS-520, AS-521, AS-523 a AS-525, AS-530)', () => {
       prisma.transcriptErasureEncounter.deleteMany({}),
     ).rejects.toThrow(/transcript_erasure_is_kept/);
     await expect(
-      prisma.$executeRaw`TRUNCATE "transcript_erasure_encounter"`,
+      owner().$executeRaw`TRUNCATE "transcript_erasure_encounter"`,
     ).rejects.toThrow(/transcript_erasure_is_kept/);
     expect(await prisma.transcriptErasure.count()).toBe(1);
     expect(await prisma.transcriptErasureEncounter.count()).toBe(1);

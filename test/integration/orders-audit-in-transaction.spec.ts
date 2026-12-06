@@ -16,7 +16,7 @@ import type { PrismaService } from '../../src/shared/infrastructure/prisma/prism
 import type { ScopedRequester } from '../../src/shared/kernel/requester';
 
 import { aScene, placeIssued } from './orders-fixtures';
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import { createUser } from './setup/fixtures';
 import {
   TEST_AUDITOR_ID,
@@ -33,6 +33,7 @@ import {
  * the trigger is gone (positive control).
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 /** The recorder the reads still use; the writes no longer reach it. */
 const silentAudit: AccessAuditRecorder = { record: () => Promise.resolve() };
@@ -78,7 +79,7 @@ describe('EN-319 la orden: anular una línea y corregir, con su fila en la trans
     const cancel = () =>
       orders.cancelItem({ orderId: order.id, itemId: line.id, sites: 'all', cancelledById: userId, audit: auditBy(userId, TYPE, 'UPDATE') }); // prettier-ignore
 
-    const allow = await refuseAuditRowsOf(prisma, TYPE);
+    const allow = await refuseAuditRowsOf(owner(), TYPE);
     try {
       await expect(cancel()).rejects.toThrow(/access_audit row refused/);
       expect(await statusOf(prisma, line.id)).toBe('REQUESTED');
@@ -101,7 +102,7 @@ describe('EN-319 la orden: anular una línea y corregir, con su fila en la trans
     const correct = () =>
       orders.correct({ orderId: order.id, sites: 'all', cancelledById: userId, audit: { cancelled: auditBy(userId, TYPE, 'UPDATE'), draft: auditBy(userId, TYPE, 'CREATE') } }); // prettier-ignore
 
-    const allow = await refuseAuditRowsOf(prisma, TYPE);
+    const allow = await refuseAuditRowsOf(owner(), TYPE);
     try {
       await expect(correct()).rejects.toThrow(/access_audit row refused/);
       await expect(prisma.serviceOrderItem.count({ where: { serviceOrderId: order.id, status: 'REQUESTED' } })).resolves.toBe(2); // prettier-ignore
@@ -163,7 +164,7 @@ describe('EN-319 el informe: registrar, corregir y emparejar, con su fila en la 
     const register = () =>
       reports.register({ orderId: order.id, performedById: null, issuedAt, results: [{ analyteDefinitionId: scene.hb.id, valueNumeric: 13.4 }] }, requester); // prettier-ignore
 
-    let allow = await refuseAuditRowsOf(prisma, TYPE);
+    let allow = await refuseAuditRowsOf(owner(), TYPE);
     try {
       await expect(register()).rejects.toThrow(/access_audit row refused/);
       await expect(prisma.diagnosticReport.count()).resolves.toBe(0);
@@ -181,7 +182,7 @@ describe('EN-319 el informe: registrar, corregir y emparejar, con su fila en la 
 
     const correct = () =>
       reports.correct({ reportId: first.id, performedById: null, issuedAt, results: [{ analyteDefinitionId: scene.hb.id, valueNumeric: 9.1 }] }, requester); // prettier-ignore
-    allow = await refuseAuditRowsOf(prisma, TYPE);
+    allow = await refuseAuditRowsOf(owner(), TYPE);
     try {
       await expect(correct()).rejects.toThrow(/access_audit row refused/);
       await expect(prisma.diagnosticReport.count()).resolves.toBe(1);
@@ -219,7 +220,7 @@ describe('EN-319 el informe: registrar, corregir y emparejar, con su fila en la 
     const match = () =>
       reports.match({ resultId: orphan.id.toString(), orderItemId: order.items[0]!.id }, requester); // prettier-ignore
 
-    const allow = await refuseAuditRowsOf(prisma, TYPE);
+    const allow = await refuseAuditRowsOf(owner(), TYPE);
     try {
       await expect(match()).rejects.toThrow(/access_audit row refused/);
       const kept = await prisma.observationResult.findUniqueOrThrow({ where: { id: orphan.id } }); // prettier-ignore
@@ -260,7 +261,7 @@ describe('EN-319 el catálogo de exámenes: la edición y su fila, con antes y d
     const create = () =>
       catalogue.createAnalyte('K', fields, edit(userId, TYPE, 'CREATE', (a) => ({ name: a.name }))); // prettier-ignore
 
-    let allow = await refuseAuditRowsOf(prisma, TYPE);
+    let allow = await refuseAuditRowsOf(owner(), TYPE);
     try {
       await expect(create()).rejects.toThrow(/access_audit row refused/);
       await expect(prisma.analyteDefinition.count({ where: { code: 'K' } })).resolves.toBe(0); // prettier-ignore
@@ -275,7 +276,7 @@ describe('EN-319 el catálogo de exámenes: la edición y su fila, con antes y d
     const setRanges = () =>
       catalogue.setRanges(created.id, [range], new Date(), edit(userId, TYPE, 'UPDATE', (a) => ({ ranges: a.ranges.length }), { ranges: 0 })); // prettier-ignore
 
-    allow = await refuseAuditRowsOf(prisma, TYPE);
+    allow = await refuseAuditRowsOf(owner(), TYPE);
     try {
       await expect(update()).rejects.toThrow(/access_audit row refused/);
       await expect(setRanges()).rejects.toThrow(/access_audit row refused/);
@@ -316,7 +317,7 @@ describe('EN-319 el catálogo de exámenes: la edición y su fila, con antes y d
     const analytesOf = () =>
       prisma.serviceExamAnalyte.count({ where: { serviceId: scene.bh.id } });
 
-    const allow = await refuseAuditRowsOf(prisma, TYPE);
+    const allow = await refuseAuditRowsOf(owner(), TYPE);
     try {
       await expect(setStructure()).rejects.toThrow(/access_audit row refused/);
       await expect(analytesOf()).resolves.toBe(1);

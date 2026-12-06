@@ -1,12 +1,11 @@
-import { PrismaPg } from '@prisma/adapter-pg';
 import { type AgendaEntry, PrismaClient } from '@prisma/client';
-import { describe, expect, inject, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { extractDatabaseProblem } from '../../src/shared/http/database-problem';
 import '../../src/modules/agenda/infrastructure/agenda.constraints';
 import { withSerialisationRetry } from '../../src/shared/infrastructure/prisma/serialisation-retry';
 
-import { useDatabase } from './setup/database';
+import { newTestClient, useDatabase } from './setup/database';
 import {
   createPatient,
   createPractitioner,
@@ -457,14 +456,9 @@ describe('agenda entry overlap', () => {
      */
     const { site, practitioner, patient } = await scheduleContext();
     const other = await createPatient(db());
-    const url = inject('databaseUrl');
 
-    const clientA = new PrismaClient({
-      adapter: new PrismaPg({ connectionString: url }),
-    });
-    const clientB = new PrismaClient({
-      adapter: new PrismaPg({ connectionString: url }),
-    });
+    const clientA = newTestClient();
+    const clientB = newTestClient();
 
     const slot = hourSlot(16);
 
@@ -770,14 +764,9 @@ describe('agenda entry patient double booking', () => {
      */
     const { site, practitioner, patient } = await scheduleContext();
     const otherPractitioner = await createPractitioner(db());
-    const url = inject('databaseUrl');
 
-    const clientA = new PrismaClient({
-      adapter: new PrismaPg({ connectionString: url }),
-    });
-    const clientB = new PrismaClient({
-      adapter: new PrismaPg({ connectionString: url }),
-    });
+    const clientA = newTestClient();
+    const clientB = newTestClient();
 
     const slot = hourSlot(11);
 

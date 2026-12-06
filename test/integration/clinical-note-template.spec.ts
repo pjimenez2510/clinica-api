@@ -12,7 +12,7 @@ import { PrismaClinicalNoteRepository } from '../../src/modules/encounter/infras
 import { PrismaNoteTemplateRepository } from '../../src/modules/encounter/infrastructure/prisma-note-template.repository';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import { auditBy } from './setup/write-audit';
 import {
   createConsultation,
@@ -32,6 +32,7 @@ import {
  * has its positive control beside it: the INSERT that must pass.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 const asPrisma = (prisma: PrismaClient) => prisma as unknown as PrismaService;
 
@@ -112,7 +113,7 @@ describe('las versiones de la plantilla de nota', () => {
       'insert-only',
     );
     await failsWith(
-      prisma.$executeRawUnsafe('TRUNCATE clinical_note_template CASCADE'),
+      owner().$executeRawUnsafe('TRUNCATE clinical_note_template CASCADE'),
       'insert-only',
     );
   });

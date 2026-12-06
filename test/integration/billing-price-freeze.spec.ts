@@ -1,6 +1,5 @@
-import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
-import { beforeEach, describe, expect, inject, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { seedBilling } from '../../prisma/seed-billing.mts';
 import { seedSpecialties } from '../../prisma/seed-specialties.mts';
@@ -14,7 +13,7 @@ import { parseClinicalDate } from '../../src/shared/domain/clinic-time';
 import { extractDatabaseProblem } from '../../src/shared/http/database-problem';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { newTestClient, useDatabase } from './setup/database';
 import { createPatient, createSite } from './setup/fixtures';
 
 /**
@@ -419,11 +418,7 @@ describe('BI-006, BI-042 lo que garantiza la base y no el código', () => {
     // SELECT and an INSERT: a check in TypeScript does not see the other
     // administrator. The assertion names WHO WINS — one, not «at least one
     // fails».
-    const url = inject('databaseUrl');
-    const clients = [
-      new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) }),
-      new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) }),
-    ];
+    const clients = [newTestClient(), newTestClient()];
 
     try {
       const results = await Promise.allSettled(

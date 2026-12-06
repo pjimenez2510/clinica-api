@@ -30,7 +30,7 @@ import {
   WallClockTime,
 } from '../../src/shared/domain/clinic-time';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import { auditBy } from './setup/write-audit';
 import {
   createEncounter,
@@ -100,6 +100,7 @@ describe('las transiciones de estado de la cita por HTTP', () => {
     vi.useRealTimers();
   });
   const db = useDatabase();
+  const owner = useOwnerDatabase();
   let app: NestExpressApplication;
   let prisma: PrismaClient;
   let registry: RolePermissionRegistry;
@@ -1062,7 +1063,7 @@ describe('las transiciones de estado de la cita por HTTP', () => {
         // And with the triggers off (replica mode, the door the suite uses to
         // truncate), the CHECK still stands on its own: two guards, not one.
         await expect(
-          prisma.$transaction(async (tx) => {
+          owner().$transaction(async (tx) => {
             await tx.$executeRawUnsafe(`SET LOCAL session_replication_role = 'replica'`); // prettier-ignore
             await write(tx, status);
           }),

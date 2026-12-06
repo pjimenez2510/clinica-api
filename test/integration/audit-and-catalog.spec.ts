@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 
 describe('access audit is append-only', () => {
   const db = useDatabase();
+  const owner = useOwnerDatabase();
 
   /**
    * This log is the primary evidence before the SPDP under the LOPDP. If the
@@ -57,7 +58,7 @@ describe('access audit is append-only', () => {
     await record(prisma);
 
     await expect(
-      prisma.$executeRawUnsafe('TRUNCATE TABLE access_audit'),
+      owner().$executeRawUnsafe('TRUNCATE TABLE access_audit'),
     ).rejects.toThrow(/append-only/);
   });
 });

@@ -5,7 +5,7 @@ import { PrismaListeningStore } from '../../src/modules/assistant/infrastructure
 import { PrismaPatientInstructionsStore } from '../../src/modules/assistant/infrastructure/prisma-patient-instructions.store';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createEncounter,
   createPatient,
@@ -23,6 +23,7 @@ import { sayLines } from '../support/transcript-words';
  * control).
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 async function anAttention(prisma: PrismaClient) {
   const site = await createSite(prisma);
@@ -44,11 +45,10 @@ const trailOf = (prisma: PrismaClient, type: string, id: string) =>
   });
 
 async function refused(
-  prisma: PrismaClient,
   type: string,
   act: () => Promise<unknown>,
 ): Promise<void> {
-  const allow = await refuseAuditRowsOf(prisma, type);
+  const allow = await refuseAuditRowsOf(owner(), type);
   try {
     await expect(act()).rejects.toThrow(/access_audit row refused/);
   } finally {
@@ -73,13 +73,13 @@ describe('AS-620 la hoja de indicaciones y el borrado de la escucha escriben su 
       store.save({ encounterId: encounter.id, revision, text: { ...TEXT, avoid }, delivered: null, by: userId, at: new Date(), audit: auditBy(userId, TYPE, 'UPDATE') }); // prettier-ignore
 
     // La primera vez.
-    await refused(prisma, TYPE, () => save(0, TEXT.avoid));
+    await refused(TYPE, () => save(0, TEXT.avoid));
     await expect(prisma.patientInstructions.count()).resolves.toBe(0);
     const first = await save(0, TEXT.avoid);
     expect(first?.revision).toBe(1);
 
     // Sobre la guardada.
-    await refused(prisma, TYPE, () => save(1, 'Otra cosa.'));
+    await refused(TYPE, () => save(1, 'Otra cosa.'));
     expect((await store.stored(encounter.id))?.text.avoid).toBe(TEXT.avoid);
     await save(1, 'Otra cosa.');
     expect((await store.stored(encounter.id))?.text.avoid).toBe('Otra cosa.');
@@ -101,7 +101,7 @@ describe('AS-620 la hoja de indicaciones y el borrado de la escucha escriben su 
     const forget = () =>
       store.forget(encounter.id, 4_000, auditBy(userId, TYPE, 'DELETE'));
 
-    await refused(prisma, TYPE, forget);
+    await refused(TYPE, forget);
     await expect(lines()).resolves.toBe(2);
 
     // Control positivo: la misma llamada borra la línea de la corrida cancelada.

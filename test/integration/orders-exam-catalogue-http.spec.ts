@@ -28,7 +28,7 @@ import {
   clinicalDateOf,
 } from '../../src/shared/domain/clinic-time';
 import { aTariffConcept, placeIssued } from './orders-fixtures';
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createEncounter,
   createExamService,
@@ -103,6 +103,7 @@ interface AdminAnalyte {
 
 describe('el catálogo de exámenes, administrado (E10)', () => {
   const db = useDatabase();
+  const owner = useOwnerDatabase();
   let app: NestExpressApplication;
   let prisma: PrismaClient;
   let registry: RolePermissionRegistry;
@@ -444,7 +445,7 @@ describe('el catálogo de exámenes, administrado (E10)', () => {
 
     expect(await refusedBy(prisma.analyteReferenceRange.delete({ where: { id: row.id } }))).toMatch(/keeps its history/); // prettier-ignore
     expect(await refusedBy(prisma.analyteReferenceRange.update({ where: { id: row.id }, data: { low: '4' } }))).toMatch(/keeps its history/); // prettier-ignore
-    expect(await refusedBy(prisma.$executeRawUnsafe('TRUNCATE "analyte_reference_range" CASCADE'))).toMatch(/keeps its history/); // prettier-ignore
+    expect(await refusedBy(owner().$executeRawUnsafe('TRUNCATE "analyte_reference_range" CASCADE'))).toMatch(/keeps its history/); // prettier-ignore
 
     // Control positivo: cerrar la vigencia entra…
     const closedAt = new Date();

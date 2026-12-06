@@ -16,7 +16,7 @@ import { PrismaPatientRepository } from '../../src/modules/patients/infrastructu
 import { parseClinicalDate } from '../../src/shared/domain/clinic-time';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import { createPatient } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
 import { auditBy } from './setup/write-audit';
@@ -91,6 +91,7 @@ interface PriorityGroupBody {
 
 describe('los grupos prioritarios por HTTP', () => {
   const db = useDatabase();
+  const owner = useOwnerDatabase();
   let app: NestExpressApplication;
   let prisma: PrismaClient;
   let registry: RolePermissionRegistry;
@@ -656,7 +657,7 @@ describe('los grupos prioritarios por HTTP', () => {
         DELETE FROM patient_priority_group WHERE id = ${recordId}::uuid`,
     ).rejects.toThrow(/patient_priority_group_never_deleted/);
     await expect(
-      prisma.$executeRawUnsafe(`TRUNCATE patient_priority_group`),
+      owner().$executeRawUnsafe(`TRUNCATE patient_priority_group`),
     ).rejects.toThrow(/patient_priority_group_never_deleted/);
 
     // Control positivo: el mismo registro se cierra por el camino de siempre,

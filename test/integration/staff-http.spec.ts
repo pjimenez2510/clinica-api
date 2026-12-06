@@ -1,11 +1,10 @@
-import { PrismaPg } from '@prisma/adapter-pg';
 import { Test } from '@nestjs/testing';
 import { ThrottlerStorage } from '@nestjs/throttler';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { type PractitionerScheduleRule, PrismaClient } from '@prisma/client';
 import argon2 from 'argon2';
 import request from 'supertest';
-import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { syncAuthorisation } from '../../prisma/seed-authorisation.mts';
 import { seedBilling } from '../../prisma/seed-billing.mts';
@@ -25,7 +24,7 @@ import { withSerialisationRetry } from '../../src/shared/infrastructure/prisma/s
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 import '../../src/modules/staff/infrastructure/staff.constraints';
 
-import { useDatabase } from './setup/database';
+import { newTestClient, useDatabase } from './setup/database';
 import {
   createConsultation,
   createExamService,
@@ -1648,14 +1647,9 @@ describe('el personal por HTTP', () => {
        * either commits deadlocks by construction.
        */
       const practitioner = await createPractitioner();
-      const url = inject('databaseUrl');
 
-      const clientA = new PrismaClient({
-        adapter: new PrismaPg({ connectionString: url }),
-      });
-      const clientB = new PrismaClient({
-        adapter: new PrismaPg({ connectionString: url }),
-      });
+      const clientA = newTestClient();
+      const clientB = newTestClient();
 
       const write = (
         client: PrismaClient,

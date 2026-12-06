@@ -22,7 +22,7 @@ import { extractDatabaseProblem } from '../../src/shared/http/database-problem';
 import { PrismaDocumentSourceReader } from '../../src/modules/documents/infrastructure/prisma-document-source.reader';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import { withReadRevision } from './setup/read-revision';
 import {
   createDiagnosis,
@@ -113,6 +113,7 @@ function without(section: keyof typeof COMPLETE_002) {
 
 describe('la atención por HTTP', () => {
   const db = useDatabase();
+  const owner = useOwnerDatabase();
   let app: NestExpressApplication;
   let prisma: PrismaClient;
   let registry: RolePermissionRegistry;
@@ -3067,12 +3068,14 @@ describe('la atención por HTTP', () => {
       const rows = await prisma.$queryRaw<{ id: bigint }[]>`
         SELECT id FROM encounter_status_history WHERE encounter_id = ${encounterId}::uuid AND fact = 'RESUMED'`;
       await expect(
-        prisma.$executeRaw`ALTER TABLE encounter_status_history DISABLE TRIGGER USER`.then(
+        owner()
+          .$executeRaw`ALTER TABLE encounter_status_history DISABLE TRIGGER USER`.then(
           () =>
             prisma.$executeRaw`UPDATE encounter_status_history SET reason = 'x' WHERE id = ${rows[0]!.id}`,
         ),
       ).rejects.toThrow(/encounter_status_history_reason_only_on_hold/);
-      await prisma.$executeRaw`ALTER TABLE encounter_status_history ENABLE TRIGGER USER`;
+      await owner()
+        .$executeRaw`ALTER TABLE encounter_status_history ENABLE TRIGGER USER`;
 
       // Control positivo: con su propia constancia, sí.
       const user = await prisma.user.findFirstOrThrow({ select: { id: true } });

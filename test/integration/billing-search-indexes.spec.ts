@@ -1,7 +1,7 @@
 import { Prisma, type PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 
 /**
  * BI-370 (audit A8, BC-04, BT-07). Searching Comprobantes by the buyer's name
@@ -13,6 +13,11 @@ import { useDatabase } from './setup/database';
  * bitmap scans left, the predicate reaches an index only if one serves it.
  */
 async function planOf(
+  /**
+   * The OWNER: the control drops an index (DDL), and the API's account plans
+   * `invoice` under its row level security, where a non-leakproof `ILIKE`
+   * cannot be an index condition (finding of D-439 §3, BI-370).
+   */
   prisma: PrismaClient,
   sql: Prisma.Sql,
   options: { without?: string } = {},
@@ -41,7 +46,8 @@ async function planOf(
 class RolledBack extends Error {}
 
 describe('BI-370 la búsqueda de comprobantes por sus índices', () => {
-  const db = useDatabase();
+  useDatabase();
+  const owner = useOwnerDatabase();
 
   const cases = [
     {
@@ -57,14 +63,13 @@ describe('BI-370 la búsqueda de comprobantes por sus índices', () => {
   it.each(cases)(
     'BI-370 $index resuelve la búsqueda con comodín inicial; sin él, la tabla entera',
     async ({ index, sql }) => {
-      const prisma = db();
-      const plan = await planOf(prisma, sql);
+      const plan = await planOf(owner(), sql);
       expect(plan).toContain(index);
       expect(plan).not.toContain('Seq Scan');
 
       // Control positivo: the same statement without that index walks the
       // table, so the assertion above is about the index and not the query.
-      const without = await planOf(prisma, sql, { without: index });
+      const without = await planOf(owner(), sql, { without: index });
       expect(without).toContain('Seq Scan');
       expect(without).not.toContain(index);
     },

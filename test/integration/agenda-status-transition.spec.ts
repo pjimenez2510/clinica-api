@@ -1,7 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createEncounter,
   createUser,
@@ -24,6 +24,7 @@ import {
  */
 describe('AG-215 la base sólo admite las transiciones de la tabla de la agenda', () => {
   const db = useDatabase();
+  const owner = useOwnerDatabase();
 
   async function anAppointment(prisma: PrismaClient) {
     const site = await createSite(prisma);
@@ -109,7 +110,7 @@ describe('AG-215 la base sólo admite las transiciones de la tabla de la agenda'
       DISCONTINUED: `status = 'DISCONTINUED', ended_at = started_at, discontinued_reason = 'Se retiró', discontinued_origin = 'PATIENT', discontinued_by_id = $2::uuid, discontinued_at = started_at`,
       ENTERED_IN_ERROR: `status = 'ENTERED_IN_ERROR', ended_at = started_at, entered_in_error_reason = 'Paciente equivocado', entered_in_error_by_id = $2::uuid, entered_in_error_at = started_at`,
     };
-    await prisma.$transaction(async (tx) => {
+    await owner().$transaction(async (tx) => {
       await tx.$executeRawUnsafe(`SET LOCAL session_replication_role = 'replica'`); // prettier-ignore
       await tx.$executeRawUnsafe(
         `UPDATE encounter SET ${set[status]} WHERE id = $1::uuid`,
@@ -200,7 +201,7 @@ describe('AG-215 la base sólo admite las transiciones de la tabla de la agenda'
         if (from === to) continue;
         let reachedFrom = false;
         try {
-          await prisma.$transaction(async (tx) => {
+          await owner().$transaction(async (tx) => {
             await tx.$executeRawUnsafe(`SET LOCAL session_replication_role = 'replica'`); // prettier-ignore
             await tx.$executeRawUnsafe(`UPDATE agenda_entry SET status = $1::agenda_status${columns[from]} WHERE id = $2::uuid`, from, entry.id); // prettier-ignore
             reachedFrom = true;

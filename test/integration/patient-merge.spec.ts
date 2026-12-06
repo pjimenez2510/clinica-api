@@ -20,7 +20,7 @@ import {
 } from '../../src/shared/infrastructure/prisma/patient-chart-scope';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createDiagnosis,
   createEncounter,
@@ -113,6 +113,7 @@ interface PriorityGroupListBody {
 
 describe('fusión de duplicados: lo que garantiza la base', () => {
   const db = useDatabase();
+  const owner = useOwnerDatabase();
 
   /** El autor de la fusión. PA-044 lo exige y la columna ya no admite NULL. */
   async function createAuthor(prisma: PrismaClient, suffix: string) {
@@ -266,7 +267,7 @@ describe('fusión de duplicados: lo que garantiza la base', () => {
     await recordMerge(prisma, source, target, author.id);
 
     await expect(
-      prisma.$executeRawUnsafe('TRUNCATE TABLE patient_merge'),
+      owner().$executeRawUnsafe('TRUNCATE TABLE patient_merge'),
     ).rejects.toThrow(/append-only/);
   });
 

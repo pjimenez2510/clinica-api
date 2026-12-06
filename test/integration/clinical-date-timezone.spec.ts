@@ -3,7 +3,7 @@ import { describe, expect, inject, it } from 'vitest';
 
 import { createPgAdapter } from '../../src/shared/infrastructure/prisma/pg-adapter';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createPatient,
   createPractitioner,
@@ -22,6 +22,7 @@ import {
  */
 describe('clinical date is resolved in Ecuador', () => {
   const db = useDatabase();
+  const owner = useOwnerDatabase();
 
   /** 21:00 on 13 September in Guayaquil. */
   const EVENING_CONSULTATION = new Date('2026-09-14T02:00:00Z');
@@ -96,7 +97,7 @@ describe('clinical date is resolved in Ecuador', () => {
     const databaseUrl = inject('databaseUrl');
     const databaseName = new URL(databaseUrl).pathname.slice(1);
 
-    await prisma.$executeRawUnsafe(
+    await owner().$executeRawUnsafe(
       `ALTER DATABASE ${databaseName} SET TimeZone = 'Pacific/Honolulu'`,
     );
 
@@ -131,7 +132,7 @@ describe('clinical date is resolved in Ecuador', () => {
       expect(stored?.utc).toBe('2026-09-14 02:00:00');
     } finally {
       await hostile.$disconnect();
-      await prisma.$executeRawUnsafe(
+      await owner().$executeRawUnsafe(
         `ALTER DATABASE ${databaseName} RESET TimeZone`,
       );
     }
@@ -220,6 +221,7 @@ describe('clinical date is resolved in Ecuador', () => {
  */
 describe('el instante almacenado es independiente del huso del servidor', () => {
   const db = useDatabase();
+  const owner = useOwnerDatabase();
 
   /** 19:30 del 29 de junio en Guayaquil. La tarde, que es donde duele. */
   const EVENING = new Date('2026-06-30T00:30:00Z');
@@ -237,7 +239,7 @@ describe('el instante almacenado es independiente del huso del servidor', () => 
 
     // El peor caso: la zona por defecto de la BASE, que toda conexión nueva
     // hereda. Un `SET` suelto solo tocaría una conexión del pool.
-    await prisma.$executeRawUnsafe(
+    await owner().$executeRawUnsafe(
       `ALTER DATABASE ${databaseName} SET TimeZone = 'Asia/Tokyo'`,
     );
 
@@ -280,7 +282,7 @@ describe('el instante almacenado es independiente del huso del servidor', () => 
       expect(stored?.utc).toBe('2026-06-30 00:30:00');
     } finally {
       await hostile.$disconnect();
-      await prisma.$executeRawUnsafe(
+      await owner().$executeRawUnsafe(
         `ALTER DATABASE ${databaseName} RESET TimeZone`,
       );
     }

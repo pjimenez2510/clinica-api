@@ -4,7 +4,7 @@ import { recordExport } from '../../src/modules/assistant/application/export-tra
 import { PrismaAccessAuditRecorder } from '../../src/shared/infrastructure/audit/prisma-access-audit.recorder';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import { createUser } from './setup/fixtures';
 import { refuseAuditRowsOf } from './setup/write-audit';
 
@@ -17,6 +17,7 @@ import { refuseAuditRowsOf } from './setup/write-audit';
  * gone the same call writes its row and the act runs.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 const TYPE = 'assistant_reading';
 
 describe('AS-621 la fila EXPORT al proveedor falla cerrada contra la base', () => {
@@ -34,7 +35,7 @@ describe('AS-621 la fila EXPORT al proveedor falla cerrada contra la base', () =
     const exports = () =>
       prisma.accessAudit.count({ where: { resourceType: TYPE, action: 'EXPORT' } }); // prettier-ignore
 
-    const allow = await refuseAuditRowsOf(prisma, TYPE);
+    const allow = await refuseAuditRowsOf(owner(), TYPE);
     try {
       await expect(exportThenSend()).rejects.toMatchObject({ code: 'ASSISTANT_EXPORT_NOT_RECORDED' }); // prettier-ignore
       expect(send).not.toHaveBeenCalled();

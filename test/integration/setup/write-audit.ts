@@ -28,23 +28,24 @@ export function auditBy(
  * ANY refusal of the row by the base rolls the write back.
  */
 export async function refuseAuditRowsOf(
-  prisma: PrismaClient,
+  /** `useOwnerDatabase()`: a trigger is DDL, which the API's account cannot do. */
+  owner: PrismaClient,
   resourceType: string,
 ): Promise<() => Promise<void>> {
   const literal = resourceType.replace(/'/g, "''");
-  await prisma.$executeRawUnsafe(`
+  await owner.$executeRawUnsafe(`
     CREATE OR REPLACE FUNCTION test_refuse_audit_row() RETURNS trigger
     LANGUAGE plpgsql AS $$
     BEGIN
       RAISE EXCEPTION 'test: access_audit row refused' USING ERRCODE = 'P0001';
     END $$`);
-  await prisma.$executeRawUnsafe(`
+  await owner.$executeRawUnsafe(`
     CREATE TRIGGER test_refuse_audit_row
     BEFORE INSERT ON access_audit
     FOR EACH ROW WHEN (NEW.resource_type = '${literal}')
     EXECUTE FUNCTION test_refuse_audit_row()`);
   return async () => {
-    await prisma.$executeRawUnsafe(
+    await owner.$executeRawUnsafe(
       'DROP TRIGGER IF EXISTS test_refuse_audit_row ON access_audit',
     );
   };

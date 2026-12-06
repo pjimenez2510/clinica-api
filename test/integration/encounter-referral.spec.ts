@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import '../../src/modules/encounter/infrastructure/encounter.constraints';
 import { extractDatabaseProblem } from '../../src/shared/http/database-problem';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createEncounter,
   createPatient,
@@ -22,6 +22,7 @@ import {
  * fixed goes in, so a guard that refused everything would not pass.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 async function anAttention(prisma: PrismaClient, patientId?: string) {
   const site = await createSite(prisma);
@@ -504,13 +505,13 @@ describe('EN-103 EN-107 lo respondido no se reescribe', () => {
     const prisma = db();
     for (const table of ['referral', 'interconsultation']) {
       await expect(
-        prisma.$executeRawUnsafe(`TRUNCATE TABLE ${table}`),
+        owner().$executeRawUnsafe(`TRUNCATE TABLE ${table}`),
       ).rejects.toThrow(/never deleted/);
     }
     // Positive control: a row put in before stays.
     const at = await anAttention(prisma);
     await referral(prisma, at);
-    await expect(prisma.$executeRawUnsafe('TRUNCATE TABLE referral')).rejects.toThrow(/never deleted/); // prettier-ignore
+    await expect(owner().$executeRawUnsafe('TRUNCATE TABLE referral')).rejects.toThrow(/never deleted/); // prettier-ignore
     expect(await prisma.referral.count()).toBe(1);
   });
 });

@@ -4,7 +4,7 @@ import { addDays, clinicalDateOf } from '../../src/shared/domain/clinic-time';
 
 import { isSecondStandingAuthorization } from '../../src/modules/privacy/infrastructure/privacy-database-errors';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import { databaseRejectionOf } from './setup/database-rejection';
 import { createPatient, createUser } from './setup/fixtures';
 
@@ -19,6 +19,7 @@ import { createPatient, createUser } from './setup/fixtures';
  */
 describe('privacy: lo que prueba el aviso, las autorizaciones y las solicitudes no se reescribe', () => {
   const db = useDatabase();
+  const owner = useOwnerDatabase();
 
   async function publish(prisma: PrismaClient, version: number, body: string) {
     const author = await createUser(prisma);
@@ -113,7 +114,7 @@ describe('privacy: lo que prueba el aviso, las autorizaciones y las solicitudes 
       prisma.privacyNoticeVersion.delete({ where: { id: first.id } }),
     ).rejects.toThrow(/append-only/);
     await expect(
-      prisma.$executeRawUnsafe('TRUNCATE privacy_notice_version CASCADE'),
+      owner().$executeRawUnsafe('TRUNCATE privacy_notice_version CASCADE'),
     ).rejects.toThrow(/append-only/);
 
     const stored = await prisma.privacyNoticeVersion.findUniqueOrThrow({
@@ -487,7 +488,7 @@ describe('privacy: lo que prueba el aviso, las autorizaciones y las solicitudes 
     // The BEFORE INSERT trigger refuses 0 first; with triggers off for this
     // transaction only, what refuses it is the CHECK itself.
     const insert = (version: number) =>
-      prisma.$transaction(async (tx) => {
+      owner().$transaction(async (tx) => {
         await tx.$executeRawUnsafe(
           'SET LOCAL session_replication_role = replica',
         );
@@ -509,17 +510,17 @@ describe('privacy: lo que prueba el aviso, las autorizaciones y las solicitudes 
     await openRequest(prisma);
 
     await expect(
-      prisma.$executeRawUnsafe('TRUNCATE patient_authorization_revocation'),
+      owner().$executeRawUnsafe('TRUNCATE patient_authorization_revocation'),
     ).rejects.toThrow(/append-only/);
     // Referenced by the revocations: refused either way.
     await expect(
-      prisma.$executeRawUnsafe('TRUNCATE patient_authorization'),
+      owner().$executeRawUnsafe('TRUNCATE patient_authorization'),
     ).rejects.toThrow(/append-only|referenced in a foreign key constraint/);
     // Refused before the trigger even runs since PD-047: the rectified
     // answers point at it, and PostgreSQL does not truncate a referenced
     // table. Either way, nothing goes.
     await expect(
-      prisma.$executeRawUnsafe('TRUNCATE data_subject_request'),
+      owner().$executeRawUnsafe('TRUNCATE data_subject_request'),
     ).rejects.toThrow(/append-only|referenced in a foreign key constraint/);
     expect(await prisma.patientAuthorization.count()).toBe(1);
     expect(await prisma.dataSubjectRequest.count()).toBe(1);
@@ -899,7 +900,7 @@ describe('privacy: lo que prueba el aviso, las autorizaciones y las solicitudes 
         prisma.clinicalRecordCopyReview.delete({ where: { id: given.id } }),
       ).rejects.toThrow(/append-only/);
       await expect(
-        prisma.$executeRawUnsafe(
+        owner().$executeRawUnsafe(
           'TRUNCATE clinical_record_copy_review CASCADE',
         ),
       ).rejects.toThrow(/append-only/);
@@ -948,14 +949,14 @@ describe('privacy: lo que prueba el aviso, las autorizaciones y las solicitudes 
     it('PD-063 una solicitud de familiar sin parentesco anterior a la regla se sigue respondiendo', async () => {
       const prisma = db();
       // Una fila de antes: el disparador de alta no corre si se desactiva.
-      await prisma.$executeRawUnsafe(
+      await owner().$executeRawUnsafe(
         'ALTER TABLE data_subject_request DISABLE TRIGGER trg_data_subject_request_relationship_required',
       );
       let legacy: Awaited<ReturnType<typeof copyRow>>;
       try {
         legacy = await copyRow(prisma, { requestedBy: 'DECEASED_RELATIVE' });
       } finally {
-        await prisma.$executeRawUnsafe(
+        await owner().$executeRawUnsafe(
           'ALTER TABLE data_subject_request ENABLE TRIGGER trg_data_subject_request_relationship_required',
         );
       }

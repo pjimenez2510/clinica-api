@@ -19,7 +19,7 @@ import { clinicalDateOf } from '../../src/shared/domain/clinic-time';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { aTariffConcept } from './orders-fixtures';
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createEncounter,
   createPatient,
@@ -39,6 +39,7 @@ import { auditBy, auditRows, refuseAuditRowsOf } from './setup/write-audit';
  * Every instant derives from `Date.now()`.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 const asService = (prisma: PrismaClient) => prisma as unknown as PrismaService;
 const REFUSED = /access_audit row refused/;
@@ -106,11 +107,10 @@ async function aCie10Concept(
  * refusal; the trigger is removed whatever happens.
  */
 async function refusedWithTrailClosed(
-  prisma: PrismaClient,
   resourceType: string,
   write: () => Promise<unknown>,
 ): Promise<void> {
-  const allow = await refuseAuditRowsOf(prisma, resourceType);
+  const allow = await refuseAuditRowsOf(owner(), resourceType);
   try {
     await expect(write()).rejects.toThrow(REFUSED);
   } finally {
@@ -136,7 +136,7 @@ describe('EN-319 el bloque K escribe su fila de bitácora en su transacción', (
         audit: auditBy(at.userId, TYPE, 'CREATE'),
       });
 
-    await refusedWithTrailClosed(prisma, TYPE, record);
+    await refusedWithTrailClosed(TYPE, record);
     expect(await prisma.encounterDiagnosis.count()).toBe(0);
 
     // Positive control: the same call, the trail open.
@@ -186,9 +186,9 @@ describe('EN-319 el bloque K escribe su fila de bitácora en su transacción', (
     const restore = () =>
       coding.restoreDiagnosis({ encounterId: at.encounter.id, retractionId: principal.id, restoredById: at.userId, sites: at.sites, audit: stamp('CREATE') }); // prettier-ignore
 
-    await refusedWithTrailClosed(prisma, TYPE, edit);
-    await refusedWithTrailClosed(prisma, TYPE, makePrimary);
-    await refusedWithTrailClosed(prisma, TYPE, retract);
+    await refusedWithTrailClosed(TYPE, edit);
+    await refusedWithTrailClosed(TYPE, makePrimary);
+    await refusedWithTrailClosed(TYPE, retract);
     expect(await ranks()).toEqual(before);
     expect(await prisma.encounterDiagnosisRetraction.count()).toBe(0);
     expect(await prisma.recordVersion.count({ where: { resourceType: TYPE } })).toBe(0); // prettier-ignore
@@ -203,7 +203,7 @@ describe('EN-319 el bloque K escribe su fila de bitácora en su transacción', (
     await retract();
     expect(await prisma.encounterDiagnosisRetraction.count()).toBe(1);
 
-    await refusedWithTrailClosed(prisma, TYPE, restore);
+    await refusedWithTrailClosed(TYPE, restore);
     expect(await prisma.encounterDiagnosis.count()).toBe(1);
     expect(
       (await prisma.encounterDiagnosisRetraction.findFirstOrThrow()).restoredAt,
@@ -235,7 +235,7 @@ describe('EN-319 el bloque K escribe su fila de bitácora en su transacción', (
     const sequence = async () =>
       (await prisma.encounter.findUniqueOrThrow({ where: { id: at.encounter.id } })).visitSequence; // prettier-ignore
 
-    await refusedWithTrailClosed(prisma, 'encounter', correct);
+    await refusedWithTrailClosed('encounter', correct);
     expect(await sequence()).toBe('FIRST_TIME');
 
     await correct();
@@ -255,7 +255,7 @@ describe('EN-319 el bloque K escribe su fila de bitácora en su transacción', (
 
     const record = () =>
       coding.addProcedure({ encounterId: at.encounter.id, conceptId: concept.id, quantity: 2, recordedById: at.userId, sites: at.sites, audit: stamp('CREATE') }); // prettier-ignore
-    await refusedWithTrailClosed(prisma, PROCEDURE, record);
+    await refusedWithTrailClosed(PROCEDURE, record);
     expect(await prisma.encounterProcedure.count()).toBe(0);
     const procedure = await record();
 
@@ -266,8 +266,8 @@ describe('EN-319 el bloque K escribe su fila de bitácora en su transacción', (
     const restore = () =>
       coding.restoreProcedure({ encounterId: at.encounter.id, retractionId: procedure.id, restoredById: at.userId, sites: at.sites, audit: stamp('CREATE') }); // prettier-ignore
 
-    await refusedWithTrailClosed(prisma, PROCEDURE, edit);
-    await refusedWithTrailClosed(prisma, PROCEDURE, retract);
+    await refusedWithTrailClosed(PROCEDURE, edit);
+    await refusedWithTrailClosed(PROCEDURE, retract);
     expect(
       await prisma.encounterProcedure.findUniqueOrThrow({ where: { id: procedure.id }, select: { quantity: true } }), // prettier-ignore
     ).toEqual({ quantity: 2 });
@@ -278,7 +278,7 @@ describe('EN-319 el bloque K escribe su fila de bitácora en su transacción', (
     expect(await prisma.encounterProcedure.count()).toBe(0);
     expect(await prisma.encounterProcedureRetraction.count()).toBe(1);
 
-    await refusedWithTrailClosed(prisma, PROCEDURE, restore);
+    await refusedWithTrailClosed(PROCEDURE, restore);
     expect(await prisma.encounterProcedure.count()).toBe(0);
     const restored = await restore();
     expect(restored.quantity).toBe(1);
@@ -310,7 +310,7 @@ describe('EN-319 el 024: la negativa y la revocación escriben su fila en su tra
         audit: auditBy(at.userId, TYPE, 'CREATE'),
       });
 
-    await refusedWithTrailClosed(prisma, TYPE, refuse);
+    await refusedWithTrailClosed(TYPE, refuse);
     expect(await prisma.procedureConsent.count()).toBe(0);
 
     const refusal = await refuse();
@@ -349,7 +349,7 @@ describe('EN-319 el 024: la negativa y la revocación escriben su fila en su tra
         audit: auditBy(at.userId, TYPE, 'UPDATE'),
       });
 
-    await refusedWithTrailClosed(prisma, TYPE, revoke);
+    await refusedWithTrailClosed(TYPE, revoke);
     expect(await prisma.procedureConsentRevocation.count()).toBe(0);
 
     await revoke();
@@ -376,16 +376,16 @@ describe('EN-319 el índice dental y los bloques de programa: la acción la nomb
     const save = (decayed: number) =>
       dental.save(query, { ...counts, decayed }, at.userId, stamp);
 
-    await refusedWithTrailClosed(prisma, TYPE, () => save(4));
+    await refusedWithTrailClosed(TYPE, () => save(4));
     expect(await prisma.encounterDentalIndex.count()).toBe(0);
     await expect(save(4)).resolves.toMatchObject({ outcome: 'CREATED' });
 
-    await refusedWithTrailClosed(prisma, TYPE, () => save(5));
+    await refusedWithTrailClosed(TYPE, () => save(5));
     expect((await dental.find(query))?.decayed).toBe(4);
     await expect(save(5)).resolves.toMatchObject({ outcome: 'UPDATED' });
 
     // The same counts write nothing, so the closed trail does not refuse them.
-    const allow = await refuseAuditRowsOf(prisma, TYPE);
+    const allow = await refuseAuditRowsOf(owner(), TYPE);
     try {
       await expect(save(5)).resolves.toMatchObject({ outcome: 'UNCHANGED' });
     } finally {
@@ -423,11 +423,11 @@ describe('EN-319 el índice dental y los bloques de programa: la acción la nomb
         stamp,
       );
 
-    await refusedWithTrailClosed(prisma, TYPE, () => save(true));
+    await refusedWithTrailClosed(TYPE, () => save(true));
     expect(await prisma.encounterNutrition.count()).toBe(0);
     await expect(save(true)).resolves.toMatchObject({ outcome: 'CREATED' });
 
-    await refusedWithTrailClosed(prisma, TYPE, () => save(false));
+    await refusedWithTrailClosed(TYPE, () => save(false));
     expect((await blocks.findNutrition(query))?.exclusiveBreastfeeding).toBe(true); // prettier-ignore
     await expect(save(false)).resolves.toMatchObject({ outcome: 'UPDATED' });
 
@@ -473,7 +473,7 @@ describe('EN-319 las referencias y las interconsultas escriben su fila en su tra
       );
     };
 
-    await refusedWithTrailClosed(prisma, 'referral', issue);
+    await refusedWithTrailClosed('referral', issue);
     expect(await prisma.referral.count()).toBe(0);
     expect(await prisma.clinicalNote.count()).toBe(0);
     const issued = await issue();
@@ -486,7 +486,7 @@ describe('EN-319 las referencias y las interconsultas escriben su fila en su tra
         'Emitida por error',
         auditBy(at.userId, 'referral', 'UPDATE'),
       );
-    await refusedWithTrailClosed(prisma, 'referral', cancel);
+    await refusedWithTrailClosed('referral', cancel);
     expect((await prisma.referral.findUniqueOrThrow({ where: { id: issued.id } })).status).toBe('ISSUED'); // prettier-ignore
     expect(await prisma.clinicalNote.count({ where: { status: 'SIGNED' } })).toBe(1); // prettier-ignore
 
@@ -526,7 +526,7 @@ describe('EN-319 las referencias y las interconsultas escriben su fila en su tra
         auditBy(at.userId, TYPE, 'CREATE'),
       );
 
-    await refusedWithTrailClosed(prisma, TYPE, issue);
+    await refusedWithTrailClosed(TYPE, issue);
     expect(await prisma.interconsultation.count()).toBe(0);
     const received = await issue();
 
@@ -537,7 +537,7 @@ describe('EN-319 las referencias y las interconsultas escriben su fila en su tra
         'Registrada por error',
         auditBy(at.userId, TYPE, 'UPDATE'),
       );
-    await refusedWithTrailClosed(prisma, TYPE, cancel);
+    await refusedWithTrailClosed(TYPE, cancel);
     expect((await prisma.interconsultation.findUniqueOrThrow({ where: { id: received.id } })).status).toBe('ANSWERED'); // prettier-ignore
 
     await cancel();

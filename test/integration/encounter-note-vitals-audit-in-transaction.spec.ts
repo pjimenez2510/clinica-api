@@ -11,7 +11,7 @@ import { PrismaClinicalNoteRepository } from '../../src/modules/encounter/infras
 import { PrismaEncounterRepository } from '../../src/modules/encounter/infrastructure/prisma-encounter.repository';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   auditBy,
   auditRows,
@@ -35,6 +35,7 @@ import {
  * control: the same call, with the trail open, writes both.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 const NOTE_TYPE = 'clinical_note';
 const VITALS_TYPE = 'encounter_vitals';
@@ -138,7 +139,7 @@ describe('EN-319 la fila de bitácora de la nota clínica va en su transacción'
     const prisma = db();
     const ids = await anAttention(prisma);
 
-    const allow = await refuseAuditRowsOf(prisma, NOTE_TYPE);
+    const allow = await refuseAuditRowsOf(owner(), NOTE_TYPE);
     try {
       await expect(notesOf(prisma).createDraft(newDraft(ids))).rejects.toThrow(REFUSED); // prettier-ignore
       await expect(prisma.clinicalNote.count({ where: { encounterId: ids.encounter.id } })).resolves.toBe(0); // prettier-ignore
@@ -162,7 +163,7 @@ describe('EN-319 la fila de bitácora de la nota clínica va en su transacción'
     const stored = () =>
       prisma.clinicalNote.findUniqueOrThrow({ where: { id: note.id }, select: { content: true, revision: true } }); // prettier-ignore
 
-    const allow = await refuseAuditRowsOf(prisma, NOTE_TYPE);
+    const allow = await refuseAuditRowsOf(owner(), NOTE_TYPE);
     try {
       await expect(save()).rejects.toThrow(REFUSED);
       await expect(stored()).resolves.toEqual({ content: COMPLETE_002, revision: note.revision }); // prettier-ignore
@@ -195,7 +196,7 @@ describe('EN-319 la fila de bitácora de la nota clínica va en su transacción'
     };
 
     for (const refused of [NOTE_TYPE, 'encounter']) {
-      const allow = await refuseAuditRowsOf(prisma, refused);
+      const allow = await refuseAuditRowsOf(owner(), refused);
       try {
         await expect(sign()).rejects.toThrow(REFUSED);
         await unchanged();
@@ -237,7 +238,7 @@ describe('EN-319 la fila de bitácora de la nota clínica va en su transacción'
     const statusOf = async (id: string) =>
       (await prisma.clinicalNote.findUniqueOrThrow({ where: { id } })).status;
 
-    let allow = await refuseAuditRowsOf(prisma, NOTE_TYPE);
+    let allow = await refuseAuditRowsOf(owner(), NOTE_TYPE);
     try {
       await expect(amend()).rejects.toThrow(REFUSED);
       await expect(statusOf(signed.id)).resolves.toBe('SIGNED');
@@ -253,7 +254,7 @@ describe('EN-319 la fila de bitácora de la nota clínica va en su transacción'
 
     const retract = () =>
       notesOf(prisma).retract(aWrite(ids, amended.id, 'UPDATE'), () => undefined); // prettier-ignore
-    allow = await refuseAuditRowsOf(prisma, NOTE_TYPE);
+    allow = await refuseAuditRowsOf(owner(), NOTE_TYPE);
     try {
       await expect(retract()).rejects.toThrow(REFUSED);
       await expect(statusOf(amended.id)).resolves.toBe('SIGNED');
@@ -281,7 +282,7 @@ describe('EN-319 la fila de bitácora de los signos vitales va en su transacció
       return row === null ? null : Number(row.temperatureC);
     };
 
-    let allow = await refuseAuditRowsOf(prisma, VITALS_TYPE);
+    let allow = await refuseAuditRowsOf(owner(), VITALS_TYPE);
     try {
       await expect(save(37.8, 'CREATE')).rejects.toThrow(REFUSED);
       await expect(temperature()).resolves.toBeNull();
@@ -294,7 +295,7 @@ describe('EN-319 la fila de bitácora de los signos vitales va en su transacció
     await expect(temperature()).resolves.toBe(37.8);
     await expect(rowOf(prisma, VITALS_TYPE, ids.encounter.id, 'CREATE', author)).resolves.toBe(1); // prettier-ignore
 
-    allow = await refuseAuditRowsOf(prisma, VITALS_TYPE);
+    allow = await refuseAuditRowsOf(owner(), VITALS_TYPE);
     try {
       await expect(save(36.6, 'UPDATE')).rejects.toThrow(REFUSED);
       await expect(temperature()).resolves.toBe(37.8);

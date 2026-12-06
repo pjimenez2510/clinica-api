@@ -9,7 +9,7 @@ import { PrismaDocumentRepository } from '../../src/modules/documents/infrastruc
 import { extractDatabaseProblem } from '../../src/shared/http/database-problem';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createEncounter,
   createPatient,
@@ -39,6 +39,7 @@ import {
  * had let a partial write through.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 interface Context {
   prisma: PrismaClient;
@@ -241,7 +242,7 @@ describe('DOC-005 el artefacto emitido no se modifica ni se borra', () => {
     await emit();
 
     const rejection = await rejectionOf(
-      context.prisma.$executeRawUnsafe('TRUNCATE TABLE "document_render"'),
+      owner().$executeRawUnsafe('TRUNCATE TABLE "document_render"'),
     );
 
     expect(String((rejection as Error).message)).toMatch(

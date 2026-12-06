@@ -16,7 +16,7 @@ import { PrismaEncounterRepository } from '../../src/modules/encounter/infrastru
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 import { appointmentFlowOf } from '../support/appointment-flow';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createPatient,
   createPractitioner,
@@ -32,6 +32,7 @@ import { auditBy, refuseAuditRowsOf } from './setup/write-audit';
  * the same call with the trail open.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 const TYPE = 'encounter';
 const NOTE_TYPE = 'clinical_note';
@@ -75,7 +76,7 @@ describe('EN-319 la fila de bitácora de abrir y salir de la atención va en su 
     const prisma = db();
     const clinic = await aClinic(prisma);
 
-    const allow = await refuseAuditRowsOf(prisma, TYPE);
+    const allow = await refuseAuditRowsOf(owner(), TYPE);
     try {
       await expect(encountersOf(prisma).open(clinic.opening())).rejects.toThrow(
         REFUSED,
@@ -104,7 +105,7 @@ describe('EN-319 la fila de bitácora de abrir y salir de la atención va en su 
     const resume = () =>
       exitsOf(prisma).resume(query, (current) => planResume({ from: current.status, now: new Date() }), clinic.practitioner.userId, update); // prettier-ignore
 
-    let allow = await refuseAuditRowsOf(prisma, TYPE);
+    let allow = await refuseAuditRowsOf(owner(), TYPE);
     try {
       await expect(hold()).rejects.toThrow(REFUSED);
       await expect(statusOf(prisma, id)).resolves.toBe('OPEN');
@@ -114,7 +115,7 @@ describe('EN-319 la fila de bitácora de abrir y salir de la atención va en su 
     await hold();
     await expect(statusOf(prisma, id)).resolves.toBe('ON_HOLD');
 
-    allow = await refuseAuditRowsOf(prisma, TYPE);
+    allow = await refuseAuditRowsOf(owner(), TYPE);
     try {
       await expect(resume()).rejects.toThrow(REFUSED);
       await expect(statusOf(prisma, id)).resolves.toBe('ON_HOLD');
@@ -145,7 +146,7 @@ describe('EN-319 la fila de bitácora de abrir y salir de la atención va en su 
         auditBy(clinic.practitioner.userId, TYPE, 'UPDATE'),
       );
 
-    const allow = await refuseAuditRowsOf(prisma, TYPE);
+    const allow = await refuseAuditRowsOf(owner(), TYPE);
     try {
       await expect(annul()).rejects.toThrow(REFUSED);
       await expect(statusOf(prisma, id)).resolves.toBe('OPEN');
@@ -196,7 +197,7 @@ describe('EN-319 la fila de bitácora de abrir y salir de la atención va en su 
         },
       );
 
-    const allow = await refuseAuditRowsOf(prisma, NOTE_TYPE);
+    const allow = await refuseAuditRowsOf(owner(), NOTE_TYPE);
     try {
       await expect(discontinue()).rejects.toThrow(REFUSED);
       await expect(statusOf(prisma, id)).resolves.toBe('OPEN');

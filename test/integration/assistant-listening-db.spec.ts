@@ -6,7 +6,7 @@ import { ABANDONED_AFTER_MS } from '../../src/modules/assistant/domain/listening
 import { PrismaVoiceprintStore } from '../../src/modules/assistant/infrastructure/prisma-voiceprint.store';
 import { actingUser } from '../../src/shared/infrastructure/prisma/acting-user';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createEncounter,
   createPatient,
@@ -24,6 +24,7 @@ import {
  * control.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 async function anAttention(prisma: PrismaClient) {
   const site = await createSite(prisma);
@@ -569,14 +570,14 @@ describe('the voiceprint follows the permission (AS-420 to AS-423)', () => {
 
     // The row survives only if the base's own deletion is bypassed.
     await prisma.$transaction([
-      prisma.$executeRawUnsafe(
+      owner().$executeRawUnsafe(
         'ALTER TABLE "user_role_grant" DISABLE TRIGGER USER',
       ),
       prisma.userRoleGrant.update({
         where: { id: grantId },
         data: { revokedAt: new Date() },
       }),
-      prisma.$executeRawUnsafe(
+      owner().$executeRawUnsafe(
         'ALTER TABLE "user_role_grant" ENABLE TRIGGER USER',
       ),
     ]);

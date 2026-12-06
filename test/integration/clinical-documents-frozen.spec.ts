@@ -1,7 +1,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createEncounter,
   createIssuedPrescription,
@@ -20,6 +20,7 @@ import {
  * trigger: without it, a trigger that refused EVERY update would pass too.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 interface Scene {
   siteId: string;
@@ -243,10 +244,9 @@ describe('PR-010 PR-038 lo que la segunda revision encontro abierto', () => {
   });
 
   it('CER-011 PR-020 ORD-006 TRUNCATE tampoco borra lo emitido', async () => {
-    const prisma = db();
     // Control positivo: la misma sentencia sobre una tabla sin la guarda pasa.
     await expect(
-      prisma.$executeRawUnsafe('TRUNCATE TABLE document_counter'),
+      owner().$executeRawUnsafe('TRUNCATE TABLE document_counter'),
     ).resolves.toBeDefined();
 
     for (const table of [
@@ -256,7 +256,7 @@ describe('PR-010 PR-038 lo que la segunda revision encontro abierto', () => {
       'service_order',
     ]) {
       await expect(
-        prisma.$executeRawUnsafe(`TRUNCATE TABLE ${table} CASCADE`),
+        owner().$executeRawUnsafe(`TRUNCATE TABLE ${table} CASCADE`),
       ).rejects.toThrow(
         /_frozen: issued clinical documents are never truncated/,
       );

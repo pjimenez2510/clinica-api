@@ -10,7 +10,7 @@ import type { PrismaService } from '../../src/shared/infrastructure/prisma/prism
 
 import { aScene, placeIssued } from './orders-fixtures';
 import { closeThroughCashier } from './setup/fixtures';
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import type { ScopedRequester } from '../../src/shared/kernel/requester';
 import { orderAudit } from './setup/write-audit';
 
@@ -26,6 +26,7 @@ import { orderAudit } from './setup/write-audit';
  * demostrar eso.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 const silentAudit: AccessAuditRecorder = { record: () => Promise.resolve() };
 /** DOC-109 is proven in `documents-http.spec.ts`; here, no PDF to archive. */
@@ -125,14 +126,14 @@ describe('ORD-118 corregir una orden emitida', () => {
      * escribieron en la misma transacción, así que sólo la atomicidad puede
      * deshacerlas.
      */
-    await prisma.$executeRawUnsafe(`
+    await owner().$executeRawUnsafe(`
       CREATE OR REPLACE FUNCTION test_refuse_service_order_insert()
       RETURNS TRIGGER LANGUAGE plpgsql AS $$
       BEGIN
         RAISE EXCEPTION 'test_forced_failure';
       END;
       $$`);
-    await prisma.$executeRawUnsafe(`
+    await owner().$executeRawUnsafe(`
       CREATE TRIGGER test_refuse_service_order_insert
         BEFORE INSERT ON service_order FOR EACH ROW
         WHEN (NEW.encounter_id = '${scene.encounter.id}'::uuid)
@@ -142,10 +143,10 @@ describe('ORD-118 corregir una orden emitida', () => {
         /test_forced_failure/,
       );
     } finally {
-      await prisma.$executeRawUnsafe(
+      await owner().$executeRawUnsafe(
         'DROP TRIGGER IF EXISTS test_refuse_service_order_insert ON service_order',
       );
-      await prisma.$executeRawUnsafe(
+      await owner().$executeRawUnsafe(
         'DROP FUNCTION IF EXISTS test_refuse_service_order_insert()',
       );
     }

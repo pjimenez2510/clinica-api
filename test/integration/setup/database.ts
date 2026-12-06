@@ -52,6 +52,15 @@ export function testDatabaseUrl(): string {
 }
 
 /**
+ * Another client exactly like the test's own — the API's account, scoped by
+ * the principal in CLS — for the tests that need two connections racing.
+ * The caller disconnects it.
+ */
+export function newTestClient(): PrismaClient {
+  return new PrismaClient({ adapter: adapterFor(testDatabaseUrl()) });
+}
+
+/**
  * THE OWNER, ON A CONNECTION OF ITS OWN — what the API can never do, and only
  * that: truncating between tests, `session_replication_role`, the triggers
  * and functions a test creates to make the database refuse something, and
@@ -104,9 +113,7 @@ export function useDatabase(): () => PrismaClient {
     // THE SAME ADAPTER THE APPLICATION USES, time zone included. A harness
     // that built its own connection differently would prove a guarantee the
     // running system does not have.
-    prisma = new PrismaClient({
-      adapter: adapterFor(testDatabaseUrl()),
-    });
+    prisma = newTestClient();
     await prisma.$connect();
 
     const tables = await owner().$queryRaw<{ name: string }[]>`

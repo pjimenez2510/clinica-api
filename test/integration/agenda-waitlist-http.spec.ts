@@ -16,7 +16,7 @@ import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
 import { clinicalDateOf } from '../../src/shared/domain/clinic-time';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createConsultation,
   createPatient,
@@ -106,6 +106,7 @@ interface CandidateBody {
 
 describe('la lista de espera por HTTP', () => {
   const db = useDatabase();
+  const owner = useOwnerDatabase();
   let app: NestExpressApplication;
   let prisma: PrismaClient;
   let registry: RolePermissionRegistry;
@@ -1038,11 +1039,11 @@ describe('la lista de espera por HTTP', () => {
         .expect(200);
       // The call is reassigned to somebody else, as if she had made it.
       const other = await createUser(prisma);
-      await prisma.$executeRawUnsafe(
+      await owner().$executeRawUnsafe(
         `ALTER TABLE waitlist_contact_attempt DISABLE TRIGGER trg_waitlist_contact_attempt_keeps_its_origin`,
       );
       await prisma.$executeRaw`UPDATE waitlist_contact_attempt SET recorded_by = ${other.id}::uuid, edited_by_id = ${other.id}::uuid, edited_at = now() WHERE waitlist_entry_id = ${entry.id}::uuid`;
-      await prisma.$executeRawUnsafe(
+      await owner().$executeRawUnsafe(
         `ALTER TABLE waitlist_contact_attempt ENABLE TRIGGER trg_waitlist_contact_attempt_keeps_its_origin`,
       );
 
