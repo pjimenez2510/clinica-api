@@ -122,5 +122,11 @@ process.env.LIVE_EVENTS_CHANNEL = `clinica:live-events:integracion-${randomBytes
  * held and every assistant route answered 503. The container is the one the
  * specs already write to, never a developer's database; pg-boss stays off
  * (`SRI_QUEUE_ENABLED=false` above).
+ *
+ * D-439 §3: as the API's account (`clinica_api`), like `useDatabase()` —
+ * the owner only under `INTEGRATION_DB_ROLE=owner`.
  */
-process.env.DATABASE_URL = inject('databaseUrl');
+process.env.DATABASE_URL =
+  process.env.INTEGRATION_DB_ROLE === 'owner'
+    ? inject('ownerDatabaseUrl')
+    : inject('databaseUrl');

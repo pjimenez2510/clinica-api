@@ -13,25 +13,67 @@ import {
 import { SiteScopedPool } from '../../../src/shared/infrastructure/prisma/site-scoped-pool';
 
 /**
- * D-361 §8 (AU-098 to AU-100). `INTEGRATION_DB_ROLE=clinica_app` runs the
- * suite under the row level security of the API's role, through the API's
- * own `SiteScopedPool`: a request is scoped by the principal its guard left
- * in CLS, as in the application. What has no principal — the fixtures, a
- * service called by hand — runs with every site: the harness writes the
- * rows of both sites, and a test that never builds a request is not about
- * sites. Off by default: the container's superuser, as always.
+ * D-439 §3 (AU-098 to AU-102). THE TEST ENTERS AS THE API DOES.
+ *
+ * `useDatabase()` logs in as `clinica_api` — the account production gives the
+ * API (`deploy/postgres-init/10-clinica-api.sh`, which the container runs on
+ * creation): a member of `clinica_app`, no superuser, owner of nothing. The
+ * row level security of the five site tables applies to it, and so does
+ * every privilege the API lacks: a test cannot truncate, disable a trigger or
+ * switch back to the owner, because the API cannot either.
+ *
+ * Through the API's own `SiteScopedPool`: a request is scoped by the
+ * principal its guard left in CLS, as in the application. What has no
+ * principal — the fixtures, a service called by hand — runs with every site:
+ * the harness writes the rows of both sites, and a test that never builds a
+ * request is not about sites.
+ *
+ * `INTEGRATION_DB_ROLE=owner` puts the container's superuser back, for
+ * comparing a failure with the old harness — never to make one pass.
  */
+export function runsAsOwner(): boolean {
+  return process.env.INTEGRATION_DB_ROLE === 'owner';
+}
+
 function adapterFor(url: string): PrismaPg {
-  const role = process.env.INTEGRATION_DB_ROLE;
-  if (!role) return createPgAdapter(url);
   return new PrismaPg(
-    new SiteScopedPool(pgPoolConfigOf(url, undefined, role), () => {
+    new SiteScopedPool(pgPoolConfigOf(url), () => {
       const principal = ClsServiceManager.getClsService().get<
         Principal | undefined
       >(PRINCIPAL);
       return databaseSiteScopeOf(principal) ?? '*';
     }),
   );
+}
+
+/** The URL `useDatabase()` connects with: the API's account, or the owner. */
+export function testDatabaseUrl(): string {
+  return runsAsOwner() ? inject('ownerDatabaseUrl') : inject('databaseUrl');
+}
+
+/**
+ * THE OWNER, ON A CONNECTION OF ITS OWN — what the API can never do, and only
+ * that: truncating between tests, `session_replication_role`, the triggers
+ * and functions a test creates to make the database refuse something, and
+ * stamping rows the API may not touch. A separate client and not a
+ * `SET ROLE` on the test's one, so a test that needs the owner says so in
+ * its code, and everything else runs with the API's privileges.
+ */
+export function useOwnerDatabase(): () => PrismaClient {
+  let owner: PrismaClient;
+
+  beforeAll(async () => {
+    owner = new PrismaClient({
+      adapter: createPgAdapter(inject('ownerDatabaseUrl')),
+    });
+    await owner.$connect();
+  });
+
+  afterAll(async () => {
+    await owner?.$disconnect();
+  });
+
+  return () => owner;
 }
 
 /**
@@ -55,17 +97,19 @@ function adapterFor(url: string): PrismaPg {
 export function useDatabase(): () => PrismaClient {
   let prisma: PrismaClient;
   let truncateStatement: string;
+  // Registered first, so its `afterAll` runs after the truncation's.
+  const owner = useOwnerDatabase();
 
   beforeAll(async () => {
     // THE SAME ADAPTER THE APPLICATION USES, time zone included. A harness
     // that built its own connection differently would prove a guarantee the
     // running system does not have.
     prisma = new PrismaClient({
-      adapter: adapterFor(inject('databaseUrl')),
+      adapter: adapterFor(testDatabaseUrl()),
     });
     await prisma.$connect();
 
-    const tables = await prisma.$queryRaw<{ name: string }[]>`
+    const tables = await owner().$queryRaw<{ name: string }[]>`
       SELECT quote_ident(tablename) AS name
       FROM pg_tables
       WHERE schemaname = 'public'
@@ -98,12 +142,10 @@ export function useDatabase(): () => PrismaClient {
     // COMMIT or the ROLLBACK — so no failure path can leave replica mode on,
     // and no `finally` is needed. `lock_timeout` stops an open transaction
     // elsewhere from stalling the run for the full three-minute hook timeout.
-    await prisma.$transaction(
+    // On the OWNER's connection: truncating and replica mode are the
+    // harness's, not the application's.
+    await owner().$transaction(
       async (tx) => {
-        // Back to the container's superuser when the suite runs as the API's
-        // role (`INTEGRATION_DB_ROLE`): truncating and replica mode are the
-        // harness's, not the application's. A no-op otherwise.
-        await tx.$executeRawUnsafe(`SELECT set_config('role', session_user, true)`); // prettier-ignore
         await tx.$executeRawUnsafe(`SET LOCAL session_replication_role = 'replica'`); // prettier-ignore
         await tx.$executeRawUnsafe(`SET LOCAL lock_timeout = '5s'`);
         // AU-062: the adapter gives every statement 10 s, and this one was
