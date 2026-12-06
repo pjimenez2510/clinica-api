@@ -24,6 +24,7 @@ import {
   PrescriptionNotFoundError,
 } from '../domain/prescription.errors';
 import type { SubstanceKeys } from '../domain/allergy-check';
+import { clinicalDateOf } from '../../../shared/domain/clinic-time';
 import { substanceKeysIn } from '../../../shared/infrastructure/clinical/substance-keys';
 import {
   allergyRecordFromJson,
@@ -37,6 +38,7 @@ import {
   assertDraftOfPrescriber,
   assertDraftRewritable,
   assertNoControlledLine,
+  assertPrescriberMayIssue,
   assertRestorable,
   type LockedPrescription,
 } from '../domain/prescription-write-rules';
@@ -675,6 +677,15 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
           warningSigns: true,
           nonPharmacologicalAdvice: true,
           encounter: { select: { status: true } },
+          // PR-138. What the draft's issue will judge, read on the locked row.
+          prescriber: {
+            select: {
+              emergencyContactPhone: true,
+              user: {
+                select: { acessRegistration: true, acessExpiresOn: true },
+              },
+            },
+          },
           // Every column of the line but its identity.
           items: {
             orderBy: { id: 'asc' },
@@ -684,6 +695,16 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
       });
       // PR-109, PR-100, PR-002. Refused here, nothing has been annulled.
       assertCorrectable(lockedOf(current), request.prescriberId);
+      // PR-138, D-441. Correcting only serves to issue again, and nobody
+      // could issue the draft (PR-100): refused BEFORE annulling, by the
+      // issue's own rule, on the clinical day of the annulment's instant.
+      assertPrescriberMayIssue(
+        {
+          ...current.prescriber.user,
+          contactPhone: current.prescriber.emergencyContactPhone,
+        },
+        clinicalDateOf(request.cancel.cancelledAt),
+      );
 
       await annul(tx, found.id, request.cancel);
       const cancelled = await tx.prescription.findUniqueOrThrow({

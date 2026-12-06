@@ -322,6 +322,16 @@ vuelto a generar siguen diciendo «Sulfas (sin confirmar)», y una receta nueva
 dice «Sulfas, Penicilina».
 **Cubre:** PR-136, PR-137.
 
+### H13 — Sólo corrige quien podrá volver a emitir _(D-441, 05-12-2026)_
+
+D-441 (autor, 05-12-2026). `planes/fix-corregir-receta-acess.md`.
+**Prueba independiente:** con el registro ACESS del médico vencido ayer (y,
+aparte, sin teléfono de contacto), «Corregir» una receta emitida se rechaza
+con el mismo mensaje que la emisión y la receta sigue vigente, sin borrador
+nuevo; con el registro que caduca hoy y el teléfono, se corrige.
+**Cubre:** PR-138. **Solo servidor:** PR-138. La pantalla muestra el rechazo
+como cualquier otro, sin lógica propia.
+
 ### Fuera de las cinco
 
 La **dispensación**, la **interacción medicamento–medicamento**, la **duplicidad
@@ -1377,6 +1387,10 @@ anularla y volver a escribirla, la pantalla lo hace en un solo paso (D-127.4)._
   > **Una atención ya cerrada no admite el borrador** (PR-002), así que la
   > receta de una consulta terminada no se corrige: se anula y se receta en
   > una atención nueva.
+  >
+  > **Ampliado por PR-138 (D-441, 05-12-2026):** tampoco corrige quien no
+  > tiene el registro ACESS vigente (`PRESCRIBER_NOT_LICENSED`) ni el
+  > teléfono de contacto (`PRESCRIBER_CONTACT_REQUIRED`).
 
 ## 11. Fuera del CNMB, sólo la marca; y la «Dosis única» sin duración (D-128.6, D-126)
 
@@ -1695,6 +1709,30 @@ después. Un documento emitido es el registro de un acto y no cambia._
   > la atención y en una receta nueva; quien dispensa una receta vieja ya
   > tiene la regla de preguntar (D-412).
 
+## 17. Sólo corrige quien podrá volver a emitir (D-441)
+
+_D-441, resuelta por el autor el 05-12-2026. «Corregir» anulaba la receta
+emitida y abría un borrador que, con el registro ACESS vencido o sin teléfono
+de contacto, nadie podía emitir (PR-100): el paciente se quedaba sin receta
+válida. El mismo defecto que D-440 arregló en las órdenes (ORD-193)._
+
+- **PR-138** _(amplía PR-109)_ — CUANDO el prescriptor de una receta emitida
+  la corrija (PR-109), SI no tiene número de registro ACESS, no tiene su fecha
+  de caducidad, o esa fecha es anterior al día de la corrección en Ecuador,
+  ENTONCES el sistema DEBERÁ rechazarla con `PRESCRIBER_NOT_LICENSED`
+  (PR-034); y SI su ficha profesional no tiene teléfono de contacto
+  permanente, ENTONCES DEBERÁ rechazarla con `PRESCRIBER_CONTACT_REQUIRED`
+  (PR-040). En los dos casos **NO DEBERÁ** anular la receta, abrir borrador ni
+  escribir bitácora.
+  > **La regla es la de la emisión, no una copia:** una sola función de
+  > dominio la decide en las dos, sobre lo leído en la transacción que
+  > escribe, tras bloquear la atención y la receta, y con la fecha clínica
+  > del reloj de la aplicación. El registro que caduca hoy todavía corrige.
+  >
+  > **Anular sigue igual** (PR-108): una receta se puede anular con el
+  > registro vencido. Lo que no se hace es anularla con la promesa de un
+  > borrador que no saldrá.
+
 ---
 
 ## Códigos de error nuevos
@@ -1714,7 +1752,7 @@ contrato —`code`, estado y mensaje—, salvo los que se indican.
 | `CONCEPT_NOT_PRESCRIBABLE` | 422 | El concepto es de otro catálogo o no estaba vigente en la fecha clínica de la atención. **Uno solo para las dos**: lo que hay que hacer es idéntico, elegir del CNMB | PR-007 |
 | `ALLERGY_CONTRAINDICATION` | 409 | Coincidencia exacta con una alergia no refutada. **409 y no 422**: lo enviado es correcto y lo que lo impide es un hecho de la ficha; la salida es refutar la alergia, y el mensaje lo dice | PR-060 |
 | `PRESCRIBER_PROFILE_REQUIRED` | 403 | La cuenta no tiene ficha profesional activa. `prescription.prescriber_id` es clave foránea a `practitioner`, no a `app_user` | PR-004 |
-| `PRESCRIBER_NOT_LICENSED` | 403 | El prescriptor no tiene número de registro ACESS, no tiene su caducidad o está vencido en la fecha clínica de la emisión. La regla de `PRACTITIONER_NOT_LICENSED` con código propio: aquí el número va impreso en el documento | PR-034 |
+| `PRESCRIBER_NOT_LICENSED` | 403 | El prescriptor no tiene número de registro ACESS, no tiene su caducidad o está vencido en la fecha clínica de la emisión **o de la corrección**. La regla de `PRACTITIONER_NOT_LICENSED` con código propio: aquí el número va impreso en el documento | PR-034, PR-138 |
 | `PRESCRIPTION_DIAGNOSIS_REQUIRED` | 422 | La atención no tiene diagnóstico CIE que imprimir en la receta | PR-095 |
 | `PRESCRIPTION_ESTABLISHMENT_INCOMPLETE` | 422 | La sede no tiene parroquia configurada, así que no hay ciudad de prescripción que imprimir | PR-021 |
 | `PRESCRIPTION_DRAFT_OF_ANOTHER_PRESCRIBER` | 403 | Reescribir, descartar o recuperar un borrador que compuso otro profesional. El nombre del prescriptor va impreso | PR-100, PR-107 |
@@ -1873,6 +1911,7 @@ prueba o el CI falla**.
 | PR-113 | Interfaz (`clinica-web`): emitir con una línea del CNMB marcada pide la confirmación que nombra la línea y no emite hasta confirmarla; sin concepto o en una presentación declarada se emite sin preguntar |
 | PR-136 | **Integración contra PostgreSQL real**: emitir guarda la copia (con «sin confirmar» y con el «sin alergias» en pie); la base rechaza un borrador con copia, una emisión sin ella y cambiarla en una emitida, con control positivo (emitir con ella pasa) |
 | PR-137 | Unitaria del documento (emitida con copia, borrador, emitida sin copia) + **integración contra PostgreSQL** por el servicio: emitida con una alergia sin confirmar, confirmarla y registrar otra no cambian su `allergyHistory`; una receta nueva sí las dice (control) |
+| PR-138 | Unitaria de la regla compartida (sin número, en blanco, sin caducidad, vencido ayer, sin teléfono; caduca hoy corrige) + **integración contra PostgreSQL** por el servicio: vencido ayer, número en blanco, sin caducidad y sin teléfono rechazan la corrección y no cambian ni la receta `ACTIVE`, ni las recetas de la atención, ni la bitácora (contadas antes y después); caduca hoy en Guayaquil y con teléfono, corrige (control positivo) |
 | PR-133 | Unitaria de la frase (una sin confirmar marcada, una confirmada sin marca, las dos juntas) + **integración contra PostgreSQL** del documento: enfermería registra sin confirmar → «(sin confirmar)» en la receta y en el PDF; confirmada → sin marca (control) |
 | PR-117 | Unitaria de la frase (las tres ramas, la fecha en `America/Guayaquil` a las 21:00) y del documento; **integración contra PostgreSQL real** del documento por el servicio: sin nada, la afirmación hecha sobre una ficha absorbida (control positivo), superada por una alergia registrada después aunque se refute, y otra retirada. La receta de una ficha que después se absorbió, en la de DOC-116. Interfaz: la pantalla pinta `allergyHistory` tal cual |
 | PR-100, PR-104 | **Integración contra PostgreSQL real**, con control positivo: reescribir un borrador conserva su id y sustituye las líneas; las de una emitida no se tocan ni desde la base; otra presentación de un concepto que declara las suyas se compone sin justificación y sale marcada (PR-110) |

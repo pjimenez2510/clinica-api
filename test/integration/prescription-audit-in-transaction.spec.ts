@@ -49,7 +49,11 @@ const aLine = () =>
 /** An open attention with a diagnosis, and its prescriber's account. */
 async function aScene(prisma: PrismaClient) {
   const site = await createSite(prisma);
-  const practitioner = await createPractitioner(prisma);
+  // PR-040, PR-138. Somebody who could issue the draft a correction opens.
+  const practitioner = await prisma.practitioner.update({
+    where: { id: (await createPractitioner(prisma)).id },
+    data: { emergencyContactPhone: '0991234567' },
+  });
   const patient = await createPatient(prisma);
   const encounter = await createEncounter(prisma, {
     siteId: site.id,

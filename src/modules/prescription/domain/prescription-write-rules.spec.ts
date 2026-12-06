@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
+import { addDays, clinicalDateOf } from '../../../shared/domain/clinic-time';
 import { RecordChangedError } from '../../../shared/domain/errors/record-changed.error';
 
 import {
   ControlledSubstanceNotPrescribableError,
+  PrescriberContactRequiredError,
+  PrescriberNotLicensedError,
   PrescriptionDraftOfAnotherPrescriberError,
   PrescriptionEncounterNotOpenError,
   PrescriptionNotEditableError,
@@ -14,6 +17,7 @@ import {
   assertDraftOfPrescriber,
   assertDraftRewritable,
   assertNoControlledLine,
+  assertPrescriberMayIssue,
   assertRestorable,
   type LockedPrescription,
 } from './prescription-write-rules';
@@ -177,5 +181,49 @@ describe('sustancia controlada al emitir', () => {
       new ControlledSubstanceNotPrescribableError(3),
     );
     expect(() => assertNoControlledLine(items, new Set())).not.toThrow();
+  });
+});
+
+/**
+ * PR-034, PR-040, PR-138 (D-441). The one rule the issue and «Corregir» both
+ * apply. Every day is anchored to the clinic's day of the run.
+ */
+describe('assertPrescriberMayIssue', () => {
+  const today = clinicalDateOf(new Date());
+  /** A `date` column as Prisma hands it back: UTC midnight of its day. */
+  const day = (offset: number) =>
+    new Date(`${addDays(today, offset)}T00:00:00.000Z`);
+  const inForce = {
+    acessRegistration: 'ACESS-11223',
+    acessExpiresOn: day(30),
+    contactPhone: '0991234567',
+  };
+
+  it('PR-138 PR-034 rechaza sin número, con el número en blanco, sin caducidad o vencido ayer', () => {
+    for (const refused of [
+      { ...inForce, acessRegistration: null },
+      { ...inForce, acessRegistration: '   ' },
+      { ...inForce, acessExpiresOn: null },
+      { ...inForce, acessExpiresOn: day(-1) },
+    ]) {
+      expect(() => assertPrescriberMayIssue(refused, today)).toThrow(
+        PrescriberNotLicensedError,
+      );
+    }
+  });
+
+  it('PR-138 PR-040 rechaza sin teléfono de contacto o con él en blanco', () => {
+    for (const contactPhone of [null, '  ']) {
+      expect(() =>
+        assertPrescriberMayIssue({ ...inForce, contactPhone }, today),
+      ).toThrow(PrescriberContactRequiredError);
+    }
+  });
+
+  it('PR-138 el registro que caduca hoy todavía habilita; vigente y con teléfono, pasa', () => {
+    expect(() =>
+      assertPrescriberMayIssue({ ...inForce, acessExpiresOn: day(0) }, today),
+    ).not.toThrow();
+    expect(() => assertPrescriberMayIssue(inForce, today)).not.toThrow();
   });
 });
