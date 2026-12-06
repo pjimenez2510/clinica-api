@@ -1,7 +1,7 @@
 import type { ConfigService } from '@nestjs/config';
 import type { PinoLogger } from 'nestjs-pino';
 import type { Job, PgBoss } from 'pg-boss';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import type { Env } from '../../config/env.schema';
@@ -58,11 +58,21 @@ const configWith = (values: Record<string, unknown>) =>
 /** A connection whose pg-boss is `boss`; `starts` decides each start. */
 function connectionOver(
   boss: PgBoss,
-  options: { nodeEnv?: string; starts?: (() => Promise<void>)[] } = {},
+  options: {
+    nodeEnv?: string;
+    starts?: (() => Promise<void>)[];
+    schemaMissing?: boolean;
+    created?: boolean[];
+  } = {},
 ): PgBossConnection {
   const starts = options.starts ?? [];
   return new (class extends PgBossConnection {
-    protected override create(): PgBoss {
+    protected override schemaIsMissing(): Promise<boolean> {
+      return Promise.resolve(options.schemaMissing ?? false);
+    }
+
+    protected override create(createSchema: boolean): PgBoss {
+      options.created?.push(createSchema);
       const next = starts.shift();
       if (next) (boss as unknown as { start: () => Promise<void> }).start = next; // prettier-ignore
       return boss;
@@ -74,6 +84,18 @@ const draft = z.strictObject({ runId: z.uuid() });
 const RUN = '01990000-0000-7000-8000-0000000000a1';
 
 describe('la conexión pg-boss compartida', () => {
+  it('SRI-040 D-439: pg-boss crea su esquema sólo si falta; si ya existe no lo intenta, que la cuenta de la API no puede crear en la base', async () => {
+    for (const schemaMissing of [false, true]) {
+      const created: boolean[] = [];
+      const connection = connectionOver(stubBoss().boss, {
+        schemaMissing,
+        created,
+      });
+      await connection.declareQueue('sri-send', draft, { policy: 'stately' });
+      expect(created).toEqual([schemaMissing]);
+    }
+  });
+
   it('SRI-105: cada módulo declara sus colas una vez; un nombre repetido falla, sea del mismo módulo o de otro', async () => {
     const { boss, queues } = stubBoss();
     const connection = connectionOver(boss);
@@ -210,6 +232,8 @@ describe('la conexión pg-boss compartida', () => {
       policy: 'stately',
     });
     const shutdown = connection.onApplicationShutdown();
+    // pg-boss is built once the schema has been looked for (D-439).
+    await vi.waitFor(() => expect(finishStart).toBeTypeOf('function'));
     finishStart();
     await shutdown;
     // The declaration in flight does not hand out a handle on a stopped boss.

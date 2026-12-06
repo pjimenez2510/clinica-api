@@ -1,6 +1,7 @@
 import { Injectable, type OnApplicationShutdown } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PinoLogger } from 'nestjs-pino';
+import { Client } from 'pg';
 import {
   type Job,
   PgBoss,
@@ -110,14 +111,39 @@ export class PgBossConnection implements OnApplicationShutdown {
   }
 
   /** The library itself; the tests replace it with a stub. */
-  protected create(): PgBoss {
+  protected create(createSchema: boolean): PgBoss {
     return new PgBoss({
       connectionString: this.config.get('DATABASE_URL', { infer: true }),
       schema: 'pgboss',
+      createSchema,
       // AU-062. Its own pool, small: it polls and fetches, the work itself
       // runs on the API's pool.
       max: this.config.get('DB_QUEUE_POOL_MAX', { infer: true }),
     });
+  }
+
+  /**
+   * D-439 §3. Whether `pgboss` is still to be created. pg-boss installs with
+   * `CREATE SCHEMA IF NOT EXISTS`, and PostgreSQL checks the CREATE privilege
+   * on the database BEFORE it looks for the schema: the API's account
+   * (`clinica_api`) has no such privilege, so in production pg-boss never
+   * started, although the deployment had created the schema for it
+   * (`deploy/postgres-init/10-clinica-api.sh`). Asked only when it is
+   * missing — a development database the owner reaches, freshly reset.
+   */
+  protected async schemaIsMissing(): Promise<boolean> {
+    const client = new Client({
+      connectionString: this.config.get('DATABASE_URL', { infer: true }),
+    });
+    await client.connect();
+    try {
+      const { rows } = await client.query<{ missing: boolean }>(
+        `SELECT to_regnamespace('pgboss') IS NULL AS missing`,
+      );
+      return rows[0]?.missing ?? true;
+    } finally {
+      await client.end();
+    }
   }
 
   private instance(): Promise<PgBoss> {
@@ -135,7 +161,7 @@ export class PgBossConnection implements OnApplicationShutdown {
     this.starting ??= (async () => {
       let boss: PgBoss | null = null;
       try {
-        boss = this.create();
+        boss = this.create(await this.schemaIsMissing());
         // pg-boss emits its own operational errors (a lost connection, a
         // failed maintenance pass); unheard, they would crash the process.
         boss.on('error', (error) =>
