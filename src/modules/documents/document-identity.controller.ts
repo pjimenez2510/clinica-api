@@ -1,6 +1,9 @@
 import {
   Controller,
+  Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Put,
@@ -10,6 +13,7 @@ import {
 import {
   ApiBody,
   ApiConsumes,
+  ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
   ApiProduces,
@@ -20,6 +24,7 @@ import type { Request, Response } from 'express';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import { assertClinicWideScope } from '../../shared/authorisation/site-scope';
 import { RequirePermission } from '../../shared/http/auth.decorators';
+import type { Requester } from '../../shared/kernel/requester';
 import { rawBodyOf } from '../../shared/http/raw-body';
 
 import { DocumentIdentityService } from './application/document-identity.service';
@@ -148,6 +153,65 @@ export class DocumentIdentityController {
     return toImageResponse(stored);
   }
 
+  /**
+   * DOC-134. Removes the logo: the establishment points at nothing and the
+   * image row stays (DOC-058). Same permission and scope as setting it.
+   */
+  @Delete('establishments/:establishmentId/logo')
+  @RequirePermission('site:manage', 'global')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Quitar el logo del establecimiento' })
+  @ApiNoContentResponse()
+  async removeLogo(
+    @Param('establishmentId', ParseUUIDPipe) establishmentId: string,
+    @Req() req: Request,
+  ): Promise<void> {
+    assertClinicWideScope(this.currentUser.requirePrincipal(), 'site:manage');
+    await this.identity.removeEstablishmentLogo(
+      establishmentId,
+      this.requester(req),
+    );
+  }
+
+  /**
+   * DOC-133. Removes the seal: the documents emitted from now on print the
+   * labelled empty box (DOC-060); those already emitted keep their bytes.
+   */
+  @Delete('practitioners/:practitionerId/seal')
+  @RequirePermission('staff:manage', 'global')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Quitar el sello del profesional' })
+  @ApiNoContentResponse()
+  async removeSeal(
+    @Param('practitionerId', ParseUUIDPipe) practitionerId: string,
+    @Req() req: Request,
+  ): Promise<void> {
+    assertClinicWideScope(this.currentUser.requirePrincipal(), 'staff:manage');
+    await this.identity.removePractitionerImage(
+      practitionerId,
+      'seal',
+      this.requester(req),
+    );
+  }
+
+  /** DOC-133. Removes the scanned signature, as the seal. */
+  @Delete('practitioners/:practitionerId/signature')
+  @RequirePermission('staff:manage', 'global')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Quitar la firma escaneada del profesional' })
+  @ApiNoContentResponse()
+  async removeSignature(
+    @Param('practitionerId', ParseUUIDPipe) practitionerId: string,
+    @Req() req: Request,
+  ): Promise<void> {
+    assertClinicWideScope(this.currentUser.requirePrincipal(), 'staff:manage');
+    await this.identity.removePractitionerImage(
+      practitionerId,
+      'signature',
+      this.requester(req),
+    );
+  }
+
   /** DOC-061. The current logo, as stored (re-encoded, DOC-054). */
   @Get('establishments/:establishmentId/logo')
   @RequirePermission('site:read', 'global')
@@ -188,6 +252,15 @@ export class DocumentIdentityController {
       res,
       await this.identity.practitionerImage(practitionerId, 'signature'),
     );
+  }
+
+  /** Who is asking, for the trail of a removal (DOC-133, DOC-134). */
+  private requester(req: Request): Requester {
+    return {
+      userId: this.currentUser.requireUserId(),
+      ip: req.ip,
+      userAgent: req.get('user-agent'),
+    };
   }
 }
 

@@ -8,6 +8,7 @@ import {
   type EstablishmentLogo,
   type PractitionerImages,
 } from '../../../shared/contracts/identity-images.port';
+import type { Requester } from '../../../shared/kernel/requester';
 
 import {
   IMAGE_NORMALISER,
@@ -103,6 +104,40 @@ export class DocumentIdentityService {
     );
     if (!attached) throw new DocumentSubjectNotFoundError();
     return stored;
+  }
+
+  /**
+   * DOC-134. The establishment goes back to printing without a logo
+   * (DOC-059). The image row stays (DOC-058); removing what is not there
+   * is not an error, and writes nothing.
+   */
+  async removeEstablishmentLogo(
+    establishmentId: string,
+    requester: Requester,
+  ): Promise<void> {
+    const outcome = await this.establishments.detachLogo(
+      establishmentId,
+      requester,
+    );
+    if (outcome === 'not-found') throw new DocumentSubjectNotFoundError();
+  }
+
+  /**
+   * DOC-133. The practitioner's documents go back to the labelled empty box
+   * (DOC-060). What was already emitted keeps its bytes: it is
+   * `document_render.content`, and nothing here touches it.
+   */
+  async removePractitionerImage(
+    practitionerId: string,
+    slot: 'seal' | 'signature',
+    requester: Requester,
+  ): Promise<void> {
+    const outcome = await this.practitioners.detachImage(
+      practitionerId,
+      slot,
+      requester,
+    );
+    if (outcome === 'not-found') throw new DocumentSubjectNotFoundError();
   }
 
   /** DOC-061. The current logo, so the screen shows what is set. */
