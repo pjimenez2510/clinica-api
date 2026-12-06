@@ -597,6 +597,23 @@ sigue funcionando con el registro vencido.
 **Cubre:** ORD-193. **Solo servidor:** ORD-193. La pantalla muestra el rechazo
 como cualquier otro, sin lógica propia.
 
+### E31 — La cédula ecuatoriana completa elige sola su ficha en la cola _(P1, 06-12-2026)_
+
+D-346 (autor, 06-12-2026), que devuelve a la pantalla la garantía de D-066.
+Plan: `planes/fix-cedula-elige-ficha.md`.
+
+**Por qué es P1:** con el buscador de ORD-189, una cédula ecuatoriana y una
+colombiana con el mismo número salían las dos, y quien transcribe el informe
+en papel podía elegir a la otra persona y transcribir en su orden un resultado
+que después no se puede anular.
+**Prueba independiente:** una ficha con cédula `ECU` y otra con cédula `COL`
+del mismo número; teclear el número entero en la cola ofrece una sola opción y
+trae sólo las órdenes de la ecuatoriana; un número válido que sólo lleva una
+ficha `COL` da `RESULT_CHART_UNMATCHED`; por apellido el buscador lista como
+antes.
+**Cubre:** ORD-194. **Solo interfaz:** ORD-194. El servidor ya resuelve la
+cédula por ORD-081 y deja su fila de bitácora por ORD-026.
+
 ### Fuera de las ocho
 
 **Transcripción masiva y gráficas de evolución.** Se transcribe **solo lo que se
@@ -2990,6 +3007,24 @@ clínico**; lo construido se cambia sin tocar datos._
   > Anular un examen suelto (ORD-007) **no** la mira: queda para quien se
   > equivocó, con o sin registro.
 
+- **ORD-194** _(solo interfaz)_ — CUANDO lo tecleado en el buscador de
+  pacientes de la cola de órdenes sin resultado sea una `Cedula` ecuatoriana
+  completa y válida —diez dígitos, provincia y dígito verificador—, la
+  pantalla DEBERÁ ofrecer una sola opción, esa cédula, SIN listar fichas del
+  registro, y elegirla DEBERÁ pedir la cola por la cédula (ORD-081, ORD-026),
+  no por ninguna ficha; SI ninguna ficha vigente la lleva como cédula
+  ecuatoriana ENTONCES DEBERÁ mostrar la frase de `RESULT_CHART_UNMATCHED`
+  sin ofrecer registrar a nadie (ORD-080). Por nombre, por número de historia
+  o por un documento incompleto, el buscador DEBERÁ seguir como en ORD-189.
+
+  > D-346. El número completo del informe en papel ya identifica a una sola
+  > ficha (D-066): dejar elegir entre la ecuatoriana y una colombiana con el
+  > mismo número es dejar elegir a la persona equivocada. Diez dígitos que no
+  > pasan el verificador no son una cédula ecuatoriana y se buscan como un
+  > documento cualquiera. Cada elección es una búsqueda, con su fila en
+  > `access_audit`, como elegir una ficha (ORD-189). El mensaje del servidor
+  > manda a buscar a la persona por su nombre, en el mismo buscador.
+
 ---
 
 ## Códigos de error nuevos
@@ -3181,6 +3216,7 @@ columnas donde registrar quién lo decidió y por qué.
 | ORD-178, ORD-180 | Interfaz | El aviso en un clic y el toast de la primera lectura son de la pantalla; el medio `WHATSAPP` se prueba además contra la base. |
 | ORD-192 | Unitario e integración | La regla es pura y se prueba con el reloj derivado (sin número, en blanco, sin caducidad, vencido ayer; vigente hasta su último día a las 23:30 de Guayaquil); por HTTP, sin caducidad responde 403 y la orden sigue en borrador sin número, con control positivo. |
 | ORD-193 | Integración | Contra la base, con el servicio: vencido ayer, número en blanco y sin caducidad rechazan la corrección y no cambian ni las líneas anuladas ni las órdenes de la atención (contadas antes y después); caduca hoy en Guayaquil, corrige (control positivo). Anular un examen suelto (ORD-007) con el registro vencido sigue anulando. |
+| ORD-194 | Interfaz | Componente: con la cédula ecuatoriana válida el buscador no pide el registro y ofrece una sola opción; diez dígitos con verificador malo, prefijo o apellido buscan como antes; la cola pide `cedula`, no `patientId`, y enseña `RESULT_CHART_UNMATCHED` sin registrar. Recorrido `f07-informe-papel` con una ficha `ECU` y otra `COL` del mismo número. |
 | Todos los códigos de error | Unitario | Contrato: `code`, categoría y mensaje. |
 
 ---
