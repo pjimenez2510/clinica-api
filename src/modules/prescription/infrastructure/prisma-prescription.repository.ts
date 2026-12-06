@@ -36,6 +36,7 @@ import {
   assertAttentionAdmitsPrescribing,
   assertCityOfPrescription,
   assertCorrectable,
+  assertDiagnosisRecorded,
   assertDraftOfPrescriber,
   assertDraftRewritable,
   assertNoControlledLine,
@@ -674,6 +675,9 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
               status: true,
               // PR-138, D-442. The site whose city the draft's issue prints.
               site: { select: { parish: { select: { parentId: true } } } },
+              // PR-138, D-443. The diagnoses the draft's issue counts, read
+              // on the locked attention.
+              _count: { select: { diagnoses: true } },
             },
           },
           // PR-138. What the draft's issue will judge, read on the locked row.
@@ -708,6 +712,8 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
       assertCityOfPrescription(
         await cityOfPrescriptionIn(tx, current.encounter.site),
       );
+      // PR-138, D-443. Nor in an attention with no diagnosis (PR-095).
+      assertDiagnosisRecorded(current.encounter._count.diagnoses);
 
       await annul(tx, found.id, request.cancel);
       const cancelled = await tx.prescription.findUniqueOrThrow({
