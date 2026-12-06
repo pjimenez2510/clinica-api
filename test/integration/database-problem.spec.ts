@@ -212,7 +212,11 @@ describe('database errors become usable responses', () => {
     });
 
     const problem = await problemFrom(
-      prisma.accessAudit.delete({ where: { id: entry.id } }),
+      prisma.accessAudit.delete({
+        where: {
+          id_occurredAt: { id: entry.id, occurredAt: entry.occurredAt },
+        },
+      }),
     );
 
     expect(problem?.status).toBe(HttpStatus.CONFLICT);
