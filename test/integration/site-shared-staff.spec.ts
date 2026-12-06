@@ -52,6 +52,8 @@ describe('D-378 personal compartido, cuentas sin roles y el establecimiento', ()
         .put(`/api/v1${path}`)
         .set('Authorization', `Bearer ${token}`)
         .send(body),
+    delete: (path: string) =>
+      api().delete(`/api/v1${path}`).set('Authorization', `Bearer ${token}`),
     upload: (path: string, bytes: Buffer) =>
       api()
         .put(`/api/v1${path}`)
@@ -502,6 +504,40 @@ describe('D-378 personal compartido, cuentas sin roles y el establecimiento', ()
         expect(done.status, done.text).toBe(200);
       }
       expect(await row()).not.toEqual(before);
+    });
+
+    it('DOC-134 Norte no quita el logo del establecimiento; toda la clínica sí', async () => {
+      const current = await as(world.clinicToken).get(
+        '/organization/establishment',
+      );
+      expect(current.status, current.text).toBe(200);
+      const { id } = current.body as { id: string };
+      const path = `/documents/identity/establishments/${id}/logo`;
+      const png = await sharp({
+        create: { width: 30, height: 30, channels: 3, background: '#000000' },
+      })
+        .png()
+        .toBuffer();
+      const put = await as(world.clinicToken).upload(path, png);
+      expect(put.status, put.text).toBe(200);
+      const logo = async () =>
+        (
+          await prisma.establishment.findUniqueOrThrow({
+            where: { id },
+            select: { logoImageId: true },
+          })
+        ).logoImageId;
+      const before = await logo();
+      expect(before).not.toBeNull();
+
+      const refused = await as(world.norteToken).delete(path);
+      expect(refused.status, refused.text).toBe(403);
+      expect(codeOf(refused)).toBe('SITE_SCOPE_DENIED');
+      expect(await logo()).toBe(before);
+
+      const done = await as(world.clinicToken).delete(path);
+      expect(done.status, done.text).toBe(204);
+      expect(await logo()).toBeNull();
     });
   });
 });

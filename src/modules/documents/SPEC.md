@@ -432,7 +432,7 @@ el PDF que descarga `clinica-web/e2e/flujos/f07-resultados-pdf.spec.ts`).
 sólo en Norte no sustituye el sello ni la firma de un profesional, y una que lee
 en las dos sedes y escribe sólo en Norte no anula el PDF de una receta de Sur;
 la de toda la clínica hace las dos cosas.
-**Cubre:** DOC-128, DOC-129.
+**Cubre:** DOC-128, DOC-129, DOC-133, DOC-134.
 
 ### H17 — «Sin confirmar» en el resumen y en la copia de la historia (D-399) _(03-12-2026)_
 
@@ -870,6 +870,30 @@ registrar «Penicilina» sigue diciendo «Sulfas (sin confirmar)».
   > Origen: D-375 §1 (25-11-2026): se imprimen en las recetas de cualquier
   > sede donde ese profesional atienda.
 
+- **DOC-133** — CUANDO quien tenga `staff:manage` concedido en toda la
+  clínica (DOC-128) **quite** el sello o la firma escaneada de un profesional,
+  el sistema DEBERÁ dejar su referencia **en nulo** sin `UPDATE` ni `DELETE`
+  sobre `document_image` (DOC-058), DEBERÁ dejar en la **misma transacción**
+  una fila de bitácora (`staff`, `UPDATE`) con quién, cuándo y el id de la
+  imagen quitada, y los documentos que se emitan desde entonces DEBERÁN salir
+  con el recuadro vacío (DOC-060); los **ya emitidos** DEBERÁN conservar sus
+  bytes. SI no había imagen, ENTONCES DEBERÁ responder 204 **sin** fila de
+  bitácora; SI el profesional no existe, ENTONCES 404
+  `DOCUMENT_SUBJECT_NOT_FOUND`; SI el permiso no es de toda la clínica,
+  ENTONCES 403 `SITE_SCOPE_DENIED` sin cambiar nada.
+  > Origen: petición del autor (06-12-2026): un sello o una firma subidos por
+  > error, o que ya no valen, no se podían retirar. Quitar no es borrar: la
+  > imagen queda en la base con quién la subió, y la bitácora dice quién la
+  > retiró. Como ST-009, quitar lo que no está no es un error ni deja ruido.
+
+- **DOC-134** — CUANDO quien tenga `site:manage` concedido en toda la clínica
+  (OR-068) **quite** el logo del establecimiento, el sistema DEBERÁ hacer lo
+  mismo que DOC-133 sobre `establishment.logo_image_id`, con la fila de
+  bitácora de `organization`, y los documentos nuevos DEBERÁN salir sin logo
+  (DOC-059).
+  > El logo no es campo obligatorio de ninguno de los documentos (DOC-059): no
+  > hay norma que impida quitarlo.
+
 ---
 
 ## 4. La página: geometría y ranuras
@@ -1252,8 +1276,8 @@ registrar «Penicilina» sigue diciendo «Sulfas (sin confirmar)».
   `record:read` (y la que anula a otro, además `record:write`, DOC-129); las
   del RIDE, `billing:read`; las de la plantilla,
   `config:read` para leer y `config:manage` para publicar; las del logo,
-  `site:read` y `site:manage`; las del sello y la firma, `staff:read` para leer
-  y `staff:manage` en toda la clínica para cambiar (DOC-128); y la de verificación (DOC-094) es `@Public()`
+  `site:read` para leer y `site:manage` para cambiar o quitar (DOC-134); las del sello y la firma, `staff:read` para leer
+  y `staff:manage` en toda la clínica para cambiar o quitar (DOC-128, DOC-133); y la de verificación (DOC-094) es `@Public()`
   con tope de peticiones, **la única**.
 
   > **Ningún permiso nuevo, y es una decisión.** Emitir el artefacto no revela

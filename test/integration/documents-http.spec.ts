@@ -2256,6 +2256,237 @@ describe('los documentos por HTTP', () => {
     });
   });
 
+  describe('DOC-133 DOC-134 quitar el sello, la firma y el logo', () => {
+    const put = (path: string, token: string, body: Buffer) =>
+      request(app.getHttpServer())
+        .put(`/api/v1${path}`)
+        .set('Authorization', `Bearer ${token}`)
+        .set('Content-Type', 'image/png')
+        .send(body);
+    const remove = (path: string, token: string) =>
+      request(app.getHttpServer())
+        .delete(`/api/v1${path}`)
+        .set('Authorization', `Bearer ${token}`);
+    /** Noise, so the image weighs enough for its absence to show in the PDF. */
+    const noisyPng = () =>
+      sharp({
+        create: {
+          width: 120,
+          height: 120,
+          channels: 3,
+          background: '#808080',
+          noise: { type: 'gaussian', mean: 128, sigma: 40 },
+        },
+      })
+        .png()
+        .toBuffer();
+    const adminId = async () =>
+      (
+        await prisma.user.findUniqueOrThrow({
+          where: { email: 'admin@clinica.ec' },
+        })
+      ).id;
+
+    it('DOC-133 quitar el sello deja la referencia en nulo, conserva la imagen y lo dice la bitácora', async () => {
+      const path = `/documents/identity/practitioners/${practitionerId}/seal`;
+      const stored = (await put(path, adminToken, await noisyPng()).expect(200))
+        .body as { id: string };
+      const images = await prisma.documentImage.count();
+
+      // The doctor holds `record:read` and not `staff:manage`: nothing moves.
+      const denied = await remove(path, doctorToken).expect(403);
+      expect((denied.body as Problem).code).toBe('PERMISSION_DENIED');
+      const kept = await prisma.practitioner.findUniqueOrThrow({
+        where: { id: practitionerId },
+      });
+      expect(kept.sealImageId).toBe(stored.id);
+
+      await remove(path, adminToken).expect(204);
+
+      const after = await prisma.practitioner.findUniqueOrThrow({
+        where: { id: practitionerId },
+      });
+      expect(after.sealImageId).toBeNull();
+      // DOC-058: the image row is still there, untouched.
+      await expect(prisma.documentImage.count()).resolves.toBe(images);
+      await expect(
+        prisma.documentImage.findUnique({ where: { id: stored.id } }),
+      ).resolves.not.toBeNull();
+
+      const trail = await prisma.accessAudit.findMany({
+        where: { resourceType: 'staff', resourceId: practitionerId },
+      });
+      expect(trail).toHaveLength(1);
+      expect(trail[0]).toMatchObject({
+        action: 'UPDATE',
+        userId: await adminId(),
+        before: { sealImageId: stored.id },
+        after: { sealImageId: null },
+      });
+
+      const gone = await get(path, adminToken).expect(404);
+      expect((gone.body as Problem).code).toBe('DOCUMENT_IMAGE_NOT_FOUND');
+    });
+
+    it('DOC-133 quitar la firma que no está responde 204 sin bitácora; un profesional inexistente, 404', async () => {
+      const path = `/documents/identity/practitioners/${practitionerId}/signature`;
+      await remove(path, adminToken).expect(204);
+      await expect(
+        prisma.accessAudit.count({ where: { resourceType: 'staff' } }),
+      ).resolves.toBe(0);
+
+      // Control: with a signature, the same call removes it and leaves a row.
+      await put(path, adminToken, await noisyPng()).expect(200);
+      await remove(path, adminToken).expect(204);
+      const after = await prisma.practitioner.findUniqueOrThrow({
+        where: { id: practitionerId },
+      });
+      expect(after.signatureImageId).toBeNull();
+      await expect(
+        prisma.accessAudit.count({ where: { resourceType: 'staff' } }),
+      ).resolves.toBe(1);
+
+      const missing = await remove(
+        `/documents/identity/practitioners/${randomUUID()}/signature`,
+        adminToken,
+      ).expect(404);
+      expect((missing.body as Problem).code).toBe('DOCUMENT_SUBJECT_NOT_FOUND');
+    });
+
+    it('DOC-133 DOC-134 si la bitácora no se puede escribir, no se quita nada; con ella, sí', async () => {
+      const seal = `/documents/identity/practitioners/${practitionerId}/seal`;
+      const logo = `/documents/identity/establishments/${establishmentId}/logo`;
+      const sealId = (
+        (await put(seal, adminToken, await noisyPng()).expect(200)).body as {
+          id: string;
+        }
+      ).id;
+      const logoId = (
+        (await put(logo, adminToken, await noisyPng()).expect(200)).body as {
+          id: string;
+        }
+      ).id;
+      await prisma.$executeRawUnsafe(`
+        CREATE OR REPLACE FUNCTION test_refuse_identity_trail() RETURNS TRIGGER
+        LANGUAGE plpgsql AS $$
+        BEGIN
+          IF NEW.resource_type IN ('staff', 'organization') AND NEW.action = 'UPDATE' THEN
+            RAISE EXCEPTION 'trail unavailable (test)' USING ERRCODE = 'XX000';
+          END IF;
+          RETURN NEW;
+        END; $$`);
+      await prisma.$executeRawUnsafe(`
+        CREATE TRIGGER trg_test_refuse_identity_trail BEFORE INSERT ON access_audit
+        FOR EACH ROW EXECUTE FUNCTION test_refuse_identity_trail()`);
+      try {
+        for (const path of [seal, logo]) {
+          const refused = await remove(path, adminToken);
+          expect(refused.status).toBeGreaterThanOrEqual(500);
+        }
+        const practitioner = await prisma.practitioner.findUniqueOrThrow({
+          where: { id: practitionerId },
+        });
+        expect(practitioner.sealImageId).toBe(sealId);
+        const establishment = await prisma.establishment.findUniqueOrThrow({
+          where: { id: establishmentId },
+        });
+        expect(establishment.logoImageId).toBe(logoId);
+      } finally {
+        await prisma.$executeRawUnsafe(
+          'DROP TRIGGER trg_test_refuse_identity_trail ON access_audit',
+        );
+        await prisma.$executeRawUnsafe(
+          'DROP FUNCTION test_refuse_identity_trail()',
+        );
+      }
+
+      // Control: the same calls, with the trail writable, remove both.
+      await remove(seal, adminToken).expect(204);
+      await remove(logo, adminToken).expect(204);
+      const after = await prisma.practitioner.findUniqueOrThrow({
+        where: { id: practitionerId },
+      });
+      expect(after.sealImageId).toBeNull();
+      const establishment = await prisma.establishment.findUniqueOrThrow({
+        where: { id: establishmentId },
+      });
+      expect(establishment.logoImageId).toBeNull();
+    });
+
+    it('DOC-133 DOC-060 el documento ya emitido conserva sus bytes y el siguiente sale sin sello', async () => {
+      await publishTemplate();
+      const path = `/documents/identity/practitioners/${practitionerId}/seal`;
+      await put(path, adminToken, await noisyPng()).expect(200);
+
+      const withSeal = (
+        await post('/documents/renders', doctorToken, {
+          kind: 'PRESCRIPTION',
+          subjectId: prescriptionId,
+        }).expect(201)
+      ).body as RenderBody;
+
+      await remove(path, adminToken).expect(204);
+
+      const archived = await prisma.documentRender.findUniqueOrThrow({
+        where: { id: withSeal.id },
+      });
+      expect(archived.sha256).toBe(withSeal.sha256);
+      expect(createHash('sha256').update(archived.content).digest('hex')).toBe(
+        withSeal.sha256,
+      );
+
+      const withoutSeal = (
+        await post('/documents/renders/supersede', doctorToken, {
+          kind: 'PRESCRIPTION',
+          subjectId: prescriptionId,
+          supersedesId: withSeal.id,
+          reason: 'Se reimprime sin el sello retirado',
+        }).expect(201)
+      ).body as RenderBody;
+      // The seal is printed twice (art. 5 d.iii and e.iv): without it, the
+      // file loses the image and keeps the labelled box.
+      expect(withoutSeal.byteSize).toBeLessThan(withSeal.byteSize);
+    });
+
+    it('DOC-134 quitar el logo deja el establecimiento sin logo, conserva la imagen y lo dice la bitácora', async () => {
+      const path = `/documents/identity/establishments/${establishmentId}/logo`;
+      const stored = (await put(path, adminToken, await noisyPng()).expect(200))
+        .body as { id: string };
+      const images = await prisma.documentImage.count();
+
+      const denied = await remove(path, doctorToken).expect(403);
+      expect((denied.body as Problem).code).toBe('PERMISSION_DENIED');
+      await remove(path, adminToken).expect(204);
+
+      const establishment = await prisma.establishment.findUniqueOrThrow({
+        where: { id: establishmentId },
+      });
+      expect(establishment.logoImageId).toBeNull();
+      await expect(prisma.documentImage.count()).resolves.toBe(images);
+      const trail = await prisma.accessAudit.findMany({
+        where: { resourceType: 'organization', resourceId: establishmentId },
+      });
+      expect(trail).toHaveLength(1);
+      expect(trail[0]).toMatchObject({
+        action: 'UPDATE',
+        userId: await adminId(),
+        before: { logoImageId: stored.id },
+        after: { logoImageId: null },
+      });
+
+      // Again: nothing to remove, nothing written.
+      await remove(path, adminToken).expect(204);
+      await expect(
+        prisma.accessAudit.count({ where: { resourceType: 'organization' } }),
+      ).resolves.toBe(1);
+      const missing = await remove(
+        `/documents/identity/establishments/${randomUUID()}/logo`,
+        adminToken,
+      ).expect(404);
+      expect((missing.body as Problem).code).toBe('DOCUMENT_SUBJECT_NOT_FOUND');
+    });
+  });
+
   describe('DOC-118 DOC-119 la copia certificada de la historia clínica (D-198 §1)', () => {
     const DAY = 24 * 60 * 60 * 1000;
     /**

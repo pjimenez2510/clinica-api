@@ -17,6 +17,7 @@ import { sampleSubject } from '../domain/document-samples';
 import { CLINICAL_DOCUMENT_KINDS } from '../domain/document-kind';
 import type { DocumentKind } from '../domain/document-kind';
 import type { StoredImage, StoredImageSummary } from '../domain/document-image';
+import type { DetachOutcome } from '../../../shared/contracts/identity-images.port';
 import type {
   ClinicalRecordCopyLookup,
   DocumentContext,
@@ -330,6 +331,27 @@ class FakeRepository implements DocumentRepository {
     if (!this.attachSucceeds) return Promise.resolve(false);
     this.practitionerImages.set(`${practitionerId}:${slot}`, imageId);
     return Promise.resolve(true);
+  }
+
+  /** DOC-134. `not-found` plays a missing establishment, like `attachLogo`. */
+  detachLogo(establishmentId: string): Promise<DetachOutcome> {
+    if (!this.attachSucceeds) return Promise.resolve('not-found');
+    return Promise.resolve(
+      this.logoOf.delete(establishmentId) ? 'detached' : 'nothing-attached',
+    );
+  }
+
+  /** DOC-133. As `detachLogo`, for a practitioner's seal or signature. */
+  detachImage(
+    practitionerId: string,
+    slot: 'seal' | 'signature',
+  ): Promise<DetachOutcome> {
+    if (!this.attachSucceeds) return Promise.resolve('not-found');
+    return Promise.resolve(
+      this.practitionerImages.delete(`${practitionerId}:${slot}`)
+        ? 'detached'
+        : 'nothing-attached',
+    );
   }
 }
 

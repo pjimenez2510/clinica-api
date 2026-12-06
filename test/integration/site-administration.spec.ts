@@ -263,6 +263,50 @@ describe('D-375 la administración de una sede no obra sobre otra', () => {
     });
   });
 
+  describe('DOC-133 quitar el sello y la firma, de toda la clínica', () => {
+    it('DOC-133 Norte no quita el sello ni la firma ni de quien atiende sólo en Norte; toda la clínica sí', async () => {
+      const png = await sharp({
+        create: { width: 30, height: 30, channels: 3, background: '#000000' },
+      })
+        .png()
+        .toBuffer();
+      const id = practitioner.norte;
+      for (const kind of ['seal', 'signature']) {
+        const put = await as(world.clinicToken).upload(
+          `/documents/identity/practitioners/${id}/${kind}`,
+          png,
+        );
+        expect(put.status, put.text).toBe(200);
+      }
+      const row = () =>
+        prisma.practitioner.findUniqueOrThrow({
+          where: { id },
+          select: { sealImageId: true, signatureImageId: true },
+        });
+      const before = await row();
+
+      for (const kind of ['seal', 'signature']) {
+        const refused = await as(world.norteToken).delete(
+          `/documents/identity/practitioners/${id}/${kind}`,
+        );
+        expect(refused.status, refused.text).toBe(403);
+        expect(codeOf(refused)).toBe('SITE_SCOPE_DENIED');
+      }
+      expect(await row()).toEqual(before);
+
+      for (const kind of ['seal', 'signature']) {
+        const done = await as(world.clinicToken).delete(
+          `/documents/identity/practitioners/${id}/${kind}`,
+        );
+        expect(done.status, done.text).toBe(204);
+      }
+      expect(await row()).toEqual({
+        sealImageId: null,
+        signatureImageId: null,
+      });
+    });
+  });
+
   describe('AU-076 las cuentas, por las sedes de sus concesiones', () => {
     it('AU-076 Norte no edita, desactiva, reactiva ni reinvita una cuenta con concesiones en Sur, y nada cambia', async () => {
       const norte = as(world.norteToken);
