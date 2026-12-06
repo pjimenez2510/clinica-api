@@ -1,4 +1,4 @@
-import { type ClinicalDate } from '../../../shared/domain/clinic-time';
+import type { ClinicalDate } from '../../../shared/domain/clinic-time';
 
 /**
  * AG-017, AG-018. One site's day, optionally narrowed to a practitioner or a

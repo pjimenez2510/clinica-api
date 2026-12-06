@@ -1,4 +1,5 @@
 import type { AgendaService } from '../../src/modules/agenda/application/agenda.service.ts';
+import type { BookingService } from '../../src/modules/agenda/application/booking.service.ts';
 import type { BoardService } from '../../src/modules/agenda/application/board.service.ts';
 import type { CashService } from '../../src/modules/billing/application/cash.service.ts';
 import type { CreditNoteService } from '../../src/modules/billing/application/credit-note.service.ts';
@@ -70,6 +71,7 @@ import {
 export interface DemoServices {
   prisma: PrismaService;
   money: typeof MoneyType;
+  booking: BookingService;
   agenda: AgendaService;
   board: BoardService;
   encounters: EncounterService;
@@ -451,7 +453,7 @@ export async function seedDemo(
   const openTurns = new Set<string>();
 
   async function book(visit: { siteId: string; practitionerId: string; at: Date }, patientId: string, first: boolean, channel: 'PHONE' | 'WEB') {
-    return s.agenda.book(
+    return s.booking.book(
       { siteId: visit.siteId, practitionerId: visit.practitionerId, patientId, startsAt: visit.at, endsAt: new Date(visit.at.getTime() + SLOT_MINUTES * MINUTE), bookingChannel: channel, serviceId: first ? consultation.first : consultation.subsequent, reason: 'Consulta' }, // prettier-ignore
       { userId: RECEPTION! },
     );

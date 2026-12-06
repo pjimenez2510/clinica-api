@@ -12,6 +12,7 @@ import { AgendaAlertsController } from './agenda-alerts.controller';
 import { AgendaController } from './agenda.controller';
 import { AgendaCalendarController } from './agenda-calendar.controller';
 import { AgendaBlockController } from './agenda-block.controller';
+import { BookingController } from './booking.controller';
 import { AgendaMetricsController } from './agenda-metrics.controller';
 import { AgendaReferenceController } from './agenda-reference.controller';
 import { AgendaUnattendedController } from './agenda-unattended.controller';
@@ -29,6 +30,7 @@ import { ARRIVAL_REFERRAL_REPOSITORY } from './domain/arrival-referral.repositor
 import { MAX_REFERRAL_ATTACHMENT_BYTES } from './domain/referral-attachment';
 import { PrismaArrivalReferralRepository } from './infrastructure/prisma-arrival-referral.repository';
 import { AgendaService } from './application/agenda.service';
+import { BookingService } from './application/booking.service';
 import { AgendaBlockService } from './application/agenda-block.service';
 import { AgendaCalendarService } from './application/agenda-calendar.service';
 import { AgendaReferenceService } from './application/agenda-reference.service';
@@ -86,6 +88,7 @@ import { WaitlistController } from './waitlist.controller';
     AgendaController,
     AgendaCalendarController,
     AgendaBlockController,
+    BookingController,
     AgendaAlertsController,
     AgendaMetricsController,
     AgendaReferenceController,
@@ -98,6 +101,7 @@ import { WaitlistController } from './waitlist.controller';
     AgendaService,
     // Audit A11, BA-4: the agenda's use cases, one service per reason to
     // change (chore/agenda-partida).
+    BookingService,
     AgendaBlockService,
     AgendaCalendarService,
     AgendaReferenceService,

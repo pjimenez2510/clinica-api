@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 
 import type { AppModule as AppModuleType } from '../../src/app.module.ts';
 import type { AgendaService as AgendaType } from '../../src/modules/agenda/application/agenda.service.ts';
+import type { BookingService as BookingType } from '../../src/modules/agenda/application/booking.service.ts';
 import type { EncounterCheckoutService as CheckoutType } from '../../src/modules/billing/application/encounter-checkout.service.ts';
 import type { InvoicingService as InvoicingType } from '../../src/modules/billing/application/invoicing.service.ts';
 import type { PatientAccountService as AccountsType } from '../../src/modules/billing/application/patient-account.service.ts';
@@ -68,6 +69,7 @@ const get = <T,>(path: string, name: string): T =>
   app.get(load<new (...args: never[]) => T>(path, name), { strict: false });
 
 const prisma = get<PrismaType>('shared/infrastructure/prisma/prisma.service', 'PrismaService'); // prettier-ignore
+const booking = get<BookingType>('modules/agenda/application/booking.service', 'BookingService'); // prettier-ignore
 const agenda = get<AgendaType>('modules/agenda/application/agenda.service', 'AgendaService'); // prettier-ignore
 const encounters = get<EncounterType>('modules/encounter/application/encounter.service', 'EncounterService'); // prettier-ignore
 const notes = get<NotesType>('modules/encounter/application/clinical-note.service', 'ClinicalNoteService'); // prettier-ignore
@@ -381,7 +383,7 @@ async function attend(
 }
 
 async function book(patientId: string, at: Date, service: string) {
-  return agenda.book(
+  return booking.book(
     { siteId: SITE, practitionerId: DOCTOR.id, patientId, startsAt: at, endsAt: new Date(at.getTime() + SLOT_MINUTES * MINUTE), bookingChannel: 'PHONE', serviceId: service, reason: 'Consulta' }, // prettier-ignore
     { userId: RECEPTION },
   );

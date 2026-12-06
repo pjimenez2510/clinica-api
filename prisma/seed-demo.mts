@@ -110,6 +110,7 @@ const get = <T,>(path: string, name: string): T =>
 const services: DemoServices = {
   prisma: get('shared/infrastructure/prisma/prisma.service', 'PrismaService'),
   money: load('modules/billing/domain/money', 'Money'),
+  booking: get('modules/agenda/application/booking.service', 'BookingService'),
   agenda: get('modules/agenda/application/agenda.service', 'AgendaService'),
   board: get('modules/agenda/application/board.service', 'BoardService'),
   encounters: get('modules/encounter/application/encounter.service', 'EncounterService'), // prettier-ignore
