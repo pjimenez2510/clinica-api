@@ -62,6 +62,28 @@ Prisma**, no una rareza de este proyecto.
   PostgreSQL real en `test/integration/`. Un `EXCLUDE` sin prueba es una
   intención.
 
+## Índices sobre tablas con filas (auditoría M14, BT-12)
+
+Un `CREATE INDEX` normal bloquea toda escritura en la tabla mientras se
+construye: minutos en `access_audit` o `encounter` con datos reales, y la
+clínica deja de escribir. Por eso, **en fase `production`**, toda migración
+posterior a `PRODUCTION_BASELINE` que cree o borre un índice, o añada un
+`UNIQUE`/`PRIMARY KEY`/`EXCLUDE`, sobre una tabla que no crea ella misma, usa
+`CREATE INDEX CONCURRENTLY` / `DROP INDEX CONCURRENTLY` (y el constraint se
+añade después con `USING INDEX`). `pnpm migrations:check` lo exige
+(`scripts/migration-index-policy.mts`); en `development` no mira nada.
+
+- **Cada índice `CONCURRENTLY` en su propia migración, solo.** Medido con
+  Prisma 7.10 (06-12-2026): `migrate deploy` no envuelve la migración en una
+  transacción, así que `CONCURRENTLY` funciona aunque vaya junto a otro DDL;
+  pero si falla, lo anterior de esa migración queda aplicado, el índice queda
+  `INVALID` y la migración, marcada como fallida, bloquea los despliegues
+  siguientes. Sola, el fallo deja únicamente el índice inválido.
+- **Nunca `IF NOT EXISTS`** con `CONCURRENTLY`: al reintentar daría por hecho
+  un índice `INVALID` que no sirve, y un `UNIQUE` inválido no garantiza nada.
+- Tras un fallo: `DROP INDEX CONCURRENTLY <índice>`,
+  `prisma migrate resolve --rolled-back <migración>` y volver a desplegar.
+
 ## Convenciones de columna
 
 - `timestamptz` siempre. La única excepción deliberada es

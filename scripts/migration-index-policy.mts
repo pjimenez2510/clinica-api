@@ -10,6 +10,13 @@
  * two `CONCURRENTLY` statements applied cleanly (05-12-2026,
  * `planes/fix-medias-backend.md`).
  *
+ * Mixed with other DDL in the same migration it also applies (Prisma 7.10,
+ * 06-12-2026, `planes/chore-agenda-partida.md`), but a failure then leaves the
+ * statements before it applied, the index INVALID and the migration marked
+ * failed, which blocks every later deploy. Hence the norm in
+ * `.claude/rules/migraciones.md`: each `CONCURRENTLY` index in a migration of
+ * its own.
+ *
  * WHEN IT RULES. Only in the `production` phase (`database-phase.mjs`), and
  * only on the migrations written after the last one production has applied
  * (`PRODUCTION_BASELINE`): the ones before were applied on an empty database
