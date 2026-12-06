@@ -1099,9 +1099,13 @@ describe('AU-072 una ruta de objeto o una escritura con el id de otra sede no le
   beforeAll(async () => {
     world = await twoSites(db(), { split: true });
     await preparationReadAtSur();
+    // Not the partitions of `access_audit` (audit M13): its rows are read
+    // through the parent, which is checked apart below.
     const all = await world.prisma.$queryRaw<{ name: string }[]>`
-      SELECT tablename AS name FROM pg_tables
-       WHERE schemaname = 'public' AND tablename <> '_prisma_migrations'`;
+      SELECT c.relname AS name FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+       WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
+         AND NOT c.relispartition AND c.relname <> '_prisma_migrations'`;
     tables = new Set(all.map((row) => row.name));
     const [exam] = await world.prisma.$queryRaw<{ id: string }[]>`
       SELECT s.id::text AS id FROM service s

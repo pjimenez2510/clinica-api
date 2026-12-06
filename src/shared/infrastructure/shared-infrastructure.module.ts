@@ -3,6 +3,10 @@ import { TerminusModule } from '@nestjs/terminus';
 
 import { ClinicalChangeSites } from '../events/announces-clinical-change';
 
+import {
+  ACCESS_AUDIT_PARTITIONS_CLOCK,
+  AccessAuditPartitions,
+} from './audit/access-audit-partitions';
 import { PrismaClinicalChangeSites } from './clinical/prisma-clinical-change-sites';
 import { HealthController } from './health/health.controller';
 import { LivenessController } from './health/liveness.controller';
@@ -29,6 +33,9 @@ import { PgBossConnection } from './queue/pg-boss.connection';
     ApiMetrics,
     // EN-285, EN-286. Where `@AnnouncesClinicalChange` says a change.
     { provide: ClinicalChangeSites, useClass: PrismaClinicalChangeSites },
+    // Audit M13. The months of `access_audit`, kept created ahead.
+    AccessAuditPartitions,
+    { provide: ACCESS_AUDIT_PARTITIONS_CLOCK, useValue: () => new Date() },
   ],
   exports: [PrismaService, PgBossConnection, ClinicalChangeSites, ApiMetrics],
 })
