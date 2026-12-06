@@ -210,6 +210,9 @@ const NETWORK_ROUTES: readonly string[] = [
   'PrivacyController.requestsOf',
   'PrivacyController.reviewCopy',
   'PrivacyController.revokeAuthorization',
+  // ORD-195. La cédula del papel va en el cuerpo y no es un id: la cola se
+  // filtra por las sedes de quien consulta (AU-070 lo prueba con datos).
+  'ServiceOrderController.pendingByCedula',
   'SpecialtiesController.createSpecialty',
   'SpecialtiesController.deleteSpecialty',
   'SpecialtiesController.updateSpecialty',

@@ -483,3 +483,55 @@ describe('AU-070 una sede no ve lo de otra, ruta por ruta', () => {
     );
   }, 600_000);
 });
+
+/**
+ * ORD-195. The paper report's cedula travels in the body of a POST, which the
+ * walk above (GETs) never calls. Its own world: the database is emptied after
+ * every test.
+ */
+describe('AU-070 la cola por la cédula del papel, en el cuerpo', () => {
+  const db = useDatabase();
+  let world: TwoSites;
+
+  beforeAll(async () => {
+    world = await twoSites(db());
+  }, 120_000);
+
+  afterAll(async () => {
+    await closeApp(world?.app);
+  });
+
+  it('AU-070 ORD-195 la cola por la cédula del papel (POST, fuera del recorrido de GET) no trae a Norte las órdenes de Sur de la misma persona', async () => {
+    // La persona compartida tiene una orden pendiente en cada sede.
+    const cedula = '0912345675';
+    await world.prisma.patientIdentifier.create({
+      data: { patientId: world.patientId, type: 'CEDULA', value: cedula },
+    });
+    const ask = async (token: string) => {
+      const response = await request(world.app.getHttpServer())
+        .post('/api/v1/orders/pending/by-cedula')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ cedula })
+        .expect(200);
+      const text = JSON.stringify(response.body);
+      return {
+        items: (response.body as { items: { siteId: string }[] }).items,
+        sur: [...new Set(text.match(UUID) ?? [])].filter((id) =>
+          world.surRows.has(id),
+        ),
+      };
+    };
+
+    const norte = await ask(world.norteToken);
+    expect(norte.items.length).toBeGreaterThan(0);
+    expect(norte.items.every((item) => item.siteId === world.norteId)).toBe(
+      true,
+    );
+    expect(norte.sur).toEqual([]);
+
+    // Control positivo: quien tiene toda la clínica sí ve la de Sur.
+    const clinic = await ask(world.clinicToken);
+    expect(clinic.items.some((item) => item.siteId === world.surId)).toBe(true);
+    expect(clinic.sur.length).toBeGreaterThan(0);
+  });
+});

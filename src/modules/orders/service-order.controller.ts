@@ -125,6 +125,9 @@ export class ServiceOrderController {
    * `pending`.
    */
   @Post('pending/by-cedula')
+  // A read through a POST: nothing clinical changed, nothing to announce
+  // (EN-285), and there is no `:orderId` to read.
+  @AnnouncesClinicalChange(null)
   @HttpCode(HttpStatus.OK)
   @RequirePermission('record:read', 'query')
   @ApiOperation({
