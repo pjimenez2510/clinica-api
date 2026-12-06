@@ -527,7 +527,13 @@ model CredentialInvitation {
 /// PostgreSQL trigger in a separate migration: a convention that only lives in
 /// application code is not auditable.
 model AccessAudit {
-  id BigInt @id @default(autoincrement())
+  /// From `access_audit_id_seq`; unique in practice, and referenced by nothing.
+  /// The key is `(id, occurred_at)` because the table is PARTITIONED by month
+  /// on `occurred_at` (audit M13), and PostgreSQL requires the partition key
+  /// in every unique constraint. The partitions, their seal and
+  /// `access_audit_ensure_partitions` live in SQL only:
+  /// `20261210000100_access_audit_partitioned`.
+  id BigInt @default(autoincrement())
 
   /// When the access happened. Always timestamptz.
   occurredAt DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
@@ -581,6 +587,7 @@ model AccessAudit {
   contextType String? @map("context_type") @db.VarChar(64)
   contextId   String? @map("context_id") @db.VarChar(64)
 
+  @@id([id, occurredAt])
   @@index([resourceType, resourceId, occurredAt(sort: Desc)])
   @@index([userId, occurredAt(sort: Desc)])
   /// No btree on `occurredAt` alone: the BRIN `access_audit_occurred_brin`
