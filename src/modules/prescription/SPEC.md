@@ -327,9 +327,10 @@ dice «Sulfas, Penicilina».
 D-441 (autor, 05-12-2026). `planes/fix-corregir-receta-acess.md`; la sede
 sin parroquia, D-442 §2 (`planes/fix-corregir-receta-parroquia.md`).
 **Prueba independiente:** con el registro ACESS del médico vencido ayer (y,
-aparte, sin teléfono de contacto, o con la sede sin parroquia), «Corregir» una receta emitida se rechaza
-con el mismo mensaje que la emisión y la receta sigue vigente, sin borrador
-nuevo; con el registro que caduca hoy y el teléfono, se corrige.
+aparte, sin teléfono de contacto, o con la sede sin parroquia), «Corregir»
+una receta emitida se rechaza con el mismo mensaje que la emisión y la receta
+sigue vigente, sin borrador nuevo; con el registro que caduca hoy, el
+teléfono y la sede con parroquia, se corrige.
 **Cubre:** PR-138. **Solo servidor:** PR-138. La pantalla muestra el rechazo
 como cualquier otro, sin lógica propia.
 

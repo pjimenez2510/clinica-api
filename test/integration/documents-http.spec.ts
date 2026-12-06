@@ -27,9 +27,9 @@ import {
   createIssuedPrescription,
   createPatient,
   createSite,
-  giveSiteACity,
   createUser,
   acessInForce,
+  giveSiteACity,
 } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
 

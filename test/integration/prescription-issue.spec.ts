@@ -29,6 +29,7 @@ import {
   createPatient,
   createSite,
   createUser,
+  giveSiteACity,
 } from './setup/fixtures';
 
 /**
@@ -142,34 +143,7 @@ async function aCnmbConcept(
  * are what the adapter walks.
  */
 async function aSiteWithCity(prisma: PrismaClient, city = 'Quito') {
-  const system = await prisma.catalogSystem.upsert({
-    where: { code: 'DPA' },
-    create: { code: 'DPA', name: 'División política administrativa', hierarchical: true }, // prettier-ignore
-    update: {},
-  });
-  const canton = await prisma.catalogConcept.create({
-    data: {
-      systemId: system.id,
-      code: '1701',
-      display: city,
-      validFrom: new Date('2010-01-01'),
-    },
-  });
-  const parish = await prisma.catalogConcept.create({
-    data: {
-      systemId: system.id,
-      code: '170150',
-      display: 'Iñaquito',
-      parentId: canton.id,
-      validFrom: new Date('2010-01-01'),
-    },
-  });
-
-  const site = await createSite(prisma);
-  return prisma.site.update({
-    where: { id: site.id },
-    data: { parishConceptId: parish.id },
-  });
+  return giveSiteACity(prisma, (await createSite(prisma)).id, city);
 }
 
 /** PR-004, PR-034. A prescriber with an ACESS registration in force. */

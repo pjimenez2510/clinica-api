@@ -34,10 +34,10 @@ import type { ItemContent } from '../domain/prescription-content';
 import type { PrescriptionStatus } from '../domain/prescription';
 import {
   assertAttentionAdmitsPrescribing,
+  assertCityOfPrescription,
   assertCorrectable,
   assertDraftOfPrescriber,
   assertDraftRewritable,
-  assertCityOfPrescription,
   assertNoControlledLine,
   assertPrescriberMayIssue,
   assertRestorable,

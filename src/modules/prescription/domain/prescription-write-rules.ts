@@ -18,8 +18,8 @@ import {
   PrescriberContactRequiredError,
   PrescriberNotLicensedError,
   PrescriptionDraftOfAnotherPrescriberError,
-  PrescriptionEstablishmentIncompleteError,
   PrescriptionEncounterNotOpenError,
+  PrescriptionEstablishmentIncompleteError,
   PrescriptionNotEditableError,
   PrescriptionOfAnotherPrescriberError,
 } from './prescription.errors';
