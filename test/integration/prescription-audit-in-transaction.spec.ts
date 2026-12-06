@@ -14,6 +14,7 @@ import {
   createPatient,
   createPractitioner,
   createSite,
+  giveSiteACity,
 } from './setup/fixtures';
 
 /**
@@ -48,7 +49,8 @@ const aLine = () =>
 
 /** An open attention with a diagnosis, and its prescriber's account. */
 async function aScene(prisma: PrismaClient) {
-  const site = await createSite(prisma);
+  // PR-021, PR-138 (D-442). A site with a city: the draft could be issued.
+  const site = await giveSiteACity(prisma, (await createSite(prisma)).id);
   // PR-040, PR-138. Somebody who could issue the draft a correction opens.
   const practitioner = await prisma.practitioner.update({
     where: { id: (await createPractitioner(prisma)).id },

@@ -34,6 +34,7 @@ import type { ItemContent } from '../domain/prescription-content';
 import type { PrescriptionStatus } from '../domain/prescription';
 import {
   assertAttentionAdmitsPrescribing,
+  assertCityOfPrescription,
   assertCorrectable,
   assertDraftOfPrescriber,
   assertDraftRewritable,
@@ -444,19 +445,11 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
 
       const view = toPrescriptionView(current);
 
-      /**
-       * PR-021. The city is the CANTON of the site's parish: the DPA is a tree
-       * and `site` has no city column (⚠️ **Falta esquema**). Two hops, in the
-       * same statement as everything else the decision needs.
-       */
-      const cantonId = current.encounter.site.parish?.parentId ?? null;
-      const canton =
-        cantonId === null
-          ? null
-          : await tx.catalogConcept.findUnique({
-              where: { id: cantonId },
-              select: { display: true },
-            });
+      // PR-021. Read in the transaction, as «Corregir» reads it (PR-138).
+      const cityOfPrescription = await cityOfPrescriptionIn(
+        tx,
+        current.encounter.site,
+      );
 
       /**
        * PR-060, PR-062. Read HERE and not before: an allergy recorded between
@@ -541,7 +534,7 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
               : [allergy.substanceConceptId],
           ),
         ]),
-        cityOfPrescription: canton?.display ?? null,
+        cityOfPrescription,
         diagnosisCount: current.encounter._count.diagnoses,
         prescriber: {
           acessRegistration: current.prescriber.user.acessRegistration,
@@ -676,7 +669,13 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
           siteId: true,
           warningSigns: true,
           nonPharmacologicalAdvice: true,
-          encounter: { select: { status: true } },
+          encounter: {
+            select: {
+              status: true,
+              // PR-138, D-442. The site whose city the draft's issue prints.
+              site: { select: { parish: { select: { parentId: true } } } },
+            },
+          },
           // PR-138. What the draft's issue will judge, read on the locked row.
           prescriber: {
             select: {
@@ -704,6 +703,10 @@ export class PrismaPrescriptionRepository implements PrescriptionRepository {
           contactPhone: current.prescriber.emergencyContactPhone,
         },
         clinicalDateOf(request.cancel.cancelledAt),
+      );
+      // PR-138, D-442 §2. Nor from a site with no city to print (PR-021).
+      assertCityOfPrescription(
+        await cityOfPrescriptionIn(tx, current.encounter.site),
       );
 
       await annul(tx, found.id, request.cancel);
@@ -1128,6 +1131,25 @@ function frozenDiagnoses(
       ? [{ code: entry.code, display: entry.display }]
       : [],
   );
+}
+
+/**
+ * PR-021. The city is the CANTON of the site's parish: the DPA is a tree and
+ * `site` has no city column (⚠️ **Falta esquema**). Two hops, on the
+ * transaction that writes. The issue and «Corregir» (PR-138) both read it
+ * here, so the two can never disagree on what «no city» is.
+ */
+async function cityOfPrescriptionIn(
+  tx: Prisma.TransactionClient,
+  site: { parish: { parentId: string | null } | null },
+): Promise<string | null> {
+  const cantonId = site.parish?.parentId ?? null;
+  if (cantonId === null) return null;
+  const canton = await tx.catalogConcept.findUnique({
+    where: { id: cantonId },
+    select: { display: true },
+  });
+  return canton?.display ?? null;
 }
 
 /**

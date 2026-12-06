@@ -31,7 +31,10 @@ import {
 import type { KnownAllergy } from '../domain/allergy-check';
 import { assertPrescriptionComplete } from '../domain/prescription-content';
 import { composeDocument } from '../domain/prescription-document';
-import { assertPrescriberMayIssue } from '../domain/prescription-write-rules';
+import {
+  assertCityOfPrescription,
+  assertPrescriberMayIssue,
+} from '../domain/prescription-write-rules';
 import type { DeclaredPresentation } from '../domain/prescription-vocabulary';
 import { writeItem, type WrittenItem } from '../domain/written-item';
 import {
@@ -40,7 +43,6 @@ import {
   PrescriptionEncounterNotFoundError,
   PrescriptionEncounterNotOpenError,
   PrescriptionDiagnosisRequiredError,
-  PrescriptionEstablishmentIncompleteError,
   PrescriptionNotEditableError,
   PrescriptionNotFoundError,
 } from '../domain/prescription.errors';
@@ -352,10 +354,9 @@ export class PrescriptionService {
         // by the rule «Corregir» also applies (PR-138).
         assertPrescriberMayIssue(snapshot.prescriber, today);
 
-        // PR-021. Art. 5.a.ii wants the city, and there is none to print.
-        if (snapshot.cityOfPrescription === null) {
-          throw new PrescriptionEstablishmentIncompleteError();
-        }
+        // PR-021. Art. 5.a.ii wants the city, by the rule «Corregir» also
+        // applies (PR-138, D-442).
+        assertCityOfPrescription(snapshot.cityOfPrescription);
 
         // PR-095. Art. 5.b.iii wants the CIE diagnosis, read from the
         // attention (PR-026): a receta with «Diagnóstico: —» is not issued.
@@ -471,9 +472,10 @@ export class PrescriptionService {
    * ONE transaction. What the doctor sees is the draft, ready to edit; the
    * annulled one stays in the chart with its register.
    *
-   * ⚠️ ONLY WHO COULD ISSUE THE DRAFT (PR-138, D-441): with the ACESS
-   * registration out of force or no contact number, the issue's own rule
-   * refuses the correction before anything is annulled.
+   * ⚠️ ONLY WHO COULD ISSUE THE DRAFT (PR-138, D-441, D-442): with the ACESS
+   * registration out of force, no contact number or a site with no city to
+   * print, the issue's own rules refuse the correction before anything is
+   * annulled.
    *
    * ⚠️ ONLY ITS PRESCRIBER, by the rule of PR-100: the draft comes out in the
    * name of whoever corrects, so a colleague correcting would be a receta

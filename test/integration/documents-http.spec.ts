@@ -29,6 +29,7 @@ import {
   createSite,
   createUser,
   acessInForce,
+  giveSiteACity,
 } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
 
@@ -1458,6 +1459,8 @@ describe('los documentos por HTTP', () => {
         where: { id: practitionerId },
         data: { emergencyContactPhone: '0991234567' },
       });
+      // PR-021, PR-138 (D-442). Nor from a site with no city to print.
+      await giveSiteACity(prisma, siteId);
       const corrected = await post(
         `/prescriptions/${prescriptionId}/correct`,
         doctorToken,

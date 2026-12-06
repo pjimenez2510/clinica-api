@@ -9,10 +9,12 @@ import {
   PrescriberNotLicensedError,
   PrescriptionDraftOfAnotherPrescriberError,
   PrescriptionEncounterNotOpenError,
+  PrescriptionEstablishmentIncompleteError,
   PrescriptionNotEditableError,
   PrescriptionOfAnotherPrescriberError,
 } from './prescription.errors';
 import {
+  assertCityOfPrescription,
   assertCorrectable,
   assertDraftOfPrescriber,
   assertDraftRewritable,
@@ -225,5 +227,15 @@ describe('assertPrescriberMayIssue', () => {
       assertPrescriberMayIssue({ ...inForce, acessExpiresOn: day(0) }, today),
     ).not.toThrow();
     expect(() => assertPrescriberMayIssue(inForce, today)).not.toThrow();
+  });
+});
+
+/** PR-021, PR-138 (D-442 §2). The city the issue and «Corregir» both require. */
+describe('assertCityOfPrescription', () => {
+  it('PR-138 PR-021 rechaza sin ciudad de prescripción; con ella, pasa', () => {
+    expect(() => assertCityOfPrescription(null)).toThrow(
+      PrescriptionEstablishmentIncompleteError,
+    );
+    expect(() => assertCityOfPrescription('Quito')).not.toThrow();
   });
 });
