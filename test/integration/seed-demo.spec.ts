@@ -19,7 +19,8 @@ const run = promisify(execFile);
  */
 describe('db:seed:demo', () => {
   const db = useDatabase();
-  const env = { ...process.env, DATABASE_URL: inject('databaseUrl') };
+  // The seeds run as the OWNER, as in production (`run --rm migrate …`).
+  const env = { ...process.env, DATABASE_URL: inject('ownerDatabaseUrl') };
   const pnpm = (...args: string[]) =>
     run('pnpm', ['-s', ...args], { env, maxBuffer: 64 * 1024 * 1024 });
 
@@ -134,7 +135,7 @@ describe('db:seed:demo', () => {
   }); // prettier-ignore
 
   it('DEMO-5 no corre sobre clinica_dev sin su bandera, ni sobre la tesis, ni contra un SRI remoto; con la bandera pasa la guarda', async () => {
-    const at = (database: string) => inject('databaseUrl').replace(/\/[^/?]+(\?|$)/, `/${database}$1`); // prettier-ignore
+    const at = (database: string) => inject('ownerDatabaseUrl').replace(/\/[^/?]+(\?|$)/, `/${database}$1`); // prettier-ignore
     const attempt = (url: string, extra: string[] = [], more: Record<string, string> = {}) =>
       run('pnpm', ['-s', 'db:seed:demo', ...extra], { env: { ...env, ...more, DATABASE_URL: url } }).then(
         () => ({ code: 0, stderr: '' }),
@@ -146,7 +147,7 @@ describe('db:seed:demo', () => {
       [at('clinica_desarrollo'), 'base de la tesis', {}],
       [at('postgres'), 'no es una base de rama', {}],
       [
-        inject('databaseUrl'),
+        inject('ownerDatabaseUrl'),
         'SRI_ALLOW_REMOTE=true',
         { SRI_ALLOW_REMOTE: 'true' },
       ],

@@ -1,5 +1,5 @@
 import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '@prisma/client';
+import { type Prisma, PrismaClient } from '@prisma/client';
 import { ClsServiceManager } from 'nestjs-cls';
 import { afterAll, afterEach, beforeAll, inject } from 'vitest';
 
@@ -8,6 +8,7 @@ import type { Principal } from '../../../src/shared/authorisation/principal';
 import { PRINCIPAL } from '../../../src/shared/http/auth.decorators';
 import {
   createPgAdapter,
+  type DatabaseBudgets,
   pgPoolConfigOf,
 } from '../../../src/shared/infrastructure/prisma/pg-adapter';
 import { SiteScopedPool } from '../../../src/shared/infrastructure/prisma/site-scoped-pool';
@@ -35,9 +36,9 @@ export function runsAsOwner(): boolean {
   return process.env.INTEGRATION_DB_ROLE === 'owner';
 }
 
-function adapterFor(url: string): PrismaPg {
+function adapterFor(url: string, budgets?: DatabaseBudgets): PrismaPg {
   return new PrismaPg(
-    new SiteScopedPool(pgPoolConfigOf(url), () => {
+    new SiteScopedPool(pgPoolConfigOf(url, budgets), () => {
       const principal = ClsServiceManager.getClsService().get<
         Principal | undefined
       >(PRINCIPAL);
@@ -53,11 +54,19 @@ export function testDatabaseUrl(): string {
 
 /**
  * Another client exactly like the test's own — the API's account, scoped by
- * the principal in CLS — for the tests that need two connections racing.
- * The caller disconnects it.
+ * the principal in CLS — for the tests that need a connection of their own:
+ * two racing, other budgets, or the query log. The caller disconnects it.
  */
-export function newTestClient(): PrismaClient {
-  return new PrismaClient({ adapter: adapterFor(testDatabaseUrl()) });
+export function newTestClient(
+  options: {
+    budgets?: DatabaseBudgets;
+    log?: Prisma.PrismaClientOptions['log'];
+  } = {},
+): PrismaClient {
+  return new PrismaClient({
+    adapter: adapterFor(testDatabaseUrl(), options.budgets),
+    ...(options.log ? { log: options.log } : {}),
+  });
 }
 
 /**

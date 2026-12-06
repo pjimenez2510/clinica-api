@@ -569,11 +569,11 @@ describe('the voiceprint follows the permission (AS-420 to AS-423)', () => {
     expect((await store.forListening(userId))?.vector).toHaveLength(192);
 
     // The row survives only if the base's own deletion is bypassed.
-    await prisma.$transaction([
+    await owner().$transaction([
       owner().$executeRawUnsafe(
         'ALTER TABLE "user_role_grant" DISABLE TRIGGER USER',
       ),
-      prisma.userRoleGrant.update({
+      owner().userRoleGrant.update({
         where: { id: grantId },
         data: { revokedAt: new Date() },
       }),

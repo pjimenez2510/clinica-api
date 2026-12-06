@@ -185,11 +185,12 @@ describe('EN-156 cómo se firmó la nota', () => {
     });
     // As the rows signed before this migration are: the default only runs at
     // the act of signing, so wiping it here reproduces them.
-    await prisma.$transaction([
+    await owner().$transaction([
       owner().$executeRawUnsafe(
         'ALTER TABLE clinical_note DISABLE TRIGGER trg_clinical_note_immutable',
       ),
-      prisma.$executeRaw`UPDATE clinical_note SET signature_method = NULL WHERE id = ${note.id}::uuid`,
+      owner()
+        .$executeRaw`UPDATE clinical_note SET signature_method = NULL WHERE id = ${note.id}::uuid`,
       owner().$executeRawUnsafe(
         'ALTER TABLE clinical_note ENABLE TRIGGER trg_clinical_note_immutable',
       ),

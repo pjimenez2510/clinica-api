@@ -4,7 +4,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { PrismaClient } from '@prisma/client';
 import argon2 from 'argon2';
 import request from 'supertest';
-import { afterAll, beforeEach, describe, expect, inject, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { syncAuthorisation } from '../../prisma/seed-authorisation.mts';
 import { seedBilling } from '../../prisma/seed-billing.mts';
@@ -23,10 +23,9 @@ import { PrismaElectronicVoucherRepository } from '../../src/modules/sri/infrast
 import { SqlVoucherAttention } from '../../src/modules/sri/infrastructure/sql-voucher-attention';
 import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
 import { clinicalDateOf } from '../../src/shared/domain/clinic-time';
-import { createPgAdapter } from '../../src/shared/infrastructure/prisma/pg-adapter';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { newTestClient, useDatabase } from './setup/database';
 import { createPatient, createSite } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
 import { authoriseVoucher, insertVoucher } from './setup/sri-fixtures';
@@ -417,10 +416,7 @@ describe('SRI-117 SRI-118 el monitor del SRI paginado y en lote', () => {
 
   it('SRI-118 una carga hace las mismas consultas con 10 filas que con 100; el contador sí ve la lectura por fila', async () => {
     let statements = 0;
-    const counted = new PrismaClient({
-      adapter: createPgAdapter(inject('databaseUrl')),
-      log: [{ emit: 'event', level: 'query' }],
-    });
+    const counted = newTestClient({ log: [{ emit: 'event', level: 'query' }] });
     (
       counted as unknown as {
         $on(event: 'query', listener: () => void): void;

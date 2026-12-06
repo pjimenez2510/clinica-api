@@ -170,16 +170,20 @@ describe('database errors become usable responses', () => {
   });
 
   it('turns a missing referenced record into 422', async () => {
-    const { prisma, practitioner, patient } = await agenda();
+    const { prisma, site, practitioner } = await agenda();
 
+    // A missing PATIENT, not a missing site: a site that does not exist is
+    // outside every scope, and the row level security of `agenda_entry`
+    // refuses the row before its foreign key is checked — a 500, on purpose
+    // (`database-problem.ts`, a real privilege failure must page someone).
     const problem = await problemFrom(
       prisma.agendaEntry.create({
         data: {
           kind: 'APPOINTMENT',
           bookingChannel: 'PHONE',
-          siteId: '00000000-0000-7000-8000-000000000000',
+          siteId: site.id,
           practitionerId: practitioner.id,
-          patientId: patient.id,
+          patientId: '00000000-0000-7000-8000-000000000000',
           ...hourSlot(15),
         },
       }),

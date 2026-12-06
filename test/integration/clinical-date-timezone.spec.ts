@@ -1,9 +1,6 @@
-import { PrismaClient } from '@prisma/client';
 import { describe, expect, inject, it } from 'vitest';
 
-import { createPgAdapter } from '../../src/shared/infrastructure/prisma/pg-adapter';
-
-import { useDatabase, useOwnerDatabase } from './setup/database';
+import { newTestClient, useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createPatient,
   createPractitioner,
@@ -80,7 +77,7 @@ describe('clinical date is resolved in Ecuador', () => {
      *     nueva hereda, y un cliente construido como lo construye la
      *     aplicación.
      *
-     * Lo que queda demostrado es que `createPgAdapter` fija el huso de sesión
+     * Lo que queda demostrado es que `pgPoolConfigOf` fija el huso de sesión
      * en el arranque de cada conexión, que es lo único que separa a este
      * sistema de un `postgresql.conf` ajeno moviéndole todos los instantes
      * clínicos un día.
@@ -101,7 +98,7 @@ describe('clinical date is resolved in Ecuador', () => {
       `ALTER DATABASE ${databaseName} SET TimeZone = 'Pacific/Honolulu'`,
     );
 
-    const hostile = new PrismaClient({ adapter: createPgAdapter(databaseUrl) });
+    const hostile = newTestClient();
     try {
       await hostile.$connect();
 
@@ -215,7 +212,7 @@ describe('clinical date is resolved in Ecuador', () => {
  * TimeZone` o un proveedor gestionado con su propio valor bastan para mover
  * TODOS los instantes clínicos de la base, en silencio y sin error.
  *
- * `createPgAdapter` lo fija en el arranque de cada conexión. Esta prueba pone
+ * `pgPoolConfigOf` lo fija en el arranque de cada conexión. Esta prueba pone
  * la base en el peor caso posible y abre una conexión nueva, que es la forma
  * exacta en que el fallo llega a producción.
  */
@@ -244,7 +241,7 @@ describe('el instante almacenado es independiente del huso del servidor', () => 
     );
 
     // Una conexión NUEVA, construida como la construye la aplicación.
-    const hostile = new PrismaClient({ adapter: createPgAdapter(databaseUrl) });
+    const hostile = newTestClient();
     try {
       await hostile.$connect();
 
