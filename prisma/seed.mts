@@ -19,6 +19,7 @@ import {
   SEEDABLE_PERMISSIONS,
 } from '../src/shared/authorisation/permission.catalogue.ts';
 import { syncAuthorisation } from './seed-authorisation.mts';
+import { ONE_SITE_ACCOUNT } from './seed-one-site-account.mts';
 import { seedBilling } from './seed-billing.mts';
 import { seedClinicalCatalogues } from './seed-clinical-catalogues.mts';
 import { seedCountries } from './seed-countries.mts';
@@ -40,9 +41,13 @@ export const DEV_PASSWORD = 'el caballo come alfalfa';
 /** Strips the seed-only `role` field before writing to the user table. */
 function userColumns({
   role: _role,
+  oneSite: _oneSite,
   acessExpiresInDays,
   ...columns
-}: (typeof USERS)[number] & { acessExpiresInDays?: number }) {
+}: (typeof USERS)[number] & {
+  acessExpiresInDays?: number;
+  oneSite?: unknown;
+}) {
   return {
     ...columns,
     acessExpiresOn:
@@ -174,6 +179,18 @@ const USERS = [
     cedula: '1715554448',
     acessRegistration: null,
     role: 'PANTALLA_SALA',
+  },
+  {
+    // Written out, and tied to the constant by its type: the walks look for
+    // each account's address in this file (clinica-web e2e/support/accounts.ts).
+    email: 'recepcion.norte@clinica.ec' satisfies typeof ONE_SITE_ACCOUNT.email,
+    firstName: 'Elena',
+    lastName: 'Mora',
+    cedula: '1718022336',
+    acessRegistration: null,
+    // Its roles are `ONE_SITE_ACCOUNT.roles`, granted by `seed-agenda.mts`.
+    role: ONE_SITE_ACCOUNT.roles[0],
+    oneSite: true,
   },
 ];
 
@@ -327,9 +344,13 @@ export async function seedDevelopment(prisma: PrismaClient): Promise<void> {
    *
    * Without this every account signs in with NOTHING — which is the correct
    * closed-by-default behaviour, and makes the app look broken in development.
-   * Global scope (`siteId: null`) because there are no sites seeded yet.
+   * Global scope (`siteId: null`) because there are no sites seeded yet —
+   * except `ONE_SITE_ACCOUNT` (`seed-one-site-account.mts`), which
+   * `seed-agenda.mts` grants at its site once the site exists.
    */
   for (const user of USERS) {
+    // Granted at its site by `seed-agenda.mts`, never for the whole clinic.
+    if ('oneSite' in user) continue;
     const [account, role] = await Promise.all([
       prisma.user.findUniqueOrThrow({ where: { email: user.email } }),
       prisma.role.findUnique({ where: { code: user.role } }),
