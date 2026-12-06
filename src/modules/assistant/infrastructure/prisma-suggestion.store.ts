@@ -1,5 +1,5 @@
 import { siteSql } from '../../../shared/infrastructure/prisma/site-sql';
-import type { TransactionScope } from '../../../shared/clinical/note-draft-writer.port';
+import type { TransactionScope } from '../../../shared/contracts/transaction-scope';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 

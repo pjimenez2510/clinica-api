@@ -767,6 +767,35 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
     }
   }
 
+  it('AS-685 AS-169 revoked in the base once the sections are written, before the end: no section of the attempt is kept (control: the same request without revoking keeps them)', async () => {
+    const suggestions = app.get(SuggestionService);
+    const propose = suggestions.propose.bind(suggestions);
+    let revokeAfter = true;
+    // Inside the draft's transaction: the sections are written, then the
+    // patient revokes from another connection before the end.
+    vi.spyOn(suggestions, 'propose').mockImplementation(async (...args) => {
+      const kept = await propose(...args);
+      if (revokeAfter && args[0][0]?.kind === 'note-section')
+        await revokeRecording();
+      return kept;
+    });
+
+    const failed = await drafted();
+
+    expect(failed.draft).toMatchObject({ status: 'FAILED', failureCode: 'ASSISTANT_DRAFT_CANCELLED' }); // prettier-ignore
+    expect(failed.sections).toEqual([]);
+    expect(await prisma.aiSuggestion.count({ where: { encounterId, kind: 'note-section' } })).toBe(0); // prettier-ignore
+
+    // Control: authorized again and nothing revoking, the same path keeps them.
+    revokeAfter = false;
+    vi.restoreAllMocks();
+    await authorizeRecording(prisma, patientId, doctor.userId);
+    ({ encounterId, noteId } = await attentionHeard(doctor.practitionerId));
+    const written = await drafted();
+    expect(written.draft).toMatchObject({ status: 'DONE' });
+    expect(await prisma.aiSuggestion.count({ where: { encounterId, kind: 'note-section' } })).toBeGreaterThan(0); // prettier-ignore
+  });
+
   it('AS-573 AS-169 revoked in the base while the draft was prepared: the model never receives it and the draft fails with the authorization (control: authorized again, the same request writes it)', async () => {
     const demo = new DemoPseudonymizer();
     pseudonymizer.current = {

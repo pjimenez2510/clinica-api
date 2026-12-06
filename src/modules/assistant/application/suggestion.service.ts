@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 
-import type { TransactionScope } from '../../../shared/clinical/note-draft-writer.port';
+import type { TransactionScope } from '../../../shared/contracts/transaction-scope';
 
 import { SuggestionInvalidError } from '../domain/assistant.errors';
 import {

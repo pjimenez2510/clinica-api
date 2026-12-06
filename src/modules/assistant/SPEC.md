@@ -2778,7 +2778,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   nada de lo que devuelva se guarda. Un fallo de estos pasos NO DEBERÁ
   convertir la firma en un error: la firma ya está guardada, y el fallo
   queda en el log sin texto.
-  _Enmendado por AS-685 (06-12-2026): las secciones y el fin del intento, en una sola transacción; lo cancelado no deja nada._
+  _Enmendado por AS-685 (06-12-2026): las secciones y el fin del intento, en una sola transacción; lo cancelado no deja secciones guardadas (`ai_exchange`, AS-014, sigue su propia regla)._
 
   > Lo que se cuela entre la comprobación y la firma —una escucha que
   > empieza, un borrador que pide la escucha al detenerse— se detiene aquí.
@@ -2836,7 +2836,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   DEBERÁ fallar, empezar ni terminar el intento pedido de nuevo, ni mostrarse
   en la Nota ni leer la historia (AS-090, AS-260); y cancelar NO DEBERÁ cortar
   un intento pedido después.
-  _Enmendado por AS-685 (06-12-2026): las secciones y el fin del intento, en una sola transacción; lo cancelado no deja nada._
+  _Enmendado por AS-685 (06-12-2026): las secciones y el fin del intento, en una sola transacción; lo cancelado no deja secciones guardadas (`ai_exchange`, AS-014, sigue su propia regla)._
 
 ### 41. En la pestaña Nota (solo interfaz)
 
@@ -2930,6 +2930,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   esté redactando DEBERÁ cancelarse (`ASSISTANT_DRAFT_CANCELLED`).
   _Enmendado por AS-572 (31-10-2026): pedir los exámenes no depende de la
   autorización, pero la transcripción que leen sí._
+  _Enmendado por AS-685 (06-12-2026): revocada entre las secciones y el fin del borrador, no queda ninguna sección del intento._
   _Enmendado por AS-573 (31-10-2026): se pregunta otra vez justo antes del
   modelo, no solo al empezar._
   > D-254 §6: el CIE-10, la receta y los exámenes leen lo que el médico

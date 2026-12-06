@@ -345,6 +345,18 @@ describe('note_draft (AS-086)', () => {
   });
 });
 
+/** Until another session of this database waits on a row lock (bounded). */
+async function waitingOnALock(prisma: PrismaClient) {
+  for (let polls = 0; polls < 200; polls += 1) {
+    const [row] = await prisma.$queryRaw<{ waiting: number }[]>`
+      SELECT count(*)::int AS waiting FROM pg_stat_activity
+       WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+    if ((row?.waiting ?? 0) > 0) return;
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  throw new Error('the cancellation never waited on the row');
+}
+
 /**
  * AS-685 (D-335 §1). The sections of an attempt and its end, in one
  * transaction: a cancellation that falls between them leaves nothing of that
@@ -445,6 +457,34 @@ describe('note_draft and ai_suggestion in one transaction (AS-685)', () => {
     expect(finished).toBe(false);
     expect(await keptOf(prisma, run.id)).toBe(0);
     expect(await store.ofVersion(encounter.id, draft.transcriptVersion)).toMatchObject({ status: 'FAILED', failureCode: CANCELLED, aiRunId: null }); // prettier-ignore
+  });
+
+  it('AS-685: a cancellation that waits for the row being finished finds it finished: every section kept, nothing cancelled', async () => {
+    const prisma = db();
+    const { userId, store, suggestions, draft, run, sections, at, encounter } = await aRunningDraft(prisma); // prettier-ignore
+    let cancelling!: Promise<{ id: string; attempts: number }[]>;
+
+    const finished = await store.succeed(
+      draft.id,
+      1,
+      run.id,
+      at,
+      [],
+      async (scope) => {
+        await suggestions.propose(sections, { userId, sites: 'all' }, scope);
+        // The row held as the end holds it, so the cancellation from another
+        // connection waits for this transaction instead of passing before it.
+        const tx = scope as unknown as PrismaClient;
+        await tx.$queryRaw`SELECT id FROM note_draft WHERE id = ${draft.id}::uuid FOR UPDATE`;
+        cancelling = store.cancelInFlight(encounter.id, CANCELLED, at);
+        await waitingOnALock(prisma);
+      },
+    );
+
+    expect(finished).toBe(true);
+    expect(await cancelling).toEqual([]);
+    expect(await keptOf(prisma, run.id)).toBe(2);
+    expect(await store.ofVersion(encounter.id, draft.transcriptVersion)).toMatchObject({ status: 'DONE' }); // prettier-ignore
   });
 
   it('AS-685: a refusal inside the transaction (the authorization revoked) keeps no section and does not end the draft', async () => {

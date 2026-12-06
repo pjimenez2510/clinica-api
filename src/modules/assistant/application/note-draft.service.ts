@@ -709,12 +709,18 @@ export class NoteDraftService implements OnModuleInit {
         this.clock(),
         unheard,
         async (scope) => {
-          // prettier-ignore
           // The store locks the attention: one closed meanwhile keeps nothing.
           if (sections.length > 0) {
-          await this.suggestions.propose(sections, { userId: draft.requestedBy, sites: 'all' }, scope); // prettier-ignore
-        }
-          // AS-685, AS-573. Revoked since it was asked after the model: undone.
+            await this.suggestions.propose(
+              sections,
+              { userId: draft.requestedBy, sites: 'all' },
+              scope,
+            );
+          }
+          // AS-685, AS-573. Revoked since it was asked after the model:
+          // undone. Another pooled connection, while the attention is locked:
+          // a few milliseconds; a pool exhausted past the transaction's limit
+          // fails the draft and keeps nothing (fails closed).
           if (!(await this.recording.isAuthorized(encounter.patientId))) {
             throw new AssistantDraftCancelledError();
           }
