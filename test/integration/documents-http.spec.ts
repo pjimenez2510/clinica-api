@@ -2293,7 +2293,8 @@ describe('los documentos por HTTP', () => {
       const images = await prisma.documentImage.count();
 
       // The doctor holds `record:read` and not `staff:manage`: nothing moves.
-      await remove(path, doctorToken).expect(403);
+      const denied = await remove(path, doctorToken).expect(403);
+      expect((denied.body as Problem).code).toBe('PERMISSION_DENIED');
       const kept = await prisma.practitioner.findUniqueOrThrow({
         where: { id: practitionerId },
       });
@@ -2351,6 +2352,66 @@ describe('los documentos por HTTP', () => {
       expect((missing.body as Problem).code).toBe('DOCUMENT_SUBJECT_NOT_FOUND');
     });
 
+    it('DOC-133 DOC-134 si la bitácora no se puede escribir, no se quita nada; con ella, sí', async () => {
+      const seal = `/documents/identity/practitioners/${practitionerId}/seal`;
+      const logo = `/documents/identity/establishments/${establishmentId}/logo`;
+      const sealId = (
+        (await put(seal, adminToken, await noisyPng()).expect(200)).body as {
+          id: string;
+        }
+      ).id;
+      const logoId = (
+        (await put(logo, adminToken, await noisyPng()).expect(200)).body as {
+          id: string;
+        }
+      ).id;
+      await prisma.$executeRawUnsafe(`
+        CREATE OR REPLACE FUNCTION test_refuse_identity_trail() RETURNS TRIGGER
+        LANGUAGE plpgsql AS $$
+        BEGIN
+          IF NEW.resource_type IN ('staff', 'organization') AND NEW.action = 'UPDATE' THEN
+            RAISE EXCEPTION 'trail unavailable (test)' USING ERRCODE = 'XX000';
+          END IF;
+          RETURN NEW;
+        END; $$`);
+      await prisma.$executeRawUnsafe(`
+        CREATE TRIGGER trg_test_refuse_identity_trail BEFORE INSERT ON access_audit
+        FOR EACH ROW EXECUTE FUNCTION test_refuse_identity_trail()`);
+      try {
+        for (const path of [seal, logo]) {
+          const refused = await remove(path, adminToken);
+          expect(refused.status).toBeGreaterThanOrEqual(500);
+        }
+        const practitioner = await prisma.practitioner.findUniqueOrThrow({
+          where: { id: practitionerId },
+        });
+        expect(practitioner.sealImageId).toBe(sealId);
+        const establishment = await prisma.establishment.findUniqueOrThrow({
+          where: { id: establishmentId },
+        });
+        expect(establishment.logoImageId).toBe(logoId);
+      } finally {
+        await prisma.$executeRawUnsafe(
+          'DROP TRIGGER trg_test_refuse_identity_trail ON access_audit',
+        );
+        await prisma.$executeRawUnsafe(
+          'DROP FUNCTION test_refuse_identity_trail()',
+        );
+      }
+
+      // Control: the same calls, with the trail writable, remove both.
+      await remove(seal, adminToken).expect(204);
+      await remove(logo, adminToken).expect(204);
+      const after = await prisma.practitioner.findUniqueOrThrow({
+        where: { id: practitionerId },
+      });
+      expect(after.sealImageId).toBeNull();
+      const establishment = await prisma.establishment.findUniqueOrThrow({
+        where: { id: establishmentId },
+      });
+      expect(establishment.logoImageId).toBeNull();
+    });
+
     it('DOC-133 DOC-060 el documento ya emitido conserva sus bytes y el siguiente sale sin sello', async () => {
       await publishTemplate();
       const path = `/documents/identity/practitioners/${practitionerId}/seal`;
@@ -2392,7 +2453,8 @@ describe('los documentos por HTTP', () => {
         .body as { id: string };
       const images = await prisma.documentImage.count();
 
-      await remove(path, doctorToken).expect(403);
+      const denied = await remove(path, doctorToken).expect(403);
+      expect((denied.body as Problem).code).toBe('PERMISSION_DENIED');
       await remove(path, adminToken).expect(204);
 
       const establishment = await prisma.establishment.findUniqueOrThrow({

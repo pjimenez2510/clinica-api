@@ -1276,7 +1276,7 @@ registrar «Penicilina» sigue diciendo «Sulfas (sin confirmar)».
   `record:read` (y la que anula a otro, además `record:write`, DOC-129); las
   del RIDE, `billing:read`; las de la plantilla,
   `config:read` para leer y `config:manage` para publicar; las del logo,
-  `site:read` y `site:manage`; las del sello y la firma, `staff:read` para leer
+  `site:read` para leer y `site:manage` para cambiar o quitar (DOC-134); las del sello y la firma, `staff:read` para leer
   y `staff:manage` en toda la clínica para cambiar o quitar (DOC-128, DOC-133); y la de verificación (DOC-094) es `@Public()`
   con tope de peticiones, **la única**.
 
