@@ -55,7 +55,7 @@ const REQUESTERS_OF_TODAY: readonly string[] = [];
 
 /** Rule 2, M31, 23-11-2026: exported types per service file, as a ceiling. */
 const SERVICE_TYPES_OF_TODAY: Readonly<Record<string, number>> = {
-  'src/modules/agenda/application/agenda.service.ts': 20,
+  'src/modules/agenda/application/agenda.service.ts': 15,
   'src/modules/agenda/application/arrival-referral.service.ts': 2,
   'src/modules/agenda/application/board.service.ts': 5,
   'src/modules/agenda/application/waitlist.service.ts': 6,

@@ -530,7 +530,7 @@ const QUERIES: Record<
 > = {
   // AG-227: the DTO's range is any; the route admits seven days at most. The
   // practitioners are a list, which the generic query leaves out.
-  'AgendaController.availabilities': ({ day, practitionerId }) => ({
+  'AgendaCalendarController.availabilities': ({ day, practitionerId }) => ({
     practitionerIds: practitionerId,
     from: day,
     to: day,
@@ -541,7 +541,7 @@ const QUERIES: Record<
 const SIN_CONTROL: Record<string, string> = {
   'AgendaController.book':
     'el control de toda la clínica responde 422 PRACTITIONER_CANNOT_ATTEND_AT_SITE; con eso no basta para saber que llegó al objeto',
-  'AgendaController.dailyAgenda':
+  'AgendaCalendarController.dailyAgenda':
     'el control de toda la clínica responde 422 VALIDATION_FAILED; con eso no basta para saber que llegó al objeto',
   'AgendaController.editEntry':
     'el control de toda la clínica responde 422 BOOKING_IN_THE_PAST; con eso no basta para saber que llegó al objeto',

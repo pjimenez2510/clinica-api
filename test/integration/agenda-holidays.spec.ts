@@ -3,6 +3,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { describe, expect, it } from 'vitest';
 
 import { AgendaService } from '../../src/modules/agenda/application/agenda.service';
+import { AgendaCalendarService } from '../../src/modules/agenda/application/agenda-calendar.service';
 import { PrismaAgendaRepository } from '../../src/modules/agenda/infrastructure/prisma-agenda.repository';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
@@ -63,6 +64,12 @@ function agendaOf(prisma: PrismaClient): AgendaService {
     logger,
     NO_EFFECTS.alerts,
     NO_EFFECTS.bus,
+  );
+}
+
+function calendarOf(prisma: PrismaClient): AgendaCalendarService {
+  return new AgendaCalendarService(
+    new PrismaAgendaRepository(prisma as unknown as PrismaService, logger),
   );
 }
 
@@ -140,7 +147,7 @@ const availabilityOn = (
   ids: { siteId: string; practitionerId: string },
   date: string,
 ) =>
-  agendaOf(prisma).availability({
+  calendarOf(prisma).availability({
     siteId: ids.siteId,
     practitionerId: ids.practitionerId,
     from: parseClinicalDate(date),

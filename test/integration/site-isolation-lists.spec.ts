@@ -93,9 +93,9 @@ const QUERIES: Record<
   string,
   (world: Pick<TwoSites, 'day' | 'practitionerId'>) => Record<string, string>
 > = {
-  'AgendaController.dailyAgenda': ({ day }) => ({ date: day }),
+  'AgendaCalendarController.dailyAgenda': ({ day }) => ({ date: day }),
   // AG-227: the DTO's range is any; the route admits seven days at most.
-  'AgendaController.availabilities': ({ day, practitionerId }) => ({
+  'AgendaCalendarController.availabilities': ({ day, practitionerId }) => ({
     practitionerIds: practitionerId,
     from: day,
     to: day,
@@ -109,9 +109,9 @@ const QUERIES: Record<
 const PROVEN_WITH_DATA = [
   // AU-077 (D-375 §4): the account with roles only at Sur, sown below.
   'AuthAdminController.listUsers',
-  'AgendaController.availability',
-  'AgendaController.availabilities',
-  'AgendaController.dailyAgenda',
+  'AgendaCalendarController.availability',
+  'AgendaCalendarController.availabilities',
+  'AgendaCalendarController.dailyAgenda',
   'AgendaMetricsController.noShowRate',
   'AgendaReferenceController.sites',
   'AssistantHistoryController.read',
@@ -235,7 +235,7 @@ const SIN_DATOS: Record<string, string> = {
     'reporte agregado: trae sumas, no identificadores (las fugas sin id quedan fuera de AU-070)',
   'AgendaAlertsController.mine':
     'la bandeja trae sólo alertas de citas en sala o en atención (AG-175), y la cita sembrada está reservada',
-  'AgendaController.duration':
+  'AgendaCalendarController.duration':
     'agenda: sin llegadas tarde ni duraciones propias sembradas; lo que listan son profesionales, que no llevan sede como fila',
   'AgendaController.walkInPractitioners':
     'agenda: sin llegadas tarde ni duraciones propias sembradas; lo que listan son profesionales, que no llevan sede como fila',
