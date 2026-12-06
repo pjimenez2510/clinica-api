@@ -66,14 +66,9 @@ import {
 } from '../domain/status-machine';
 import {
   type ClinicalDate,
-  addDays,
   clinicalDateOf,
   clinicalDayBounds,
 } from '../../../shared/domain/clinic-time';
-import {
-  type LateArrivalReport,
-  summariseLateArrival,
-} from '../domain/late-arrival-metric';
 import {
   type AvailabilityView,
   deriveAvailability,
@@ -93,13 +88,6 @@ import {
   subjectStatusOf,
   type SubjectStatusFact,
 } from '../domain/subject-status';
-import {
-  type NoShowReport,
-  type NoShowSeries,
-  noShowWindow,
-  summariseNoShow,
-  summariseNoShowSeries,
-} from '../domain/no-show-metric';
 import type { Requester } from '../../../shared/kernel/requester';
 import { LiveEventBus } from '../../../shared/events/live-event-bus';
 import { EmergencyAlertService } from './emergency-alert.service';
@@ -123,34 +111,6 @@ export interface DailyAgendaRequest {
 export interface AgendaRangeRequest extends Omit<DailyAgendaRequest, 'date'> {
   from: ClinicalDate;
   to: ClinicalDate;
-}
-
-/**
- * AG-080. A range of Ecuadorian dates and the sites the caller may see.
- *
- * NO PRACTITIONER AND NO CHANNEL FILTER: the answer already carries all three
- * breakdowns, so a filter would only let a client ask for a slice it has been
- * given — and a client that filtered server-side would compute its totals over
- * a different set from the one it displays.
- */
-export interface NoShowRateRequest {
-  /** The caller's resolved scope for `agenda:read`, never a site they named. */
-  sites: SiteScopeFilter;
-  /** Inclusive Ecuadorian calendar dates, `YYYY-MM-DD`. */
-  from: ClinicalDate;
-  to: ClinicalDate;
-}
-
-/**
- * The report plus the instant the count actually stopped at.
- *
- * `countedUntil` IS NOT DECORATION. AG-081 closes the window at the present
- * moment, so a period asked over the whole month on the 15th was counted over
- * half of it — and a screen that labelled the figure with the dates the user
- * typed would be stating a period the number was never computed over.
- */
-export interface NoShowRateResult extends NoShowReport, NoShowSeries {
-  countedUntil: Date;
 }
 
 /**
@@ -2166,57 +2126,6 @@ export class AgendaService {
       clinicalDayBounds(from).startsAt,
       clinicalDayBounds(to).endsAtExclusive,
     );
-  }
-
-  /**
-   * AG-080, AG-081. The inasistencia rate of a range, cut three ways.
-   *
-   * THE CLOCK IS READ ONCE, HERE. `noShowWindow` needs «now» to close the
-   * range at the last appointment that has actually had the chance to be
-   * missed (AG-081), and the domain owns no clock — two readings inside one
-   * request could straddle a minute and put the same appointment on both sides
-   * of the boundary.
-   *
-   * THE SCOPE IS A PARAMETER AND NOT A SITE ID: the route declares `'query'`
-   * because AG-080 asks for the breakdown BY SITE, and a metric rooted at
-   * `/sites/:siteId` could not answer that at all. Passing anything other than
-   * the caller's own resolved scope here is the bug this comment exists to
-   * prevent — it is the only thing standing between a receptionist of Norte
-   * and the figures of Sur (AG-071).
-   */
-  async noShowRate(request: NoShowRateRequest): Promise<NoShowRateResult> {
-    const window = noShowWindow(request.from, request.to, new Date());
-
-    const query = {
-      sites: request.sites,
-      from: window.from,
-      untilExclusive: window.untilExclusive,
-    };
-    // AG-208. The same window for both cubes —one «now», read above— and one
-    // snapshot of the table, so the cuts add up to the overall figure.
-    const { counts: rows, series } = await this.agenda.noShowCubes(query);
-
-    return {
-      ...summariseNoShow(rows),
-      ...summariseNoShowSeries(series),
-      countedUntil: window.untilExclusive,
-    };
-  }
-
-  /**
-   * AG-141. Late arrival over a range, by site and practitioner.
-   *
-   * THE WINDOW IS NOT CLOSED AT «NOW», unlike the no-show rate (AG-081): an
-   * arrival that has not happened is simply not a row, so there is nothing
-   * the future could inflate. Same scope argument as `noShowRate`.
-   */
-  async lateArrival(request: NoShowRateRequest): Promise<LateArrivalReport> {
-    const rows = await this.agenda.lateArrivalRows({
-      sites: request.sites,
-      from: clinicalDayBounds(request.from).startsAt,
-      untilExclusive: clinicalDayBounds(addDays(request.to, 1)).startsAt,
-    });
-    return summariseLateArrival(rows);
   }
 
   /**
