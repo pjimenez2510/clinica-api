@@ -2,7 +2,7 @@ import type { PrismaClient } from '@prisma/client';
 import { PinoLogger } from 'nestjs-pino';
 import { describe, expect, it } from 'vitest';
 
-import { AgendaService } from '../../src/modules/agenda/application/agenda.service';
+import { AgendaCalendarService } from '../../src/modules/agenda/application/agenda-calendar.service';
 import { PrismaAgendaRepository } from '../../src/modules/agenda/infrastructure/prisma-agenda.repository';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
@@ -22,8 +22,6 @@ import {
   linkPractitionerToSite,
   setSlotAtom,
 } from './setup/fixtures';
-import type { EmergencyAlertService } from '../../src/modules/agenda/application/emergency-alert.service';
-import type { LiveEventBus } from '../../src/shared/events/live-event-bus';
 
 /**
  * Availability against a real PostgreSQL.
@@ -48,20 +46,9 @@ const logger = {
   error: () => undefined,
 } as unknown as PinoLogger;
 
-/** These suites read the agenda: nothing they do announces anything. */
-const NO_EFFECTS = {
-  alerts: {
-    announcePendingOf: () => Promise.resolve(),
-  } as unknown as EmergencyAlertService,
-  bus: { publish: () => undefined } as unknown as LiveEventBus,
-};
-
-function agendaOf(prisma: PrismaClient): AgendaService {
-  return new AgendaService(
+function agendaOf(prisma: PrismaClient): AgendaCalendarService {
+  return new AgendaCalendarService(
     new PrismaAgendaRepository(prisma as unknown as PrismaService, logger),
-    logger,
-    NO_EFFECTS.alerts,
-    NO_EFFECTS.bus,
   );
 }
 

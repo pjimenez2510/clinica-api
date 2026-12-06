@@ -926,7 +926,7 @@ export interface NoShowCountsQuery {
 /**
  * What the agenda needs from storage, stated without naming a database.
  *
- * `AgendaService` only ever sees this port, so the booking rules run against
+ * The agenda's services only ever see this port, so the booking rules run against
  * in-memory doubles; what must hold under concurrency — the overlaps, the
  * transitions — is written and arbitrated inside the adapter, and proved
  * against a real PostgreSQL.

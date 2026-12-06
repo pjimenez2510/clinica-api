@@ -323,9 +323,9 @@ const BODY_TABLES: Record<string, string> = {
  * SQL condition on the row. Key: `Controller.handler:param`.
  */
 const ROW_WHERE: Record<string, string> = {
-  'AgendaController.editBlock:entryId': `kind = 'BLOCK'`,
-  'AgendaController.releaseBlock:entryId': `kind = 'BLOCK'`,
-  'AgendaController.restoreBlock:entryId': `kind = 'BLOCK'`,
+  'AgendaBlockController.editBlock:entryId': `kind = 'BLOCK'`,
+  'AgendaBlockController.releaseBlock:entryId': `kind = 'BLOCK'`,
+  'AgendaBlockController.restoreBlock:entryId': `kind = 'BLOCK'`,
   // AS-625, AS-630: each its own proposal of the preparation, so the control
   // of one does not decide the proposal the next one is asked about.
   'AssistantPreparationController.acceptChart:suggestionId': `kind = 'chart-history'`, // prettier-ignore
@@ -372,12 +372,12 @@ const PARAM_VALUES: Record<string, string> = {
  */
 const BODIES: Record<string, (ids: { exam: string; day: string }) => object> = {
   // An hour of the evening of the day of the data, in Guayaquil (UTC−5).
-  'AgendaController.blockAgenda': ({ day }) => ({
+  'AgendaBlockController.blockAgenda': ({ day }) => ({
     startsAt: `${day}T23:00:00.000Z`,
     endsAt: `${nextDay(day)}T00:00:00.000Z`,
   }),
   // A booking is never in the past: two days ahead of the clock.
-  'AgendaController.book': () => ({
+  'BookingController.book': () => ({
     startsAt: inTwoDays(0),
     endsAt: inTwoDays(20),
     bookingChannel: 'PHONE',
@@ -508,9 +508,9 @@ const NOT_CALLABLE: Record<string, string> = {
 const NOT_REFUSED: Record<string, string> = {
   'ArrivalReferralController.attach (cruzada)':
     'subida de archivo: el cuerpo JSON no pasa la validación del adjunto; la sede de la cita la prueba la lectura de la referencia',
-  'AgendaController.blockAgenda (cruzada)':
+  'AgendaBlockController.blockAgenda (cruzada)':
     'AG-071: el consultorio de Sur se rechaza con ROOM_NOT_IN_SITE (422) y nada cambia; distingue «de otra sede» de «no existe» (seguimiento menor, como las salas)',
-  'AgendaController.book (cruzada)':
+  'BookingController.book (cruzada)':
     'AG-071: el consultorio de Sur se rechaza con ROOM_NOT_IN_SITE (422) y nada cambia; distingue «de otra sede» de «no existe» (seguimiento menor, como las salas)',
   'BillingController.openAccount (cruzada)':
     'responde INTEGRITY_RULE_FAILED (422), lo mismo que a una atención que no existe: la base refusa abrir en Norte la cuenta de una atención de Sur (AU-072) sin decir que existe',
@@ -530,7 +530,7 @@ const QUERIES: Record<
 > = {
   // AG-227: the DTO's range is any; the route admits seven days at most. The
   // practitioners are a list, which the generic query leaves out.
-  'AgendaController.availabilities': ({ day, practitionerId }) => ({
+  'AgendaCalendarController.availabilities': ({ day, practitionerId }) => ({
     practitionerIds: practitionerId,
     from: day,
     to: day,
@@ -539,11 +539,11 @@ const QUERIES: Record<
 
 /** Refused to Norte, but the clinic-wide account is refused too: why. */
 const SIN_CONTROL: Record<string, string> = {
-  'AgendaController.book':
+  'BookingController.book':
     'el control de toda la clínica responde 422 PRACTITIONER_CANNOT_ATTEND_AT_SITE; con eso no basta para saber que llegó al objeto',
-  'AgendaController.dailyAgenda':
+  'AgendaCalendarController.dailyAgenda':
     'el control de toda la clínica responde 422 VALIDATION_FAILED; con eso no basta para saber que llegó al objeto',
-  'AgendaController.editEntry':
+  'BookingController.editEntry':
     'el control de toda la clínica responde 422 BOOKING_IN_THE_PAST; con eso no basta para saber que llegó al objeto',
   'AgendaController.registerWalkIn':
     'el control de toda la clínica responde 422 EMERGENCY_ASSESSMENT_REQUIRED; con eso no basta para saber que llegó al objeto',

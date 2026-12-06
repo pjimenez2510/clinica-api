@@ -5,7 +5,7 @@ import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
-import { AgendaService } from './application/agenda.service';
+import { AgendaMetricsService } from './application/agenda-metrics.service';
 import {
   LateArrivalMetricDto,
   type LateArrivalMetricResponse,
@@ -34,7 +34,7 @@ import {
 @Controller({ path: 'agenda', version: '1' })
 export class AgendaMetricsController {
   constructor(
-    private readonly agenda: AgendaService,
+    private readonly agenda: AgendaMetricsService,
     private readonly currentUser: CurrentUserService,
   ) {}
 

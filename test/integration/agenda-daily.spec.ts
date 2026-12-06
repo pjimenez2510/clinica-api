@@ -2,7 +2,8 @@ import { PrismaClient } from '@prisma/client';
 import { PinoLogger } from 'nestjs-pino';
 import { describe, expect, it } from 'vitest';
 
-import { AgendaService } from '../../src/modules/agenda/application/agenda.service';
+import { BookingService } from '../../src/modules/agenda/application/booking.service';
+import { AgendaCalendarService } from '../../src/modules/agenda/application/agenda-calendar.service';
 import {
   BookingRetryExhaustedError,
   SlotNotAlignedError,
@@ -28,8 +29,6 @@ import {
   createSite,
   linkPractitionerToSite,
 } from './setup/fixtures';
-import type { EmergencyAlertService } from '../../src/modules/agenda/application/emergency-alert.service';
-import type { LiveEventBus } from '../../src/shared/events/live-event-bus';
 
 /**
  * The day's agenda, against a real PostgreSQL.
@@ -51,16 +50,9 @@ const logger = {
   error: () => undefined,
 } as unknown as PinoLogger;
 
-/** These suites read the agenda: nothing they do announces anything. */
-const NO_EFFECTS = {
-  alerts: {
-    announcePendingOf: () => Promise.resolve(),
-  } as unknown as EmergencyAlertService,
-  bus: { publish: () => undefined } as unknown as LiveEventBus,
-};
-
 function agendaOf(prisma: PrismaClient): {
-  service: AgendaService;
+  service: AgendaCalendarService;
+  booking: BookingService;
   repository: PrismaAgendaRepository;
 } {
   const repository = new PrismaAgendaRepository(
@@ -69,12 +61,8 @@ function agendaOf(prisma: PrismaClient): {
   );
   return {
     repository,
-    service: new AgendaService(
-      repository,
-      logger,
-      NO_EFFECTS.alerts,
-      NO_EFFECTS.bus,
-    ),
+    service: new AgendaCalendarService(repository),
+    booking: new BookingService(repository, logger),
   };
 }
 
@@ -740,9 +728,9 @@ describe('the applicable schedule rule', () => {
   it('AG-106 aplica la regla que entró en vigor más tarde, y no la que devuelva primero PostgreSQL', async () => {
     const { prisma, site, practitioner, patient } =
       await withTwoOverlappingRules('08:10');
-    const { service } = agendaOf(prisma);
+    const { booking } = agendaOf(prisma);
 
-    const { entry } = await service.book(
+    const { entry } = await booking.book(
       {
         siteId: site.id,
         practitionerId: practitioner.id,
@@ -758,9 +746,9 @@ describe('the applicable schedule rule', () => {
   it('AG-106 rechaza bajo la regla más reciente lo que la anterior admitía', async () => {
     const { prisma, site, practitioner, patient } =
       await withTwoOverlappingRules('08:00');
-    const { service } = agendaOf(prisma);
+    const { booking } = agendaOf(prisma);
 
-    const rejection = await service
+    const rejection = await booking
       .book(
         {
           siteId: site.id,

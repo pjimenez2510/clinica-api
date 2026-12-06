@@ -62,6 +62,39 @@ Prisma**, no una rareza de este proyecto.
   PostgreSQL real en `test/integration/`. Un `EXCLUDE` sin prueba es una
   intención.
 
+## Índices sobre tablas con filas (auditoría M14, BT-12)
+
+Un `CREATE INDEX` normal bloquea toda escritura en la tabla mientras se
+construye: minutos en `access_audit` o `encounter` con datos reales, y la
+clínica deja de escribir. Por eso, **en fase `production`**, toda migración
+posterior a `PRODUCTION_BASELINE` que cree o borre un índice, o añada un
+`UNIQUE`/`PRIMARY KEY`/`EXCLUDE`, sobre una tabla que no crea ella misma, usa
+`CREATE INDEX CONCURRENTLY` / `DROP INDEX CONCURRENTLY` (y un `UNIQUE` o
+`PRIMARY KEY` se añade después con `USING INDEX`). `pnpm migrations:check` lo exige
+(`scripts/migration-index-policy.mts`); en `development` no mira nada.
+
+- **Cada índice `CONCURRENTLY` en su propia migración, solo.** Medido con
+  Prisma 7.10 (06-12-2026): `migrate deploy` no envuelve la migración en una
+  transacción, así que `CONCURRENTLY` funciona aunque vaya junto a otro DDL;
+  pero si falla, lo anterior de esa migración queda aplicado, el índice queda
+  `INVALID` y la migración, marcada como fallida, bloquea los despliegues
+  siguientes. Sola, el fallo deja sólo el índice inválido (la migración
+  queda igualmente marcada fallida hasta resolverla).
+- **Nunca `IF NOT EXISTS`** con `CONCURRENTLY`: al reintentar daría por hecho
+  un índice `INVALID` que no sirve, y un `UNIQUE` inválido no garantiza nada.
+  La guarda lo rechaza.
+- **El `EXCLUDE` no tiene versión concurrente**: `USING INDEX` sólo admite
+  `UNIQUE` y `PRIMARY KEY`, así que sobre una tabla con filas siempre toma el
+  bloqueo. Se acepta a la vista, con la línea anterior
+  `-- index-lock-accepted: <motivo>` (una ventana de mantenimiento, por
+  ejemplo) y su prueba de integración, como todo `EXCLUDE`. **Nunca** se
+  cambia la garantía de la base por una comprobación en la aplicación para
+  esquivar el bloqueo: el solape de citas lo garantiza la base.
+- La guarda no comprueba que el índice vaya solo en su migración: eso queda
+  en la norma.
+- Tras un fallo: `DROP INDEX CONCURRENTLY <índice>`,
+  `prisma migrate resolve --rolled-back <migración>` y volver a desplegar.
+
 ## Convenciones de columna
 
 - `timestamptz` siempre. La única excepción deliberada es

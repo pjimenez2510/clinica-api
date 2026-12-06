@@ -30,7 +30,7 @@ describe('indexesThatLockWrites (audit M14)', () => {
 
   it('deja pasar CONCURRENTLY, en una o en varias líneas', () => {
     const sql = [
-      'CREATE INDEX CONCURRENTLY IF NOT EXISTS "a" ON "encounter" ("x");',
+      'CREATE INDEX CONCURRENTLY "a" ON "encounter" ("x");',
       'CREATE UNIQUE INDEX CONCURRENTLY "b"',
       '    ON "invoice" ("y");',
     ].join('\n');
@@ -93,6 +93,50 @@ describe('indexesThatLockWrites: lo que toma el mismo bloqueo (audit M14)', () =
     ].join('\n');
 
     expect(indexesThatLockWrites(sql)).toEqual([]);
+  });
+});
+
+describe('indexesThatLockWrites: lo que la norma prohíbe aunque no bloquee (audit M14)', () => {
+  it('señala CONCURRENTLY con IF NOT EXISTS: tras un fallo daría por hecho un índice INVALID', () => {
+    const sql = [
+      'CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS "patient_u" ON "patient" ("a");',
+      'CREATE INDEX CONCURRENTLY IF NOT EXISTS "t_idx" ON "probe" ("a");',
+      'CREATE TABLE "probe" (a int);',
+    ].join('\n');
+
+    expect(indexesThatLockWrites(sql)).toEqual([
+      {
+        line: 1,
+        kind: 'CONCURRENTLY IF NOT EXISTS',
+        index: 'patient_u',
+        table: 'patient',
+      },
+    ]);
+  });
+});
+
+describe('indexesThatLockWrites: el EXCLUDE, que no puede adoptar un índice (audit M14)', () => {
+  it('deja pasar el EXCLUDE con el bloqueo aceptado y su motivo en la línea anterior', () => {
+    const sql = [
+      '-- index-lock-accepted: ventana de mantenimiento del 10-01, sin escrituras',
+      'ALTER TABLE "agenda_entry" ADD CONSTRAINT "agenda_entry_no_room_overlap" EXCLUDE USING gist (x WITH =);',
+    ].join('\n');
+
+    expect(indexesThatLockWrites(sql)).toEqual([]);
+  });
+
+  it('sin motivo, o sobre un UNIQUE, la marca no exime: el UNIQUE sí puede adoptar un índice', () => {
+    const sql = [
+      '-- index-lock-accepted:',
+      'ALTER TABLE "agenda_entry" ADD CONSTRAINT "e" EXCLUDE USING gist (x WITH =);',
+      '-- index-lock-accepted: porque sí',
+      'ALTER TABLE "invoice" ADD CONSTRAINT "u" UNIQUE ("a");',
+    ].join('\n');
+
+    expect(indexesThatLockWrites(sql)).toEqual([
+      { line: 2, kind: 'ADD CONSTRAINT', index: 'e', table: 'agenda_entry' },
+      { line: 4, kind: 'ADD CONSTRAINT', index: 'u', table: 'invoice' },
+    ]);
   });
 });
 

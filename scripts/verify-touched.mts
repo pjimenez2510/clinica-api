@@ -52,6 +52,36 @@ function touchedFiles(): string[] {
   return [...files].filter((f) => existsSync(f)).sort();
 }
 
+/**
+ * How many times each line was REMOVED from a test file of the branch,
+ * deleted files included. A line added elsewhere with the same text was
+ * moved, not written: splitting a spec in two (chore/agenda-partida) carries
+ * its pinned-clock dates along, and they are no newer in the second file than
+ * they were in the first. Counted, not a set: one removed line excuses one
+ * added copy, never three new tests that reuse it.
+ */
+function movedTestLines(): Map<string, number> {
+  let diff = '';
+  try {
+    const mergeBase = git('merge-base', 'HEAD', BASE);
+    diff = execFileSync(
+      'git',
+      ['diff', '-U0', mergeBase, '--', '*.spec.ts', '*.fixtures.ts', 'test/'],
+      { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+    );
+  } catch {
+    diff = '';
+  }
+  const removed = new Map<string, number>();
+  for (const line of diff.split('\n')) {
+    if (line.startsWith('-') && !line.startsWith('---')) {
+      const text = line.slice(1).trim();
+      removed.set(text, (removed.get(text) ?? 0) + 1);
+    }
+  }
+  return removed;
+}
+
 /** Lines added to test files that write an absolute date by hand. */
 function handWrittenDates(tests: string[]): string[] {
   if (tests.length === 0) return [];
@@ -88,8 +118,15 @@ function handWrittenDates(tests: string[]): string[] {
   }
   const DATE =
     /(new Date\(\s*['"`]?\d{4}[-,]|Date\.UTC\(\s*\d{4}|['"`]\d{4}-\d{2}-\d{2}[^'"`]*['"`])/;
+  const moved = movedTestLines();
   return added
     .filter(({ line }) => DATE.test(line) && !/fecha-fija:/.test(line))
+    .filter(({ line }) => {
+      const left = moved.get(line.trim()) ?? 0;
+      if (left === 0) return true;
+      moved.set(line.trim(), left - 1);
+      return false;
+    })
     .map(({ file, line }) => `${file}: ${line.trim()}`);
 }
 
@@ -113,7 +150,8 @@ const lintable = code.filter((f) => /^(src|test)\/.*\.ts$/.test(f));
 const testable = code.filter(
   (f) => /^(src|test)\/.*\.ts$/.test(f) && !f.startsWith('test/integration/'),
 );
-const tests = code.filter((f) => /\.spec\.ts$|^test\//.test(f));
+// Fixtures shared by several specs carry their dates too (audit A11 split).
+const tests = code.filter((f) => /\.(spec|fixtures)\.ts$|^test\//.test(f));
 
 const steps: Step[] = [
   {

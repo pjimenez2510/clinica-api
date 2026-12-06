@@ -22,7 +22,7 @@ import { EmergencyAlertService } from './emergency-alert.service';
  * attention names what happened and the appointment moves by the agenda's
  * own table, in the attention's transaction.
  *
- * What `AgendaService.transition` says after the commit, this says too
+ * What `AgendaFlowService.transition` says after the commit, this says too
  * (audit M32): the emergency notices of an appointment that left the
  * building. The `agenda`, `waiting-room` and `billing` events are already
  * the attention's (`announceEncounterChange`).

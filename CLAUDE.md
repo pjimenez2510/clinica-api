@@ -94,6 +94,9 @@ líneas por sí solo no es motivo. → ADR-008 §2.
   Corregir el modelo ahora vale más que arrastrarlo: lo caro no es rehacer la
   base hoy, es haber dejado un modelo peor por no tocarla. Cuando exista
   producción, esa constante pasa a `production` y vuelve la inmutabilidad.
+- **En producción, un índice sobre una tabla con filas se crea con
+  `CONCURRENTLY`**, en su propia migración y sin `IF NOT EXISTS`;
+  `pnpm migrations:check` exige el `CONCURRENTLY`. → `.claude/rules/migraciones.md`.
 - `timestamptz` siempre. La única excepción deliberada es
   `practitioner_schedule_rule.start_time`/`end_time`, que son hora de pared y no
   instantes.

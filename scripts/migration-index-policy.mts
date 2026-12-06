@@ -10,6 +10,13 @@
  * two `CONCURRENTLY` statements applied cleanly (05-12-2026,
  * `planes/fix-medias-backend.md`).
  *
+ * Mixed with other DDL in the same migration it also applies (Prisma 7.10,
+ * 06-12-2026, `planes/chore-agenda-partida.md`), but a failure then leaves the
+ * statements before it applied, the index INVALID and the migration marked
+ * failed, which blocks every later deploy. Hence the norm in
+ * `.claude/rules/migraciones.md`: each `CONCURRENTLY` index in a migration of
+ * its own.
+ *
  * WHEN IT RULES. Only in the `production` phase (`database-phase.mjs`), and
  * only on the migrations written after the last one production has applied
  * (`PRODUCTION_BASELINE`): the ones before were applied on an empty database
@@ -28,8 +35,16 @@
 
 export interface LockingIndex {
   line: number;
-  /** What the statement does: each one takes a lock that blocks writes. */
-  kind: 'CREATE INDEX' | 'DROP INDEX' | 'ADD CONSTRAINT';
+  /**
+   * What the statement does: the first three take a lock that blocks writes;
+   * the last does not, but after a failed build it would record as applied an
+   * INVALID index that serves nothing.
+   */
+  kind:
+    | 'CREATE INDEX'
+    | 'DROP INDEX'
+    | 'ADD CONSTRAINT'
+    | 'CONCURRENTLY IF NOT EXISTS';
   /** The index or constraint, or `(unnamed)` when PostgreSQL will name it. */
   index: string;
   /** The table, when the statement names it (`DROP INDEX` does not). */
@@ -37,7 +52,7 @@ export interface LockingIndex {
 }
 
 const CREATE_INDEX =
-  /CREATE\s+(?:UNIQUE\s+)?INDEX\s+(CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?(?:"?([\w.]+)"?\s+)?ON\s+(?:ONLY\s+)?(?:"?public"?\.)?"?(\w+)"?/gi;
+  /CREATE\s+(?:UNIQUE\s+)?INDEX\s+(CONCURRENTLY\s+)?(IF\s+NOT\s+EXISTS\s+)?(?:"?([\w.]+)"?\s+)?ON\s+(?:ONLY\s+)?(?:"?public"?\.)?"?(\w+)"?/gi;
 
 /** `DROP INDEX` without `CONCURRENTLY` takes ACCESS EXCLUSIVE on its table. */
 const DROP_INDEX =
@@ -48,7 +63,16 @@ const DROP_INDEX =
  * table's lock — unless it adopts one built before (`USING INDEX`).
  */
 const ADD_INDEXED_CONSTRAINT =
-  /ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?(?:"?public"?\.)?"?(\w+)"?\s+ADD\s+(?:CONSTRAINT\s+"?(\w+)"?\s+)?(?:UNIQUE|PRIMARY\s+KEY|EXCLUDE)(?!\s+USING\s+INDEX)/gi;
+  /ALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?(?:"?public"?\.)?"?(\w+)"?\s+ADD\s+(?:CONSTRAINT\s+"?(\w+)"?\s+)?(UNIQUE|PRIMARY\s+KEY|EXCLUDE)(?!\s+USING\s+INDEX)/gi;
+
+/**
+ * An EXCLUDE constraint cannot adopt an index (`USING INDEX` takes only UNIQUE
+ * and PRIMARY KEY), so on a table with rows it always takes the lock. It is
+ * let through only when the line before says the lock was accepted and why —
+ * a maintenance window, say — never silently; and never by dropping the
+ * guarantee for a check in the application.
+ */
+const LOCK_ACCEPTED = /^\s*--\s*index-lock-accepted:\s*\S/;
 
 const CREATE_TABLE =
   /CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:"?public"?\.)?"?(\w+)"?/gi;
@@ -66,13 +90,24 @@ export function indexesThatLockWrites(sql: string): LockingIndex[] {
   const onTableWithRows = (table: string): boolean =>
     !created.has(table.toLowerCase());
 
+  const lines = sql.split('\n');
+  const lockAccepted = (line: number): boolean =>
+    LOCK_ACCEPTED.test(lines[line - 2] ?? '');
+
   const creates = [...code.matchAll(CREATE_INDEX)]
-    .filter((match) => match[1] === undefined && onTableWithRows(match[3]!))
+    .filter(
+      (match) =>
+        (match[1] === undefined || match[2] !== undefined) &&
+        onTableWithRows(match[4]!),
+    )
     .map((match) => ({
       line: lineOf(match.index),
-      kind: 'CREATE INDEX' as const,
-      index: match[2] ?? '(unnamed)',
-      table: match[3]!,
+      kind:
+        match[1] === undefined
+          ? ('CREATE INDEX' as const)
+          : ('CONCURRENTLY IF NOT EXISTS' as const),
+      index: match[3] ?? '(unnamed)',
+      table: match[4]!,
     }));
   const drops = [...code.matchAll(DROP_INDEX)]
     .filter((match) => match[1] === undefined)
@@ -83,9 +118,14 @@ export function indexesThatLockWrites(sql: string): LockingIndex[] {
       table: '',
     }));
   const constraints = [...code.matchAll(ADD_INDEXED_CONSTRAINT)]
-    .filter((match) => onTableWithRows(match[1]!))
-    .map((match) => ({
-      line: lineOf(match.index),
+    .map((match) => ({ match, line: lineOf(match.index) }))
+    .filter(
+      ({ match, line }) =>
+        onTableWithRows(match[1]!) &&
+        !(match[3]!.toUpperCase() === 'EXCLUDE' && lockAccepted(line)),
+    )
+    .map(({ match, line }) => ({
+      line,
       kind: 'ADD CONSTRAINT' as const,
       index: match[2] ?? '(unnamed)',
       table: match[1]!,

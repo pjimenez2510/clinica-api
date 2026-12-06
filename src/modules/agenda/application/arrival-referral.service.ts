@@ -47,7 +47,7 @@ const SHEET_RESOURCE = 'arrival_referral_attachment' as const;
  * for other reasons —the referral is clinical content, read with
  * `record:read` and an audit row per read, like the attention (EN-121)—,
  * while nothing else of the agenda is audited per read (AG-072). The
- * referral itself is WRITTEN by the arrival, in `AgendaService`, inside the
+ * referral itself is WRITTEN by the arrival, in `AgendaFlowService`, inside the
  * arrival's transaction; this only reads it and adds sheets to it.
  *
  * THE READS FAIL CLOSED: the access row goes through the repository, which

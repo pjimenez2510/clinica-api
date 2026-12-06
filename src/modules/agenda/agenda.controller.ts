@@ -1,7 +1,6 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -9,7 +8,6 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
-  Query,
   Req,
 } from '@nestjs/common';
 import {
@@ -26,24 +24,10 @@ import { AnnouncesChange } from '../../shared/events/announces-change';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
 import { toEntryResponse } from './agenda-entry.response';
-import { AgendaService } from './application/agenda.service';
-import type { AvailabilityView } from './domain/slot-availability';
+import { AgendaFlowService } from './application/agenda-flow.service';
 import {
   AgendaEntryDto,
-  BlockAgendaDto,
-  AvailabilityDto,
-  AvailabilityQueryDto,
-  BookAppointmentDto,
-  BookedAppointmentDto,
-  DailyAgendaDto,
-  DailyAgendaQueryDto,
-  DurationProposalDto,
-  DurationProposalQueryDto,
-  AgendaEntryVersionsDto,
   CorrectEmergencyDto,
-  EditBlockDto,
-  EditedAppointmentDto,
-  EditEntryDto,
   TransitionOutcomeDto,
   TransitionStatusDto,
   ArrivalDto,
@@ -52,16 +36,7 @@ import {
   WalkInPractitionersDto,
   type WalkInPractitionersResponse,
   type AgendaEntryResponse,
-  AvailabilitiesDto,
-  AvailabilitiesQueryDto,
-  type AvailabilitiesResponse,
-  type AvailabilityResponse,
-  type BookedAppointmentResponse,
   type TransitionOutcomeResponse,
-  type DailyAgendaResponse,
-  type DurationProposalResponse,
-  type AgendaEntryVersionsResponse,
-  type EditedAppointmentResponse,
 } from './dto/agenda.dto';
 import { ARRIVAL_PERMISSIONS } from './arrival-permissions';
 
@@ -94,7 +69,7 @@ import { ARRIVAL_PERMISSIONS } from './arrival-permissions';
 @AnnouncesChange('agenda', 'waiting-room')
 export class AgendaController {
   constructor(
-    private readonly agenda: AgendaService,
+    private readonly agenda: AgendaFlowService,
     private readonly currentUser: CurrentUserService,
   ) {}
 
@@ -155,314 +130,6 @@ export class AgendaController {
       { userId: this.currentUser.requireUserId() },
     );
     return toEntryResponse(outcome.entry);
-  }
-
-  /**
-   * AG-017, AG-018. The agenda of one day — or, with `from` and `to`, of
-   * several in one answer (AG-178).
-   *
-   * NOT AUDITED PER ROW (AG-072, SC-004): the list carries identifiers and no
-   * clinical content, and one audit entry per line would bury the accesses
-   * that matter. Opening a chart from here is the accountable act, and it is
-   * `GET /patients/:id` that records it.
-   */
-  @Get('entries')
-  @RequirePermission('agenda:read', 'param:siteId')
-  @ApiOperation({
-    summary:
-      'Consultar la agenda de un día, o de un rango de días, en una sede',
-  })
-  @ApiOkResponse({ type: DailyAgendaDto })
-  async dailyAgenda(
-    @Param('siteId', ParseUUIDPipe) siteId: string,
-    @Query() query: DailyAgendaQueryDto,
-  ): Promise<DailyAgendaResponse> {
-    // AG-178. The schema has already made sure exactly one of the two forms
-    // arrived; a day is the range from it to itself.
-    const from = query.date ?? query.from!;
-    const to = query.date ?? query.to!;
-    const items = await this.agenda.agendaRange({
-      siteId,
-      from,
-      to,
-      practitionerId: query.practitionerId,
-      roomId: query.roomId,
-      includeReleased: query.includeReleased,
-    });
-
-    return {
-      siteId,
-      ...(query.date ? { date: query.date } : {}),
-      from,
-      to,
-      items: items.map(toEntryResponse),
-      includeReleased: query.includeReleased,
-    };
-  }
-
-  /**
-   * AG-003, AG-010, AG-011, AG-013, AG-014. What is free and what is taken,
-   * plus which dates the site's holidays close and why (AG-015, AG-016), and
-   * which years of the range have no calendar loaded (AG-093).
-   *
-   * THE ROUTE READS AND NEVER WRITES: a free slot is derived from the rules
-   * minus what occupies the calendar, and nothing here materialises one as a
-   * row (AG-003). Two answers in one response, because a client that has to
-   * ask twice paints half a day and then contradicts itself.
-   *
-   * NOT AUDITED PER ROW (AG-072, SC-004), like the day's list: nothing served
-   * here is clinical content, and the occupied stretches say WHEN, never WHO.
-   */
-  @Get('availability')
-  @RequirePermission('agenda:read', 'param:siteId')
-  @ApiOperation({
-    summary: 'Consultar los cupos disponibles de un profesional en una sede',
-  })
-  @ApiOkResponse({ type: AvailabilityDto })
-  async availability(
-    @Param('siteId', ParseUUIDPipe) siteId: string,
-    @Query() query: AvailabilityQueryDto,
-  ): Promise<AvailabilityResponse> {
-    const view = await this.agenda.availability({
-      siteId,
-      practitionerId: query.practitionerId,
-      from: query.from,
-      to: query.to,
-    });
-
-    return {
-      siteId,
-      practitionerId: query.practitionerId,
-      from: query.from,
-      to: query.to,
-      ...toAvailabilityResponse(view),
-    };
-  }
-
-  /**
-   * AG-227 (D-361 §7). AG-010 for several practitioners in ONE request, in the
-   * order asked: the day view painted its columns with one request each. The
-   * same permission and site scope, and no audit row (AG-072): what is served
-   * is when, never who.
-   */
-  @Get('availabilities')
-  @RequirePermission('agenda:read', 'param:siteId')
-  @ApiOperation({
-    summary:
-      'Consultar los cupos disponibles de varios profesionales en una sede',
-  })
-  @ApiOkResponse({ type: AvailabilitiesDto })
-  async availabilities(
-    @Param('siteId', ParseUUIDPipe) siteId: string,
-    @Query() query: AvailabilitiesQueryDto,
-  ): Promise<AvailabilitiesResponse> {
-    const answers = await this.agenda.availabilities({
-      siteId,
-      practitionerIds: query.practitionerIds,
-      from: query.from,
-      to: query.to,
-    });
-    return {
-      items: answers.map(({ practitionerId, view }) => ({
-        siteId,
-        practitionerId,
-        from: query.from,
-        to: query.to,
-        ...toAvailabilityResponse(view),
-      })),
-    };
-  }
-
-  /**
-   * SP-028, SP-023. How long an appointment of this type with this
-   * practitioner should last, at this instant.
-   *
-   * `agenda:read` AND NOT `config:read`: what it answers is a number of
-   * minutes for a booking recepción is composing, and recepción administers no
-   * catalogue. The site scope is checked like every route here (AG-071).
-   *
-   * A GET, because it decides nothing and stores nothing — asking twice must
-   * answer twice the same.
-   */
-  @Get('duration')
-  @RequirePermission('agenda:read', 'param:siteId')
-  @ApiOperation({
-    summary: 'Proponer la duración de una cita según especialidad y tipo',
-  })
-  @ApiOkResponse({ type: DurationProposalDto })
-  async duration(
-    @Param('siteId', ParseUUIDPipe) siteId: string,
-    @Query() query: DurationProposalQueryDto,
-  ): Promise<DurationProposalResponse> {
-    return this.agenda.proposeDuration({
-      siteId,
-      practitionerId: query.practitionerId,
-      // The schema refuses an instant with no offset, so `Date` reads it
-      // without guessing a zone.
-      startsAt: new Date(query.startsAt),
-      serviceId: query.serviceId,
-    });
-  }
-
-  /**
-   * AG-020, AG-029. Books an appointment into this site's agenda.
-   *
-   * AG-110 RIDES IN THIS 201 AND NOT IN A 4xx. A date the site's calendar
-   * closes does not refuse the booking — the clinic works many holidays — so
-   * the appointment is created and the closure comes back as a warning next to
-   * it. Nothing here can turn that warning into a rejection: by the time it
-   * exists, the row does too.
-   */
-  @Post('entries')
-  @RequirePermission('agenda:write', 'param:siteId')
-  @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Reservar una cita' })
-  @ApiCreatedResponse({ type: BookedAppointmentDto })
-  async book(
-    @Param('siteId', ParseUUIDPipe) siteId: string,
-    @Body() dto: BookAppointmentDto,
-  ): Promise<BookedAppointmentResponse> {
-    const booked = await this.agenda.book(
-      {
-        siteId,
-        practitionerId: dto.practitionerId,
-        patientId: dto.patientId,
-        roomId: dto.roomId,
-        // Both instants carry their offset — the schema refuses one that does
-        // not — so `Date` reads them without guessing a zone.
-        startsAt: new Date(dto.startsAt),
-        endsAt: new Date(dto.endsAt),
-        bookingChannel: dto.bookingChannel,
-        serviceId: dto.serviceId,
-        reason: dto.reason,
-        /**
-         * AG-035, D-005. The exception is DECLARED or it does not exist: the
-         * three flat fields of the body become one object, and its absence is
-         * what tells the service to judge the booking by the grid.
-         *
-         * The schema guarantees the two fields are there when the flag is
-         * true, so the fallback is unreachable — it is written rather than
-         * asserted away because an overbooking with no authoriser is precisely
-         * the row `agenda_entry_overbooking_coherence` refuses, and the
-         * service answers for it with a sentence instead of a constraint name.
-         */
-        overbooking:
-          dto.overbooking === true
-            ? {
-                reason: dto.overbookingReason,
-                authorisedById: dto.overbookingAuthorisedById ?? '',
-              }
-            : undefined,
-      },
-      // AG-029: who booked it. From the session, never from the body — a
-      // client must not be able to name somebody else as the author.
-      { userId: this.currentUser.requireUserId() },
-    );
-
-    return { ...toEntryResponse(booked.entry), warnings: [...booked.warnings] };
-  }
-
-  /**
-   * AG-037, AG-038. Closes a stretch of a practitioner's agenda.
-   *
-   * `agenda:write` AND NOT A PERMISSION OF ITS OWN: blocking an hour is the
-   * same power as booking it — both take a slot out of circulation — and
-   * inventing `agenda:block` would mean a permission no role carries and a
-   * screen nobody can reach. What DOES need its own permission is authorising
-   * an overbooking (`agenda:overbook`), because that one breaks a guarantee
-   * rather than using it.
-   *
-   * A ROUTE OF ITS OWN (`blocks`) AND NOT A `kind` ON `entries`: what it
-   * accepts has no patient, no channel and no service type, and a body where
-   * four fields are meaningless depending on a fifth is a body nobody can
-   * validate honestly.
-   */
-  @Post('blocks')
-  @RequirePermission('agenda:write', 'param:siteId')
-  @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({ summary: 'Bloquear un intervalo de la agenda' })
-  @ApiCreatedResponse({ type: AgendaEntryDto })
-  async blockAgenda(
-    @Param('siteId', ParseUUIDPipe) siteId: string,
-    @Body() dto: BlockAgendaDto,
-  ): Promise<AgendaEntryResponse> {
-    const entry = await this.agenda.blockAgenda(
-      {
-        siteId,
-        practitionerId: dto.practitionerId,
-        roomId: dto.roomId,
-        // Both instants carry their offset — the schema refuses one that does
-        // not — so `Date` reads them without guessing a zone.
-        startsAt: new Date(dto.startsAt),
-        endsAt: new Date(dto.endsAt),
-        reason: dto.reason,
-      },
-      // Who closed the agenda, from the session and never from the body.
-      { userId: this.currentUser.requireUserId() },
-    );
-
-    return toEntryResponse(entry);
-  }
-
-  /**
-   * AG-114. Undoes a block created by mistake.
-   *
-   * A `DELETE` THAT DOES NOT DELETE, exactly like closing a schedule rule in
-   * `staff`: what it removes is the CLOSURE — `released_at` is stamped, both
-   * `EXCLUDE` constraints stop seeing the row, and the hour can be booked
-   * again. The row survives because it is the proof that the interval was
-   * closed, and AG-005 keeps the history row that says who undid it and when.
-   *
-   * 200 WITH THE ENTRY AND NOT 204: the screen repaints the block as released
-   * without a second call, and answering "no content" to something that leaves
-   * a visible row would be a lie of shape.
-   *
-   * A ROUTE UNDER `blocks` AND NOT A TRANSITION TO `CANCELLED`: the six
-   * targets of `POST entries/:id/status` all state something about a patient
-   * (AG-021), so a block must keep being refused there — which is what AG-040
-   * does through `assertTransition`.
-   */
-  @Delete('blocks/:entryId')
-  @RequirePermission('agenda:write', 'param:siteId')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Deshacer un bloqueo y liberar el intervalo' })
-  @ApiOkResponse({ type: AgendaEntryDto })
-  async releaseBlock(
-    @Param('siteId', ParseUUIDPipe) siteId: string,
-    @Param('entryId', ParseUUIDPipe) entryId: string,
-  ): Promise<AgendaEntryResponse> {
-    const entry = await this.agenda.releaseBlock(
-      { siteId, entryId },
-      // AG-114: quién lo deshizo sale de la sesión, nunca del cuerpo.
-      { userId: this.currentUser.requireUserId() },
-    );
-
-    return toEntryResponse(entry);
-  }
-
-  /**
-   * AG-154. Undoes the release of a block: the same row closes the calendar
-   * again. What the screen's «Deshacer» calls, and what an assistant calls
-   * to correct the same mistake (D-127.5).
-   *
-   * 409 when the hour was booked in the meantime, through the `EXCLUDE`
-   * mapping: the appointment stays and the block stays released.
-   */
-  @Post('blocks/:entryId/restore')
-  @RequirePermission('agenda:write', 'param:siteId')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Volver a cerrar un bloqueo que se quitó' })
-  @ApiOkResponse({ type: AgendaEntryDto })
-  async restoreBlock(
-    @Param('siteId', ParseUUIDPipe) siteId: string,
-    @Param('entryId', ParseUUIDPipe) entryId: string,
-  ): Promise<AgendaEntryResponse> {
-    const entry = await this.agenda.restoreBlock(
-      { siteId, entryId },
-      { userId: this.currentUser.requireUserId() },
-    );
-
-    return toEntryResponse(entry);
   }
 
   /**
@@ -561,71 +228,6 @@ export class AgendaController {
     });
   }
 
-  /**
-   * AG-050 to AG-052, AG-115, AG-162 (D-127). Edits the SAME appointment:
-   * moves it, or corrects who attends it, its type, room, motive, channel or,
-   * before the arrival, its patient. The previous row stays in
-   * `record_version`. What the screen's «Editar» and the drag call, and what
-   * an assistant calls to correct the same mistake (D-127.5).
-   */
-  @Patch('entries/:entryId')
-  @RequirePermission('agenda:write', 'param:siteId')
-  @ApiOperation({ summary: 'Editar o mover una cita' })
-  @ApiOkResponse({ type: EditedAppointmentDto })
-  async editEntry(
-    @Param('siteId', ParseUUIDPipe) siteId: string,
-    @Param('entryId', ParseUUIDPipe) entryId: string,
-    @Body() dto: EditEntryDto,
-  ): Promise<EditedAppointmentResponse> {
-    const edited = await this.agenda.editEntry(
-      {
-        siteId,
-        entryId,
-        startsAt:
-          dto.startsAt === undefined ? undefined : new Date(dto.startsAt),
-        endsAt: dto.endsAt === undefined ? undefined : new Date(dto.endsAt),
-        practitionerId: dto.practitionerId,
-        serviceId: dto.serviceId,
-        roomId: dto.roomId,
-        reason: dto.reason,
-        bookingChannel: dto.bookingChannel,
-        patientId: dto.patientId,
-      },
-      // AG-051: who edited comes from the session, never from the body.
-      { userId: this.currentUser.requireUserId() },
-    );
-
-    return { ...toEntryResponse(edited.entry), warnings: [...edited.warnings] };
-  }
-
-  /** AG-168. The versions an edit replaced, newest first. */
-  @Get('entries/:entryId/versions')
-  @RequirePermission('agenda:read', 'param:siteId')
-  @ApiOperation({ summary: 'Versiones anteriores de una cita' })
-  @ApiOkResponse({ type: AgendaEntryVersionsDto })
-  async entryVersions(
-    @Param('siteId', ParseUUIDPipe) siteId: string,
-    @Param('entryId', ParseUUIDPipe) entryId: string,
-  ): Promise<AgendaEntryVersionsResponse> {
-    const versions = await this.agenda.entryVersions({ siteId, entryId });
-    return {
-      items: versions.map((version) => ({
-        version: version.version,
-        replacedAt: version.replacedAt.toISOString(),
-        replacedBy: version.replacedBy,
-        startsAt: version.startsAt.toISOString(),
-        endsAt: version.endsAt.toISOString(),
-        practitionerId: version.practitionerId,
-        roomId: version.roomId,
-        serviceId: version.serviceId,
-        bookingChannel: version.bookingChannel,
-        patientId: version.patientId,
-        blocksCalendar: version.blocksCalendar,
-        emergencyFlagged: version.emergencyFlagged,
-      })),
-    };
-  }
-
   /** AG-163. «Deshacer» a no-show, the same day it was marked. */
   @Post('entries/:entryId/no-show/undo')
   @RequirePermission('agenda:write', 'param:siteId')
@@ -676,69 +278,4 @@ export class AgendaController {
     // AG-182: the notices it raised or retired are said by the use case.
     return toEntryResponse(entry);
   }
-
-  /** AG-164. Edits the same block, with version. */
-  @Patch('blocks/:entryId')
-  @RequirePermission('agenda:write', 'param:siteId')
-  @ApiOperation({ summary: 'Editar un bloqueo' })
-  @ApiOkResponse({ type: AgendaEntryDto })
-  async editBlock(
-    @Param('siteId', ParseUUIDPipe) siteId: string,
-    @Param('entryId', ParseUUIDPipe) entryId: string,
-    @Body() dto: EditBlockDto,
-  ): Promise<AgendaEntryResponse> {
-    const entry = await this.agenda.editBlock(
-      {
-        siteId,
-        entryId,
-        startsAt:
-          dto.startsAt === undefined ? undefined : new Date(dto.startsAt),
-        endsAt: dto.endsAt === undefined ? undefined : new Date(dto.endsAt),
-        roomId: dto.roomId,
-        reason: dto.reason,
-      },
-      { userId: this.currentUser.requireUserId() },
-    );
-    return toEntryResponse(entry);
-  }
-}
-
-/**
- * The derived view, reduced to what a client needs to paint the day.
- *
- * The occupied stretches carry their two instants and nothing else — no
- * patient, no reason, not even the entry's identifier (AG-074, SC-006). A hole
- * is defined by when it is not there.
- */
-function toAvailabilityResponse(view: AvailabilityView) {
-  return {
-    slots: view.slots.map((slot) => ({
-      ruleId: slot.ruleId,
-      startsAt: slot.startsAt.toISOString(),
-      endsAt: slot.endsAt.toISOString(),
-      slotMinutes: slot.slotMinutes,
-      serviceTypeConceptId: slot.serviceTypeConceptId,
-    })),
-    occupied: view.occupied.map((entry) => ({
-      startsAt: entry.startsAt.toISOString(),
-      endsAt: entry.endsAt.toISOString(),
-    })),
-    // AG-145. Built field by field like `occupied`: nothing of the other site
-    // can travel by accident.
-    unavailable: view.unavailable.map((interval) => ({
-      startsAt: interval.startsAt.toISOString(),
-      endsAt: interval.endsAt.toISOString(),
-    })),
-    // AG-015. The date and the motive; the slots of that day are simply not
-    // in `slots`, which is what "marcar los cupos como no disponibles" means
-    // for an answer that never materialised a slot as a row (AG-003).
-    closedDates: view.closedDates.map((closed) => ({
-      date: closed.date,
-      reason: closed.reason,
-    })),
-    // AG-093. The doubt travels with the answer, never instead of it.
-    yearsWithoutCalendar: view.yearsWithoutCalendar,
-    // AG-218. Why a linked practitioner offers nothing here.
-    cannotAttend: view.cannotAttend,
-  };
 }

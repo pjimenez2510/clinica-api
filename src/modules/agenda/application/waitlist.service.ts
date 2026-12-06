@@ -113,7 +113,7 @@ export interface ConversionRequest {
  * A SERVICE OF ITS OWN, BECAUSE IT IS ANOTHER AGGREGATE (ADR-008 §2)
  * ═══════════════════════════════════════════════════════════════════════════
  *
- * It shares no method with `AgendaService`, it is written by a different
+ * It shares no method with `AgendaFlowService`, it is written by a different
  * person at a different moment, and it changes for different reasons — D-040
  * can move what «agotar los intentos» means without touching a rule about
  * overlapping appointments. It does READ the agenda through

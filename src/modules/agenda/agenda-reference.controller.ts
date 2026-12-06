@@ -4,7 +4,7 @@ import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { RequirePermission } from '../../shared/http/auth.decorators';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
-import { AgendaService } from './application/agenda.service';
+import { AgendaReferenceService } from './application/agenda-reference.service';
 import {
   AgendaConsultationsDto,
   type AgendaConsultationsResponse,
@@ -32,7 +32,7 @@ import {
 @Controller({ path: 'agenda', version: '1' })
 export class AgendaReferenceController {
   constructor(
-    private readonly agenda: AgendaService,
+    private readonly agenda: AgendaReferenceService,
     private readonly currentUser: CurrentUserService,
   ) {}
 

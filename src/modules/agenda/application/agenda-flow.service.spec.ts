@@ -1,0 +1,1753 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { PatientMergedError } from '../../../shared/domain/errors/patient-merged.error';
+import {
+  OutsideScheduleRuleError,
+  PractitionerCannotAttendAtSiteError,
+  ArrivalNotOnAppointmentDayError,
+  EmergencyCorrectionNeedsClinicalPermissionError,
+  LateArrivalNotAuthorisedError,
+  TriageNotWaitingError,
+  TriageReasonRequiredError,
+  PatientAlreadyWaitingError,
+  PatientHasAppointmentTodayError,
+  ReferralDateInFutureError,
+} from '../domain/agenda.errors';
+import { addDays, clinicalDateOf } from '../../../shared/domain/clinic-time';
+import {
+  AgendaEntryHasEncounterError,
+  AgendaEntryNotEditableError,
+  EmergencyAssessmentRequiredError,
+  InvalidAgendaTransitionError,
+  NoShowUndoExpiredError,
+  NoShowBeforeStartError,
+  SubjectStatusNotDerivableError,
+} from '../domain/agenda.errors';
+import { AgendaFlowService } from './agenda-flow.service';
+import {
+  SITE,
+  PRACTITIONER,
+  PATIENT,
+  USER,
+  DOCTOR_USER,
+  OTHER_PRACTITIONER,
+  REQUESTER,
+  EIGHT,
+  pinClock,
+  aTransitionRead,
+  anEditRead,
+  aSubjectStatusRead,
+  doublesWith,
+} from './agenda.fixtures';
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+function serviceWith(overrides: Parameters<typeof doublesWith>[0] = {}) {
+  const doubles = doublesWith(overrides);
+  return {
+    ...doubles,
+    service: new AgendaFlowService(
+      doubles.repository,
+      doubles.logger,
+      doubles.alerts,
+      doubles.bus,
+    ),
+  };
+}
+
+/**
+ * The status transitions, against the double of the port.
+ *
+ * WHAT IS NOT TESTED HERE: the atomicity, the conditional update and the
+ * history row. Those are the adapter's transaction, and a double that does
+ * whatever we programmed cannot prove a transaction exists — they are
+ * exercised in `test/integration/agenda-transitions.spec.ts` against a real
+ * PostgreSQL. What IS here is the policy the service builds: the table, the
+ * no-show clock, the encounter veto, and which effects each target stamps.
+ */
+describe('transitioning an appointment', () => {
+  /**
+   * Started long ago: the no-show clock rule cannot interfere.
+   *
+   * `CONFIRMED` AND NO LONGER `CHECKED_IN`, since AG-116 took
+   * `CHECKED_IN → NO_SHOW` out of the table: marking «no vino» on somebody
+   * standing in the waiting room is the lie that requirement exists to stop.
+   * Its own case is below.
+   */
+  const STARTED = aTransitionRead({
+    status: 'CONFIRMED',
+    startsAt: EIGHT,
+  });
+
+  /**
+   * AG-173. The clock of this block is forty minutes after `EIGHT`, the
+   * fixture's appointment: an arrival is only recorded on its own day, so the
+   * check-ins below happen on it, and STARTED has begun.
+   */
+  const AT_THE_COUNTER = new Date(EIGHT.getTime() + 40 * 60_000);
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: AT_THE_COUNTER });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** AG-116: arrived, and the patient axis says so (AG-127). */
+  const IN_THE_WAITING_ROOM = aTransitionRead({
+    status: 'CHECKED_IN',
+    startsAt: new Date('2026-01-05T13:00:00Z'),
+  });
+
+  const aTransition = (overrides: Record<string, unknown> = {}) => ({
+    siteId: SITE,
+    entryId: 'entry-1',
+    to: 'CONFIRMED' as const,
+    ...overrides,
+  });
+
+  it('AG-041 stamps the arrival instant when the patient checks in', async () => {
+    const { service, recorded } = serviceWith();
+
+    const outcome = await service.transition(
+      // AG-128: the article-10 call travels with every arrival, and `false`
+      // is the ordinary answer.
+      { ...aTransition(), to: 'CHECKED_IN', emergency: false },
+      REQUESTER,
+    );
+
+    expect(recorded.transitions[0]?.command).toEqual({
+      siteId: SITE,
+      entryId: 'entry-1',
+      changedById: USER,
+    });
+    const change = recorded.transitions[0]?.change;
+    expect(change?.to).toBe('CHECKED_IN');
+    expect(change?.effects.checkedInAt).toBeInstanceOf(Date);
+    // Arriving occupies the slot MORE, not less: nothing is released.
+    expect(change?.effects.releasedAt).toBeUndefined();
+    expect(outcome.entry.status).toBe('CHECKED_IN');
+  });
+
+  it('AG-042 marks the no-show and releases the slot in one decision', async () => {
+    const { service, recorded } = serviceWith({ transitionRead: STARTED });
+
+    await service.transition({ ...aTransition(), to: 'NO_SHOW' }, REQUESTER);
+
+    const change = recorded.transitions[0]?.change;
+    expect(change?.effects.noShowAt).toBeInstanceOf(Date);
+    expect(change?.effects.releasedAt).toBeInstanceOf(Date);
+    // One instant for both stamps: the history must be reconstructible.
+    expect(change?.effects.releasedAt).toEqual(change?.effects.noShowAt);
+  });
+
+  it('AG-043 refuses a no-show before the appointment starts and writes nothing', async () => {
+    const { service, recorded } = serviceWith({
+      transitionRead: aTransitionRead({
+        startsAt: new Date('2100-01-01T13:00:00Z'),
+      }),
+    });
+
+    await expect(
+      service.transition({ ...aTransition(), to: 'NO_SHOW' }, REQUESTER),
+    ).rejects.toBeInstanceOf(NoShowBeforeStartError);
+
+    expect(recorded.transitions).toEqual([]);
+  });
+
+  it('AG-173 refuses the arrival of an appointment of another day and writes nothing', async () => {
+    const DAY = 24 * 60 * 60_000;
+    for (const startsAt of [
+      new Date(EIGHT.getTime() + DAY),
+      new Date(EIGHT.getTime() - DAY),
+    ]) {
+      const { service, recorded } = serviceWith({
+        transitionRead: aTransitionRead({ status: 'CONFIRMED', startsAt }),
+      });
+
+      await expect(
+        service.transition(
+          { ...aTransition(), to: 'CHECKED_IN', emergency: false },
+          REQUESTER,
+        ),
+      ).rejects.toBeInstanceOf(ArrivalNotOnAppointmentDayError);
+      expect(recorded.transitions).toEqual([]);
+    }
+  });
+
+  it("AG-173 still records the arrival of TODAY's appointment (control)", async () => {
+    const { service, recorded } = serviceWith({ transitionRead: STARTED });
+
+    await service.transition(
+      { ...aTransition(), to: 'CHECKED_IN', emergency: false },
+      REQUESTER,
+    );
+
+    expect(recorded.transitions[0]?.change.to).toBe('CHECKED_IN');
+  });
+
+  /** AG-120. In the waiting room, having arrived 40 minutes after its hour. */
+  const LATE_IN_THE_ROOM = aTransitionRead({
+    status: 'CHECKED_IN',
+    startsAt: EIGHT,
+    checkedInAt: AT_THE_COUNTER,
+  });
+
+  it('AG-120 the status route refuses a late arrival into care without the site permission, and writes nothing', async () => {
+    const { service, recorded } = serviceWith({
+      transitionRead: LATE_IN_THE_ROOM,
+      siteParameters: {
+        lateArrivalGraceMinutes: 15,
+        lateArrivalOverridePermission: 'agenda:overbook',
+      },
+    });
+
+    await expect(
+      service.transition(
+        { ...aTransition(), to: 'IN_PROGRESS', holds: () => false },
+        REQUESTER,
+      ),
+    ).rejects.toBeInstanceOf(LateArrivalNotAuthorisedError);
+    expect(recorded.transitions).toEqual([]);
+  });
+
+  it('AG-120 with the permission the SITE names, it goes in and records who let it in', async () => {
+    const asked: string[] = [];
+    const { service, recorded } = serviceWith({
+      transitionRead: LATE_IN_THE_ROOM,
+      siteParameters: {
+        lateArrivalGraceMinutes: 15,
+        lateArrivalOverridePermission: 'settings:manage',
+      },
+    });
+
+    await service.transition(
+      {
+        ...aTransition(),
+        to: 'IN_PROGRESS',
+        holds: (permission) => {
+          asked.push(permission);
+          return permission === 'settings:manage';
+        },
+      },
+      REQUESTER,
+    );
+
+    // AG-142: the code comes from the site, not from this file.
+    expect(asked).toEqual(['settings:manage']);
+    const effects = recorded.transitions[0]?.change.effects;
+    expect(effects?.lateAdmissionById).toBe(USER);
+    expect(effects?.lateAdmissionAt).toBeInstanceOf(Date);
+  });
+
+  it('AG-120 inside the threshold nothing is refused nor recorded (control)', async () => {
+    const { service, recorded } = serviceWith({
+      transitionRead: LATE_IN_THE_ROOM,
+      siteParameters: { lateArrivalGraceMinutes: 60 },
+    });
+
+    await service.transition(
+      { ...aTransition(), to: 'IN_PROGRESS', holds: () => false },
+      REQUESTER,
+    );
+
+    expect(
+      recorded.transitions[0]?.change.effects.lateAdmissionById,
+    ).toBeUndefined();
+  });
+
+  it('AG-120 an arrival flagged as an emergency is exempt from the threshold', async () => {
+    const { service, recorded } = serviceWith({
+      transitionRead: { ...LATE_IN_THE_ROOM, emergencyFlagged: true },
+      siteParameters: { lateArrivalGraceMinutes: 15 },
+    });
+
+    await service.transition(
+      { ...aTransition(), to: 'IN_PROGRESS', holds: () => false },
+      REQUESTER,
+    );
+
+    expect(recorded.transitions[0]?.change.to).toBe('IN_PROGRESS');
+    expect(
+      recorded.transitions[0]?.change.effects.lateAdmissionById,
+    ).toBeUndefined();
+  });
+
+  it('AG-129 an arrival called an emergency raises its notice in the same change, and a negative call does not', async () => {
+    const yes = serviceWith({ transitionRead: STARTED });
+    await yes.service.transition(
+      { ...aTransition(), to: 'CHECKED_IN', emergency: true },
+      REQUESTER,
+    );
+    expect(yes.recorded.transitions[0]?.change.emergencyAlert).toEqual({
+      raisedById: USER,
+      at: AT_THE_COUNTER,
+    });
+
+    // Control: «no era una emergencia» is a call too, and notifies nobody.
+    const no = serviceWith({ transitionRead: STARTED });
+    await no.service.transition(
+      { ...aTransition(), to: 'CHECKED_IN', emergency: false },
+      REQUESTER,
+    );
+    expect(no.recorded.transitions[0]?.change.emergencyAlert).toBeUndefined();
+  });
+
+  it('AG-044 sends the reason to the cancellation note and to the history', async () => {
+    const { service, recorded } = serviceWith();
+
+    await service.transition(
+      { ...aTransition(), to: 'CANCELLED', reason: 'Paciente reagenda' },
+      REQUESTER,
+    );
+
+    const change = recorded.transitions[0]?.change;
+    expect(change?.cancellationNote).toBe('Paciente reagenda');
+    expect(change?.historyNote).toBe('Paciente reagenda');
+    expect(change?.effects.cancelledAt).toBeInstanceOf(Date);
+    expect(change?.effects.releasedAt).toBeInstanceOf(Date);
+  });
+
+  it('AG-044 annuls without a reason (D-126) and stores no note', async () => {
+    const { service, recorded } = serviceWith();
+
+    await service.transition({ ...aTransition(), to: 'CANCELLED' }, REQUESTER);
+
+    expect(recorded.transitions).toHaveLength(1);
+    expect(recorded.transitions[0]?.change.to).toBe('CANCELLED');
+    expect(recorded.transitions[0]?.change.cancellationNote).toBeUndefined();
+  });
+
+  it('AG-044 keeps the cancellation note for annulments alone', async () => {
+    const { service, recorded } = serviceWith();
+
+    await service.transition(
+      { ...aTransition(), to: 'CONFIRMED', reason: 'Confirmó por teléfono' },
+      REQUESTER,
+    );
+
+    const change = recorded.transitions[0]?.change;
+    // The history keeps the caller's words (AG-004); the entry's
+    // `cancellation_note` means "why it was annulled" and nothing else.
+    expect(change?.cancellationNote).toBeUndefined();
+    expect(change?.historyNote).toBe('Confirmó por teléfono');
+  });
+
+  it('AG-045 refuses to cancel an appointment that already has an encounter', async () => {
+    const { service, recorded } = serviceWith({
+      transitionRead: aTransitionRead({ hasEncounter: true }),
+    });
+
+    await expect(
+      service.transition(
+        { ...aTransition(), to: 'CANCELLED', reason: 'x' },
+        REQUESTER,
+      ),
+    ).rejects.toBeInstanceOf(AgendaEntryHasEncounterError);
+
+    expect(recorded.transitions).toEqual([]);
+  });
+
+  it('AG-045 refuses a no-show on an appointment that already has an encounter', async () => {
+    const { service } = serviceWith({
+      transitionRead: aTransitionRead({
+        hasEncounter: true,
+        startsAt: new Date('2026-01-05T13:00:00Z'),
+      }),
+    });
+
+    await expect(
+      service.transition({ ...aTransition(), to: 'NO_SHOW' }, REQUESTER),
+    ).rejects.toBeInstanceOf(AgendaEntryHasEncounterError);
+  });
+
+  it('AG-045 still lets an encountered appointment move forward', async () => {
+    // The veto is on denying the attention, not on the appointment moving:
+    // confirming or fulfilling contradicts nothing the record says.
+    const { service, recorded } = serviceWith({
+      transitionRead: aTransitionRead({ hasEncounter: true }),
+    });
+
+    await service.transition(aTransition(), REQUESTER);
+
+    expect(recorded.transitions[0]?.change.to).toBe('CONFIRMED');
+  });
+
+  it('AG-040 refuses a pair outside the table with the current state', async () => {
+    const { service, recorded } = serviceWith({
+      transitionRead: aTransitionRead({ status: 'FULFILLED' }),
+    });
+
+    const rejection = await service
+      .transition({ ...aTransition(), to: 'CANCELLED', reason: 'x' }, REQUESTER)
+      .catch((error: unknown) => error);
+
+    expect(rejection).toBeInstanceOf(InvalidAgendaTransitionError);
+    expect((rejection as InvalidAgendaTransitionError).params).toEqual({
+      from: 'FULFILLED',
+      to: 'CANCELLED',
+    });
+    expect(recorded.transitions).toEqual([]);
+  });
+
+  it('AG-046 refuses appointment transitions on a BLOCK', async () => {
+    const { service } = serviceWith({
+      transitionRead: aTransitionRead({ kind: 'BLOCK', status: 'BLOCKED' }),
+    });
+
+    await expect(
+      service.transition(
+        { ...aTransition(), to: 'CHECKED_IN', emergency: false },
+        REQUESTER,
+      ),
+    ).rejects.toBeInstanceOf(InvalidAgendaTransitionError);
+  });
+
+  it('AG-074 logs the change without patient, practitioner or reason', async () => {
+    const { service, lines } = serviceWith();
+
+    await service.transition(
+      { ...aTransition(), to: 'CANCELLED', reason: 'Motivo con dato de salud' },
+      REQUESTER,
+    );
+
+    const logged = JSON.stringify(lines);
+    expect(logged).toContain('AGENDA_STATUS_CHANGED');
+    expect(logged).toContain('CANCELLED');
+    expect(logged).not.toContain('Motivo con dato de salud');
+    expect(logged).not.toContain(PATIENT);
+    expect(logged).not.toContain(PRACTITIONER);
+  });
+
+  /* ─── E8: los dos desenlaces nuevos ─────────────────────────────────── */
+
+  it('AG-116 releases the slot and takes the patient off the board when they leave without being seen', async () => {
+    const { service, recorded } = serviceWith({
+      transitionRead: IN_THE_WAITING_ROOM,
+    });
+
+    await service.transition(
+      { ...aTransition(), to: 'LEFT_WITHOUT_BEING_SEEN' },
+      REQUESTER,
+    );
+
+    const change = recorded.transitions[0]?.change;
+    // The hour is empty in fact, so it goes back — the reasoning of AG-042.
+    expect(change?.effects.releasedAt).toBeInstanceOf(Date);
+    // AG-127: whoever left never passes the cashier, so nothing of AG-125
+    // would ever fire for them. Without this they stay on the board forever.
+    expect(change?.effects.subjectStatus).toBe('DEPARTED');
+    expect(change?.effects.subjectStatusAt).toEqual(change?.effects.releasedAt);
+    // NOT an absence: nothing of the no-show path is stamped.
+    expect(change?.effects.noShowAt).toBeUndefined();
+    expect(change?.effects.cancelledAt).toBeUndefined();
+  });
+
+  it('AG-116 admits leaving without being seen with NO reason at all', async () => {
+    // OPTIONAL ON PURPOSE, the opposite of AG-044: whoever walked out does not
+    // always say why — that is precisely the case — and a mandatory box nobody
+    // can fill truthfully gets filled with anything. Who marked it and when is
+    // the history row (AG-004).
+    const { service, recorded } = serviceWith({
+      transitionRead: IN_THE_WAITING_ROOM,
+    });
+
+    await service.transition(
+      { ...aTransition(), to: 'LEFT_WITHOUT_BEING_SEEN' },
+      REQUESTER,
+    );
+
+    expect(recorded.transitions).toHaveLength(1);
+    expect(recorded.transitions[0]?.change.historyNote).toBeUndefined();
+  });
+
+  it('AG-116 refuses LEFT_WITHOUT_BEING_SEEN from any state other than CHECKED_IN', async () => {
+    // «Se fue sin ser atendido» presupposes arriving. Reachable from BOOKED it
+    // would be a second synonym for NO_SHOW, and which one got used would
+    // depend on who was typing.
+    for (const status of ['BOOKED', 'CONFIRMED', 'IN_PROGRESS'] as const) {
+      const { service, recorded } = serviceWith({
+        transitionRead: aTransitionRead({ status }),
+      });
+
+      await expect(
+        service.transition(
+          { ...aTransition(), to: 'LEFT_WITHOUT_BEING_SEEN' },
+          REQUESTER,
+        ),
+      ).rejects.toBeInstanceOf(InvalidAgendaTransitionError);
+      expect(recorded.transitions).toEqual([]);
+    }
+  });
+
+  it('AG-116 no longer admits NO_SHOW on somebody who checked in', async () => {
+    // THE REMOVAL IS THE REQUIREMENT: marking «no vino» on a person standing
+    // in the waiting room writes a false fact into an append-only history and
+    // poisons the numerator of AG-080.
+    const { service, recorded } = serviceWith({
+      transitionRead: IN_THE_WAITING_ROOM,
+    });
+
+    const rejection = await service
+      .transition({ ...aTransition(), to: 'NO_SHOW' }, REQUESTER)
+      .catch((error: unknown) => error);
+
+    expect(rejection).toBeInstanceOf(InvalidAgendaTransitionError);
+    expect((rejection as InvalidAgendaTransitionError).params).toEqual({
+      from: 'CHECKED_IN',
+      to: 'NO_SHOW',
+    });
+    expect(recorded.transitions).toEqual([]);
+  });
+
+  it('AG-117 retracts an entry without a reason (D-126)', async () => {
+    const { service, recorded } = serviceWith();
+
+    await service.transition(
+      { ...aTransition(), to: 'ENTERED_IN_ERROR' },
+      REQUESTER,
+    );
+
+    expect(recorded.transitions[0]?.change.to).toBe('ENTERED_IN_ERROR');
+  });
+
+  it('AG-117 releases the slot and keeps the reason out of the cancellation note', async () => {
+    const { service, recorded } = serviceWith();
+
+    await service.transition(
+      { ...aTransition(), to: 'ENTERED_IN_ERROR', reason: 'Cédula equivocada' },
+      REQUESTER,
+    );
+
+    const change = recorded.transitions[0]?.change;
+    expect(change?.effects.releasedAt).toBeInstanceOf(Date);
+    // NOT `cancellation_note`: one column for both acts would make it
+    // unprovable from the row which of the two happened, which is exactly what
+    // this status came to separate.
+    expect(change?.cancellationNote).toBeUndefined();
+    expect(change?.effects.cancelledAt).toBeUndefined();
+    // The trail is the append-only history row (AG-004, AG-005).
+    expect(change?.historyNote).toBe('Cédula equivocada');
+  });
+
+  it('AG-117 refuses ENTERED_IN_ERROR once the appointment reached CHECKED_IN', async () => {
+    // Once the patient is there the appointment stopped being only a record:
+    // there is a person in the room. It is the boundary AG-045 draws with the
+    // encounter — what already touched somebody is not erased.
+    for (const status of ['CHECKED_IN', 'IN_PROGRESS', 'FULFILLED'] as const) {
+      const { service, recorded } = serviceWith({
+        transitionRead: aTransitionRead({ status }),
+      });
+
+      await expect(
+        service.transition(
+          { ...aTransition(), to: 'ENTERED_IN_ERROR', reason: 'Error' },
+          REQUESTER,
+        ),
+      ).rejects.toBeInstanceOf(InvalidAgendaTransitionError);
+      expect(recorded.transitions).toEqual([]);
+    }
+  });
+
+  /* ─── E8: la llegada ────────────────────────────────────────────────── */
+
+  it('AG-118 answers the arrival delay computed from the row, with its sign', async () => {
+    const { service } = serviceWith({ transitionRead: STARTED });
+
+    const outcome = await service.transition(
+      { ...aTransition(), to: 'CHECKED_IN', emergency: false },
+      REQUESTER,
+    );
+
+    // Promised on 5 January 2026 and arrived just now: the delay is a large
+    // POSITIVE number, and — the point — it is a number and not a status.
+    // `CHECKED_IN` stays true at the same time, which is exactly why a
+    // `LATE_ARRIVAL` state would put the machine in two places at once.
+    expect(outcome.arrivalDelayMinutes).toBeGreaterThan(0);
+    expect(outcome.entry.status).toBe('CHECKED_IN');
+  });
+
+  it('AG-118 keeps the sign when the patient arrives EARLY', async () => {
+    // Truncating at zero would turn «llegó veinte minutos antes» into «llegó
+    // a la hora», which is a different and false statement — and it is useful
+    // at the counter and in the median of AG-141.
+    const { service } = serviceWith({
+      transitionRead: aTransitionRead({
+        // Twenty minutes before its hour, the same day.
+        startsAt: new Date(AT_THE_COUNTER.getTime() + 20 * 60_000),
+      }),
+    });
+
+    const outcome = await service.transition(
+      { ...aTransition(), to: 'CHECKED_IN', emergency: false },
+      REQUESTER,
+    );
+
+    expect(outcome.arrivalDelayMinutes).toBe(-20);
+  });
+
+  it('AG-119 warns about a late arrival and records it anyway', async () => {
+    const { service } = serviceWith({
+      transitionRead: STARTED,
+      // AG-142: the site's threshold, through the chain of AG-095.
+      siteParameters: { lateArrivalGraceMinutes: 15 },
+    });
+
+    const outcome = await service.transition(
+      { ...aTransition(), to: 'CHECKED_IN', emergency: false },
+      REQUESTER,
+    );
+
+    // WARNED, NOT REFUSED: the arrival is the moment Ley 77 art. 10 obliges
+    // the emergency call to be made, so a check-in that can be rejected is a
+    // check-in that some day does not happen.
+    expect(outcome.entry.status).toBe('CHECKED_IN');
+    expect(outcome.warnings).toHaveLength(1);
+    expect(outcome.warnings[0]).toContain('15');
+  });
+
+  it('AG-119 says nothing when the arrival is inside the site threshold', async () => {
+    const { service } = serviceWith({
+      transitionRead: STARTED,
+      // A threshold nothing can exceed: the warning is about the number, not
+      // about the transition having happened.
+      siteParameters: { lateArrivalGraceMinutes: 10_000_000 },
+    });
+
+    const outcome = await service.transition(
+      { ...aTransition(), to: 'CHECKED_IN', emergency: false },
+      REQUESTER,
+    );
+
+    expect(outcome.warnings).toEqual([]);
+  });
+
+  it('AG-119 warns on no transition other than the arrival', async () => {
+    const { service } = serviceWith();
+
+    const outcome = await service.transition(aTransition(), REQUESTER);
+
+    expect(outcome.warnings).toEqual([]);
+  });
+
+  /* ─── E8: la calificación del art. 10 ───────────────────────────────── */
+
+  it('AG-128 refuses an arrival with no emergency assessment, and writes nothing', async () => {
+    const { service, recorded } = serviceWith();
+
+    await expect(
+      service.transition({ ...aTransition(), to: 'CHECKED_IN' }, REQUESTER),
+    ).rejects.toBeInstanceOf(EmergencyAssessmentRequiredError);
+
+    expect(recorded.transitions).toEqual([]);
+  });
+
+  it('AG-128 records the assessment itself on a NEGATIVE call, and no flag', async () => {
+    // THE HALF THE LAW ACTUALLY NEEDS. With only the flag, NULL cannot tell
+    // «se calificó y no era una emergencia» from «nadie calificó nada», and it
+    // is the second that art. 13 turns into a prison sentence.
+    const { service, recorded } = serviceWith();
+
+    await service.transition(
+      { ...aTransition(), to: 'CHECKED_IN', emergency: false },
+      REQUESTER,
+    );
+
+    const effects = recorded.transitions[0]?.change.effects;
+    expect(effects?.emergencyAssessedAt).toBeInstanceOf(Date);
+    expect(effects?.emergencyAssessedById).toBe(USER);
+    expect(effects?.emergencyFlaggedAt).toBeUndefined();
+    expect(effects?.emergencyFlaggedById).toBeUndefined();
+  });
+
+  it('AG-128 records the assessment AND the flag on an affirmative call', async () => {
+    const { service, recorded } = serviceWith();
+
+    await service.transition(
+      {
+        ...aTransition(),
+        to: 'CHECKED_IN',
+        emergency: true,
+        emergencyNote: 'Dolor torácico',
+      },
+      REQUESTER,
+    );
+
+    const effects = recorded.transitions[0]?.change.effects;
+    // `agenda_entry_emergency_flag_follows_assessment` refuses a flag with no
+    // assessment behind it: the outcome presupposes the act.
+    expect(effects?.emergencyAssessedAt).toBeInstanceOf(Date);
+    expect(effects?.emergencyFlaggedAt).toEqual(effects?.emergencyAssessedAt);
+    expect(effects?.emergencyFlaggedById).toBe(USER);
+    expect(effects?.emergencyNote).toBe('Dolor torácico');
+  });
+
+  it('AG-128 asks for the call on the arrival and on no other transition', async () => {
+    const { service, recorded } = serviceWith();
+
+    await service.transition(aTransition(), REQUESTER);
+
+    const effects = recorded.transitions[0]?.change.effects;
+    expect(effects?.emergencyAssessedAt).toBeUndefined();
+  });
+
+  it('AG-130 demands no permission beyond the one that registers the arrival', async () => {
+    // THE THIRD «no» IS WHAT MAKES ART. 10 ENFORCEABLE: a permission of its
+    // own would mean receptionists who cannot make the call, and then the
+    // article goes unmet on the days that person is at the counter. The
+    // service asks storage for nothing about the caller's grants.
+    const { service, recorded } = serviceWith();
+
+    await service.transition(
+      { ...aTransition(), to: 'CHECKED_IN', emergency: true },
+      REQUESTER,
+    );
+
+    expect(recorded.authoriserQueries).toEqual([]);
+  });
+
+  it('AG-191 registers the arrival without asking for coverage, and writes no coverage skip reason', async () => {
+    // D-306 §3, D-307 §11: the payer is chosen at the cashier. A body that
+    // still carries the old field (an outdated client) records nothing of it.
+    const { service, recorded } = serviceWith();
+
+    const outcome = await service.transition(
+      {
+        ...aTransition(),
+        to: 'CHECKED_IN',
+        emergency: false,
+        coverageCheckSkippedReason: 'Paciente sin documentos, se estabiliza',
+      } as Parameters<AgendaFlowService['transition']>[0],
+      REQUESTER,
+    );
+
+    expect(outcome.entry.status).toBe('CHECKED_IN');
+    expect(recorded.transitions[0]?.change.effects).not.toHaveProperty(
+      'coverageCheckSkippedReason',
+    );
+  });
+
+  it('AG-131 does not condition IN_PROGRESS on any payment having been registered', async () => {
+    const { service, recorded } = serviceWith({
+      transitionRead: IN_THE_WAITING_ROOM,
+    });
+
+    await service.transition(
+      { ...aTransition(), to: 'IN_PROGRESS' },
+      REQUESTER,
+    );
+
+    expect(recorded.transitions[0]?.change.to).toBe('IN_PROGRESS');
+  });
+});
+
+/**
+ * AG-121 to AG-127. The PATIENT axis, which no route may type.
+ *
+ * WHAT THIS FILE CAN PROVE and what it cannot. The rules — not before the
+ * arrival, not after the departure, never on a block, and the fact-to-state
+ * mapping — are decided here against the double. That NO ROUTE EXISTS is
+ * proved in `test/integration/agenda-subject-status.spec.ts`, which walks the
+ * routes NestJS actually registered (AG-070's machine), because the absence of
+ * something cannot be asserted against a double of it.
+ */
+describe('deriving the patient subject status', () => {
+  const aSubjectStatus = (overrides: Record<string, unknown> = {}) => ({
+    siteId: SITE,
+    entryId: 'entry-1',
+    fact: 'CLINICAL_NOTE_OPENED' as const,
+    ...overrides,
+  });
+
+  it('AG-122 derives each state from the documented fact that produces it', async () => {
+    const expected = [
+      ['VITALS_STARTED', 'IN_PREPARATION'],
+      ['VITALS_RECORDED', 'READY'],
+      ['CLINICAL_NOTE_OPENED', 'RECEIVING_CARE'],
+      ['TEMPORARY_LEAVE_RECORDED', 'ON_LEAVE'],
+      ['ACCOUNT_CLOSED', 'DEPARTED'],
+    ] as const;
+
+    for (const [fact, status] of expected) {
+      const { service, recorded } = serviceWith();
+
+      const entry = await service.recordSubjectStatus(
+        aSubjectStatus({ fact }),
+        REQUESTER,
+      );
+
+      expect(recorded.subjectStatusChanges[0]?.to).toBe(status);
+      expect(recorded.subjectStatusChanges[0]?.command.fact).toBe(fact);
+      expect(entry.subjectStatus).toBe(status);
+    }
+  });
+
+  it('AG-124 puts the patient ON_LEAVE without closing anything', async () => {
+    // The real case is the outside laboratory and the imaging place across the
+    // street: the patient goes and comes back, and their attention stays open.
+    const { service, recorded } = serviceWith();
+
+    await service.recordSubjectStatus(
+      aSubjectStatus({ fact: 'TEMPORARY_LEAVE_RECORDED' }),
+      REQUESTER,
+    );
+
+    expect(recorded.subjectStatusChanges[0]?.to).toBe('ON_LEAVE');
+    // The APPOINTMENT axis is untouched: the two are not derived from each
+    // other (AG-121), and this port writes only the patient's.
+    expect(recorded.transitions).toEqual([]);
+  });
+
+  it('AG-125 admits no further movement once the patient departed', async () => {
+    const { service, recorded } = serviceWith({
+      subjectStatusRead: aSubjectStatusRead({ subjectStatus: 'DEPARTED' }),
+    });
+
+    await expect(
+      service.recordSubjectStatus(aSubjectStatus(), REQUESTER),
+    ).rejects.toBeInstanceOf(SubjectStatusNotDerivableError);
+    expect(recorded.subjectStatusChanges).toEqual([]);
+  });
+
+  it('AG-127 refuses a subject status before the appointment reached CHECKED_IN', async () => {
+    // The patient axis only exists INSIDE an arrival. A BOOKED appointment has
+    // nobody anywhere, and putting somebody on the board who has not come is
+    // the class of lie AG-122 exists to prevent.
+    const { service, recorded } = serviceWith({
+      subjectStatusRead: aSubjectStatusRead({
+        status: 'BOOKED',
+        subjectStatus: null,
+      }),
+    });
+
+    await expect(
+      service.recordSubjectStatus(aSubjectStatus(), REQUESTER),
+    ).rejects.toBeInstanceOf(SubjectStatusNotDerivableError);
+    expect(recorded.subjectStatusChanges).toEqual([]);
+  });
+
+  it('AG-021 refuses a subject status on a block', async () => {
+    // A theatre is not in pre-consultation. The database refuses it too
+    // (`agenda_entry_subject_status_needs_a_patient`); this refuses it with a
+    // sentence instead of a constraint name.
+    const { service } = serviceWith({
+      subjectStatusRead: aSubjectStatusRead({
+        kind: 'BLOCK',
+        status: 'BLOCKED',
+        subjectStatus: null,
+      }),
+    });
+
+    await expect(
+      service.recordSubjectStatus(aSubjectStatus(), REQUESTER),
+    ).rejects.toBeInstanceOf(SubjectStatusNotDerivableError);
+  });
+
+  it('AG-074 logs the fact and the derived state, never the patient', async () => {
+    const { service, lines } = serviceWith();
+
+    await service.recordSubjectStatus(aSubjectStatus(), REQUESTER);
+
+    const logged = JSON.stringify(lines);
+    expect(logged).toContain('AGENDA_SUBJECT_STATUS_CHANGED');
+    expect(logged).toContain('RECEIVING_CARE');
+    expect(logged).not.toContain(PATIENT);
+  });
+});
+
+describe('undoing a no-show (AG-163)', () => {
+  // "The same day" is the clinical day of the clock: pinned, so that a run
+  // across midnight in Guayaquil cannot split it.
+  beforeEach(() => {
+    pinClock(EIGHT);
+  });
+
+  it('AG-163 takes the appointment back to the status it had, the same day', async () => {
+    const now = new Date();
+    const { service, recorded } = serviceWith({
+      transitionRead: aTransitionRead({
+        status: 'NO_SHOW',
+        noShowAt: now,
+        statusBeforeNoShow: 'CONFIRMED',
+        releasedAt: now,
+      }),
+    });
+
+    await service.undoNoShow({ siteId: SITE, entryId: 'entry-1' }, REQUESTER);
+
+    expect(recorded.transitions[0]?.change).toMatchObject({
+      to: 'CONFIRMED',
+      effects: { noShowAt: null, releasedAt: null },
+    });
+  });
+
+  it('AG-163 AG-221 declares who undoes it, from where and when, so the base traces the mark it clears (D-387 §1)', async () => {
+    const now = new Date();
+    const { service, recorded } = serviceWith({
+      transitionRead: aTransitionRead({
+        status: 'NO_SHOW',
+        noShowAt: now,
+        statusBeforeNoShow: 'BOOKED',
+      }),
+    });
+
+    await service.undoNoShow({ siteId: SITE, entryId: 'entry-1' }, REQUESTER, {
+      ip: '10.0.0.7',
+      userAgent: 'prueba-d387',
+    });
+
+    const command = recorded.transitions[0]?.command;
+    expect(command).toMatchObject({
+      changedById: REQUESTER.userId,
+      actor: { ip: '10.0.0.7', userAgent: 'prueba-d387' },
+    });
+    expect(command?.actor?.at.getTime()).toBeGreaterThanOrEqual(now.getTime());
+  });
+
+  it('AG-163 refuses it on a later day', async () => {
+    const yesterday = new Date(Date.now() - 36 * 60 * 60 * 1000);
+    const { service } = serviceWith({
+      transitionRead: aTransitionRead({
+        status: 'NO_SHOW',
+        noShowAt: yesterday,
+        statusBeforeNoShow: 'BOOKED',
+        releasedAt: yesterday,
+      }),
+    });
+
+    await expect(
+      service.undoNoShow({ siteId: SITE, entryId: 'entry-1' }, REQUESTER),
+    ).rejects.toBeInstanceOf(NoShowUndoExpiredError);
+  });
+
+  it('AG-163 refuses it on an appointment that is not a no-show', async () => {
+    const { service } = serviceWith();
+
+    await expect(
+      service.undoNoShow({ siteId: SITE, entryId: 'entry-1' }, REQUESTER),
+    ).rejects.toBeInstanceOf(InvalidAgendaTransitionError);
+  });
+});
+
+describe('correcting the emergency call (AG-132)', () => {
+  it('AG-132 the correction keeps the call of the arrival and flags it now', async () => {
+    const { service, recorded } = serviceWith({
+      editRead: anEditRead({
+        status: 'CHECKED_IN',
+        emergencyAssessedAt: EIGHT,
+        emergencyAssessedById: DOCTOR_USER,
+      }),
+    });
+
+    await service.correctEmergency(
+      { siteId: SITE, entryId: 'entry-1', emergency: true, emergencyNote: 'Dolor torácico', mayWriteRecord: false }, // prettier-ignore
+      REQUESTER,
+    );
+
+    const emergency = recorded.edits[0]?.edit.emergency;
+    // The art. 10 record of the arrival does not move.
+    expect(emergency?.assessedAt).toEqual(EIGHT);
+    expect(emergency?.assessedById).toBe(DOCTOR_USER);
+    expect(emergency?.flaggedById).toBe(USER);
+    expect(emergency?.note).toBe('Dolor torácico');
+  });
+
+  it('AG-174 after the stay, the correction asks for record:write, and without it refuses', async () => {
+    for (const status of [
+      'FULFILLED',
+      'LEFT_WITHOUT_BEING_SEEN',
+      'CANCELLED',
+    ] as const) {
+      const { service, recorded } = serviceWith({
+        editRead: anEditRead({
+          status,
+          emergencyAssessedAt: EIGHT,
+          emergencyAssessedById: DOCTOR_USER,
+        }),
+      });
+
+      await expect(
+        service.correctEmergency(
+          { siteId: SITE, entryId: 'entry-1', emergency: true, mayWriteRecord: false }, // prettier-ignore
+          REQUESTER,
+        ),
+      ).rejects.toBeInstanceOf(EmergencyCorrectionNeedsClinicalPermissionError);
+      expect(recorded.edits).toEqual([]);
+    }
+  });
+
+  it('AG-174 after the stay, whoever writes the record corrects it, and the arrival call stays', async () => {
+    const { service, recorded } = serviceWith({
+      editRead: anEditRead({
+        status: 'FULFILLED',
+        emergencyAssessedAt: EIGHT,
+        emergencyAssessedById: DOCTOR_USER,
+      }),
+    });
+
+    await service.correctEmergency(
+      { siteId: SITE, entryId: 'entry-1', emergency: true, mayWriteRecord: true }, // prettier-ignore
+      REQUESTER,
+    );
+
+    const emergency = recorded.edits[0]?.edit.emergency;
+    expect(emergency?.assessedAt).toEqual(EIGHT);
+    expect(emergency?.flaggedById).toBe(USER);
+  });
+
+  it('AG-174 with the patient in the building, agenda:write is enough (control)', async () => {
+    const { service, recorded } = serviceWith({
+      editRead: anEditRead({
+        status: 'IN_PROGRESS',
+        emergencyAssessedAt: EIGHT,
+        emergencyAssessedById: DOCTOR_USER,
+      }),
+    });
+
+    await service.correctEmergency(
+      { siteId: SITE, entryId: 'entry-1', emergency: false, mayWriteRecord: false }, // prettier-ignore
+      REQUESTER,
+    );
+
+    expect(recorded.edits).toHaveLength(1);
+  });
+
+  it('AG-129 a correction to «sí» with the patient here notifies; again «sí», or after the stay, does not', async () => {
+    const present = serviceWith({
+      editRead: anEditRead({
+        status: 'CHECKED_IN',
+        emergencyAssessedAt: EIGHT,
+        emergencyAssessedById: DOCTOR_USER,
+      }),
+    });
+    await present.service.correctEmergency(
+      { siteId: SITE, entryId: 'entry-1', emergency: true, mayWriteRecord: false }, // prettier-ignore
+      REQUESTER,
+    );
+    expect(present.recorded.edits[0]?.edit.emergencyAlert?.raisedById).toBe(
+      USER,
+    );
+
+    const already = serviceWith({
+      editRead: anEditRead({
+        status: 'CHECKED_IN',
+        emergencyAssessedAt: EIGHT,
+        emergencyAssessedById: DOCTOR_USER,
+        emergencyFlaggedAt: EIGHT,
+      }),
+    });
+    await already.service.correctEmergency(
+      { siteId: SITE, entryId: 'entry-1', emergency: true, mayWriteRecord: false }, // prettier-ignore
+      REQUESTER,
+    );
+    expect(already.recorded.edits[0]?.edit.emergencyAlert).toBeUndefined();
+
+    const gone = serviceWith({
+      editRead: anEditRead({
+        status: 'FULFILLED',
+        emergencyAssessedAt: EIGHT,
+        emergencyAssessedById: DOCTOR_USER,
+      }),
+    });
+    await gone.service.correctEmergency(
+      { siteId: SITE, entryId: 'entry-1', emergency: true, mayWriteRecord: true }, // prettier-ignore
+      REQUESTER,
+    );
+    expect(gone.recorded.edits[0]?.edit.emergencyAlert).toBeUndefined();
+  });
+
+  it('AG-132 corrects only a call that was made', async () => {
+    const { service } = serviceWith();
+
+    await expect(
+      service.correctEmergency(
+        { siteId: SITE, entryId: 'entry-1', emergency: false, mayWriteRecord: true }, // prettier-ignore
+        REQUESTER,
+      ),
+    ).rejects.toBeInstanceOf(AgendaEntryNotEditableError);
+  });
+});
+
+/**
+ * E14 (D-306 §1–§2, D-307). The walk-in and the waiting room's colours. The
+ * clock is the host's: nothing here depends on the hour, only on the
+ * distances the service computes from the same «now».
+ */
+describe('the walk-in (E14)', () => {
+  const aWalkIn = (overrides: Record<string, unknown> = {}) => ({
+    siteId: SITE,
+    patientId: PATIENT,
+    practitionerId: PRACTITIONER,
+    reason: 'Dolor de garganta',
+    emergency: false,
+    ...overrides,
+  });
+
+  it('AG-190 writes the walk-in arrived now, one slot of the site long, with the art. 10 call', async () => {
+    const { service, recorded } = serviceWith();
+    const before = Date.now();
+
+    await service.registerWalkIn(aWalkIn(), REQUESTER);
+
+    const [written] = recorded.walkIns;
+    expect(written?.walkIn.startsAt.getTime()).toBeGreaterThanOrEqual(before);
+    // The site's slot of the double is twenty minutes.
+    expect(
+      (written?.walkIn.endsAt.getTime() ?? 0) -
+        (written?.walkIn.startsAt.getTime() ?? 0),
+    ).toBe(20 * 60_000);
+    expect(written?.walkIn.createdById).toBe(USER);
+    expect(written?.change.to).toBe('CHECKED_IN');
+    expect(written?.change.effects.emergencyAssessedById).toBe(USER);
+    expect(written?.change.effects.subjectStatus).toBe('ARRIVED');
+    expect(written?.change.emergencyAlert).toBeUndefined();
+    expect(written?.change.triage).toBeUndefined();
+  });
+
+  it('AG-190 refuses a walk-in without the emergency call, before writing anything', async () => {
+    const { service, recorded } = serviceWith();
+
+    await expect(
+      service.registerWalkIn(aWalkIn({ emergency: undefined }), REQUESTER),
+    ).rejects.toBeInstanceOf(EmergencyAssessmentRequiredError);
+    expect(recorded.walkIns).toHaveLength(0);
+  });
+
+  it('AG-190 raises the emergency notice and gives the colour in the same arrival', async () => {
+    const { service, recorded } = serviceWith();
+
+    const outcome = await service.registerWalkIn(
+      aWalkIn({ emergency: true, triageLevel: 'RED' }),
+      REQUESTER,
+    );
+
+    const change = recorded.walkIns[0]?.change;
+    expect(change?.emergencyAlert?.raisedById).toBe(USER);
+    expect(change?.triage).toMatchObject({ level: 'RED', assignedById: USER });
+    // AG-199: a red arrival is said on the site's live channel.
+    expect(outcome.priorityArrival).toBe(true);
+  });
+
+  it('AG-190 refuses a merged chart with the surviving number', async () => {
+    const { service, recorded } = serviceWith({
+      patient: { id: PATIENT, mergedIntoMrn: 'HC-000123' },
+    });
+
+    await expect(
+      service.registerWalkIn(aWalkIn(), REQUESTER),
+    ).rejects.toBeInstanceOf(PatientMergedError);
+    expect(recorded.walkIns).toHaveLength(0);
+  });
+
+  it('AG-190 refuses a practitioner who does not work at the site, saying no more than a booking would', async () => {
+    const { service } = serviceWith({
+      context: {
+        practitioner: {
+          practitionerId: PRACTITIONER,
+          schedulable: true,
+          siteIds: [],
+          attendScopes: [null],
+        },
+        rules: [],
+      },
+    });
+
+    await expect(
+      service.registerWalkIn(aWalkIn(), REQUESTER),
+    ).rejects.toBeInstanceOf(OutsideScheduleRuleError);
+  });
+
+  it('AG-218 refuses a walk-in with a practitioner whose account holds no clinical role at the site', async () => {
+    const { service, recorded } = serviceWith({
+      context: {
+        practitioner: {
+          practitionerId: PRACTITIONER,
+          schedulable: true,
+          siteIds: [SITE],
+          attendScopes: ['00000000-0000-4000-8000-00000000000f'],
+        },
+        rules: [],
+      },
+    });
+
+    await expect(
+      service.registerWalkIn(aWalkIn(), REQUESTER),
+    ).rejects.toBeInstanceOf(PractitionerCannotAttendAtSiteError);
+    expect(recorded.walkIns).toHaveLength(0);
+  });
+
+  it('AG-203 refuses a second walk-in of a patient already in the room, naming the row', async () => {
+    const { service, recorded } = serviceWith({
+      sameDay: [{ id: 'in-room', status: 'CHECKED_IN', startsAt: new Date() }],
+    });
+
+    const refusal = service.registerWalkIn(aWalkIn(), REQUESTER);
+    await expect(refusal).rejects.toBeInstanceOf(PatientAlreadyWaitingError);
+    await expect(refusal).rejects.toMatchObject({
+      params: { entryId: 'in-room' },
+    });
+    expect(recorded.walkIns).toHaveLength(0);
+  });
+
+  it('AG-203 sends a patient with an appointment today to that appointment', async () => {
+    const at = new Date(Date.now() + 60 * 60_000);
+    const { service, recorded } = serviceWith({
+      sameDay: [{ id: 'booked', status: 'BOOKED', startsAt: at }],
+    });
+
+    await expect(
+      service.registerWalkIn(aWalkIn({ emergency: true }), REQUESTER),
+    ).rejects.toBeInstanceOf(PatientHasAppointmentTodayError);
+    expect(recorded.walkIns).toHaveLength(0);
+  });
+
+  it('AG-190 logs the site and the fact, never the motive', async () => {
+    const { service, lines } = serviceWith();
+
+    await service.registerWalkIn(aWalkIn(), REQUESTER);
+
+    expect(JSON.stringify(lines)).toContain('AGENDA_WALK_IN_REGISTERED');
+    expect(JSON.stringify(lines)).not.toContain('garganta');
+  });
+
+  it('AG-192 proposes the practitioner when only one is on duty', async () => {
+    const { service } = serviceWith({
+      onDuty: [{ id: PRACTITIONER, name: 'Ana Ruiz' }],
+    });
+
+    await expect(service.walkInPractitioners(SITE)).resolves.toEqual({
+      practitioners: [{ id: PRACTITIONER, name: 'Ana Ruiz' }],
+      proposedId: PRACTITIONER,
+    });
+  });
+
+  it("AG-192 proposes nobody when several are on duty: choosing is reception's", async () => {
+    const { service } = serviceWith({
+      onDuty: [
+        { id: PRACTITIONER, name: 'Ana Ruiz' },
+        { id: OTHER_PRACTITIONER, name: 'Luis Mora' },
+      ],
+    });
+
+    const answer = await service.walkInPractitioners(SITE);
+    expect(answer.proposedId).toBeNull();
+    expect(answer.practitioners).toHaveLength(2);
+  });
+});
+
+describe('the waiting room colours (E14)', () => {
+  const aTriage = (overrides: Record<string, unknown> = {}) => ({
+    siteId: SITE,
+    entryId: 'entry-1',
+    level: 'YELLOW' as const,
+    ...overrides,
+  });
+
+  it('AG-193 gives the colour with who and when', async () => {
+    const { service, recorded } = serviceWith();
+
+    await service.assignTriage(aTriage(), REQUESTER);
+
+    expect(recorded.triages[0]).toMatchObject({
+      level: 'YELLOW',
+      assignedById: USER,
+    });
+    expect(recorded.triages[0]?.at).toBeInstanceOf(Date);
+  });
+
+  it('AG-193 refuses a colour to a patient who is already with the doctor', async () => {
+    const { service, recorded } = serviceWith({
+      triageRead: {
+        kind: 'APPOINTMENT',
+        status: 'CHECKED_IN',
+        releasedAt: null,
+        subjectStatus: 'RECEIVING_CARE',
+        triageLevel: 'GREEN',
+      },
+    });
+
+    await expect(
+      service.assignTriage(aTriage(), REQUESTER),
+    ).rejects.toBeInstanceOf(TriageNotWaitingError);
+    expect(recorded.triages).toHaveLength(0);
+  });
+
+  it('AG-193 refuses a colour to an appointment cancelled with the patient still marked in the room', async () => {
+    const { service, recorded } = serviceWith({
+      triageRead: {
+        kind: 'APPOINTMENT',
+        status: 'CANCELLED',
+        releasedAt: new Date(),
+        subjectStatus: 'ARRIVED',
+        triageLevel: null,
+      },
+    });
+
+    await expect(
+      service.assignTriage(aTriage({ level: 'RED' }), REQUESTER),
+    ).rejects.toBeInstanceOf(TriageNotWaitingError);
+    expect(recorded.triages).toHaveLength(0);
+  });
+
+  it('AG-193 refuses a colour to an appointment whose patient has not arrived', async () => {
+    const { service } = serviceWith({
+      triageRead: {
+        kind: 'APPOINTMENT',
+        status: 'CHECKED_IN',
+        releasedAt: null,
+        subjectStatus: null,
+        triageLevel: null,
+      },
+    });
+
+    await expect(
+      service.assignTriage(aTriage(), REQUESTER),
+    ).rejects.toBeInstanceOf(TriageNotWaitingError);
+  });
+
+  it('AG-193 accepts the colour of a patient ready for the doctor, where AG-198 proposes it', async () => {
+    const { service, recorded } = serviceWith({
+      triageRead: {
+        kind: 'APPOINTMENT',
+        status: 'CHECKED_IN',
+        releasedAt: null,
+        subjectStatus: 'READY',
+        triageLevel: 'GREEN',
+      },
+    });
+
+    await service.assignTriage(aTriage({ level: 'ORANGE' }), REQUESTER);
+    expect(recorded.triages[0]?.level).toBe('ORANGE');
+  });
+
+  it('AG-193 accepts the colour during the preparation, too', async () => {
+    const { service, recorded } = serviceWith({
+      triageRead: {
+        kind: 'APPOINTMENT',
+        status: 'CHECKED_IN',
+        releasedAt: null,
+        subjectStatus: 'IN_PREPARATION',
+        triageLevel: null,
+      },
+    });
+
+    await service.assignTriage(aTriage({ level: 'GREEN' }), REQUESTER);
+    expect(recorded.triages[0]?.level).toBe('GREEN');
+  });
+
+  it('AG-193 writes nothing when the colour is the one in force', async () => {
+    const { service, recorded } = serviceWith({
+      triageRead: {
+        kind: 'APPOINTMENT',
+        status: 'CHECKED_IN',
+        releasedAt: null,
+        subjectStatus: 'ARRIVED',
+        triageLevel: 'YELLOW',
+      },
+    });
+
+    const outcome = await service.assignTriage(aTriage(), REQUESTER);
+    expect(recorded.triages).toEqual([null]);
+    expect(outcome.priorityArrival).toBe(false);
+  });
+
+  it('AG-194 refuses to lower the colour without a reason, and a blank one is none', async () => {
+    const { service, recorded } = serviceWith({
+      triageRead: {
+        kind: 'APPOINTMENT',
+        status: 'CHECKED_IN',
+        releasedAt: null,
+        subjectStatus: 'ARRIVED',
+        triageLevel: 'ORANGE',
+      },
+    });
+
+    await expect(
+      service.assignTriage(
+        aTriage({ level: 'GREEN', reason: '   ' }),
+        REQUESTER,
+      ),
+    ).rejects.toBeInstanceOf(TriageReasonRequiredError);
+    expect(recorded.triages).toHaveLength(0);
+  });
+
+  it('AG-194 lowers it with the reason, trimmed', async () => {
+    const { service, recorded } = serviceWith({
+      triageRead: {
+        kind: 'APPOINTMENT',
+        status: 'CHECKED_IN',
+        releasedAt: null,
+        subjectStatus: 'ARRIVED',
+        triageLevel: 'ORANGE',
+      },
+    });
+
+    await service.assignTriage(
+      aTriage({ level: 'GREEN', reason: '  Signos repetidos normales ' }),
+      REQUESTER,
+    );
+    expect(recorded.triages[0]?.reason).toBe('Signos repetidos normales');
+  });
+
+  it('AG-194 raises it without asking why', async () => {
+    const { service, recorded } = serviceWith({
+      triageRead: {
+        kind: 'APPOINTMENT',
+        status: 'CHECKED_IN',
+        releasedAt: null,
+        subjectStatus: 'ARRIVED',
+        triageLevel: 'BLUE',
+      },
+    });
+
+    await service.assignTriage(aTriage({ level: 'YELLOW' }), REQUESTER);
+    expect(recorded.triages[0]?.level).toBe('YELLOW');
+    expect(recorded.triages[0]?.reason).toBeUndefined();
+  });
+
+  it('AG-199 says a patient became a priority when the colour reaches orange from below', async () => {
+    const { service } = serviceWith({
+      triageRead: {
+        kind: 'APPOINTMENT',
+        status: 'CHECKED_IN',
+        releasedAt: null,
+        subjectStatus: 'ARRIVED',
+        triageLevel: 'GREEN',
+      },
+    });
+
+    const outcome = await service.assignTriage(
+      aTriage({ level: 'ORANGE' }),
+      REQUESTER,
+    );
+    expect(outcome.priorityArrival).toBe(true);
+  });
+
+  it('AG-199 does not say it again when a red is only corrected to orange', async () => {
+    const { service } = serviceWith({
+      triageRead: {
+        kind: 'APPOINTMENT',
+        status: 'CHECKED_IN',
+        releasedAt: null,
+        subjectStatus: 'ARRIVED',
+        triageLevel: 'RED',
+      },
+    });
+
+    const outcome = await service.assignTriage(
+      aTriage({ level: 'ORANGE', reason: 'Estable tras valoración' }),
+      REQUESTER,
+    );
+    expect(outcome.priorityArrival).toBe(false);
+  });
+
+  it("AG-193 gives the colour with a booked appointment's arrival, and AG-199 says an orange one", async () => {
+    // Today's appointment: an arrival lands on the appointment's own day.
+    const { service, recorded } = serviceWith({
+      transitionRead: aTransitionRead({ startsAt: new Date() }),
+    });
+
+    const outcome = await service.transition(
+      {
+        siteId: SITE,
+        entryId: 'entry-1',
+        to: 'CHECKED_IN',
+        emergency: false,
+        triageLevel: 'ORANGE',
+      },
+      REQUESTER,
+    );
+
+    expect(recorded.transitions[0]?.change.triage).toMatchObject({
+      level: 'ORANGE',
+      assignedById: USER,
+    });
+    expect(outcome.priorityArrival).toBe(true);
+  });
+});
+
+/**
+ * E15. «Viene referido» rides in the arrival's own write (AG-201): the same
+ * transaction, with who and when from the session and the application's
+ * clock, and the date judged against the clinical day of the arrival.
+ */
+describe('the referral of an arrival (E15)', () => {
+  const REFERRAL = {
+    origin: 'Centro de Salud Tipo C',
+    reason: 'Valoración por cardiología',
+  };
+  /** An appointment of today, so the arrival lands on its own day (AG-173). */
+  const today = () =>
+    serviceWith({ transitionRead: aTransitionRead({ startsAt: new Date() }) });
+
+  it('AG-201 writes the referral with the arrival of an appointment, with who and when', async () => {
+    const { service, recorded } = today();
+    const before = Date.now();
+
+    await service.transition(
+      {
+        siteId: SITE,
+        entryId: 'entry-1',
+        to: 'CHECKED_IN',
+        emergency: false,
+        referral: {
+          ...REFERRAL,
+          referredOn: addDays(clinicalDateOf(new Date()), -2),
+        },
+      },
+      REQUESTER,
+    );
+
+    const change = recorded.transitions[0]?.change;
+    expect(change?.referral).toMatchObject({
+      origin: 'Centro de Salud Tipo C',
+      reason: 'Valoración por cardiología',
+      referredOn: addDays(clinicalDateOf(new Date()), -2),
+      recordedById: USER,
+    });
+    // The arrival and the referral carry the same instant: one write.
+    expect(change?.referral?.recordedAt).toEqual(change?.effects.checkedInAt);
+    expect(change?.referral?.recordedAt.getTime()).toBeGreaterThanOrEqual(
+      before,
+    );
+  });
+
+  it('AG-201 writes no referral when none came', async () => {
+    const { service, recorded } = today();
+
+    await service.transition(
+      { siteId: SITE, entryId: 'entry-1', to: 'CHECKED_IN', emergency: false },
+      REQUESTER,
+    );
+
+    expect(recorded.transitions[0]?.change.referral).toBeUndefined();
+  });
+
+  it('AG-201 refuses a referral dated after today before writing the arrival', async () => {
+    const { service, recorded } = today();
+
+    await expect(
+      service.transition(
+        {
+          siteId: SITE,
+          entryId: 'entry-1',
+          to: 'CHECKED_IN',
+          emergency: false,
+          referral: {
+            ...REFERRAL,
+            referredOn: addDays(clinicalDateOf(new Date()), 1),
+          },
+        },
+        REQUESTER,
+      ),
+    ).rejects.toBeInstanceOf(ReferralDateInFutureError);
+    expect(recorded.transitions).toEqual([]);
+  });
+
+  it('AG-201 writes the referral with a walk-in, in the same write', async () => {
+    const { service, recorded } = serviceWith();
+
+    await service.registerWalkIn(
+      {
+        siteId: SITE,
+        patientId: PATIENT,
+        practitionerId: PRACTITIONER,
+        emergency: false,
+        referral: { origin: 'Hospital del IESS' },
+      },
+      REQUESTER,
+    );
+
+    const change = recorded.walkIns[0]?.change;
+    expect(change?.referral).toMatchObject({
+      origin: 'Hospital del IESS',
+      referredOn: null,
+      reason: null,
+      recordedById: USER,
+    });
+    expect(change?.referral?.recordedAt).toEqual(
+      recorded.walkIns[0]?.walkIn.startsAt,
+    );
+  });
+
+  it('AG-201 refuses a walk-in referral dated after today before writing anything', async () => {
+    const { service, recorded } = serviceWith();
+
+    await expect(
+      service.registerWalkIn(
+        {
+          siteId: SITE,
+          patientId: PATIENT,
+          practitionerId: PRACTITIONER,
+          emergency: false,
+          referral: {
+            origin: 'Hospital del IESS',
+            referredOn: addDays(clinicalDateOf(new Date()), 1),
+          },
+        },
+        REQUESTER,
+      ),
+    ).rejects.toBeInstanceOf(ReferralDateInFutureError);
+    expect(recorded.walkIns).toEqual([]);
+  });
+
+  it('AG-201 never logs the origin nor the reason of the referral', async () => {
+    const { service, lines } = today();
+
+    await service.transition(
+      {
+        siteId: SITE,
+        entryId: 'entry-1',
+        to: 'CHECKED_IN',
+        emergency: false,
+        referral: REFERRAL,
+      },
+      REQUESTER,
+    );
+
+    const logged = JSON.stringify(lines);
+    expect(logged).not.toContain('Centro de Salud');
+    expect(logged).not.toContain('cardiología');
+  });
+});
+
+/**
+ * AUDIT M32. What a committed write tells others is the use case's, not the
+ * controller's: the emergency notices (AG-182, AG-175 enmendado) and the
+ * priority bell (AG-199). Before 23-11-2026 the controller did it, so these
+ * are the same conditions it had, now reachable without HTTP.
+ */
+describe('AG-182, AG-199 what a committed write announces', () => {
+  const EIGHT_FORTY = new Date(EIGHT.getTime() + 40 * 60_000);
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: EIGHT_FORTY });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const aTransition = (overrides: Record<string, unknown> = {}) => ({
+    siteId: SITE,
+    entryId: 'entry-1',
+    to: 'CONFIRMED' as const,
+    ...overrides,
+  });
+
+  it('AG-182 an arrival called an emergency announces its notice; an ordinary one does not', async () => {
+    const emergency = serviceWith();
+    await emergency.service.transition(
+      aTransition({
+        to: 'CHECKED_IN',
+        emergency: true,
+        emergencyNote: 'Dolor torácico',
+      }),
+      REQUESTER,
+    );
+    expect(emergency.announced).toEqual(['entry-1']);
+
+    const ordinary = serviceWith();
+    await ordinary.service.transition(
+      aTransition({ to: 'CHECKED_IN', emergency: false }),
+      REQUESTER,
+    );
+    expect(ordinary.announced).toEqual([]);
+  });
+
+  it('AG-175 cancelling takes the pending notices off the banners; confirming does not', async () => {
+    const cancelled = serviceWith();
+    await cancelled.service.transition(
+      aTransition({ to: 'CANCELLED' }),
+      REQUESTER,
+    );
+    expect(cancelled.announced).toEqual(['entry-1']);
+
+    const confirmed = serviceWith();
+    await confirmed.service.transition(aTransition(), REQUESTER);
+    expect(confirmed.announced).toEqual([]);
+  });
+
+  it('AG-182 a refused transition announces nothing', async () => {
+    const { service, announced, published } = serviceWith({
+      transitionRead: aTransitionRead({ status: 'CANCELLED' }),
+    });
+
+    await expect(
+      service.transition(aTransition({ to: 'CANCELLED' }), REQUESTER),
+    ).rejects.toBeInstanceOf(InvalidAgendaTransitionError);
+    expect(announced).toEqual([]);
+    expect(published).toEqual([]);
+  });
+
+  it('AG-199 an arrival with a red colour rings the site; one without a colour does not', async () => {
+    const red = serviceWith();
+    await red.service.transition(
+      aTransition({ to: 'CHECKED_IN', emergency: false, triageLevel: 'RED' }),
+      REQUESTER,
+    );
+    expect(red.published).toEqual([{ kind: 'priority-arrival', siteId: SITE }]);
+
+    const plain = serviceWith();
+    await plain.service.transition(
+      aTransition({ to: 'CHECKED_IN', emergency: false }),
+      REQUESTER,
+    );
+    expect(plain.published).toEqual([]);
+  });
+
+  it('AG-182 an emergency walk-in announces the notice of the entry it created; an ordinary one does not', async () => {
+    const walkIn = {
+      siteId: SITE,
+      patientId: PATIENT,
+      practitionerId: PRACTITIONER,
+      reason: 'Dolor de garganta',
+    };
+    const emergency = serviceWith();
+    const outcome = await emergency.service.registerWalkIn(
+      { ...walkIn, emergency: true, emergencyNote: 'Dolor torácico' },
+      REQUESTER,
+    );
+    expect(emergency.announced).toEqual([outcome.entry.id]);
+
+    const ordinary = serviceWith();
+    await ordinary.service.registerWalkIn(
+      { ...walkIn, emergency: false },
+      REQUESTER,
+    );
+    expect(ordinary.announced).toEqual([]);
+    expect(ordinary.published).toEqual([]);
+  });
+
+  it('AG-199 raising a colour to red rings the site; a yellow one does not', async () => {
+    const red = serviceWith();
+    await red.service.assignTriage(
+      { siteId: SITE, entryId: 'entry-1', level: 'RED' },
+      REQUESTER,
+    );
+    expect(red.published).toEqual([{ kind: 'priority-arrival', siteId: SITE }]);
+
+    const yellow = serviceWith();
+    await yellow.service.assignTriage(
+      { siteId: SITE, entryId: 'entry-1', level: 'YELLOW' },
+      REQUESTER,
+    );
+    expect(yellow.published).toEqual([]);
+  });
+
+  it('AG-182 correcting the emergency call announces the notices of the entry', async () => {
+    const { service, announced } = serviceWith({
+      editRead: anEditRead({
+        status: 'CHECKED_IN',
+        emergencyAssessedAt: EIGHT,
+        emergencyAssessedById: DOCTOR_USER,
+      }),
+    });
+
+    await service.correctEmergency(
+      { siteId: SITE, entryId: 'entry-1', emergency: true, emergencyNote: 'Dolor torácico', mayWriteRecord: false }, // prettier-ignore
+      REQUESTER,
+    );
+
+    expect(announced).toEqual(['entry-1']);
+  });
+});
