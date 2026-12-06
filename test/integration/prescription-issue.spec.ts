@@ -1392,6 +1392,16 @@ describe('la receta contra PostgreSQL', () => {
       await revisionNow(prisma, 'prescription', composed.prescription.id),
       who,
     );
+    // A second issued receta of the same attention, to annul on its own below.
+    const other = await service.compose(
+      { encounterId: encounter.id, ...INDICATIONS, items: [aLine(concept.id)] },
+      who,
+    );
+    await service.issue(
+      other.prescription.id,
+      await revisionNow(prisma, 'prescription', other.prescription.id),
+      who,
+    );
     // EN-180, EN-212. The doctor retracts the attention's only diagnosis, as
     // the encounter module does: archived with its reason (the receta printed
     // the code), then removed. The issued receta keeps the one it froze.
@@ -1426,13 +1436,20 @@ describe('la receta contra PostgreSQL', () => {
       items: await prisma.prescriptionItem.count(),
       audit: await prisma.accessAudit.count(),
     });
-    const before = await counts();
-    expect(before).toMatchObject({ active: 1, prescriptions: 1 });
+    const refused = await counts();
+    expect(refused).toMatchObject({ active: 1, prescriptions: 2 });
 
     await expect(
       service.correct(composed.prescription.id, 'Error de prescripción', who),
     ).rejects.toMatchObject({ code: 'PRESCRIPTION_DIAGNOSIS_REQUIRED' });
-    expect(await counts()).toEqual(before);
+    expect(await counts()).toEqual(refused);
+
+    // PR-108. Annulling alone still needs no diagnosis: a wrong receta can
+    // always be withdrawn.
+    await expect(
+      service.cancel(other.prescription.id, 'Error de prescripción', who),
+    ).resolves.toMatchObject({ status: 'CANCELLED' });
+    const before = await counts();
 
     // Control positivo: con un diagnóstico de vuelta, la misma corrección pasa.
     await aDiagnosisOn(prisma, encounter.id);
@@ -1444,7 +1461,7 @@ describe('la receta contra PostgreSQL', () => {
     expect(corrected.draft.status).toBe('DRAFT');
     expect(await counts()).toEqual({
       active: 0,
-      prescriptions: 2,
+      prescriptions: 3,
       items: before.items + 1,
       audit: before.audit + 2,
     });
