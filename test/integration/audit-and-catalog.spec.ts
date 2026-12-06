@@ -36,7 +36,9 @@ describe('access audit is append-only', () => {
 
     await expect(
       prisma.accessAudit.update({
-        where: { id: entry.id },
+        where: {
+          id_occurredAt: { id: entry.id, occurredAt: entry.occurredAt },
+        },
         data: { action: 'NOTHING_TO_SEE_HERE' },
       }),
     ).rejects.toThrow(/append-only/);
@@ -47,7 +49,11 @@ describe('access audit is append-only', () => {
     const entry = await record(prisma);
 
     await expect(
-      prisma.accessAudit.delete({ where: { id: entry.id } }),
+      prisma.accessAudit.delete({
+        where: {
+          id_occurredAt: { id: entry.id, occurredAt: entry.occurredAt },
+        },
+      }),
     ).rejects.toThrow(/append-only/);
   });
 
@@ -160,7 +166,9 @@ describe('AG-097 · CF-066 · el valor anterior en la bitácora', () => {
 
     await expect(
       prisma.accessAudit.update({
-        where: { id: entry.id },
+        where: {
+          id_occurredAt: { id: entry.id, occurredAt: entry.occurredAt },
+        },
         data: { before: { overbookingCap: 3 } },
       }),
     ).rejects.toThrow(/append-only/);

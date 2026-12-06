@@ -2004,12 +2004,18 @@ describe('la ficha del RDACAA y su corrección, contra la base', () => {
     });
     await expect(
       prisma.accessAudit.update({
-        where: { id: entry.id },
+        where: {
+          id_occurredAt: { id: entry.id, occurredAt: entry.occurredAt },
+        },
         data: { action: 'READ' },
       }),
     ).rejects.toThrow(/append-only/);
     await expect(
-      prisma.accessAudit.delete({ where: { id: entry.id } }),
+      prisma.accessAudit.delete({
+        where: {
+          id_occurredAt: { id: entry.id, occurredAt: entry.occurredAt },
+        },
+      }),
     ).rejects.toThrow(/append-only/);
   });
 
