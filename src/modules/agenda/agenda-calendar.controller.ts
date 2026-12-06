@@ -23,7 +23,9 @@ import {
 
 /**
  * The agenda's grid as the screen reads it: the day or the week of a site, the
- * free slots and the proposed duration. Reads only, so it announces nothing.
+ * free slots and the proposed duration. Reads only, so it announces nothing:
+ * no `@AnnouncesChange`, which only acts on writes. A write added here would
+ * need it, or the other screens would not hear of the change.
  *
  * SITE-SCOPED THROUGH `param:siteId` like every route under
  * `agenda/sites/:siteId` (AG-071): the guard settles the caller's scope before

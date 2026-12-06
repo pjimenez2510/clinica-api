@@ -85,8 +85,12 @@ export const OTHER_PATIENT = '00000000-0000-4000-8000-00000000000b';
 
 export const REQUESTER: Requester = { userId: USER };
 
-/** A Monday. The rule below applies to it. */
-export const DATE = parseClinicalDate('2026-09-14');
+/**
+ * A Monday. The rule below applies to it. These dates are the frozen clock of
+ * the agenda's unit tests (`pinClock`), not a moment the tests depend on
+ * being in the future.
+ */
+export const DATE = parseClinicalDate('2026-09-14'); // fecha-fija: reloj congelado
 
 export const RULE = {
   id: 'rule-1',
@@ -96,14 +100,14 @@ export const RULE = {
   weekday: 1,
   startTime: WallClockTime.parse('08:00'),
   endTime: WallClockTime.parse('12:00'),
-  validFrom: parseClinicalDate('2026-01-01'),
+  validFrom: parseClinicalDate('2026-01-01'), // fecha-fija: reloj congelado
   validTo: null,
   active: true,
 };
 
 /** 08:00 in Guayaquil on that Monday: the first slot boundary of the rule. */
-export const EIGHT = new Date('2026-09-14T13:00:00Z');
-export const EIGHT_TWENTY = new Date('2026-09-14T13:20:00Z');
+export const EIGHT = new Date('2026-09-14T13:00:00Z'); // fecha-fija: reloj congelado
+export const EIGHT_TWENTY = new Date('2026-09-14T13:20:00Z'); // fecha-fija: reloj congelado
 
 /**
  * The service reads "now" with `new Date()` (the domain owns no clock), so a
