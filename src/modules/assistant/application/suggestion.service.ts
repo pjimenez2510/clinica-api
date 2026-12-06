@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 
-import type { TransactionScope } from '../../../shared/clinical/note-draft-writer.port';
+import type { TransactionScope } from '../../../shared/contracts/transaction-scope';
 
 import { SuggestionInvalidError } from '../domain/assistant.errors';
 import {
@@ -46,12 +46,14 @@ export class SuggestionService {
   async propose(
     suggestions: readonly NewSuggestion[],
     requester: SuggestionRequester,
+    /** AS-685. Inside the draft's end. */
+    scope?: TransactionScope,
   ): Promise<SuggestionView[]> {
     const checked = suggestions.map((suggestion) => ({
       ...suggestion,
       sources: validSources(suggestion.sources),
     }));
-    return await this.store.propose(checked, this.clock(), requester.sites);
+    return await this.store.propose(checked, this.clock(), requester.sites, scope); // prettier-ignore
   }
 
   /**

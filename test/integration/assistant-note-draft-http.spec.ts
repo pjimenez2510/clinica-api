@@ -710,7 +710,7 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
     expect((await drafted()).draft).toMatchObject({ status: 'DONE' });
   });
 
-  it('AS-147 AS-090 cancelled once its sections were kept and asked again: only the attempt that finished it shows its sections and reads the chart (control: they were kept, and alone they are shown)', async () => {
+  it('AS-685 AS-147 AS-090 cancelled once its sections were written and asked again: nothing of the cancelled attempt is kept, and only the attempt that finished it shows its sections and reads the chart (control: alone, its sections are shown)', async () => {
     const suggestions = app.get(SuggestionService);
     const propose = suggestions.propose.bind(suggestions);
     let releaseOld!: () => void;
@@ -718,7 +718,8 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
     let oldProposed!: () => void;
     const proposed = new Promise<void>((resolve) => (oldProposed = resolve));
     let calls = 0;
-    // The first attempt is held right after keeping its sections, before it finishes.
+    // The first attempt is held right after writing its sections, inside its
+    // transaction, before it finishes.
     vi.spyOn(suggestions, 'propose').mockImplementation(async (...args) => {
       const kept = await propose(...args);
       if (args[0][0]?.kind === 'note-section' && (calls += 1) === 1) {
@@ -740,9 +741,9 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
 
       expect(again.draft).toMatchObject({ status: 'DONE', failureCode: null });
       expect(again.sections.map((each) => [each.section, each.text])).toEqual([['motivoConsulta', 'Dolor de garganta y fiebre.']]); // prettier-ignore
-      // Control: the cancelled attempt's four sections are kept, under the same draft.
+      // AS-685. The cancelled attempt's four sections are not kept, not even hidden.
       const kept = await prisma.aiSuggestion.findMany({ where: { encounterId, kind: 'note-section' } }); // prettier-ignore
-      expect(kept.filter((each) => (each.proposal as { draftId: string }).draftId === again.draft!.id)).toHaveLength(5); // prettier-ignore
+      expect(kept.filter((each) => (each.proposal as { draftId: string }).draftId === again.draft!.id)).toHaveLength(1); // prettier-ignore
       // AS-260. Only the attempt that finished it read the chart.
       expect(await prisma.aiRun.count({ where: { encounterId, purpose: 'chart-background' } })).toBe(1); // prettier-ignore
     } finally {
@@ -765,6 +766,35 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
       });
     }
   }
+
+  it('AS-685 AS-169 revoked in the base once the sections are written, before the end: no section of the attempt is kept (control: the same request without revoking keeps them)', async () => {
+    const suggestions = app.get(SuggestionService);
+    const propose = suggestions.propose.bind(suggestions);
+    let revokeAfter = true;
+    // Inside the draft's transaction: the sections are written, then the
+    // patient revokes from another connection before the end.
+    vi.spyOn(suggestions, 'propose').mockImplementation(async (...args) => {
+      const kept = await propose(...args);
+      if (revokeAfter && args[0][0]?.kind === 'note-section')
+        await revokeRecording();
+      return kept;
+    });
+
+    const failed = await drafted();
+
+    expect(failed.draft).toMatchObject({ status: 'FAILED', failureCode: 'ASSISTANT_DRAFT_CANCELLED' }); // prettier-ignore
+    expect(failed.sections).toEqual([]);
+    expect(await prisma.aiSuggestion.count({ where: { encounterId, kind: 'note-section' } })).toBe(0); // prettier-ignore
+
+    // Control: authorized again and nothing revoking, the same path keeps them.
+    revokeAfter = false;
+    vi.restoreAllMocks();
+    await authorizeRecording(prisma, patientId, doctor.userId);
+    ({ encounterId, noteId } = await attentionHeard(doctor.practitionerId));
+    const written = await drafted();
+    expect(written.draft).toMatchObject({ status: 'DONE' });
+    expect(await prisma.aiSuggestion.count({ where: { encounterId, kind: 'note-section' } })).toBeGreaterThan(0); // prettier-ignore
+  });
 
   it('AS-573 AS-169 revoked in the base while the draft was prepared: the model never receives it and the draft fails with the authorization (control: authorized again, the same request writes it)', async () => {
     const demo = new DemoPseudonymizer();

@@ -1,5 +1,5 @@
 import { siteSql } from '../../../shared/infrastructure/prisma/site-sql';
-import type { TransactionScope } from '../../../shared/clinical/note-draft-writer.port';
+import type { TransactionScope } from '../../../shared/contracts/transaction-scope';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
@@ -129,10 +129,13 @@ export class PrismaSuggestionStore implements SuggestionStore {
     suggestions: readonly NewSuggestion[],
     proposedAt: Date,
     sites: SiteScopeFilter,
+    scope?: TransactionScope,
   ): Promise<SuggestionView[]> {
-    const rows = await this.prisma.$transaction((tx) =>
-      proposeLocked(tx, suggestions, proposedAt, sites),
-    );
+    const work = (tx: Prisma.TransactionClient) =>
+      proposeLocked(tx, suggestions, proposedAt, sites);
+    const rows = scope
+      ? await work(scope as unknown as Prisma.TransactionClient)
+      : await this.prisma.$transaction(work);
     return rows.map(toView);
   }
 
