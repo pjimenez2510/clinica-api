@@ -18,6 +18,7 @@ import {
   PrescriberContactRequiredError,
   PrescriberNotLicensedError,
   PrescriptionDraftOfAnotherPrescriberError,
+  PrescriptionEstablishmentIncompleteError,
   PrescriptionEncounterNotOpenError,
   PrescriptionNotEditableError,
   PrescriptionOfAnotherPrescriberError,
@@ -109,6 +110,17 @@ export function assertPrescriberMayIssue(
   if (contactPhone === null || contactPhone.trim() === '') {
     throw new PrescriberContactRequiredError();
   }
+}
+
+/**
+ * PR-021, PR-138. Art. 5.a.ii prints «ciudad y fecha de prescripción», and the
+ * city is the canton of the site's DPA parish: with no parish, or a parish
+ * that hangs from no canton, there is no receta to issue. The ISSUE judges it,
+ * and so does «Corregir» before annulling anything (D-442 §2), for the reason
+ * of `assertPrescriberMayIssue`: the draft could not be issued by anybody.
+ */
+export function assertCityOfPrescription(city: string | null): void {
+  if (city === null) throw new PrescriptionEstablishmentIncompleteError();
 }
 
 /**

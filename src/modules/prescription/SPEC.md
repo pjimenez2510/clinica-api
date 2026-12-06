@@ -324,9 +324,10 @@ dice «Sulfas, Penicilina».
 
 ### H13 — Sólo corrige quien podrá volver a emitir _(D-441, 05-12-2026)_
 
-D-441 (autor, 05-12-2026). `planes/fix-corregir-receta-acess.md`.
+D-441 (autor, 05-12-2026). `planes/fix-corregir-receta-acess.md`; la sede
+sin parroquia, D-442 §2 (`planes/fix-corregir-receta-parroquia.md`).
 **Prueba independiente:** con el registro ACESS del médico vencido ayer (y,
-aparte, sin teléfono de contacto), «Corregir» una receta emitida se rechaza
+aparte, sin teléfono de contacto, o con la sede sin parroquia), «Corregir» una receta emitida se rechaza
 con el mismo mensaje que la emisión y la receta sigue vigente, sin borrador
 nuevo; con el registro que caduca hoy y el teléfono, se corrige.
 **Cubre:** PR-138. **Solo servidor:** PR-138. La pantalla muestra el rechazo
@@ -1390,7 +1391,8 @@ anularla y volver a escribirla, la pantalla lo hace en un solo paso (D-127.4)._
   >
   > **Ampliado por PR-138 (D-441, 05-12-2026):** tampoco corrige quien no
   > tiene el registro ACESS vigente (`PRESCRIBER_NOT_LICENSED`) ni el
-  > teléfono de contacto (`PRESCRIBER_CONTACT_REQUIRED`).
+  > teléfono de contacto (`PRESCRIBER_CONTACT_REQUIRED`), ni desde una sede
+  > sin parroquia (`PRESCRIPTION_ESTABLISHMENT_INCOMPLETE`, D-442).
 
 ## 11. Fuera del CNMB, sólo la marca; y la «Dosis única» sin duración (D-128.6, D-126)
 
@@ -1722,10 +1724,14 @@ válida. El mismo defecto que D-440 arregló en las órdenes (ORD-193)._
   ENTONCES el sistema DEBERÁ rechazarla con `PRESCRIBER_NOT_LICENSED`
   (PR-034); y SI su ficha profesional no tiene teléfono de contacto
   permanente, ENTONCES DEBERÁ rechazarla con `PRESCRIBER_CONTACT_REQUIRED`
-  (PR-040). En los dos casos **NO DEBERÁ** anular la receta, abrir borrador ni
+  (PR-040); y SI la sede de la atención no tiene parroquia —o la parroquia
+  no tiene cantón— que dé la ciudad de prescripción, ENTONCES DEBERÁ
+  rechazarla con `PRESCRIPTION_ESTABLISHMENT_INCOMPLETE` (PR-021, D-442 §2).
+  En todos los casos **NO DEBERÁ** anular la receta, abrir borrador ni
   escribir bitácora.
   > **La regla es la de la emisión, no una copia:** una sola función de
-  > dominio la decide en las dos, sobre lo leído en la transacción que
+  > dominio decide cada una en las dos (y la ciudad se lee con la misma
+  > consulta), sobre lo leído en la transacción que
   > escribe, tras bloquear la atención y la receta, y con la fecha clínica
   > del reloj de la aplicación. El registro que caduca hoy todavía corrige.
   >
@@ -1754,7 +1760,7 @@ contrato —`code`, estado y mensaje—, salvo los que se indican.
 | `PRESCRIBER_PROFILE_REQUIRED` | 403 | La cuenta no tiene ficha profesional activa. `prescription.prescriber_id` es clave foránea a `practitioner`, no a `app_user` | PR-004 |
 | `PRESCRIBER_NOT_LICENSED` | 403 | El prescriptor no tiene número de registro ACESS, no tiene su caducidad o está vencido en la fecha clínica de la emisión **o de la corrección**. La regla de `PRACTITIONER_NOT_LICENSED` con código propio: aquí el número va impreso en el documento | PR-034, PR-138 |
 | `PRESCRIPTION_DIAGNOSIS_REQUIRED` | 422 | La atención no tiene diagnóstico CIE que imprimir en la receta | PR-095 |
-| `PRESCRIPTION_ESTABLISHMENT_INCOMPLETE` | 422 | La sede no tiene parroquia configurada, así que no hay ciudad de prescripción que imprimir | PR-021 |
+| `PRESCRIPTION_ESTABLISHMENT_INCOMPLETE` | 422 | La sede no tiene parroquia configurada, así que no hay ciudad de prescripción que imprimir. También al **corregir**: el borrador no se podría emitir | PR-021, PR-138 |
 | `PRESCRIPTION_DRAFT_OF_ANOTHER_PRESCRIBER` | 403 | Reescribir, descartar o recuperar un borrador que compuso otro profesional. El nombre del prescriptor va impreso | PR-100, PR-107 |
 | `PRESCRIPTION_OF_ANOTHER_PRESCRIBER` | 403 | Corregir una receta emitida por otro profesional: el borrador nuevo sale a nombre de quien corrige. **Distinto del anterior** porque la salida difiere: aquí se puede anular (PR-108) y componer una propia | PR-109 |
 
@@ -1911,7 +1917,7 @@ prueba o el CI falla**.
 | PR-113 | Interfaz (`clinica-web`): emitir con una línea del CNMB marcada pide la confirmación que nombra la línea y no emite hasta confirmarla; sin concepto o en una presentación declarada se emite sin preguntar |
 | PR-136 | **Integración contra PostgreSQL real**: emitir guarda la copia (con «sin confirmar» y con el «sin alergias» en pie); la base rechaza un borrador con copia, una emisión sin ella y cambiarla en una emitida, con control positivo (emitir con ella pasa) |
 | PR-137 | Unitaria del documento (emitida con copia, borrador, emitida sin copia) + **integración contra PostgreSQL** por el servicio: emitida con una alergia sin confirmar, confirmarla y registrar otra no cambian su `allergyHistory`; una receta nueva sí las dice (control) |
-| PR-138 | Unitaria de la regla compartida (sin número, en blanco, sin caducidad, vencido ayer, sin teléfono; caduca hoy corrige) + **integración contra PostgreSQL** por el servicio: vencido ayer, número en blanco, sin caducidad y sin teléfono rechazan la corrección y no cambian ni la receta `ACTIVE`, ni las recetas de la atención, ni la bitácora (contadas antes y después); caduca hoy en Guayaquil y con teléfono, corrige (control positivo) |
+| PR-138 | Unitaria de la regla compartida (sin número, en blanco, sin caducidad, vencido ayer, sin teléfono; caduca hoy corrige; sin ciudad) + **integración contra PostgreSQL** por el servicio: vencido ayer, número en blanco, sin caducidad, sin teléfono y la sede sin parroquia (D-442) rechazan la corrección y no cambian ni la receta `ACTIVE`, ni las recetas de la atención, ni la bitácora (contadas antes y después); caduca hoy en Guayaquil y con teléfono, corrige (control positivo) |
 | PR-133 | Unitaria de la frase (una sin confirmar marcada, una confirmada sin marca, las dos juntas) + **integración contra PostgreSQL** del documento: enfermería registra sin confirmar → «(sin confirmar)» en la receta y en el PDF; confirmada → sin marca (control) |
 | PR-117 | Unitaria de la frase (las tres ramas, la fecha en `America/Guayaquil` a las 21:00) y del documento; **integración contra PostgreSQL real** del documento por el servicio: sin nada, la afirmación hecha sobre una ficha absorbida (control positivo), superada por una alergia registrada después aunque se refute, y otra retirada. La receta de una ficha que después se absorbió, en la de DOC-116. Interfaz: la pantalla pinta `allergyHistory` tal cual |
 | PR-100, PR-104 | **Integración contra PostgreSQL real**, con control positivo: reescribir un borrador conserva su id y sustituye las líneas; las de una emitida no se tocan ni desde la base; otra presentación de un concepto que declara las suyas se compone sin justificación y sale marcada (PR-110) |

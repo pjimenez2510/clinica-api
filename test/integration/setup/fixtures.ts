@@ -58,6 +58,44 @@ export async function createSite(prisma: PrismaClient, name = 'Sede Central') {
 }
 
 /**
+ * PR-021, PR-138. Gives a site the DPA parish whose CANTON is the city a
+ * receta prints: without it the receta is not issued, nor corrected (D-442).
+ */
+export async function giveSiteACity(
+  prisma: PrismaClient,
+  siteId: string,
+  city = 'Quito',
+) {
+  const dpa = await prisma.catalogSystem.upsert({
+    where: { code: 'DPA' },
+    create: { code: 'DPA', name: 'DPA', hierarchical: true },
+    update: {},
+  });
+  const code = next();
+  const canton = await prisma.catalogConcept.create({
+    data: {
+      systemId: dpa.id,
+      code: `C${code}`,
+      display: city,
+      validFrom: new Date('2010-01-01'), // fecha-fija: vigente desde siempre
+    },
+  });
+  const parish = await prisma.catalogConcept.create({
+    data: {
+      systemId: dpa.id,
+      code: `P${code}`,
+      display: 'Iñaquito',
+      parentId: canton.id,
+      validFrom: new Date('2010-01-01'), // fecha-fija: vigente desde siempre
+    },
+  });
+  return prisma.site.update({
+    where: { id: siteId },
+    data: { parishConceptId: parish.id },
+  });
+}
+
+/**
  * AS-160 (A3). Switches the assistant on at a site: a site created after the
  * migration is born with it off (D-254 §2), so a test of the assistant says
  * on the line that it wants it on — like `setSlotAtom`.

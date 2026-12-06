@@ -1313,6 +1313,90 @@ describe('la receta contra PostgreSQL', () => {
     }
   });
 
+  it('PR-138 PR-021 desde una sede sin parroquia, o con una parroquia sin cantón, corregir se rechaza con el código de la emisión sin anular ni abrir borrador; con la parroquia, corrige', async () => {
+    // D-442 §2. Sin ciudad de prescripción el borrador no lo emite nadie: la
+    // corrección se rechaza ANTES de anular. Contado contra la base.
+    const prisma = db();
+    const { site, encounter, requester } = await anEncounter(prisma);
+    const concept = await aCnmbConcept(prisma, {
+      code: 'J01CA04',
+      display: 'Amoxicilina',
+      validFrom: new Date('2019-01-01'), // fecha-fija: vigente desde siempre
+    });
+    const service = serviceOf(prisma);
+    const who = { userId: requester.userId, sites: [...requester.sites] };
+    const composed = await service.compose(
+      { encounterId: encounter.id, ...INDICATIONS, items: [aLine(concept.id)] },
+      who,
+    );
+    await service.issue(
+      composed.prescription.id,
+      await revisionNow(prisma, 'prescription', composed.prescription.id),
+      who,
+    );
+    const parish = site.parishConceptId;
+    expect(parish).not.toBeNull();
+    // A parish of the DPA that hangs from no canton: no city either.
+    const orphan = await prisma.catalogConcept.create({
+      data: {
+        systemId: (
+          await prisma.catalogConcept.findUniqueOrThrow({
+            where: { id: parish! },
+            select: { systemId: true },
+          })
+        ).systemId,
+        code: '179999',
+        display: 'Parroquia sin cantón',
+        validFrom: new Date('2010-01-01'), // fecha-fija: vigente desde siempre
+      },
+    });
+
+    /** What a correction writes: the annulment, the draft, the trail. */
+    const counts = async () => ({
+      active: await prisma.prescription.count({
+        where: { id: composed.prescription.id, status: 'ACTIVE' },
+      }),
+      prescriptions: await prisma.prescription.count({
+        where: { encounterId: encounter.id },
+      }),
+      items: await prisma.prescriptionItem.count(),
+      audit: await prisma.accessAudit.count(),
+    });
+    const before = await counts();
+    expect(before).toMatchObject({ active: 1, prescriptions: 1 });
+
+    for (const parishConceptId of [null, orphan.id]) {
+      await prisma.site.update({
+        where: { id: site.id },
+        data: { parishConceptId },
+      });
+      await expect(
+        service.correct(composed.prescription.id, 'Error de prescripción', who),
+      ).rejects.toMatchObject({
+        code: 'PRESCRIPTION_ESTABLISHMENT_INCOMPLETE',
+      });
+      expect(await counts()).toEqual(before);
+    }
+
+    // Control positivo: con la parroquia de vuelta, la misma corrección pasa.
+    await prisma.site.update({
+      where: { id: site.id },
+      data: { parishConceptId: parish },
+    });
+    const corrected = await service.correct(
+      composed.prescription.id,
+      'Error de prescripción',
+      who,
+    );
+    expect(corrected.draft.status).toBe('DRAFT');
+    expect(await counts()).toEqual({
+      active: 0,
+      prescriptions: 2,
+      items: before.items + 1,
+      audit: before.audit + 2,
+    });
+  });
+
   it('PR-011 descarta un borrador con su motivo, sin borrar ninguna fila', async () => {
     // La salida que un borrador equivocado no tenía: nada se borra, así que se
     // demuestra contando. Y el borrador descartado sigue en la ficha, que es
