@@ -111,7 +111,10 @@ const services: DemoServices = {
   prisma: get('shared/infrastructure/prisma/prisma.service', 'PrismaService'),
   money: load('modules/billing/domain/money', 'Money'),
   booking: get('modules/agenda/application/booking.service', 'BookingService'),
-  agenda: get('modules/agenda/application/agenda.service', 'AgendaService'),
+  agenda: get(
+    'modules/agenda/application/agenda-flow.service',
+    'AgendaFlowService',
+  ),
   board: get('modules/agenda/application/board.service', 'BoardService'),
   encounters: get('modules/encounter/application/encounter.service', 'EncounterService'), // prettier-ignore
   exits: get('modules/encounter/application/encounter-exit.service', 'EncounterExitService'), // prettier-ignore

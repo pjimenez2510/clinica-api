@@ -23,7 +23,7 @@ import {
   NoShowBeforeStartError,
   SubjectStatusNotDerivableError,
 } from '../domain/agenda.errors';
-import { AgendaService } from './agenda.service';
+import { AgendaFlowService } from './agenda-flow.service';
 import {
   SITE,
   PRACTITIONER,
@@ -48,7 +48,7 @@ function serviceWith(overrides: Parameters<typeof doublesWith>[0] = {}) {
   const doubles = doublesWith(overrides);
   return {
     ...doubles,
-    service: new AgendaService(
+    service: new AgendaFlowService(
       doubles.repository,
       doubles.logger,
       doubles.alerts,
@@ -718,7 +718,7 @@ describe('transitioning an appointment', () => {
         to: 'CHECKED_IN',
         emergency: false,
         coverageCheckSkippedReason: 'Paciente sin documentos, se estabiliza',
-      } as Parameters<AgendaService['transition']>[0],
+      } as Parameters<AgendaFlowService['transition']>[0],
       REQUESTER,
     );
 

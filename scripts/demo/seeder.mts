@@ -1,4 +1,4 @@
-import type { AgendaService } from '../../src/modules/agenda/application/agenda.service.ts';
+import type { AgendaFlowService } from '../../src/modules/agenda/application/agenda-flow.service.ts';
 import type { BookingService } from '../../src/modules/agenda/application/booking.service.ts';
 import type { BoardService } from '../../src/modules/agenda/application/board.service.ts';
 import type { CashService } from '../../src/modules/billing/application/cash.service.ts';
@@ -72,7 +72,7 @@ export interface DemoServices {
   prisma: PrismaService;
   money: typeof MoneyType;
   booking: BookingService;
-  agenda: AgendaService;
+  agenda: AgendaFlowService;
   board: BoardService;
   encounters: EncounterService;
   exits: EncounterExitService;

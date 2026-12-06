@@ -24,7 +24,7 @@ import { AnnouncesChange } from '../../shared/events/announces-change';
 import { RequirePermission } from '../../shared/http/auth.decorators';
 
 import { toEntryResponse } from './agenda-entry.response';
-import { AgendaService } from './application/agenda.service';
+import { AgendaFlowService } from './application/agenda-flow.service';
 import {
   AgendaEntryDto,
   CorrectEmergencyDto,
@@ -69,7 +69,7 @@ import { ARRIVAL_PERMISSIONS } from './arrival-permissions';
 @AnnouncesChange('agenda', 'waiting-room')
 export class AgendaController {
   constructor(
-    private readonly agenda: AgendaService,
+    private readonly agenda: AgendaFlowService,
     private readonly currentUser: CurrentUserService,
   ) {}
 

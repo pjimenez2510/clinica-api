@@ -29,7 +29,7 @@ import { ArrivalReferralService } from './application/arrival-referral.service';
 import { ARRIVAL_REFERRAL_REPOSITORY } from './domain/arrival-referral.repository';
 import { MAX_REFERRAL_ATTACHMENT_BYTES } from './domain/referral-attachment';
 import { PrismaArrivalReferralRepository } from './infrastructure/prisma-arrival-referral.repository';
-import { AgendaService } from './application/agenda.service';
+import { AgendaFlowService } from './application/agenda-flow.service';
 import { BookingService } from './application/booking.service';
 import { AgendaBlockService } from './application/agenda-block.service';
 import { AgendaCalendarService } from './application/agenda-calendar.service';
@@ -56,7 +56,7 @@ import { WaitlistController } from './waitlist.controller';
  * The agenda.
  *
  * Composition root for this module: the only place where the application's
- * port meets concrete infrastructure. `AgendaService` never sees Prisma, which
+ * port meets concrete infrastructure. The agenda's services never see Prisma, which
  * is what lets the booking rules be exercised with in-memory doubles while the
  * overlap guarantees are exercised against a real PostgreSQL.
  *
@@ -98,7 +98,7 @@ import { WaitlistController } from './waitlist.controller';
     ArrivalReferralController,
   ],
   providers: [
-    AgendaService,
+    AgendaFlowService,
     // Audit A11, BA-4: the agenda's use cases, one service per reason to
     // change (chore/agenda-partida).
     BookingService,
