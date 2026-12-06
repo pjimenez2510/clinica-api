@@ -134,6 +134,9 @@ export class PgBossConnection implements OnApplicationShutdown {
   protected async schemaIsMissing(): Promise<boolean> {
     const client = new Client({
       connectionString: this.config.get('DATABASE_URL', { infer: true }),
+      // A database that does not answer must not hold the start (or the
+      // shutdown that awaits it) forever.
+      connectionTimeoutMillis: 10_000,
     });
     await client.connect();
     try {
@@ -161,7 +164,11 @@ export class PgBossConnection implements OnApplicationShutdown {
     this.starting ??= (async () => {
       let boss: PgBoss | null = null;
       try {
-        boss = this.create(await this.schemaIsMissing());
+        const createSchema = await this.schemaIsMissing();
+        // A shutdown that arrived while the schema was looked for: nothing
+        // is built, nothing started.
+        if (this.stopped) throw new Error('the job queue is stopped');
+        boss = this.create(createSchema);
         // pg-boss emits its own operational errors (a lost connection, a
         // failed maintenance pass); unheard, they would crash the process.
         boss.on('error', (error) =>

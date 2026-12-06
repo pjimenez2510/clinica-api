@@ -1,7 +1,11 @@
 import { Prisma, type PrismaClient } from '@prisma/client';
+import { ClsServiceManager } from 'nestjs-cls';
 import { describe, expect, it } from 'vitest';
 
+import { Principal } from '../../src/shared/authorisation/principal';
+import { PRINCIPAL } from '../../src/shared/http/auth.decorators';
 import { useDatabase, useOwnerDatabase } from './setup/database';
+import { createSite } from './setup/fixtures';
 
 /**
  * BI-370 (audit A8, BC-04, BT-07). Searching Comprobantes by the buyer's name
@@ -46,7 +50,7 @@ async function planOf(
 class RolledBack extends Error {}
 
 describe('BI-370 la búsqueda de comprobantes por sus índices', () => {
-  useDatabase();
+  const db = useDatabase();
   const owner = useOwnerDatabase();
 
   const cases = [
@@ -72,6 +76,36 @@ describe('BI-370 la búsqueda de comprobantes por sus índices', () => {
       const without = await planOf(owner(), sql, { without: index });
       expect(without).toContain('Seq Scan');
       expect(without).not.toContain(index);
+    },
+  );
+
+  /**
+   * D-448 (pending). AS THE API, with the principal of one site, the search
+   * of `invoice` does NOT reach its trigram index: under the row level
+   * security of `invoice` a non-leakproof `ILIKE` cannot be an index
+   * condition, so the plan reads the site's invoices by `site_id` and filters
+   * the name row by row. `it.fails` keeps the gap in the suite: the day D-448
+   * is applied this turns red and is rewritten as a plain `it`.
+   */
+  it.fails(
+    'BI-370 D-448 como la API, la búsqueda de facturas por nombre usa invoice_buyer_name_trgm',
+    async () => {
+      const site = await createSite(db());
+      const cls = ClsServiceManager.getClsService();
+      const plan = await cls.run(() => {
+        cls.set(
+          PRINCIPAL,
+          new Principal('caja-de-una-sede', [
+            {
+              roleCode: 'CAJA',
+              siteId: site.id,
+              permissions: ['billing:read'],
+            },
+          ]),
+        );
+        return planOf(db(), cases[0]!.sql);
+      });
+      expect(plan).toContain('invoice_buyer_name_trgm');
     },
   );
 });

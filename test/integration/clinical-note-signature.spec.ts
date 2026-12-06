@@ -258,7 +258,9 @@ describe('a note is signed, or it is not', () => {
     });
 
     await expect(
-      owner().$executeRawUnsafe('TRUNCATE TABLE clinical_note'),
-    ).rejects.toThrow();
+      // CASCADE, or the foreign keys refuse it before the trigger runs and
+      // the test would pass with the trigger gone.
+      owner().$executeRawUnsafe('TRUNCATE TABLE clinical_note CASCADE'),
+    ).rejects.toThrow(/signed and cannot be modified/);
   });
 });

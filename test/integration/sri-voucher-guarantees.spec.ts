@@ -562,11 +562,14 @@ describe('BI-170 la forma de pago de la factura', () => {
     const invoice = await anIssuedInvoice();
     // An invoice issued before the column existed has NULL. Recreated by
     // lifting the table's triggers for one statement, which is what the
-    // migration left behind for such rows.
-    await owner().$executeRaw`ALTER TABLE "invoice" DISABLE TRIGGER USER`;
-    await context.prisma
-      .$executeRaw`UPDATE "invoice" SET "payment_method" = NULL WHERE "id" = ${invoice.id}::uuid`;
-    await owner().$executeRaw`ALTER TABLE "invoice" ENABLE TRIGGER USER`;
+    // migration left behind for such rows. In ONE transaction of the owner:
+    // the DDL is transactional, so a failure rolls the triggers back on
+    // instead of leaving `invoice` unguarded for the rest of the run.
+    await owner().$transaction([
+      owner().$executeRaw`ALTER TABLE "invoice" DISABLE TRIGGER USER`,
+      owner().$executeRaw`UPDATE "invoice" SET "payment_method" = NULL WHERE "id" = ${invoice.id}::uuid`, // prettier-ignore
+      owner().$executeRaw`ALTER TABLE "invoice" ENABLE TRIGGER USER`,
+    ]);
 
     expect(
       await rejectionOf(

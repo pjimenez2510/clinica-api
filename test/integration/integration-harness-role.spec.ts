@@ -82,10 +82,12 @@ describe.skipIf(runsAsOwner())(
      * that forgets `asEverySite` comes back EMPTY for an account of one site,
      * with no error. The test's own client, with a principal of one site in
      * CLS as its guard would leave it, sees only that site; the same read
-     * under `asEverySite` sees both, and so does a read with no principal
-     * (the fixtures) — the positive controls.
+     * under `asEverySite` sees both, and so does a read outside any request
+     * (the fixtures) — the positive controls. Inside a request with no
+     * principal (a public route, a listener) the harness is production: no
+     * row, so a forgotten `asEverySite` fails here and not only there.
      */
-    it('AU-098 AU-100 a principal of one site reads only its site on the test client; asEverySite and the fixtures read both', async () => {
+    it('AU-098 AU-100 a principal of one site reads only its site on the test client; asEverySite and the fixtures read both; a request without principal reads none', async () => {
       const prisma = db();
       const norte = await createSite(prisma, 'Sede Norte');
       const sur = await createSite(prisma, 'Sede Sur');
@@ -131,6 +133,11 @@ describe.skipIf(runsAsOwner())(
         await asReceptionistOf(norte.id, () =>
           asEverySite('practitioner-occupancy', sitesRead),
         ),
+      ).toEqual([norte.id, sur.id]);
+      const cls = ClsServiceManager.getClsService();
+      expect(await cls.run(sitesRead)).toEqual([]);
+      expect(
+        await cls.run(() => asEverySite('background-timer', sitesRead)),
       ).toEqual([norte.id, sur.id]);
     });
   },

@@ -126,6 +126,10 @@ process.env.LIVE_EVENTS_CHANNEL = `clinica:live-events:integracion-${randomBytes
  * D-439 §3: as the API's account (`clinica_api`), like `useDatabase()` —
  * the owner only under `INTEGRATION_DB_ROLE=owner`.
  */
+// And no session role from a developer's `.env` (`DB_SESSION_ROLE`): the
+// application here logs in as production does, with nothing switched on top.
+// Empty, not deleted, for the same reason as the SRI URLs above.
+process.env.DB_SESSION_ROLE = '';
 process.env.DATABASE_URL =
   process.env.INTEGRATION_DB_ROLE === 'owner'
     ? inject('ownerDatabaseUrl')

@@ -786,8 +786,12 @@ describe('las alergias del paciente contra PostgreSQL', () => {
     ).rejects.toThrow();
 
     await expect(
-      owner().$executeRawUnsafe('TRUNCATE TABLE patient_allergy_absence'),
-    ).rejects.toThrow();
+      // CASCADE, or the foreign keys refuse it before the trigger runs and
+      // the test would pass with the trigger gone.
+      owner().$executeRawUnsafe(
+        'TRUNCATE TABLE patient_allergy_absence CASCADE',
+      ),
+    ).rejects.toThrow(/patient_allergy_absence is never deleted/);
 
     expect(await prisma.patientAllergyAbsence.count()).toBe(1);
   });

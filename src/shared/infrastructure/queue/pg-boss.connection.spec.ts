@@ -84,6 +84,19 @@ const draft = z.strictObject({ runId: z.uuid() });
 const RUN = '01990000-0000-7000-8000-0000000000a1';
 
 describe('la conexión pg-boss compartida', () => {
+  it('SRI-105 D-439: apagar mientras se mira el esquema no construye ni arranca pg-boss', async () => {
+    const created: boolean[] = [];
+    const connection = connectionOver(stubBoss().boss, { created });
+
+    const declaring = connection.declareQueue('sri-send', draft, {
+      policy: 'stately',
+    });
+    await connection.onApplicationShutdown();
+
+    await expect(declaring).rejects.toThrow(/stopped/);
+    expect(created).toEqual([]);
+  });
+
   it('SRI-040 D-439: pg-boss crea su esquema sólo si falta; si ya existe no lo intenta, que la cuenta de la API no puede crear en la base', async () => {
     for (const schemaMissing of [false, true]) {
       const created: boolean[] = [];
@@ -231,9 +244,10 @@ describe('la conexión pg-boss compartida', () => {
     const declaring = connection.declareQueue('sri-send', draft, {
       policy: 'stately',
     });
-    const shutdown = connection.onApplicationShutdown();
-    // pg-boss is built once the schema has been looked for (D-439).
+    // pg-boss is built once the schema has been looked for (D-439): the
+    // shutdown arrives while it is starting.
     await vi.waitFor(() => expect(finishStart).toBeTypeOf('function'));
+    const shutdown = connection.onApplicationShutdown();
     finishStart();
     await shutdown;
     // The declaration in flight does not hand out a handle on a stopped boss.

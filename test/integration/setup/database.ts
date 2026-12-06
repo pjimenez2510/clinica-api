@@ -3,7 +3,10 @@ import { type Prisma, PrismaClient } from '@prisma/client';
 import { ClsServiceManager } from 'nestjs-cls';
 import { afterAll, afterEach, beforeAll, inject } from 'vitest';
 
-import { databaseSiteScopeOf } from '../../../src/shared/authorisation/database-site-scope';
+import {
+  databaseSiteScopeOf,
+  EVERY_SITE,
+} from '../../../src/shared/authorisation/database-site-scope';
 import type { Principal } from '../../../src/shared/authorisation/principal';
 import { PRINCIPAL } from '../../../src/shared/http/auth.decorators';
 import {
@@ -24,10 +27,14 @@ import { SiteScopedPool } from '../../../src/shared/infrastructure/prisma/site-s
  * switch back to the owner, because the API cannot either.
  *
  * Through the API's own `SiteScopedPool`: a request is scoped by the
- * principal its guard left in CLS, as in the application. What has no
- * principal — the fixtures, a service called by hand — runs with every site:
- * the harness writes the rows of both sites, and a test that never builds a
- * request is not about sites.
+ * principal its guard left in CLS, as in the application. Work inside a CLS
+ * context — every request the application serves, its interceptors and
+ * listeners — is scoped exactly as in production: no principal and no
+ * `asEverySite` reads NO row of the five tables, so a public route or a
+ * listener that forgot `asEverySite` fails here as it would there. Only what
+ * runs outside any CLS context — the fixtures, a service called by hand from
+ * the test — sees every site: the harness writes the rows of both sites, and
+ * a test that never builds a request is not about sites.
  *
  * `INTEGRATION_DB_ROLE=owner` puts the container's superuser back, for
  * comparing a failure with the old harness — never to make one pass.
@@ -39,10 +46,12 @@ export function runsAsOwner(): boolean {
 function adapterFor(url: string, budgets?: DatabaseBudgets): PrismaPg {
   return new PrismaPg(
     new SiteScopedPool(pgPoolConfigOf(url, budgets), () => {
-      const principal = ClsServiceManager.getClsService().get<
-        Principal | undefined
-      >(PRINCIPAL);
-      return databaseSiteScopeOf(principal) ?? '*';
+      const cls = ClsServiceManager.getClsService();
+      const scope = databaseSiteScopeOf(
+        cls.isActive() ? cls.get<Principal | undefined>(PRINCIPAL) : undefined,
+      );
+      // Inside CLS, the application's own rule: unscoped reads nothing.
+      return scope ?? (cls.isActive() ? undefined : EVERY_SITE);
     }),
   );
 }
