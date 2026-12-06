@@ -1449,11 +1449,14 @@ describe('los documentos por HTTP', () => {
 
     it('DOC-109 PR-109 corregir una receta archiva el de la anulada con «Corrección de la receta N.º …»', async () => {
       const first = await emitted('PRESCRIPTION', prescriptionId);
-      const { sequenceNumber } = await prisma.prescription.findUniqueOrThrow({
-        where: { id: prescriptionId },
-        select: { sequenceNumber: true },
-      });
+      const { sequenceNumber, encounterId } =
+        await prisma.prescription.findUniqueOrThrow({
+          where: { id: prescriptionId },
+          select: { sequenceNumber: true, encounterId: true },
+        });
 
+      // PR-095, PR-138 (D-443). Nor in an attention with no diagnosis.
+      await createDiagnosis(prisma, encounterId, 'J02.9');
       // PR-040, PR-138. Only who could issue the draft corrects.
       await prisma.practitioner.update({
         where: { id: practitionerId },

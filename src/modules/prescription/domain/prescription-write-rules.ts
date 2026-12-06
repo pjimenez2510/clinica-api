@@ -17,6 +17,7 @@ import {
   ControlledSubstanceNotPrescribableError,
   PrescriberContactRequiredError,
   PrescriberNotLicensedError,
+  PrescriptionDiagnosisRequiredError,
   PrescriptionDraftOfAnotherPrescriberError,
   PrescriptionEncounterNotOpenError,
   PrescriptionEstablishmentIncompleteError,
@@ -121,6 +122,16 @@ export function assertPrescriberMayIssue(
  */
 export function assertCityOfPrescription(city: string | null): void {
   if (city === null) throw new PrescriptionEstablishmentIncompleteError();
+}
+
+/**
+ * PR-095, PR-138. Art. 5.b.iii prints the CIE diagnosis, read from the
+ * attention (PR-026): with none, there is no receta to issue. The ISSUE
+ * judges it, and so does «Corregir» before annulling anything (D-443), for
+ * the reason of `assertPrescriberMayIssue`.
+ */
+export function assertDiagnosisRecorded(diagnosisCount: number): void {
+  if (diagnosisCount === 0) throw new PrescriptionDiagnosisRequiredError();
 }
 
 /**

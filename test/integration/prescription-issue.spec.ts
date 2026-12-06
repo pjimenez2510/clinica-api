@@ -1371,6 +1371,85 @@ describe('la receta contra PostgreSQL', () => {
     });
   });
 
+  it('PR-138 PR-095 con la atención sin diagnóstico, corregir se rechaza con el código de la emisión sin anular ni abrir borrador; con el diagnóstico de vuelta, corrige', async () => {
+    // D-443. Sin diagnóstico el borrador no se emite (PR-095): la corrección
+    // se rechaza ANTES de anular. Contado contra la base.
+    const prisma = db();
+    const { encounter, requester } = await anEncounter(prisma);
+    const concept = await aCnmbConcept(prisma, {
+      code: 'J01CA04',
+      display: 'Amoxicilina',
+      validFrom: new Date('2019-01-01'), // fecha-fija: vigente desde siempre
+    });
+    const service = serviceOf(prisma);
+    const who = { userId: requester.userId, sites: [...requester.sites] };
+    const composed = await service.compose(
+      { encounterId: encounter.id, ...INDICATIONS, items: [aLine(concept.id)] },
+      who,
+    );
+    await service.issue(
+      composed.prescription.id,
+      await revisionNow(prisma, 'prescription', composed.prescription.id),
+      who,
+    );
+    // EN-180, EN-212. The doctor retracts the attention's only diagnosis, as
+    // the encounter module does: archived with its reason (the receta printed
+    // the code), then removed. The issued receta keeps the one it froze.
+    const removed = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`
+        INSERT INTO "encounter_diagnosis_retraction"
+          ("id", "encounter_id", "concept_id", "cie10_code", "cie10_display",
+           "certainty", "occurrence", "rank", "notifiable", "note",
+           "recorded_at", "retracted_by_id", "reason",
+           "edited_by_id", "edited_at", "edit_reason")
+        SELECT "id", "encounter_id", "concept_id", "cie10_code", "cie10_display",
+               "certainty", "occurrence", "rank", "notifiable", "note",
+               "recorded_at", ${requester.userId}::uuid, 'Error de registro',
+               "edited_by_id", "edited_at", "edit_reason"
+          FROM "encounter_diagnosis"
+         WHERE "encounter_id" = ${encounter.id}::uuid
+      `;
+      return tx.encounterDiagnosis.deleteMany({
+        where: { encounterId: encounter.id },
+      });
+    });
+    expect(removed.count).toBe(1);
+
+    /** What a correction writes: the annulment, the draft, the trail. */
+    const counts = async () => ({
+      active: await prisma.prescription.count({
+        where: { id: composed.prescription.id, status: 'ACTIVE' },
+      }),
+      prescriptions: await prisma.prescription.count({
+        where: { encounterId: encounter.id },
+      }),
+      items: await prisma.prescriptionItem.count(),
+      audit: await prisma.accessAudit.count(),
+    });
+    const before = await counts();
+    expect(before).toMatchObject({ active: 1, prescriptions: 1 });
+
+    await expect(
+      service.correct(composed.prescription.id, 'Error de prescripción', who),
+    ).rejects.toMatchObject({ code: 'PRESCRIPTION_DIAGNOSIS_REQUIRED' });
+    expect(await counts()).toEqual(before);
+
+    // Control positivo: con un diagnóstico de vuelta, la misma corrección pasa.
+    await aDiagnosisOn(prisma, encounter.id);
+    const corrected = await service.correct(
+      composed.prescription.id,
+      'Error de prescripción',
+      who,
+    );
+    expect(corrected.draft.status).toBe('DRAFT');
+    expect(await counts()).toEqual({
+      active: 0,
+      prescriptions: 2,
+      items: before.items + 1,
+      audit: before.audit + 2,
+    });
+  });
+
   it('PR-011 descarta un borrador con su motivo, sin borrar ninguna fila', async () => {
     // La salida que un borrador equivocado no tenía: nada se borra, así que se
     // demuestra contando. Y el borrador descartado sigue en la ficha, que es

@@ -7,6 +7,7 @@ import {
   ControlledSubstanceNotPrescribableError,
   PrescriberContactRequiredError,
   PrescriberNotLicensedError,
+  PrescriptionDiagnosisRequiredError,
   PrescriptionDraftOfAnotherPrescriberError,
   PrescriptionEncounterNotOpenError,
   PrescriptionEstablishmentIncompleteError,
@@ -16,6 +17,7 @@ import {
 import {
   assertCityOfPrescription,
   assertCorrectable,
+  assertDiagnosisRecorded,
   assertDraftOfPrescriber,
   assertDraftRewritable,
   assertNoControlledLine,
@@ -237,5 +239,15 @@ describe('assertCityOfPrescription', () => {
       PrescriptionEstablishmentIncompleteError,
     );
     expect(() => assertCityOfPrescription('Quito')).not.toThrow();
+  });
+});
+
+/** PR-095, PR-138 (D-443). The diagnosis the issue and «Corregir» both require. */
+describe('assertDiagnosisRecorded', () => {
+  it('PR-138 PR-095 rechaza una atención sin diagnóstico; con uno, pasa', () => {
+    expect(() => assertDiagnosisRecorded(0)).toThrow(
+      PrescriptionDiagnosisRequiredError,
+    );
+    expect(() => assertDiagnosisRecorded(1)).not.toThrow();
   });
 });

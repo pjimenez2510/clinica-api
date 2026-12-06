@@ -33,6 +33,7 @@ import { assertPrescriptionComplete } from '../domain/prescription-content';
 import { composeDocument } from '../domain/prescription-document';
 import {
   assertCityOfPrescription,
+  assertDiagnosisRecorded,
   assertPrescriberMayIssue,
 } from '../domain/prescription-write-rules';
 import type { DeclaredPresentation } from '../domain/prescription-vocabulary';
@@ -42,7 +43,6 @@ import {
   PrescriberProfileRequiredError,
   PrescriptionEncounterNotFoundError,
   PrescriptionEncounterNotOpenError,
-  PrescriptionDiagnosisRequiredError,
   PrescriptionNotEditableError,
   PrescriptionNotFoundError,
 } from '../domain/prescription.errors';
@@ -359,10 +359,9 @@ export class PrescriptionService {
         assertCityOfPrescription(snapshot.cityOfPrescription);
 
         // PR-095. Art. 5.b.iii wants the CIE diagnosis, read from the
-        // attention (PR-026): a receta with «Diagnóstico: —» is not issued.
-        if (snapshot.diagnosisCount === 0) {
-          throw new PrescriptionDiagnosisRequiredError();
-        }
+        // attention (PR-026): a receta with «Diagnóstico: —» is not issued,
+        // by the rule «Corregir» also applies (PR-138, D-443).
+        assertDiagnosisRecorded(snapshot.diagnosisCount);
 
         // PR-032, PR-038, PR-039. The indications of art. 5.e and the whole
         // of art. 5.c on every line, in one answer.
@@ -472,10 +471,10 @@ export class PrescriptionService {
    * ONE transaction. What the doctor sees is the draft, ready to edit; the
    * annulled one stays in the chart with its register.
    *
-   * ⚠️ ONLY WHO COULD ISSUE THE DRAFT (PR-138, D-441, D-442): with the ACESS
-   * registration out of force, no contact number or a site with no city to
-   * print, the issue's own rules refuse the correction before anything is
-   * annulled.
+   * ⚠️ ONLY WHO COULD ISSUE THE DRAFT (PR-138, D-441, D-442, D-443): with the
+   * ACESS registration out of force, no contact number, a site with no city
+   * to print or an attention with no diagnosis, the issue's own rules refuse
+   * the correction before anything is annulled.
    *
    * ⚠️ ONLY ITS PRESCRIBER, by the rule of PR-100: the draft comes out in the
    * name of whoever corrects, so a colleague correcting would be a receta
