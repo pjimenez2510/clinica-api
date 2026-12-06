@@ -25,7 +25,7 @@ export const CEILING = 8;
 
 /** Services past the ceiling on 23-11-2026 (A11), with their public methods. */
 export const BASELINE: Readonly<Record<string, number>> = {
-  'src/modules/agenda/application/agenda.service.ts': 23,
+  'src/modules/agenda/application/agenda.service.ts': 19,
   'src/modules/assistant/application/listening-audio.service.ts': 9,
   'src/modules/assistant/application/listening.service.ts': 12,
   'src/modules/assistant/application/note-draft.service.ts': 12,

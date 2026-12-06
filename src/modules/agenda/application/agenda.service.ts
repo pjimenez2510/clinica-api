@@ -14,7 +14,6 @@ import {
   type EntryEdit,
   type OnDutyPractitioner,
   type OverbookingRecord,
-  type SiteScopeFilter,
   type StatusChange,
   type TransitionRead,
   type TriageAssignment,
@@ -2089,57 +2088,6 @@ export class AgendaService {
     );
 
     return entry;
-  }
-
-  /**
-   * AG-107. The sites the CALLER may schedule in — the scope is the filter.
-   *
-   * The route declares `'query'` site scope, which means the guard cannot
-   * narrow it and this method is the narrowing. Passing anything other than
-   * the caller's own resolved scope here is the bug this comment exists to
-   * prevent.
-   */
-  async sitesFor(scope: SiteScopeFilter) {
-    return this.agenda.listSites(scope);
-  }
-
-  /**
-   * AG-108, AG-111. Selector data: names, their specialties, and deliberately
-   * nothing else.
-   */
-  async schedulablePractitioners(siteId: string) {
-    return this.agenda.listSchedulablePractitioners(siteId);
-  }
-
-  /**
-   * AG-219 (D-367 §6). Who still has appointments here in the range but takes
-   * no new ones: the grid gives them a column so no appointment is hidden.
-   * The range is cut in Ecuador (AG-001), like the day's listing.
-   */
-  async notBookingPractitioners(
-    siteId: string,
-    from: ClinicalDate,
-    to: ClinicalDate,
-  ) {
-    return this.agenda.listNotBookingPractitioners(
-      siteId,
-      clinicalDayBounds(from).startsAt,
-      clinicalDayBounds(to).endsAtExclusive,
-    );
-  }
-
-  /**
-   * AG-112. The active consultation services of one specialty, for the
-   * booking dialog (ADR-013).
-   *
-   * THE SITE IS NOT A PARAMETER HERE, and that is not an oversight: a
-   * `service` has no site and never had one (SP-021), so there is nothing
-   * to filter by. The site lives in the ROUTE so the guard can settle the
-   * caller's scope before any pipe runs (AG-071), and passing it down would be
-   * pretending it narrows something.
-   */
-  async consultationsOf(specialtyId: string) {
-    return this.agenda.listConsultations(specialtyId);
   }
 
   /** SP-028. `CONSULTATION_NOT_FOUND` unless it is an active consultation. */

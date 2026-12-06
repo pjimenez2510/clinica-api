@@ -27,6 +27,7 @@ import { ARRIVAL_REFERRAL_REPOSITORY } from './domain/arrival-referral.repositor
 import { MAX_REFERRAL_ATTACHMENT_BYTES } from './domain/referral-attachment';
 import { PrismaArrivalReferralRepository } from './infrastructure/prisma-arrival-referral.repository';
 import { AgendaService } from './application/agenda.service';
+import { AgendaReferenceService } from './application/agenda-reference.service';
 import { AgendaMetricsService } from './application/agenda-metrics.service';
 import { AppointmentFlowService } from './application/appointment-flow.service';
 import { ATTENTION_STEP_REPOSITORY } from './domain/attention-step.repository';
@@ -91,6 +92,7 @@ import { WaitlistController } from './waitlist.controller';
     AgendaService,
     // Audit A11, BA-4: the agenda's use cases, one service per reason to
     // change (chore/agenda-partida).
+    AgendaReferenceService,
     AgendaMetricsService,
     // AG-220 (D-368 §4). A read of its own: no collaborator shared with
     // booking, and its own reason to change.
