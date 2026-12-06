@@ -611,8 +611,11 @@ del mismo número; teclear el número entero en la cola ofrece una sola opción 
 trae sólo las órdenes de la ecuatoriana; un número válido que sólo lleva una
 ficha `COL` da `RESULT_CHART_UNMATCHED`; por apellido el buscador lista como
 antes.
-**Cubre:** ORD-194. **Solo interfaz:** ORD-194. El servidor ya resuelve la
-cédula por ORD-081 y deja su fila de bitácora por ORD-026.
+Y D-113 e (autor, 02-10-2026: «en la siguiente entrega que toque la cola»):
+la cédula deja la URL y va en el cuerpo de una consulta (ORD-195).
+**Cubre:** ORD-194, ORD-195. **Solo interfaz:** ORD-194. **Solo servidor:**
+ORD-195. El servidor resuelve la cédula por ORD-081 y deja su fila de
+bitácora por ORD-026.
 
 ### Fuera de las ocho
 
@@ -3022,8 +3025,29 @@ clínico**; lo construido se cambia sin tocar datos._
   > mismo número es dejar elegir a la persona equivocada. Diez dígitos que no
   > pasan el verificador no son una cédula ecuatoriana y se buscan como un
   > documento cualquiera. Cada elección es una búsqueda, con su fila en
-  > `access_audit`, como elegir una ficha (ORD-189). El mensaje del servidor
-  > manda a buscar a la persona por su nombre, en el mismo buscador.
+  > `access_audit`, como elegir una ficha (ORD-189). La pantalla dice su
+  > propia frase y no la del servidor: la de `RESULT_CHART_UNMATCHED` manda a
+  > Pacientes «por otro documento antes de registrarla», y en este buscador
+  > ese otro documento —una cédula extranjera con los mismos dígitos— vuelve
+  > a ser la opción de la cédula. Aquí se busca por nombre o por historia.
+  > Una cédula que encuentra ficha pero nada pendiente lo dice de esa cédula,
+  > y recuerda que el «RN de…» o el documento extranjero se buscan por el
+  > nombre: «ninguna orden está esperando» se leía como «ya llegó todo».
+
+- **ORD-195** — La cola por la `Cedula` del informe en papel (ORD-081) DEBERÁ
+  pedirse con `POST /orders/pending/by-cedula` y la cédula en el **cuerpo**,
+  con los mismos filtros que la cola, el mismo permiso y la misma fila de
+  bitácora (ORD-026); SI `GET /orders/pending` recibe `cedula` ENTONCES
+  DEBERÁ rechazarla con `VALIDATION_FAILED`, sin leer ninguna ficha ni dejar
+  rastro, y SI el cuerpo trae además `patientId` ENTONCES DEBERÁ rechazarse
+  igual (ORD-189).
+
+  > D-113 e. Una dirección la guardan proxies, el historial del navegador y
+  > los HAR, y una cédula junto a «órdenes pendientes» es un dato de salud de
+  > una persona con nombre (LOPDP). El registro de la API ya quitaba la parte
+  > de la consulta; lo de fuera no se controla. Rechazarla por su nombre, y no
+  > ignorarla, evita que un cliente viejo reciba la cola entera creyendo que
+  > es la de esa persona.
 
 ---
 
@@ -3136,7 +3160,8 @@ resuelto de quien llama.
 | `GET` | `/orders/:orderId` | `record:read` | ORD-009 |
 | `POST` | `/orders/:orderId/items/:itemId/cancel` | `record:write` | ORD-007, ORD-008, ORD-117 |
 | `POST` | `/orders/:orderId/correct` | `record:write` | ORD-118 *(sólo una emitida, y sólo quien la firma; devuelve `{ cancelled, draft }`)* |
-| `GET` | `/orders/pending` | `record:read` | ORD-020 a ORD-026, ORD-081, ORD-092 |
+| `GET` | `/orders/pending` | `record:read` | ORD-020 a ORD-026, ORD-092, ORD-189, ORD-195 |
+| `POST` | `/orders/pending/by-cedula` | `record:read` | ORD-026, ORD-081, ORD-195 |
 | `POST` | `/orders/:orderId/reports` | `result:write` | ORD-030 a ORD-042, ORD-094 |
 | `GET` | `/orders/:orderId/reports` | `record:read` | ORD-051, ORD-091 |
 | `POST` | `/orders/reports/:reportId/correct` | `result:write` | ORD-050 a ORD-055, ORD-119 |
@@ -3216,6 +3241,7 @@ columnas donde registrar quién lo decidió y por qué.
 | ORD-178, ORD-180 | Interfaz | El aviso en un clic y el toast de la primera lectura son de la pantalla; el medio `WHATSAPP` se prueba además contra la base. |
 | ORD-192 | Unitario e integración | La regla es pura y se prueba con el reloj derivado (sin número, en blanco, sin caducidad, vencido ayer; vigente hasta su último día a las 23:30 de Guayaquil); por HTTP, sin caducidad responde 403 y la orden sigue en borrador sin número, con control positivo. |
 | ORD-193 | Integración | Contra la base, con el servicio: vencido ayer, número en blanco y sin caducidad rechazan la corrección y no cambian ni las líneas anuladas ni las órdenes de la atención (contadas antes y después); caduca hoy en Guayaquil, corrige (control positivo). Anular un examen suelto (ORD-007) con el registro vencido sigue anulando. |
+| ORD-195 | Integración | Por HTTP: `GET /orders/pending?cedula=` da 422 en `cedula` sin fila en `access_audit`; `POST /orders/pending/by-cedula` trae a la paciente con su nombre y deja una fila (control positivo); con `patientId` en el cuerpo, 422; una cédula que ninguna ficha ecuatoriana lleva, 404 sin crear ninguna. La tabla de permisos la incluye. |
 | ORD-194 | Interfaz | Componente: con la cédula ecuatoriana válida el buscador no pide el registro y ofrece una sola opción; diez dígitos con verificador malo, prefijo o apellido buscan como antes; la cola pide `cedula`, no `patientId`, y enseña `RESULT_CHART_UNMATCHED` sin registrar. Recorrido `f07-informe-papel` con una ficha `ECU` y otra `COL` del mismo número. |
 | Todos los códigos de error | Unitario | Contrato: `code`, categoría y mensaje. |
 
