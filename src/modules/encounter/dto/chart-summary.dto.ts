@@ -3,9 +3,9 @@ import { z } from 'zod';
 
 import {
   activeAllergySchema,
+  historySchema,
   noKnownAllergiesSchema,
-} from './patient-allergy.dto';
-import { historySchema } from './patient-history.dto';
+} from '../../../shared/http/clinical-background/background.schemas';
 
 /** EN-326. Who could not ask, when, and why if they said. */
 export const allergyInquirySchema = z.object({

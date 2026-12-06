@@ -30,12 +30,9 @@ import type {
 import { EncounterNotFoundError } from '../domain/encounter.errors';
 import type {
   AllergyAbsenceAssertion,
-  PatientAllergyRepository,
-} from '../domain/patient-allergy.repository';
-import type {
   HistoryView,
-  PatientHistoryRepository,
-} from '../domain/patient-history.repository';
+  PatientBackgroundReader,
+} from '../../../shared/contracts/patient-background.port';
 
 import type { AllergyInquiryView } from '../domain/allergy-inquiry.repository';
 import { ChartSummaryService } from './chart-summary.service';
@@ -332,8 +329,11 @@ describe('la historia a la vista durante la consulta', () => {
     service = new ChartSummaryService(
       summaries,
       reader,
-      allergyRecords as unknown as PatientAllergyRepository,
-      history as unknown as PatientHistoryRepository,
+      {
+        standingAbsenceFor: (chartId) =>
+          allergyRecords.standingAbsenceFor(chartId),
+        activeHistoryFor: () => history.activeFor(),
+      } satisfies PatientBackgroundReader,
       encounters as unknown as EncounterRepository,
       audit,
       inquiries,

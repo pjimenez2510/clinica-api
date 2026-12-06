@@ -50,6 +50,7 @@ import { EncounterService } from './application/encounter.service';
 import { PatientAllergyController } from './patient-allergy.controller';
 import { NoKnownAllergiesService } from './application/no-known-allergies.service';
 import { PatientAllergyService } from './application/patient-allergy.service';
+import { EncounterAllergiesService } from './application/encounter-allergies.service';
 import { PatientHistoryController } from './patient-history.controller';
 import { PatientVitalsController } from './patient-vitals.controller';
 import { VitalsHistoryService } from './application/vitals-history.service';
@@ -57,6 +58,8 @@ import { VITALS_HISTORY_REPOSITORY } from './domain/vitals-history.repository';
 import { PrismaVitalsHistoryRepository } from './infrastructure/prisma-vitals-history.repository';
 import { PatientHistoryService } from './application/patient-history.service';
 import { PATIENT_HISTORY_REPOSITORY } from './domain/patient-history.repository';
+import { PATIENT_BACKGROUND_READER } from '../../shared/contracts/patient-background.port';
+import { PatientBackgroundService } from './application/patient-background.reader';
 import { PrismaPatientHistoryRepository } from './infrastructure/prisma-patient-history.repository';
 import { CHART_SUMMARY_REPOSITORY } from './domain/chart-summary.repository';
 import { CLINICAL_CODING_REPOSITORY } from './domain/clinical-coding.repository';
@@ -155,6 +158,7 @@ import { PrismaViolenceScreeningRepository } from './infrastructure/prisma-viole
     PatientHistoryService,
     ChartSummaryService,
     AllergyInquiryService,
+    EncounterAllergiesService,
     VitalsHistoryService,
     NoteTemplateService,
     BackgroundSnapshotReader,
@@ -201,6 +205,12 @@ import { PrismaViolenceScreeningRepository } from './infrastructure/prisma-viole
     {
       provide: PATIENT_HISTORY_REPOSITORY,
       useClass: PrismaPatientHistoryRepository,
+    },
+    /** BA-3. What `encounter` reads of the background, by its contract. */
+    PatientBackgroundService,
+    {
+      provide: PATIENT_BACKGROUND_READER,
+      useExisting: PatientBackgroundService,
     },
     {
       provide: CHART_SUMMARY_REPOSITORY,

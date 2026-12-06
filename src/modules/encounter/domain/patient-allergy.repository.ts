@@ -22,9 +22,9 @@ import type {
   ActiveAllergy,
   AllergyAuthor,
   AllergyInformant,
-  AllergyVerification,
 } from '../../../shared/clinical/patient-allergy.port';
 import type { AllergyCriticality } from '../../../shared/clinical/patient-allergy.port';
+import type { AllergyAbsenceAssertion } from '../../../shared/contracts/patient-background.port';
 
 /**
  * One allergy as this module serves it: the active view plus the two columns
@@ -103,32 +103,8 @@ export interface NewAllergy {
   audit: WriteAudit;
 }
 
-/**
- * EN-087. «Sin alergias conocidas», as a clinician asserted it.
- *
- * ⚠️ THE AUTHOR AND THE INSTANT ARE THE SHAPE, not decoration on it. HL7's
- * International Patient Summary defines `nilknown` as «una afirmación positiva
- * por parte de un usuario clínico, **y no una posición por defecto afirmada por
- * un sistema informático a falta de otra información**», and a shape without a
- * name and a date could only ever express the second one.
- *
- * THE NAME TRAVELS BESIDE THE IDENTIFIER, unlike `authorId` on a note. This is
- * read on the permanent band of the consultation — «Sin alergias conocidas
- * (Dra. Villacís, 14-03-2026)» — and a screen that had to resolve the id would
- * either print a UUID or need a second call for one line of text. The
- * identifier travels too, because it is the identifier that a trail joins on.
- */
-export interface AllergyAbsenceAssertion {
-  id: string;
-  /** The chart it was WRITTEN ON, which after a merge may be an absorbed one. */
-  patientId: string;
-  assertedById: string;
-  /** The clinician's name, because it is what a person reads on the band. */
-  assertedByName: string;
-  assertedAt: Date;
-  /** EN-323, EN-324. */
-  verification: AllergyVerification;
-}
+// Defined in the contract `encounter` reads it through (BA-3).
+export type { AllergyAbsenceAssertion };
 
 /** EN-087. Asserting it: the chart and whoever is asserting. */
 export interface NewAllergyAbsence {

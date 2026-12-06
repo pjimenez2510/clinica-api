@@ -19,33 +19,14 @@ import type { WriteAudit } from '../../../shared/audit/access-audit.port';
  * Read through `chartScope`: the chart and the charts it absorbed (PA-055).
  */
 
-/** EN-085. Whose history it is: the patient's own or a relative's. */
-export type PatientHistoryKind = 'PERSONAL' | 'FAMILY';
+import type {
+  HistoryAuthor,
+  HistoryView,
+  PatientHistoryKind,
+} from '../../../shared/contracts/patient-background.port';
 
-/** EN-086. The account behind an entry, or behind ruling it out. */
-export interface HistoryAuthor {
-  id: string;
-  name: string;
-}
-
-export interface HistoryView {
-  id: string;
-  /** The chart it was WRITTEN ON, which after a merge may be an absorbed one. */
-  patientId: string;
-  kind: PatientHistoryKind;
-  description: string;
-  /** Present exactly for `FAMILY` (`patient_history_family_names_relative`). */
-  relative: string | null;
-  recordedAt: Date;
-  recordedBy: HistoryAuthor;
-  /** `null` while the entry still counts. Never a deletion. */
-  refutedAt: Date | null;
-  /** EN-224. Optional: from the screen's list, when somebody said. */
-  refutedNotes: string | null;
-  refutedBy: HistoryAuthor | null;
-  /** EN-225. The last change, or `null`: a date means earlier versions. */
-  changedAt: Date | null;
-}
+// Defined in the contract `encounter` reads them through (BA-3).
+export type { HistoryAuthor, HistoryView, PatientHistoryKind };
 
 /** EN-085. Everything an entry is born with; the author is the session's. */
 export interface NewHistory {

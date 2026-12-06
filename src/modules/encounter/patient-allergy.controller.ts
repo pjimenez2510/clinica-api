@@ -30,7 +30,7 @@ import type { AllergyView } from './domain/patient-allergy.repository';
 import {
   toNoKnownAllergiesResponse,
   toVerificationResponse,
-} from './dto/active-allergy.mapper';
+} from '../../shared/http/clinical-background/active-allergy.mapper';
 import {
   AllergyDto,
   AllergyListDto,

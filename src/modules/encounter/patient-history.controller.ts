@@ -35,7 +35,7 @@ import {
   type HistoryResponse,
   type HistoryVersionListResponse,
 } from './dto/patient-history.dto';
-import { toHistoryResponse } from './dto/patient-history.mapper';
+import { toHistoryResponse } from '../../shared/http/clinical-background/history.mapper';
 import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
 import type { ScopedRequester } from '../../shared/kernel/requester';
 

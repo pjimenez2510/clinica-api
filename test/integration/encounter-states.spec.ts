@@ -32,6 +32,7 @@ import { PrismaEncounterRepository } from '../../src/modules/encounter/infrastru
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { BackgroundSnapshotReader } from '../../src/modules/encounter/application/background-snapshot.reader';
+import { PatientBackgroundService } from '../../src/modules/encounter/application/patient-background.reader';
 import { PrismaPatientAllergyRepository } from '../../src/modules/encounter/infrastructure/prisma-patient-allergy.repository';
 import { PrismaPatientHistoryRepository } from '../../src/modules/encounter/infrastructure/prisma-patient-history.repository';
 import { PrismaActiveAllergyReader } from '../../src/shared/infrastructure/clinical/prisma-active-allergy.reader';
@@ -47,8 +48,10 @@ const backgroundOf = (prisma: PrismaClient) => {
   const service = prisma as unknown as PrismaService;
   return new BackgroundSnapshotReader(
     new PrismaActiveAllergyReader(service),
-    new PrismaPatientAllergyRepository(service),
-    new PrismaPatientHistoryRepository(service),
+    new PatientBackgroundService(
+      new PrismaPatientAllergyRepository(service),
+      new PrismaPatientHistoryRepository(service),
+    ),
     new PrismaEncounterRepository(service),
   );
 };

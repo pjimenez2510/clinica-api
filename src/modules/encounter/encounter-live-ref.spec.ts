@@ -9,7 +9,7 @@ import {
 } from '../../shared/events/live-event-ref';
 
 import type { EncounterService } from './application/encounter.service';
-import type { PatientAllergyService } from './application/patient-allergy.service';
+import type { EncounterAllergiesService } from './application/encounter-allergies.service';
 import { EncounterController } from './encounter.controller';
 import { encounterDetailSchema } from './dto/encounter.dto';
 
@@ -36,7 +36,7 @@ describe('la referencia en vivo de la atención', () => {
     } as unknown as EncounterService;
     const allergies = {
       activeForSurvivorOf: () => Promise.resolve([]),
-    } as unknown as PatientAllergyService;
+    } as unknown as EncounterAllergiesService;
     const currentUser = {
       requirePrincipal: () => principal,
       requireUserId: () => USER,

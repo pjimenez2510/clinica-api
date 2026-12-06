@@ -1,7 +1,14 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
-const HISTORY_KIND = z.enum(['PERSONAL', 'FAMILY']);
+import {
+  AUTHOR,
+  HISTORY_KIND,
+  historySchema,
+} from '../../../shared/http/clinical-background/background.schemas';
+
+export { historySchema };
+export type { HistoryResponse } from '../../../shared/http/clinical-background/background.schemas';
 
 /**
  * EN-085. One entry of the patient's history.
@@ -97,24 +104,6 @@ export const editHistorySchema = z
   });
 export class EditHistoryDto extends createZodDto(editHistorySchema) {}
 
-const AUTHOR = z.object({ id: z.uuid(), name: z.string() });
-
-export const historySchema = z.object({
-  id: z.uuid(),
-  /** The chart it was WRITTEN ON; after a merge it may be an absorbed one. */
-  patientId: z.uuid(),
-  kind: HISTORY_KIND,
-  description: z.string(),
-  relative: z.string().nullable(),
-  recordedAt: z.iso.datetime(),
-  /** EN-086. Who recorded it: a history entry is always somebody's word. */
-  recordedBy: AUTHOR,
-  refutedAt: z.iso.datetime().nullable(),
-  refutedNotes: z.string().nullable(),
-  refutedBy: AUTHOR.nullable(),
-  /** EN-225. The last change, or `null`: a date means earlier versions. */
-  changedAt: z.iso.datetime().nullable(),
-});
 /** Response of recording, editing, refuting and reactivating an entry. */
 export class HistoryDto extends createZodDto(historySchema) {}
 
@@ -137,7 +126,6 @@ export const historyListSchema = z.object({ items: z.array(historySchema) });
 /** Response of GET /patients/:patientId/history. */
 export class HistoryListDto extends createZodDto(historyListSchema) {}
 
-export type HistoryResponse = z.infer<typeof historySchema>;
 export type HistoryListResponse = z.infer<typeof historyListSchema>;
 export type HistoryVersionListResponse = z.infer<
   typeof historyVersionListSchema

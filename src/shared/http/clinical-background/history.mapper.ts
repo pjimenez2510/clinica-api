@@ -1,6 +1,6 @@
-import type { HistoryView } from '../domain/patient-history.repository';
+import type { HistoryView } from '../../contracts/patient-background.port';
 
-import type { HistoryResponse } from './patient-history.dto';
+import type { HistoryResponse } from './background.schemas';
 
 /** Shared with the chart summary, so the two reads cannot disagree. */
 export function toHistoryResponse(entry: HistoryView): HistoryResponse {

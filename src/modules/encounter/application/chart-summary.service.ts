@@ -32,15 +32,11 @@ import {
   EncounterNotFoundError,
 } from '../domain/encounter.errors';
 import {
-  PATIENT_ALLERGY_REPOSITORY,
+  PATIENT_BACKGROUND_READER,
   type AllergyAbsenceAssertion,
-  type PatientAllergyRepository,
-} from '../domain/patient-allergy.repository';
-import {
-  PATIENT_HISTORY_REPOSITORY,
   type HistoryView,
-  type PatientHistoryRepository,
-} from '../domain/patient-history.repository';
+  type PatientBackgroundReader,
+} from '../../../shared/contracts/patient-background.port';
 
 import { chartOfRecord } from './chart-of-record';
 import type { ScopedRequester } from '../../../shared/kernel/requester';
@@ -185,24 +181,21 @@ export class ChartSummaryService {
     @Inject(SURVIVING_CHART_ALLERGY_READER)
     private readonly allergies: SurvivingChartAllergyReader,
     /**
-     * EN-087. Only for `standingAbsenceFor`, and it is a read.
+     * EN-087, EN-085. «Sin alergias conocidas» and the active history, both
+     * reads, through the contract `clinical-record` answers (BA-3).
      *
-     * Through this module's own port, which this module owns the writes of.
-     * The receta asks the same question since D-157.2 (PR-117, DOC-116) and
+     * The receta asks the absence question since D-157.2 (PR-117, DOC-116) and
      * both are answered by ONE statement, `findStandingAllergyAbsence` in
      * `shared/infrastructure/clinical`, so the band and the paper cannot
      * disagree about whether «sin alergias conocidas» still stands.
      *
-     * ⚠️ AND THIS SERVICE NEVER CALLS THE PORT'S WRITE METHODS. It is a read
-     * model: it composes, owns no invariant and writes no clinical content.
-     * Recording an allergy and asserting there are none are use cases of
-     * `PatientAllergyService`, each with its own route, permission and audit
-     * entry.
+     * ⚠️ THIS SERVICE WRITES NO BACKGROUND. It is a read model: it composes,
+     * owns no invariant and writes no clinical content. Recording an allergy
+     * and asserting there are none are use cases of `clinical-record`, each
+     * with its own route, permission and audit entry.
      */
-    @Inject(PATIENT_ALLERGY_REPOSITORY)
-    private readonly allergyRecords: PatientAllergyRepository,
-    @Inject(PATIENT_HISTORY_REPOSITORY)
-    private readonly historyRecords: PatientHistoryRepository,
+    @Inject(PATIENT_BACKGROUND_READER)
+    private readonly background: PatientBackgroundReader,
     @Inject(ENCOUNTER_REPOSITORY)
     private readonly encounters: EncounterRepository,
     @Inject(ACCESS_AUDIT_RECORDER)
@@ -271,8 +264,8 @@ export class ChartSummaryService {
       // EN-237, PR-117. Of the ATTENTION's chart, as the receta asks it: an
       // absorbed chart answers `null` («no registradas»); the survivor's
       // assertion was never made about this attention (D-169.2).
-      this.allergyRecords.standingAbsenceFor(encounter.patientId),
-      this.historyRecords.activeFor(chartId),
+      this.background.standingAbsenceFor(encounter.patientId),
+      this.background.activeHistoryFor(chartId),
       this.summaries.previousEncounters(query),
       this.summaries.countEncounters(query),
       this.inquiries.findFor(encounter.id),

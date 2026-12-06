@@ -2,7 +2,7 @@ import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 import { CARE_PLACES } from '../domain/encounter';
-import { activeAllergySchema } from './patient-allergy.dto';
+import { activeAllergySchema } from '../../../shared/http/clinical-background/background.schemas';
 
 /**
  * The attention's contract, requests and responses.

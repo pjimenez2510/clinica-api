@@ -17,8 +17,10 @@ import {
 import { NoteContentIncompleteError } from './encounter.errors';
 import { contentHashOf } from './clinical-note';
 import { assertNoteComplete, builtInTemplate } from './note-template';
-import type { AllergyAbsenceAssertion } from './patient-allergy.repository';
-import type { HistoryView } from './patient-history.repository';
+import type {
+  AllergyAbsenceAssertion,
+  HistoryView,
+} from '../../../shared/contracts/patient-background.port';
 import type { ActiveAllergy } from '../../../shared/clinical/patient-allergy.port';
 
 /**

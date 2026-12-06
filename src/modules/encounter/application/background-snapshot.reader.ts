@@ -13,13 +13,9 @@ import {
   type EncounterRepository,
 } from '../domain/encounter.repository';
 import {
-  PATIENT_ALLERGY_REPOSITORY,
-  type PatientAllergyRepository,
-} from '../domain/patient-allergy.repository';
-import {
-  PATIENT_HISTORY_REPOSITORY,
-  type PatientHistoryRepository,
-} from '../domain/patient-history.repository';
+  PATIENT_BACKGROUND_READER,
+  type PatientBackgroundReader,
+} from '../../../shared/contracts/patient-background.port';
 import { chartOfRecord } from './chart-of-record';
 
 /**
@@ -45,10 +41,8 @@ export class BackgroundSnapshotReader {
   constructor(
     @Inject(SURVIVING_CHART_ALLERGY_READER)
     private readonly allergies: SurvivingChartAllergyReader,
-    @Inject(PATIENT_ALLERGY_REPOSITORY)
-    private readonly allergyRecords: PatientAllergyRepository,
-    @Inject(PATIENT_HISTORY_REPOSITORY)
-    private readonly historyRecords: PatientHistoryRepository,
+    @Inject(PATIENT_BACKGROUND_READER)
+    private readonly background: PatientBackgroundReader,
     @Inject(ENCOUNTER_REPOSITORY)
     private readonly encounters: EncounterRepository,
   ) {}
@@ -67,8 +61,8 @@ export class BackgroundSnapshotReader {
       // EN-237, PR-117. Asked of the ATTENTION's chart, like the receta: an
       // absorbed chart answers `null` («no registradas», the safe side), and
       // the survivor's assertion was never made about this attention.
-      this.allergyRecords.standingAbsenceFor(attentionChartId),
-      this.historyRecords.activeFor(chartId),
+      this.background.standingAbsenceFor(attentionChartId),
+      this.background.activeHistoryFor(chartId),
     ]);
     return backgroundSnapshotOf({
       takenAt: now,
