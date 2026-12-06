@@ -4,10 +4,10 @@ import { describe, expect, it } from 'vitest';
 import {
   AllergyAlreadyConfirmedError,
   AllergyInformantRequiredError,
-  AllergyInquiryAlreadyRecordedError,
-} from '../../src/modules/encounter/domain/encounter.errors';
+} from '../../src/modules/clinical-record/domain/clinical-record.errors';
+import { AllergyInquiryAlreadyRecordedError } from '../../src/modules/encounter/domain/encounter.errors';
 import { PrismaAllergyInquiryRepository } from '../../src/modules/encounter/infrastructure/prisma-allergy-inquiry.repository';
-import { PrismaPatientAllergyRepository } from '../../src/modules/encounter/infrastructure/prisma-patient-allergy.repository';
+import { PrismaPatientAllergyRepository } from '../../src/modules/clinical-record/infrastructure/prisma-patient-allergy.repository';
 import { PrismaActiveAllergyReader } from '../../src/shared/infrastructure/clinical/prisma-active-allergy.reader';
 import { findStandingAllergyAbsence } from '../../src/shared/infrastructure/clinical/standing-allergy-absence';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';

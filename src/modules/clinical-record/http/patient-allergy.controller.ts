@@ -1,4 +1,4 @@
-import { toSiteScope } from '../../shared/authorisation/site-scope';
+import { toSiteScope } from '../../../shared/authorisation/site-scope';
 import {
   Body,
   Controller,
@@ -20,17 +20,17 @@ import {
 } from '@nestjs/swagger';
 import type { Request } from 'express';
 
-import { CurrentUserService } from '../../shared/authorisation/current-user.service';
-import { RequirePermission } from '../../shared/http/auth.decorators';
-import type { Permission } from '../../shared/authorisation/permission.catalogue';
+import { CurrentUserService } from '../../../shared/authorisation/current-user.service';
+import { RequirePermission } from '../../../shared/http/auth.decorators';
+import type { Permission } from '../../../shared/authorisation/permission.catalogue';
 
-import { NoKnownAllergiesService } from './application/no-known-allergies.service';
-import { PatientAllergyService } from './application/patient-allergy.service';
-import type { AllergyView } from './domain/patient-allergy.repository';
+import { NoKnownAllergiesService } from '../application/no-known-allergies.service';
+import { PatientAllergyService } from '../application/patient-allergy.service';
+import type { AllergyView } from '../domain/patient-allergy.repository';
 import {
   toNoKnownAllergiesResponse,
   toVerificationResponse,
-} from '../../shared/http/clinical-background/active-allergy.mapper';
+} from '../../../shared/http/clinical-background/active-allergy.mapper';
 import {
   AllergyDto,
   AllergyListDto,
@@ -49,8 +49,8 @@ import {
   type AssertRefutingResponse,
   type NoKnownAllergiesAssertedResponse,
 } from './dto/patient-allergy.dto';
-import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
-import type { ScopedRequester } from '../../shared/kernel/requester';
+import { AnnouncesClinicalChange } from '../../../shared/events/announces-clinical-change';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
  * REQ-008 — allergies: recorded, listed, and ruled out but never deleted.

@@ -19,7 +19,7 @@ import {
   ChartHasAllergiesError,
   NoKnownAllergiesNotStandingError,
   PatientChartNotOpenError,
-} from '../domain/encounter.errors';
+} from '../domain/clinical-record.errors';
 import {
   PATIENT_ALLERGY_REPOSITORY,
   type AllergyAbsenceAssertion,

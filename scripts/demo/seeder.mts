@@ -11,9 +11,9 @@ import type { ClinicalCodingService } from '../../src/modules/encounter/applicat
 import type { ClinicalNoteService } from '../../src/modules/encounter/application/clinical-note.service.ts';
 import type { EncounterExitService } from '../../src/modules/encounter/application/encounter-exit.service.ts';
 import type { EncounterService } from '../../src/modules/encounter/application/encounter.service.ts';
-import type { NoKnownAllergiesService } from '../../src/modules/encounter/application/no-known-allergies.service.ts';
-import type { PatientAllergyService } from '../../src/modules/encounter/application/patient-allergy.service.ts';
-import type { PatientHistoryService } from '../../src/modules/encounter/application/patient-history.service.ts';
+import type { NoKnownAllergiesService } from '../../src/modules/clinical-record/application/no-known-allergies.service.ts';
+import type { PatientAllergyService } from '../../src/modules/clinical-record/application/patient-allergy.service.ts';
+import type { PatientHistoryService } from '../../src/modules/clinical-record/application/patient-history.service.ts';
 import type { ReferralService } from '../../src/modules/encounter/application/referral.service.ts';
 import type { ViolenceScreeningService } from '../../src/modules/encounter/application/violence-screening.service.ts';
 import type { DiagnosticReportService } from '../../src/modules/orders/application/diagnostic-report.service.ts';

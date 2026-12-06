@@ -23,9 +23,9 @@ import {
 } from '../domain/encounter.repository';
 import { acceptsNewClinicalContent } from '../domain/encounter-state';
 import {
-  PATIENT_ALLERGY_REPOSITORY,
-  type PatientAllergyRepository,
-} from '../domain/patient-allergy.repository';
+  PATIENT_BACKGROUND_READER,
+  type PatientBackgroundReader,
+} from '../../../shared/contracts/patient-background.port';
 
 /** The trail's name for the mark: a read of the attention's allergies. */
 const RESOURCE_TYPE = 'encounter_allergy_inquiry';
@@ -43,8 +43,8 @@ export class AllergyInquiryService {
     private readonly inquiries: AllergyInquiryRepository,
     @Inject(SURVIVING_CHART_ALLERGY_READER)
     private readonly allergies: SurvivingChartAllergyReader,
-    @Inject(PATIENT_ALLERGY_REPOSITORY)
-    private readonly absences: PatientAllergyRepository,
+    @Inject(PATIENT_BACKGROUND_READER)
+    private readonly absences: PatientBackgroundReader,
     private readonly logger: PinoLogger,
   ) {
     this.logger.setContext(AllergyInquiryService.name);

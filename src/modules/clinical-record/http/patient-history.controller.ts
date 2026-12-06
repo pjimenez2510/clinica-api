@@ -1,4 +1,4 @@
-import { toSiteScope } from '../../shared/authorisation/site-scope';
+import { toSiteScope } from '../../../shared/authorisation/site-scope';
 import {
   Body,
   Controller,
@@ -19,11 +19,11 @@ import {
 } from '@nestjs/swagger';
 import type { Request } from 'express';
 
-import { CurrentUserService } from '../../shared/authorisation/current-user.service';
-import { RequirePermission } from '../../shared/http/auth.decorators';
-import type { Permission } from '../../shared/authorisation/permission.catalogue';
+import { CurrentUserService } from '../../../shared/authorisation/current-user.service';
+import { RequirePermission } from '../../../shared/http/auth.decorators';
+import type { Permission } from '../../../shared/authorisation/permission.catalogue';
 
-import { PatientHistoryService } from './application/patient-history.service';
+import { PatientHistoryService } from '../application/patient-history.service';
 import {
   EditHistoryDto,
   HistoryDto,
@@ -35,9 +35,9 @@ import {
   type HistoryResponse,
   type HistoryVersionListResponse,
 } from './dto/patient-history.dto';
-import { toHistoryResponse } from '../../shared/http/clinical-background/history.mapper';
-import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
-import type { ScopedRequester } from '../../shared/kernel/requester';
+import { toHistoryResponse } from '../../../shared/http/clinical-background/history.mapper';
+import { AnnouncesClinicalChange } from '../../../shared/events/announces-clinical-change';
+import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
  * EN-085, EN-164. The patient's personal and family history.

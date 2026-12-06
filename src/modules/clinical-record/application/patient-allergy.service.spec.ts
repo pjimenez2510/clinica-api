@@ -18,7 +18,7 @@ import {
   AllergyInformantRequiredError,
   PatientAllergyNotFoundError,
   PatientChartNotOpenError,
-} from '../domain/encounter.errors';
+} from '../domain/clinical-record.errors';
 import type {
   AllergyAbsenceAssertion,
   AllergyVersionView,

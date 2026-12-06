@@ -13,13 +13,8 @@ import {
 import {
   ProgramBlockNotApplicableError,
   ProtectedSectionRequiredError,
-  AllergyAlreadyConfirmedError,
-  AllergyAlreadyRefutedError,
-  AllergyInformantRequiredError,
   AllergyInquiryAlreadyRecordedError,
   AllergyStatusKnownError,
-  AllergyNotRefutedError,
-  AllergyRefutedAloneError,
   AmendmentReasonRequiredError,
   AnthropometryPendingError,
   ScreeningLockedAfterDischargeError,
@@ -30,7 +25,6 @@ import {
   ReferralRequiredOnDischargeError,
   AppointmentNotAttendableError,
   BmiIsDerivedError,
-  ChartHasAllergiesError,
   ClinicalNoteAlreadyOpenError,
   ClinicalNoteNotFoundError,
   ConceptWrongCatalogueError,
@@ -67,10 +61,7 @@ import {
   EncounterHasLiveActsError,
   EncounterHasOthersDraftsError,
   EncounterNotFoundError,
-  HistoryAlreadyRefutedError,
-  HistoryNotRefutedError,
   InvalidEncounterTransitionError,
-  NoKnownAllergiesNotStandingError,
   NoteAlreadySignedError,
   NoteSignWhileDraftingError,
   NoteSignWhileListeningError,
@@ -79,12 +70,9 @@ import {
   NoteNotAmendableError,
   NoteTemplateInvalidError,
   NoteTemplateStaleError,
-  PatientAllergyNotFoundError,
   PatientChartNotOpenError,
-  PatientHistoryNotFoundError,
   PractitionerNotLicensedError,
   PractitionerProfileRequiredError,
-  RefutationReasonRequiredError,
   SubstituteClosureReasonRequiredError,
   UnknownClinicalFormError,
   VitalsCorrectionRequiresSignatureError,
@@ -157,26 +145,11 @@ const EVERY_ERROR: readonly DomainError[] = [
   // a la penicilina se contestaba con «búsquelo en el catálogo de
   // prestaciones».
   new ConceptWrongCatalogueError('CNMB'),
-  new PatientAllergyNotFoundError(),
-  new AllergyAlreadyRefutedError(),
-  // EN-323, EN-325, EN-326. Lo dicho en la preparación.
-  new AllergyInformantRequiredError(),
-  new AllergyAlreadyConfirmedError(),
+  // EN-326. Lo dicho en la preparación (las alergias, en clinical-record).
   new AllergyInquiryAlreadyRecordedError(),
   new AllergyStatusKnownError(),
-  // EN-085. Los antecedentes, con el régimen de las alergias.
-  new PatientHistoryNotFoundError(),
-  new HistoryAlreadyRefutedError(),
-  // EN-224, EN-226. Reactivar lo vigente y retirar lo que ya no está.
-  new AllergyNotRefutedError(),
-  new HistoryNotRefutedError(),
-  new NoKnownAllergiesNotStandingError(),
-  // D-140.1 y D-140.3. La de criticidad alta se descarta con motivo, y una a una.
-  new RefutationReasonRequiredError(),
-  new AllergyRefutedAloneError(),
   // EN-228. Tras el alta corrige la toma quien firma historia en la sede.
   new VitalsCorrectionRequiresSignatureError(),
-  new ChartHasAllergiesError(),
 ];
 
 describe('el contrato de errores de la atención', () => {
@@ -246,39 +219,8 @@ describe('el contrato de errores de la atención', () => {
     expect(last.userTitle).toContain('único diagnóstico');
   });
 
-  it('EN-224 EN-225 lo descartado se reactiva antes de editarlo, y reactivar lo vigente responde 409', () => {
-    const refuted = new AllergyAlreadyRefutedError();
-    expect(refuted.code).toBe('ALLERGY_ALREADY_REFUTED');
-    expect(refuted).toBeInstanceOf(ConflictError);
-    expect(refuted.userTitle).toContain('reactívela');
-    expect(new HistoryAlreadyRefutedError().userTitle).toContain('reactívelo');
-
+  it('EN-326 «no se pudo preguntar» repetido o sobre una ficha con estado responde 409', () => {
     for (const [error, code] of [
-      [new AllergyNotRefutedError(), 'ALLERGY_NOT_REFUTED'],
-      [new HistoryNotRefutedError(), 'HISTORY_NOT_REFUTED'],
-    ] as const) {
-      expect(error.code).toBe(code);
-      expect(error).toBeInstanceOf(ConflictError);
-      expect(error.userTitle).toContain('Actualice la lista');
-    }
-  });
-
-  it('EN-323 sin decir quién lo dijo responde 422 con el campo informant', () => {
-    const error = new AllergyInformantRequiredError();
-    expect(error.code).toBe('ALLERGY_INFORMANT_REQUIRED');
-    expect(error).toBeInstanceOf(ValidationError);
-    expect(error.fieldErrors).toEqual([
-      expect.objectContaining({
-        field: 'informant',
-        code: 'ALLERGY_INFORMANT_REQUIRED',
-      }),
-    ]);
-    expect(error.userTitle).toContain('acompañante');
-  });
-
-  it('EN-325 EN-326 confirmar dos veces y «no se pudo preguntar» repetido o sobre una ficha con estado responden 409', () => {
-    for (const [error, code] of [
-      [new AllergyAlreadyConfirmedError(), 'ALLERGY_ALREADY_CONFIRMED'],
       [
         new AllergyInquiryAlreadyRecordedError(),
         'ALLERGY_INQUIRY_ALREADY_RECORDED',
@@ -289,38 +231,6 @@ describe('el contrato de errores de la atención', () => {
       expect(error).toBeInstanceOf(ConflictError);
       expect(error.userTitle.length).toBeGreaterThan(10);
     }
-  });
-
-  it('EN-224 descartar una alergia de criticidad alta sin motivo responde 422 con el campo notes (D-140.1)', () => {
-    const error = new RefutationReasonRequiredError();
-    expect(error.code).toBe('REFUTATION_REASON_REQUIRED');
-    expect(error).toBeInstanceOf(ValidationError);
-    expect(error.userTitle).toContain('criticidad alta');
-    expect(error.fieldErrors).toEqual([
-      expect.objectContaining({
-        field: 'notes',
-        code: 'REFUTATION_REASON_REQUIRED',
-      }),
-    ]);
-  });
-
-  it('EN-226 una alergia de criticidad alta no entra en el descarte en bloque: 409 que dice que se descarta sola (D-140.3)', () => {
-    const error = new AllergyRefutedAloneError();
-    expect(error.code).toBe('ALLERGY_REFUTED_ALONE');
-    expect(error).toBeInstanceOf(ConflictError);
-    expect(error.userTitle).toContain('una a una');
-  });
-
-  it('EN-226 retirar lo que ya no está vigente responde 409, y afirmar con alergias activas sigue frenado', () => {
-    const notStanding = new NoKnownAllergiesNotStandingError();
-    expect(notStanding.code).toBe('NO_KNOWN_ALLERGIES_NOT_STANDING');
-    expect(notStanding).toBeInstanceOf(ConflictError);
-    expect(notStanding.userTitle).toContain('Actualice la ficha');
-
-    const active = new ChartHasAllergiesError();
-    expect(active.code).toBe('CHART_HAS_ALLERGIES');
-    expect(active).toBeInstanceOf(ConflictError);
-    expect(active.userTitle).toContain('Descártelas');
   });
 
   it('EN-228 corregir los signos tras el alta sin record:sign en la sede responde 403 que dice quién corrige', () => {

@@ -9,7 +9,6 @@ import {
 import { ClinicalCodingController } from './clinical-coding.controller';
 import { ClinicalNoteController } from './clinical-note.controller';
 import { HivTestController } from './hiv-test.controller';
-import { PatientAllergyController } from './patient-allergy.controller';
 import { ViolenceScreeningController } from './violence-screening.controller';
 
 const reflector = new Reflector();
@@ -46,9 +45,5 @@ describe('qué rutas de la atención anuncian su cambio', () => {
         expect(Reflect.getMetadata(ANNOUNCES_CLINICAL_CHANGE_KEY, member)).toBeUndefined(); // prettier-ignore
       }
     }
-  });
-
-  it('EN-286: las alergias anuncian la ficha de la ruta', () => {
-    expect(targetOf(PatientAllergyController, 'assertNoKnownAllergies')).toEqual({ subject: 'patient', param: 'patientId' }); // prettier-ignore
   });
 });

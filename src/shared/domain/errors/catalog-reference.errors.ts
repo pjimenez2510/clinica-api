@@ -1,4 +1,8 @@
-import { BusinessRuleViolation, NotFoundError } from './domain-error';
+import {
+  BusinessRuleViolation,
+  NotFoundError,
+  ValidationError,
+} from './domain-error';
 
 /**
  * «The catalogue concept you referenced is not usable», for the two negatives
@@ -125,4 +129,77 @@ function fieldErrorsFor(
   message: string,
 ) {
   return field === undefined ? undefined : [{ field, code, message }];
+}
+
+/**
+ * What to tell the user for each catalogue this refusal can name.
+ *
+ * A TABLE AND NOT A TERNARY. With two catalogues a ternary reads fine; with
+ * three it silently makes «anything that is not CIE-10» mean «el tarifario»,
+ * which is how an allergy to penicillin came to be answered with «búsquelo en
+ * el catálogo de prestaciones». The sentence has to name the list the caller
+ * should actually open.
+ *
+ * ⚠️ AND THE UNION IS CLOSED, so a fourth catalogue fails to COMPILE here
+ * rather than falling through to a sentence that names the wrong list.
+ */
+type ExpectedCatalogue = 'CIE10' | 'TARIFF' | 'CNMB';
+
+const WRONG_CATALOGUE_TITLE: Readonly<Record<ExpectedCatalogue, string>> = {
+  CIE10:
+    'Ese código no es un diagnóstico CIE-10. Búsquelo en el catálogo de diagnósticos',
+  TARIFF:
+    'Ese código no es un procedimiento. Búsquelo en el catálogo de servicios',
+  CNMB: 'Ese código no es un medicamento del CNMB. Busque el principio activo en el cuadro de medicamentos',
+};
+
+/**
+ * EN-040, EN-050. The concept named exists, and belongs to the wrong
+ * catalogue.
+ *
+ * ═══════════════════════════════════════════════════════════════════════════
+ * THE HOLE THE FOREIGN KEY DOES NOT COVER
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * `encounter_diagnosis.concept_id` is a foreign key to `catalog_concept`, and
+ * `catalog_concept` holds EVERY catalogue: CIE-10, the tariff, the DPA, the
+ * ethnicities. So the key proves the row exists and proves nothing about what
+ * kind of thing it is, and `trg_diagnosis_snapshot` does not help either — it
+ * only checks that the frozen code matches the concept, which a parish code
+ * matches perfectly well. Nothing in the database stops a canton being filed
+ * as a diagnosis, and once filed it is a diagnosis for ever.
+ *
+ * ONE CODE FOR BOTH SIDES OF BLOCK K, and the message says which catalogue was
+ * expected: what a caller does next is identical — pick from the right list —
+ * and two codes would ask every client to model the difference.
+ *
+ * 422: the request is wrong, the server is not, and the field that is wrong is
+ * named.
+ */
+export class ConceptWrongCatalogueError extends ValidationError {
+  readonly code = 'CONCEPT_WRONG_CATALOGUE';
+  override readonly userTitle: string;
+  override readonly fieldErrors: readonly {
+    field: string;
+    code: string;
+    message: string;
+  }[];
+
+  constructor(expectedCatalogue: ExpectedCatalogue) {
+    super(`The concept does not belong to the ${expectedCatalogue} catalogue`, {
+      expectedCatalogue,
+    });
+    this.userTitle = WRONG_CATALOGUE_TITLE[expectedCatalogue];
+    this.fieldErrors = [
+      {
+        // EN-080. The CNMB case names `substanceConceptId`, which is the field
+        // the allergy form actually has. A field error pointing at a field the
+        // form does not contain is one no screen can paint.
+        field:
+          expectedCatalogue === 'CNMB' ? 'substanceConceptId' : 'conceptId',
+        code: 'CONCEPT_WRONG_CATALOGUE',
+        message: this.userTitle,
+      },
+    ];
+  }
 }

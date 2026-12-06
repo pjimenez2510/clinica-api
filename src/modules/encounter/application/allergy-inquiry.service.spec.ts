@@ -22,8 +22,8 @@ import type {
 } from '../domain/encounter.repository';
 import type {
   AllergyAbsenceAssertion,
-  PatientAllergyRepository,
-} from '../domain/patient-allergy.repository';
+  PatientBackgroundReader,
+} from '../../../shared/contracts/patient-background.port';
 import { AllergyInquiryService } from './allergy-inquiry.service';
 
 /**
@@ -111,7 +111,7 @@ describe('«no se pudo preguntar» por las alergias (EN-326)', () => {
       encounters as unknown as EncounterRepository,
       inquiries,
       allergies,
-      absences as unknown as PatientAllergyRepository,
+      absences as unknown as PatientBackgroundReader,
       logger,
     );
   });

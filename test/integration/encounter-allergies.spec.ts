@@ -2,18 +2,18 @@ import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
 import { PrismaEncounterRepository } from '../../src/modules/encounter/infrastructure/prisma-encounter.repository';
-import { PrismaPatientAllergyRepository } from '../../src/modules/encounter/infrastructure/prisma-patient-allergy.repository';
+import { PrismaPatientAllergyRepository } from '../../src/modules/clinical-record/infrastructure/prisma-patient-allergy.repository';
 import { PrismaChartSummaryRepository } from '../../src/modules/encounter/infrastructure/prisma-chart-summary.repository';
 import { PrismaClinicalCodingRepository } from '../../src/modules/encounter/infrastructure/prisma-clinical-coding.repository';
 import { PrismaActiveAllergyReader } from '../../src/shared/infrastructure/clinical/prisma-active-allergy.reader';
 import {
   AllergyAlreadyRefutedError,
   ConceptWrongCatalogueError,
-} from '../../src/modules/encounter/domain/encounter.errors';
+} from '../../src/modules/clinical-record/domain/clinical-record.errors';
 import type {
   NewAllergy,
   RefuteAllergy,
-} from '../../src/modules/encounter/domain/patient-allergy.repository';
+} from '../../src/modules/clinical-record/domain/patient-allergy.repository';
 import type { WriteAudit } from '../../src/shared/audit/access-audit.port';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 

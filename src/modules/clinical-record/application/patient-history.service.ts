@@ -14,7 +14,7 @@ import {
   PatientChartNotOpenError,
   PatientHistoryNotFoundError,
   PatientHistoryOutOfScopeError,
-} from '../domain/encounter.errors';
+} from '../domain/clinical-record.errors';
 import {
   PATIENT_HISTORY_REPOSITORY,
   type HistoryChanges,

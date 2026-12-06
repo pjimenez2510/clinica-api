@@ -14,7 +14,7 @@ import {
   ChartHasAllergiesError,
   NoKnownAllergiesNotStandingError,
   PatientChartNotOpenError,
-} from '../domain/encounter.errors';
+} from '../domain/clinical-record.errors';
 import type { PatientChartStatus } from '../../../shared/contracts/patient-chart.port';
 import { BULK_REFUTATION_NOTE } from '../domain/allergy-refutation';
 import type {

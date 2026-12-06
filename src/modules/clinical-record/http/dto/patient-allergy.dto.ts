@@ -7,7 +7,7 @@ import {
   activeAllergySchema,
   allergyVerificationSchema,
   noKnownAllergiesSchema,
-} from '../../../shared/http/clinical-background/background.schemas';
+} from '../../../../shared/http/clinical-background/background.schemas';
 
 // The shapes `encounter` repeats inside its own responses (BA-3).
 export {
@@ -19,7 +19,7 @@ export type {
   ActiveAllergyResponse,
   AllergyVerificationResponse,
   NoKnownAllergiesResponse,
-} from '../../../shared/http/clinical-background/background.schemas';
+} from '../../../../shared/http/clinical-background/background.schemas';
 
 /**
  * Alergias y antecedentes visibles — REQ-008, EN-080 to EN-084.

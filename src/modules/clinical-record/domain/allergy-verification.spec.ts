@@ -4,7 +4,7 @@ import {
   newVerification,
   reactivatedVerification,
 } from './allergy-verification';
-import { AllergyInformantRequiredError } from './encounter.errors';
+import { AllergyInformantRequiredError } from './clinical-record.errors';
 
 describe('newVerification', () => {
   it('EN-323 lo que registra quien no prescribe nace sin confirmar, con quién lo dijo', () => {
