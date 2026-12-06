@@ -94,6 +94,10 @@ export function useOwnerDatabase(): () => PrismaClient {
   return () => owner;
 }
 
+function isDeadlock(error: unknown): boolean {
+  return /\b40P01\b|deadlock detected/.test(String((error as Error)?.message));
+}
+
 /**
  * A Prisma client bound to the throwaway container, plus isolation between
  * tests.
@@ -160,38 +164,54 @@ export function useDatabase(): () => PrismaClient {
     // elsewhere from stalling the run for the full three-minute hook timeout.
     // On the OWNER's connection: truncating and replica mode are the
     // harness's, not the application's.
-    await owner().$transaction(
-      async (tx) => {
-        await tx.$executeRawUnsafe(`SET LOCAL session_replication_role = 'replica'`); // prettier-ignore
-        await tx.$executeRawUnsafe(`SET LOCAL lock_timeout = '5s'`);
-        // AU-062: the adapter gives every statement 10 s, and this one was
-        // measured at 9.7 s. Lifted for this statement only, inside its own
-        // transaction — the escape ADR-016 prescribes — never for the suite.
-        await tx.$executeRawUnsafe(`SET LOCAL statement_timeout = 0`);
-        await tx.$executeRawUnsafe(truncateStatement);
-      },
-      /**
-       * AN EXPLICIT TIMEOUT, BECAUSE PRISMA'S DEFAULT IS 5 SECONDS AND THIS
-       * TRUNCATE ALREADY TAKES LONGER THAN THAT.
-       *
-       * Measured at 9.7 s once the `documents` tables landed, against a
-       * default that aborts at 5 s — so the cleanup between tests started
-       * failing at random, and the test that happened to run next got the
-       * blame for a helper it never touched.
-       *
-       * That failure mode is worse than a slow suite. A gate that fails
-       * randomly is a gate people learn to re-run instead of read, and the
-       * day it fails for a REAL reason nobody believes it.
-       *
-       * The number is deliberately far above the measurement rather than
-       * just above it: the statement grows with every table this schema
-       * gains, and a ceiling that tracks the current cost would need moving
-       * again on the next migration. `lock_timeout` above is what actually
-       * bounds the pathological case — an open transaction elsewhere — and
-       * it stays at five seconds.
-       */
-      { timeout: 60_000 },
-    );
+    const truncate = () =>
+      owner().$transaction(
+        async (tx) => {
+          await tx.$executeRawUnsafe(`SET LOCAL session_replication_role = 'replica'`); // prettier-ignore
+          await tx.$executeRawUnsafe(`SET LOCAL lock_timeout = '5s'`);
+          // AU-062: the adapter gives every statement 10 s, and this one was
+          // measured at 9.7 s. Lifted for this statement only, inside its own
+          // transaction — the escape ADR-016 prescribes — never for the suite.
+          await tx.$executeRawUnsafe(`SET LOCAL statement_timeout = 0`);
+          await tx.$executeRawUnsafe(truncateStatement);
+        },
+        /**
+         * AN EXPLICIT TIMEOUT, BECAUSE PRISMA'S DEFAULT IS 5 SECONDS AND THIS
+         * TRUNCATE ALREADY TAKES LONGER THAN THAT.
+         *
+         * Measured at 9.7 s once the `documents` tables landed, against a
+         * default that aborts at 5 s — so the cleanup between tests started
+         * failing at random, and the test that happened to run next got the
+         * blame for a helper it never touched.
+         *
+         * That failure mode is worse than a slow suite. A gate that fails
+         * randomly is a gate people learn to re-run instead of read, and the
+         * day it fails for a REAL reason nobody believes it.
+         *
+         * The number is deliberately far above the measurement rather than
+         * just above it: the statement grows with every table this schema
+         * gains, and a ceiling that tracks the current cost would need moving
+         * again on the next migration. `lock_timeout` above is what actually
+         * bounds the pathological case — an open transaction elsewhere — and
+         * it stays at five seconds.
+         */
+        { timeout: 60_000 },
+      );
+    // RETRIED ON A DEADLOCK, AND ONLY THEN. The application keeps working
+    // after its response: a write announces itself once the response is
+    // closed (`AnnounceClinicalChangeInterceptor`), reading `agenda_entry` of
+    // every site. That read may start while this TRUNCATE takes its locks
+    // table by table, and PostgreSQL ends one of the two with 40P01 — the
+    // one error it documents as «retry the transaction». Anything else is
+    // the test's to see.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await truncate();
+        break;
+      } catch (error) {
+        if (attempt >= 3 || !isDeadlock(error)) throw error;
+      }
+    }
   });
 
   afterAll(async () => {
