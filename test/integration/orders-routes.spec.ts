@@ -92,6 +92,8 @@ describe('las rutas del módulo de órdenes', () => {
         'POST /encounters/:encounterId/orders → record:write',
         'GET /encounters/:encounterId/orders → record:read',
         'GET /orders/pending → record:read',
+        // ORD-195, D-113 e. La cola por la cédula del papel: en el cuerpo.
+        'POST /orders/pending/by-cedula → record:read',
         'GET /orders/:orderId → record:read',
         'POST /orders/:orderId/items/:itemId/cancel → record:write',
         // ORD-096, ORD-098, ORD-099. El borrador: corregirlo, emitirlo y

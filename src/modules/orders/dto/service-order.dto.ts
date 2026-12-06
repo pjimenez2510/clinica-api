@@ -167,43 +167,66 @@ export const serviceOrderListSchema = z.object({
 /** Response of GET /encounters/:encounterId/orders. */
 export class ServiceOrderListDto extends createZodDto(serviceOrderListSchema) {}
 
+/** The filters both ways of asking for the worklist share. */
+const PENDING_FILTERS = {
+  category: CATEGORY.optional(),
+  examCode: z
+    .string()
+    .trim()
+    .max(32, 'El código del examen es demasiado largo')
+    .optional(),
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(200, 'No se pueden listar más de 200 pendientes de una vez')
+    .default(100),
+};
+
 /**
- * ORD-020 to ORD-025, ORD-081. What the pending worklist is asked for.
+ * ORD-020 to ORD-025, ORD-189. What the pending worklist is asked for in the
+ * address: the whole queue, or a chart picked in the patient search.
  *
- * `cedula` is the paper path: the person has the laboratory report in hand and
- * needs the orders of THAT chart. It resolves to a chart first and refuses
- * when none holds it — it never creates one (ORD-080).
+ * ORD-195, D-113 e. The paper report's cedula does NOT travel here: an address
+ * is kept by proxies, browser history and HAR files, and a cedula next to
+ * «pending orders» is health data about a named person (LOPDP). It goes in the
+ * body of `POST /orders/pending/by-cedula`, and here it is refused by name,
+ * so an old client is told so instead of getting the whole queue back.
  */
-export const pendingOrdersQuerySchema = z
-  .object({
-    category: CATEGORY.optional(),
-    examCode: z
-      .string()
-      .trim()
-      .max(32, 'El código del examen es demasiado largo')
-      .optional(),
-    cedula: z
-      .string()
-      .trim()
-      .regex(/^\d{10}$/, 'La cédula tiene diez dígitos')
-      .optional(),
-    /** ORD-189. The chart picked in the patient search. */
-    patientId: z.uuid('La historia clínica no es válida').optional(),
-    limit: z.coerce
-      .number()
-      .int()
-      .min(1)
-      .max(200, 'No se pueden listar más de 200 pendientes de una vez')
-      .default(100),
-  })
-  // ORD-189. Two ways of naming the same chart are not combined.
-  .refine((query) => !(query.cedula && query.patientId), {
-    path: ['patientId'],
-    message: 'Busque por la cédula o por el paciente, no por los dos',
-  });
+export const pendingOrdersQuerySchema = z.object({
+  ...PENDING_FILTERS,
+  /** ORD-189. The chart picked in the patient search. */
+  patientId: z.uuid('La historia clínica no es válida').optional(),
+  cedula: z
+    .unknown()
+    .refine((value) => value === undefined, {
+      message:
+        'La cédula no va en la dirección: envíela en el cuerpo de POST /orders/pending/by-cedula',
+    })
+    .optional(),
+});
 /** Query of GET /orders/pending. */
 export class PendingOrdersQueryDto extends createZodDto(
   pendingOrdersQuerySchema,
+) {}
+
+/**
+ * ORD-081, ORD-195. The paper path: the person has the laboratory report in
+ * hand and needs the orders of THAT chart. The cedula resolves to the one
+ * chart holding it as an Ecuadorian, official cedula, and is refused when
+ * none does — it never creates one (ORD-080). Strict: a `patientId` beside
+ * it is two ways of naming a chart, and they are not combined (ORD-189).
+ */
+export const pendingOrdersByCedulaSchema = z.strictObject({
+  ...PENDING_FILTERS,
+  cedula: z
+    .string()
+    .trim()
+    .regex(/^\d{10}$/, 'La cédula tiene diez dígitos'),
+});
+/** Body of POST /orders/pending/by-cedula. */
+export class PendingOrdersByCedulaDto extends createZodDto(
+  pendingOrdersByCedulaSchema,
 ) {}
 
 /**

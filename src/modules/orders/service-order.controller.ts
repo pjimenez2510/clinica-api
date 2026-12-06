@@ -28,6 +28,7 @@ import {
   OrderWithCancelledItemDto,
   PlaceOrderDto,
   PendingOrderListDto,
+  PendingOrdersByCedulaDto,
   PendingOrdersQueryDto,
   ServiceOrderDto,
   StaleDraftListDto,
@@ -105,13 +106,44 @@ export class ServiceOrderController {
       {
         category: query.category,
         examCode: query.examCode,
-        cedula: query.cedula,
         patientId: query.patientId,
         limit: query.limit,
       },
       this.requester(req, 'record:read'),
       // ORD-021. ONE instant for the whole listing: two entries aged against
       // two different «now» is a list whose order changes untouched.
+      new Date(),
+    );
+    return { items: items.map(toPendingResponse) };
+  }
+
+  /**
+   * ORD-081, ORD-026, ORD-195. The same worklist, asked for by the cedula of
+   * the paper report. A `POST` that writes nothing but its audit row: the
+   * cedula goes in the body, never in an address that proxies and browser
+   * history keep (D-113 e). Before `:orderId` for the same reason as
+   * `pending`.
+   */
+  @Post('pending/by-cedula')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('record:read', 'query')
+  @ApiOperation({
+    summary:
+      'Listar las órdenes pendientes de la ficha que lleva una cédula ecuatoriana',
+  })
+  @ApiOkResponse({ type: PendingOrderListDto })
+  async pendingByCedula(
+    @Body() body: PendingOrdersByCedulaDto,
+    @Req() req: Request,
+  ): Promise<PendingOrderListResponse> {
+    const items = await this.orders.pending(
+      {
+        category: body.category,
+        examCode: body.examCode,
+        cedula: body.cedula,
+        limit: body.limit,
+      },
+      this.requester(req, 'record:read'),
       new Date(),
     );
     return { items: items.map(toPendingResponse) };

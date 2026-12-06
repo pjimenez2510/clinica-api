@@ -468,7 +468,10 @@ describe('los resultados por HTTP', () => {
       await prisma.accessAudit.count({ where: { resourceType: 'patient' } }),
     ).toBe(0);
 
-    const byCedula = await get(`/orders/pending?cedula=${CEDULA}`).expect(200);
+    // ORD-195, D-113 e: la cédula va en el cuerpo, no en la URL.
+    const byCedula = await post('/orders/pending/by-cedula', {
+      cedula: CEDULA,
+    }).expect(200);
     expect(
       (byCedula.body as { items: { patientName: string | null }[] }).items[0]
         ?.patientName,
@@ -499,14 +502,39 @@ describe('los resultados por HTTP', () => {
       }),
     ).toBe(1);
 
-    // Dos formas de nombrar a la ficha no se combinan.
-    const both = await get(`/orders/pending?patientId=${patientId}&cedula=${CEDULA}`).expect(422); // prettier-ignore
+    // Dos formas de nombrar a la ficha no se combinan: el cuerpo de la
+    // cédula no admite `patientId` (ORD-195).
+    const both = await post('/orders/pending/by-cedula', { cedula: CEDULA, patientId }).expect(422); // prettier-ignore
     expect((both.body as Problem).code).toBe('VALIDATION_FAILED');
 
     const unknown = await get(`/orders/pending?patientId=${crypto.randomUUID()}`).expect(404); // prettier-ignore
     expect((unknown.body as Problem).code).toBe('ORDER_PATIENT_NOT_FOUND');
     // Ni la combinada ni la desconocida dejan rastro: sólo la primera.
     expect(await prisma.accessAudit.count({ where: { resourceType: 'patient' } })).toBe(1); // prettier-ignore
+  });
+
+  it('ORD-195 la cédula en la URL de GET /orders/pending se rechaza y no deja rastro; en el cuerpo, la encuentra', async () => {
+    const inUrl = await get(`/orders/pending?cedula=${CEDULA}`).expect(422);
+    expect((inUrl.body as Problem).code).toBe('VALIDATION_FAILED');
+    expect((inUrl.body as Problem).errors?.[0]?.field).toBe('cedula');
+    expect(await prisma.accessAudit.count({ where: { resourceType: 'patient' } })).toBe(0); // prettier-ignore
+
+    // Control positivo: la misma cédula en el cuerpo trae a su paciente.
+    const inBody = await post('/orders/pending/by-cedula', {
+      cedula: CEDULA,
+    }).expect(200);
+    expect(
+      (inBody.body as { items: { patientName: string | null }[] }).items[0]
+        ?.patientName,
+    ).toBe('María Guamán');
+
+    // ORD-081: ninguna ficha ecuatoriana la lleva → 404, sin crear ninguna.
+    const patients = await prisma.patient.count();
+    const unmatched = await post('/orders/pending/by-cedula', {
+      cedula: '0912345675',
+    }).expect(404);
+    expect((unmatched.body as Problem).code).toBe('RESULT_CHART_UNMATCHED');
+    expect(await prisma.patient.count()).toBe(patients);
   });
 
   it('ORD-030 un informe sin fecha de emisión no entra: ningún «ahora» la sustituye', async () => {
