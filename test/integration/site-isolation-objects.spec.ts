@@ -323,9 +323,9 @@ const BODY_TABLES: Record<string, string> = {
  * SQL condition on the row. Key: `Controller.handler:param`.
  */
 const ROW_WHERE: Record<string, string> = {
-  'AgendaController.editBlock:entryId': `kind = 'BLOCK'`,
-  'AgendaController.releaseBlock:entryId': `kind = 'BLOCK'`,
-  'AgendaController.restoreBlock:entryId': `kind = 'BLOCK'`,
+  'AgendaBlockController.editBlock:entryId': `kind = 'BLOCK'`,
+  'AgendaBlockController.releaseBlock:entryId': `kind = 'BLOCK'`,
+  'AgendaBlockController.restoreBlock:entryId': `kind = 'BLOCK'`,
   // AS-625, AS-630: each its own proposal of the preparation, so the control
   // of one does not decide the proposal the next one is asked about.
   'AssistantPreparationController.acceptChart:suggestionId': `kind = 'chart-history'`, // prettier-ignore
@@ -372,7 +372,7 @@ const PARAM_VALUES: Record<string, string> = {
  */
 const BODIES: Record<string, (ids: { exam: string; day: string }) => object> = {
   // An hour of the evening of the day of the data, in Guayaquil (UTC−5).
-  'AgendaController.blockAgenda': ({ day }) => ({
+  'AgendaBlockController.blockAgenda': ({ day }) => ({
     startsAt: `${day}T23:00:00.000Z`,
     endsAt: `${nextDay(day)}T00:00:00.000Z`,
   }),
@@ -508,7 +508,7 @@ const NOT_CALLABLE: Record<string, string> = {
 const NOT_REFUSED: Record<string, string> = {
   'ArrivalReferralController.attach (cruzada)':
     'subida de archivo: el cuerpo JSON no pasa la validación del adjunto; la sede de la cita la prueba la lectura de la referencia',
-  'AgendaController.blockAgenda (cruzada)':
+  'AgendaBlockController.blockAgenda (cruzada)':
     'AG-071: el consultorio de Sur se rechaza con ROOM_NOT_IN_SITE (422) y nada cambia; distingue «de otra sede» de «no existe» (seguimiento menor, como las salas)',
   'AgendaController.book (cruzada)':
     'AG-071: el consultorio de Sur se rechaza con ROOM_NOT_IN_SITE (422) y nada cambia; distingue «de otra sede» de «no existe» (seguimiento menor, como las salas)',
