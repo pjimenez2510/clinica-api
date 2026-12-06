@@ -17,7 +17,7 @@ import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
 import { clinicalDateOf } from '../../src/shared/domain/clinic-time';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import { createSite } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
 
@@ -60,6 +60,7 @@ interface Overview {
 
 describe('el tarifario de la pared por HTTP', () => {
   const db = useDatabase();
+  const owner = useOwnerDatabase();
   let app: NestExpressApplication;
   let prisma: PrismaClient;
   let registry: RolePermissionRegistry;
@@ -270,7 +271,7 @@ describe('el tarifario de la pared por HTTP', () => {
         WHERE "conname" = 'tariff_publication_item_final_amount_present'`;
     const [before] = await definition();
     expect(before?.convalidated).toBe(false);
-    await prisma.$transaction(async (tx) => {
+    await owner().$transaction(async (tx) => {
       await tx.$executeRawUnsafe(`ALTER TABLE "tariff_publication_item" DROP CONSTRAINT "tariff_publication_item_final_amount_present"`); // prettier-ignore
       const old = await tx.tariffPublication.create({
         data: {
@@ -418,10 +419,10 @@ describe('el tarifario de la pared por HTTP', () => {
       prisma.$executeRawUnsafe(`DELETE FROM "tariff_publication"`),
     ).rejects.toThrow(/tariff_publication_immutable/);
     await expect(
-      prisma.$executeRawUnsafe(`TRUNCATE "tariff_publication_item"`),
+      owner().$executeRawUnsafe(`TRUNCATE "tariff_publication_item"`),
     ).rejects.toThrow(/tariff_publication_immutable/);
     await expect(
-      prisma.$executeRawUnsafe(`TRUNCATE "tariff_publication" CASCADE`),
+      owner().$executeRawUnsafe(`TRUNCATE "tariff_publication" CASCADE`),
     ).rejects.toThrow(/tariff_publication_immutable/);
   });
 

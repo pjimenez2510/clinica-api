@@ -10,13 +10,10 @@ import { Quantity } from '../../src/modules/billing/domain/money';
 import { PrismaBillingAccountRepository } from '../../src/modules/billing/infrastructure/prisma-billing-account.repository';
 import { extractDatabaseProblem } from '../../src/shared/http/database-problem';
 import { clinicalDateOf } from '../../src/shared/domain/clinic-time';
-import {
-  createPgAdapter,
-  DEFAULT_DATABASE_BUDGETS,
-} from '../../src/shared/infrastructure/prisma/pg-adapter';
+import { DEFAULT_DATABASE_BUDGETS } from '../../src/shared/infrastructure/prisma/pg-adapter';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { newTestClient, useDatabase } from './setup/database';
 import { createPatient, createSite } from './setup/fixtures';
 
 /**
@@ -208,11 +205,8 @@ describe('issuing an invoice within its budget (AU-064)', () => {
     // interrupt one that is waiting for a lock (measured: with every database
     // budget at 60 s the issuance waited the 60 s). What bounds the wait is the
     // database — here `statement_timeout`, with `lock_timeout` out of the way.
-    const patient = new PrismaClient({
-      adapter: createPgAdapter(inject('databaseUrl'), {
-        ...DEFAULT_DATABASE_BUDGETS,
-        lockTimeoutMs: 60_000,
-      }),
+    const patient = newTestClient({
+      budgets: { ...DEFAULT_DATABASE_BUDGETS, lockTimeoutMs: 60_000 },
     });
     opened.push(patient);
     const accounts = new PrismaBillingAccountRepository(

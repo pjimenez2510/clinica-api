@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { addDays, clinicalDateOf } from '../../src/shared/domain/clinic-time';
 
 import { aTariffConcept } from './orders-fixtures';
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createDiagnosis,
   createEncounter,
@@ -22,6 +22,7 @@ import {
  * Every refusal has its positive control beside it.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 async function anEncounterWithDiagnoses(
   prisma: PrismaClient,
@@ -182,7 +183,9 @@ describe('quitar un diagnóstico deja rastro (EN-180 a EN-183)', () => {
       prisma.$executeRaw`DELETE FROM encounter_diagnosis_retraction WHERE id = ${second!.id}::uuid`,
     ).rejects.toThrow(/encounter_diagnosis_retraction_frozen/);
     await expect(
-      prisma.$executeRawUnsafe('TRUNCATE TABLE encounter_diagnosis_retraction'),
+      owner().$executeRawUnsafe(
+        'TRUNCATE TABLE encounter_diagnosis_retraction',
+      ),
     ).rejects.toThrow(/encounter_diagnosis_retraction_frozen/);
     expect(await prisma.encounterDiagnosisRetraction.count({ where: { id: second!.id } })).toBe(1); // prettier-ignore
   });
@@ -581,7 +584,7 @@ describe('quitar un diagnóstico deja rastro (EN-180 a EN-183)', () => {
     await anEncounterWithDiagnoses(prisma);
 
     await expect(
-      prisma.$executeRawUnsafe('TRUNCATE TABLE encounter_diagnosis'),
+      owner().$executeRawUnsafe('TRUNCATE TABLE encounter_diagnosis'),
     ).rejects.toThrow(/frozen/);
     expect(await prisma.encounterDiagnosis.count()).toBe(2);
   });

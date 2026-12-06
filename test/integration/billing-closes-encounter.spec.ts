@@ -9,7 +9,7 @@ import { Quantity } from '../../src/modules/billing/domain/money';
 import { clinicalDateOf } from '../../src/shared/domain/clinic-time';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createEncounter,
   createPatient,
@@ -30,6 +30,7 @@ import {
  * everything would pass the first half alone.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 const MINUTE = 60_000;
 
 interface Clinic {
@@ -509,7 +510,9 @@ describe('EN-241 las atenciones de alta con la cuenta liquidada antes de D-184',
   }
 
   const backlog = async () => {
-    const [row] = await clinic.prisma.$queryRaw<{ closed: number }[]>`
+    // The migration's function, run by the owner as the migration does: the
+    // API's account may not execute it (`20261209000100_rls_by_site`).
+    const [row] = await owner().$queryRaw<{ closed: number }[]>`
       SELECT encounter_close_settled_backlog() AS closed`;
     return row!.closed;
   };

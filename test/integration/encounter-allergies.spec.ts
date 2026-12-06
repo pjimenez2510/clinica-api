@@ -17,7 +17,7 @@ import type {
 import type { WriteAudit } from '../../src/shared/audit/access-audit.port';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import { encounterAudit } from './setup/encounter-audit';
 import { auditBy, openAudit } from './setup/write-audit';
 import {
@@ -53,6 +53,7 @@ import {
  * shows that the reads follow the link.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 /**
  * The adapter, with EN-086's author filled in for the tests that are about
@@ -785,8 +786,12 @@ describe('las alergias del paciente contra PostgreSQL', () => {
     ).rejects.toThrow();
 
     await expect(
-      prisma.$executeRawUnsafe('TRUNCATE TABLE patient_allergy_absence'),
-    ).rejects.toThrow();
+      // CASCADE, or the foreign keys refuse it before the trigger runs and
+      // the test would pass with the trigger gone.
+      owner().$executeRawUnsafe(
+        'TRUNCATE TABLE patient_allergy_absence CASCADE',
+      ),
+    ).rejects.toThrow(/patient_allergy_absence is never deleted/);
 
     expect(await prisma.patientAllergyAbsence.count()).toBe(1);
   });
@@ -865,11 +870,11 @@ describe('las alergias del paciente contra PostgreSQL', () => {
     const doctor = await createUser(prisma);
     // Una fila como las de antes de la migración: sin autor. `replica` apaga
     // los disparadores, que es lo único que permite recrear el pasado.
-    const [, legacy] = await prisma.$transaction([
-      prisma.$executeRawUnsafe(
+    const [, legacy] = await owner().$transaction([
+      owner().$executeRawUnsafe(
         `SET LOCAL session_replication_role = 'replica'`,
       ),
-      prisma.$queryRawUnsafe<{ id: string }[]>(
+      owner().$queryRawUnsafe<{ id: string }[]>(
         `INSERT INTO patient_allergy (patient_id, substance_text, criticality)
          VALUES ($1::uuid, 'Penicilina', 'HIGH') RETURNING id`,
         patient.id,
@@ -913,7 +918,7 @@ describe('las alergias del paciente contra PostgreSQL', () => {
       ),
     ).rejects.toThrow(/never deleted/);
     await expect(
-      prisma.$executeRawUnsafe(`TRUNCATE patient_allergy CASCADE`),
+      owner().$executeRawUnsafe(`TRUNCATE patient_allergy CASCADE`),
     ).rejects.toThrow(/never deleted/);
     await expect(prisma.patientAllergy.count()).resolves.toBe(1);
   });

@@ -21,7 +21,7 @@ import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 import { MAILER } from '../../src/shared/mail/mail.port';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import { FakeMailer } from './setup/fake-mailer';
 import { createPatient, createSite, establishmentId } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
@@ -88,6 +88,7 @@ interface RolePermissionsBody {
 
 describe('la administración de cuentas y roles por HTTP', () => {
   const db = useDatabase();
+  const owner = useOwnerDatabase();
   let app: NestExpressApplication;
   let prisma: PrismaClient;
   let registry: RolePermissionRegistry;
@@ -2171,7 +2172,7 @@ describe('la administración de cuentas y roles por HTTP', () => {
       const operator = await signInWithResetPermission();
       const doctor = await enrolledDoctor();
 
-      await prisma.$executeRawUnsafe(`
+      await owner().$executeRawUnsafe(`
         CREATE OR REPLACE FUNCTION test_refuse_mfa_reset_audit()
         RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN
@@ -2187,7 +2188,7 @@ describe('la administración de cuentas y roles por HTTP', () => {
         END;
         $$;
       `);
-      await prisma.$executeRawUnsafe(`
+      await owner().$executeRawUnsafe(`
         CREATE TRIGGER trg_test_refuse_mfa_reset_audit
         BEFORE INSERT ON access_audit
         FOR EACH ROW EXECUTE FUNCTION test_refuse_mfa_reset_audit()
@@ -2196,10 +2197,10 @@ describe('la administración de cuentas y roles por HTTP', () => {
       try {
         await resetMfa(doctor.userId, operator.token).expect(500);
       } finally {
-        await prisma.$executeRawUnsafe(
+        await owner().$executeRawUnsafe(
           'DROP TRIGGER IF EXISTS trg_test_refuse_mfa_reset_audit ON access_audit',
         );
-        await prisma.$executeRawUnsafe(
+        await owner().$executeRawUnsafe(
           'DROP FUNCTION IF EXISTS test_refuse_mfa_reset_audit()',
         );
       }

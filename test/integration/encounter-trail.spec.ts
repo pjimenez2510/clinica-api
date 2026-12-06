@@ -1,7 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createEncounter,
   createPatient,
@@ -19,6 +19,7 @@ import {
  * everything.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 const MINUTE = 60_000;
 
 async function anAttention(prisma: PrismaClient) {
@@ -48,7 +49,7 @@ describe('EN-018 una atención no se borra', () => {
       prisma.$executeRaw`DELETE FROM encounter WHERE id = ${encounter.id}::uuid`,
     ).rejects.toThrow(/encounter_never_deleted/);
     await expect(
-      prisma.$executeRawUnsafe('TRUNCATE encounter CASCADE'),
+      owner().$executeRawUnsafe('TRUNCATE encounter CASCADE'),
     ).rejects.toThrow(/encounter_never_deleted/);
 
     // Control positivo: la misma atención se anula, con quién y cuándo, y
@@ -186,7 +187,7 @@ describe('EN-133 el historial de estados lo escribe la base', () => {
       prisma.$executeRaw`DELETE FROM encounter_status_history WHERE id = ${row!.id}`,
     ).rejects.toThrow(/encounter_status_history_immutable/);
     await expect(
-      prisma.$executeRawUnsafe('TRUNCATE encounter_status_history'),
+      owner().$executeRawUnsafe('TRUNCATE encounter_status_history'),
     ).rejects.toThrow(/encounter_status_history_immutable/);
 
     // Control positivo: el historial crece, con la misma tabla y sin tocarla.

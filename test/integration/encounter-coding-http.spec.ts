@@ -14,7 +14,7 @@ import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/ro
 import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createConsultation,
   createPatient,
@@ -76,6 +76,7 @@ interface ProcedureBody {
 
 describe('el bloque K por HTTP', () => {
   const db = useDatabase();
+  const owner = useOwnerDatabase();
   let app: NestExpressApplication;
   let prisma: PrismaClient;
   let registry: RolePermissionRegistry;
@@ -1575,7 +1576,7 @@ describe('el bloque K por HTTP', () => {
         data: { encounterId: annulled.id, conceptId: i10, cie10Code: 'I10X', cie10Display: 'Hipertensión', certainty: 'DEFINITIVE', occurrence: 'FIRST_TIME' }, // prettier-ignore
       });
       // Annulled behind the triggers: what is tested is the READ of it.
-      await prisma.$transaction(async (tx) => {
+      await owner().$transaction(async (tx) => {
         await tx.$executeRawUnsafe(`SET LOCAL session_replication_role = 'replica'`); // prettier-ignore
         const by = await tx.practitioner.findUniqueOrThrow({ where: { id: doctorPractitionerId } }); // prettier-ignore
         await tx.encounter.update({
@@ -1659,7 +1660,7 @@ describe('el bloque K por HTTP', () => {
         last: null,
         elsewhere: true,
       });
-      await prisma.$transaction(async (tx) => {
+      await owner().$transaction(async (tx) => {
         await tx.$executeRawUnsafe(`SET LOCAL session_replication_role = 'replica'`); // prettier-ignore
         await tx.encounter.delete({ where: { id: atOtherSite.id } });
       });

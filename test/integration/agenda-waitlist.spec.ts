@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { WaitlistEntryClosedError } from '../../src/modules/agenda/domain/agenda.errors';
 import { translateWaitlistRejection } from '../../src/modules/agenda/infrastructure/prisma-waitlist.repository';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createConsultation,
   createPatient,
@@ -27,6 +27,7 @@ import {
  * writes the service, and no constraint can stand in for them.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 let sequence = 0;
 function next(): string {
@@ -506,7 +507,7 @@ describe('waitlist entry invariants (migration 20260819125906)', () => {
 
       // TRUNCATE no dispara los disparadores de fila y necesita el suyo.
       const truncated = await rejectionOf(
-        prisma.$executeRawUnsafe('TRUNCATE TABLE waitlist_contact_attempt'),
+        owner().$executeRawUnsafe('TRUNCATE TABLE waitlist_contact_attempt'),
       );
       expect(truncated.message).toMatch(/append-only/);
       expect(await prisma.waitlistContactAttempt.count()).toBe(2);

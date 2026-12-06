@@ -24,7 +24,7 @@ import {
 } from '../../src/shared/domain/clinic-time';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createPatient,
   createPractitioner,
@@ -84,6 +84,7 @@ interface Receivables {
 
 describe('caja: los reportes de recaudación y de saldos (B28)', () => {
   const db = useDatabase();
+  const owner = useOwnerDatabase();
   let app: NestExpressApplication;
   let prisma: PrismaClient;
   let registry: RolePermissionRegistry;
@@ -624,10 +625,10 @@ describe('caja: los reportes de recaudación y de saldos (B28)', () => {
     expect(await trail()).toHaveLength(2);
 
     // The trail refuses the row: the download fails closed.
-    await prisma.$executeRawUnsafe(`
+    await owner().$executeRawUnsafe(`
       CREATE FUNCTION test_refuse_export() RETURNS trigger LANGUAGE plpgsql AS
       $$ BEGIN RAISE EXCEPTION 'trail down'; END $$`);
-    await prisma.$executeRawUnsafe(`
+    await owner().$executeRawUnsafe(`
       CREATE TRIGGER test_refuse_export BEFORE INSERT ON access_audit
       FOR EACH ROW WHEN (NEW.resource_type = 'receivables_report')
       EXECUTE FUNCTION test_refuse_export()`);
@@ -637,8 +638,8 @@ describe('caja: los reportes de recaudación y de saldos (B28)', () => {
       expect((refused.body as { code: string }).code).toBe('EXPORT_NOT_RECORDED'); // prettier-ignore
       expect(refused.text).not.toContain('quien_debe');
     } finally {
-      await prisma.$executeRawUnsafe('DROP TRIGGER test_refuse_export ON access_audit'); // prettier-ignore
-      await prisma.$executeRawUnsafe('DROP FUNCTION test_refuse_export()');
+      await owner().$executeRawUnsafe('DROP TRIGGER test_refuse_export ON access_audit'); // prettier-ignore
+      await owner().$executeRawUnsafe('DROP FUNCTION test_refuse_export()');
     }
     expect(await trail()).toHaveLength(2);
   });

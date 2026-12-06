@@ -16,7 +16,7 @@ import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/ro
 import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createEncounter,
   createPatient,
@@ -46,6 +46,7 @@ interface Problem {
 
 describe('los antecedentes con el alcance de la cita o la atención, por HTTP', () => {
   const db = useDatabase();
+  const owner = useOwnerDatabase();
   let app: NestExpressApplication;
   let prisma: PrismaClient;
   let registry: RolePermissionRegistry;
@@ -299,7 +300,7 @@ describe('los antecedentes con el alcance de la cita o la atención, por HTTP', 
 
   it('EN-318 si la fila del intento rechazado no se escribe, la respuesta sigue siendo el 403 (falla abierta, D-369 §2)', async () => {
     const { patient } = await attendedAtSouth();
-    await prisma.$executeRawUnsafe(`
+    await owner().$executeRawUnsafe(`
       CREATE OR REPLACE FUNCTION test_refuse_read_denied() RETURNS trigger
       LANGUAGE plpgsql AS $$
       BEGIN
@@ -308,7 +309,7 @@ describe('los antecedentes con el alcance de la cita o la atención, por HTTP', 
         END IF;
         RETURN NEW;
       END $$`);
-    await prisma.$executeRawUnsafe(`
+    await owner().$executeRawUnsafe(`
       CREATE TRIGGER test_refuse_read_denied BEFORE INSERT ON access_audit
       FOR EACH ROW EXECUTE FUNCTION test_refuse_read_denied()`);
     try {
@@ -325,10 +326,12 @@ describe('los antecedentes con el alcance de la cita o la atención, por HTTP', 
         prisma.accessAudit.count({ where: { action: 'READ_DENIED' } }),
       ).resolves.toBe(0);
     } finally {
-      await prisma.$executeRawUnsafe(
+      await owner().$executeRawUnsafe(
         'DROP TRIGGER test_refuse_read_denied ON access_audit',
       );
-      await prisma.$executeRawUnsafe('DROP FUNCTION test_refuse_read_denied()');
+      await owner().$executeRawUnsafe(
+        'DROP FUNCTION test_refuse_read_denied()',
+      );
     }
   });
 

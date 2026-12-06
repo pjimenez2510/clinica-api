@@ -12,7 +12,7 @@ import { addDays, clinicalDateOf } from '../../src/shared/domain/clinic-time';
 import { extractDatabaseProblem } from '../../src/shared/http/database-problem';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import { createPatient, createSite } from './setup/fixtures';
 
 /**
@@ -35,6 +35,7 @@ import { createPatient, createSite } from './setup/fixtures';
  * prices are open-ended from 2026-01-01.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 /** `CONS-MG-PV` costs 30.00 and `CONS-DER-PV` 50.00 in PARTICULAR. */
 const GENERAL = 'CONS-MG-PV';
@@ -459,13 +460,13 @@ describe('BI-195, BI-198, BI-184 lo que la revisión encontró', () => {
   it('BI-195 no devuelve un cargo anulado antes de esta entrega: no tiene versión y ya se registró otro', async () => {
     const raised = await charge();
     // As BI-059 left them: voided by hand, no stamp, no version.
-    await context.prisma.$executeRaw`
+    await owner().$executeRaw`
       ALTER TABLE "charge_item" DISABLE TRIGGER "trg_charge_item_record_version"`;
     await context.prisma.chargeItem.update({
       where: { id: raised.id },
       data: { status: 'CANCELLED', voidedAt: new Date(), voidedById: context.userId, voidReason: 'Error' }, // prettier-ignore
     });
-    await context.prisma.$executeRaw`
+    await owner().$executeRaw`
       ALTER TABLE "charge_item" ENABLE TRIGGER "trg_charge_item_record_version"`;
 
     const rejection = await rejectionOf(

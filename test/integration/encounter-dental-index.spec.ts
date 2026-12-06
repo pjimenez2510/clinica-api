@@ -8,7 +8,7 @@ import { extractDatabaseProblem } from '../../src/shared/http/database-problem';
 import type { DentalIndexAudit } from '../../src/modules/encounter/domain/dental-index.repository';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createEncounter,
   createPatient,
@@ -37,6 +37,7 @@ function stampBy(userId: string): DentalIndexAudit {
  * age is the one named whatever day the suite runs.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 const dentalOf = (prisma: PrismaClient) =>
   new PrismaDentalIndexRepository(prisma as unknown as PrismaService);
@@ -143,7 +144,7 @@ describe('EN-052 el índice CEO-D / CPO-D contra la base', () => {
     // An attention whose age was never frozen (a row older than EN-008). The
     // age cannot be changed (`trg_encounter_age_frozen`), so the trigger is
     // set aside for this one statement, inside its own transaction.
-    await prisma.$transaction(async (tx) => {
+    await owner().$transaction(async (tx) => {
       await tx.$executeRaw`ALTER TABLE encounter DISABLE TRIGGER trg_encounter_age_frozen`;
       await tx.$executeRaw`
         UPDATE encounter SET age_years = NULL, age_months = NULL, age_days = NULL

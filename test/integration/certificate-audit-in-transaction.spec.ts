@@ -5,7 +5,7 @@ import type { CertificatePlan } from '../../src/modules/certificates/domain/cert
 import { PrismaCertificateRepository } from '../../src/modules/certificates/infrastructure/prisma-certificate.repository';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import { auditBy, refuseAuditRowsOf } from './setup/write-audit';
 import {
   createEncounter,
@@ -24,6 +24,7 @@ import {
  * (`READ` of form 117 and of the list) keep the fail-open recorder.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 const TYPE = 'certificate';
 
 async function aScene(prisma: PrismaClient) {
@@ -69,7 +70,7 @@ describe('EN-319 la fila de bitácora de un certificado va en la transacción de
     const issue = () =>
       repository.issue({ encounterId: scene.encounter.id, sites: 'all', audit: auditBy(scene.userId, TYPE, 'CREATE') }, attendance(scene.practitionerId)); // prettier-ignore
 
-    const allow = await refuseAuditRowsOf(prisma, TYPE);
+    const allow = await refuseAuditRowsOf(owner(), TYPE);
     try {
       await expect(issue()).rejects.toThrow(/access_audit row refused/);
       await expect(prisma.medicalCertificate.count()).resolves.toBe(0);
@@ -103,7 +104,7 @@ describe('EN-319 la fila de bitácora de un certificado va en la transacción de
     const revokedAt = async (id: string) =>
       (await prisma.medicalCertificate.findUniqueOrThrow({ where: { id } })).revokedAt; // prettier-ignore
 
-    const allow = await refuseAuditRowsOf(prisma, TYPE);
+    const allow = await refuseAuditRowsOf(owner(), TYPE);
     try {
       await expect(revoke()).rejects.toThrow(/access_audit row refused/);
       await expect(correct()).rejects.toThrow(/access_audit row refused/);

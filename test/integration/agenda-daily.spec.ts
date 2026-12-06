@@ -1,7 +1,6 @@
-import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 import { PinoLogger } from 'nestjs-pino';
-import { describe, expect, inject, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { AgendaService } from '../../src/modules/agenda/application/agenda.service';
 import {
@@ -20,7 +19,7 @@ import {
   clinicalDateOf,
   parseClinicalDate,
 } from '../../src/shared/domain/clinic-time';
-import { useDatabase } from './setup/database';
+import { newTestClient, useDatabase } from './setup/database';
 import {
   createPatient,
   createPractitioner,
@@ -529,11 +528,7 @@ async function provokeSerialisationFailure(ids: {
   firstPatientId: string;
   secondPatientId: string;
 }): Promise<Error> {
-  const url = inject('databaseUrl');
-  const clients = [
-    new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) }),
-    new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) }),
-  ];
+  const clients = [newTestClient(), newTestClient()];
 
   const read = barrier(2);
   const written = barrier(2);

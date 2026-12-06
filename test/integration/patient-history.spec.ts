@@ -9,7 +9,7 @@ import {
 } from '../../src/modules/encounter/infrastructure/prisma-patient-history.repository';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   auditBy,
   auditRows,
@@ -30,6 +30,7 @@ import {
  * database can show it holds.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 const historyOf = (prisma: PrismaClient) =>
   new PrismaPatientHistoryRepository(prisma as unknown as PrismaService);
@@ -143,7 +144,7 @@ describe('los antecedentes del paciente contra PostgreSQL', () => {
     // Refused by its own trigger, or first by a table that points at it
     // (`ai_suggestion`, AS-266): either way nothing is truncated.
     await expect(
-      prisma.$executeRawUnsafe(`TRUNCATE patient_history`),
+      owner().$executeRawUnsafe(`TRUNCATE patient_history`),
     ).rejects.toThrow(/never deleted|cannot truncate a table referenced/);
     await expect(
       prisma.$executeRawUnsafe(
@@ -393,7 +394,7 @@ describe('EN-319 la fila de bitácora de un antecedente va en su transacción', 
       recordedById: author.id,
       audit: auditBy(author.id, TYPE),
     };
-    const allow = await refuseAuditRowsOf(prisma, TYPE);
+    const allow = await refuseAuditRowsOf(owner(), TYPE);
     try {
       await expect(historyOf(prisma).record(asthma)).rejects.toThrow(
         /access_audit row refused/,
@@ -435,7 +436,7 @@ describe('EN-319 la fila de bitácora de un antecedente va en su transacción', 
     const stored = () =>
       prisma.patientHistory.findUniqueOrThrow({ where: { id: entry.id }, select: { description: true, refutedAt: true } }); // prettier-ignore
 
-    let allow = await refuseAuditRowsOf(prisma, TYPE);
+    let allow = await refuseAuditRowsOf(owner(), TYPE);
     try {
       await expect(edit()).rejects.toThrow(/access_audit row refused/);
       await expect(refute()).rejects.toThrow(/access_audit row refused/);
@@ -451,7 +452,7 @@ describe('EN-319 la fila de bitácora de un antecedente va en su transacción', 
     expect(changed.description).toBe('HTA');
     expect(changed.refutedAt).not.toBeNull();
 
-    allow = await refuseAuditRowsOf(prisma, TYPE);
+    allow = await refuseAuditRowsOf(owner(), TYPE);
     try {
       await expect(reactivate()).rejects.toThrow(/access_audit row refused/);
       expect((await stored()).refutedAt).not.toBeNull();

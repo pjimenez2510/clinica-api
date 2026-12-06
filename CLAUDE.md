@@ -108,6 +108,19 @@ líneas por sí solo no es motivo. → ADR-008 §2.
   todas las sedes va con `asEverySite(motivo)` y su motivo en la lista cerrada;
   si no, sale vacía **sin error** para una cuenta de una sede. Se mira con
   `recepcion.norte@`, la única de la semilla que no es de toda la clínica.
+- **La integración entra como la API** (D-439 §3): el contenedor ejecuta
+  `deploy/postgres-init/10-clinica-api.sh` y `useDatabase()` conecta como
+  `clinica_api` (miembro de `clinica_app`, sin superusuario), con el pool por
+  sede de la aplicación. Lo que la API no puede —`TRUNCATE`,
+  `session_replication_role`, desactivar un disparador, crear una función o
+  un disparador de prueba, `ALTER DATABASE`, una función de migración— va por
+  `useOwnerDatabase()`, una conexión de dueño aparte y explícita; nunca con
+  `SET ROLE` en el cliente de la prueba (no puede). Una conexión propia más
+  (carreras, presupuestos, registro de consultas) se pide con
+  `newTestClient()`, no con un `PrismaPg` suelto: sin el pool por sede no ve
+  ninguna fila de las cinco tablas. Las semillas corren con
+  `inject('ownerDatabaseUrl')`, como en producción. `INTEGRATION_DB_ROLE=owner`
+  vuelve al dueño sólo para comparar un fallo, nunca para que una prueba pase.
 
 ## 6. Seguridad y datos personales
 

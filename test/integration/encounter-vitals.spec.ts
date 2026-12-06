@@ -8,7 +8,7 @@ import { extractDatabaseProblem } from '../../src/shared/http/database-problem';
 import '../../src/modules/encounter/infrastructure/encounter.constraints';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import { auditBy, openAudit } from './setup/write-audit';
 import {
   createPatient,
@@ -37,6 +37,7 @@ import {
  *    an import or a `psql` walks straight past.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 const repositoryOf = (prisma: PrismaClient) =>
   new PrismaEncounterRepository(prisma as unknown as PrismaService);
@@ -582,18 +583,18 @@ describe('los signos vitales de la atención', () => {
     const { site, encounter, practitioner } = await anEncounter(prisma);
     // Una fila como las de antes de la migración: sin autor. Se recrea el
     // pasado quitando la comprobación un instante, en una transacción.
-    await prisma.$transaction([
-      prisma.$executeRawUnsafe(
+    await owner().$transaction([
+      owner().$executeRawUnsafe(
         `SET LOCAL session_replication_role = 'replica'`,
       ),
-      prisma.$executeRawUnsafe(
+      owner().$executeRawUnsafe(
         `ALTER TABLE encounter_vitals DROP CONSTRAINT encounter_vitals_names_its_author`,
       ),
-      prisma.$executeRawUnsafe(
+      owner().$executeRawUnsafe(
         `INSERT INTO encounter_vitals (encounter_id, weight_kg) VALUES ($1::uuid, 68)`,
         encounter.id,
       ),
-      prisma.$executeRawUnsafe(
+      owner().$executeRawUnsafe(
         `ALTER TABLE encounter_vitals ADD CONSTRAINT encounter_vitals_names_its_author
            CHECK (recorded_by IS NOT NULL OR corrected_by IS NOT NULL) NOT VALID`,
       ),
@@ -835,10 +836,10 @@ describe('los signos vitales de la atención', () => {
     // Its annulment references it (EN-316): the foreign key refuses a plain
     // TRUNCATE first, and CASCADE goes past it to the trigger.
     await expect(
-      prisma.$executeRaw`TRUNCATE record_version_test_mark`,
+      owner().$executeRaw`TRUNCATE record_version_test_mark`,
     ).rejects.toThrow(/foreign key/);
     await expect(
-      prisma.$executeRaw`TRUNCATE record_version_test_mark CASCADE`,
+      owner().$executeRaw`TRUNCATE record_version_test_mark CASCADE`,
       // Its own trigger, by name: the annulment has one too.
     ).rejects.toThrow(/record_version_test_mark is insert-only/);
     await expect(
@@ -955,7 +956,7 @@ describe('los signos vitales de la atención', () => {
     await expect(mark()).rejects.toThrow(/declared evaluation database/);
     await expect(prisma.$executeRaw`DELETE FROM evaluation_database`).rejects.toThrow(/insert-only/); // prettier-ignore
     await expect(prisma.$executeRaw`UPDATE evaluation_database SET database_name = current_database()`).rejects.toThrow(/insert-only/); // prettier-ignore
-    await expect(prisma.$executeRaw`TRUNCATE evaluation_database`).rejects.toThrow(/insert-only/); // prettier-ignore
+    await expect(owner().$executeRaw`TRUNCATE evaluation_database`).rejects.toThrow(/insert-only/); // prettier-ignore
     await expect(
       prisma.evaluationDatabase.create({ data: { singleton: false, databaseName: 'x', declaredFromOsUser: 'autor' } }), // prettier-ignore
     ).rejects.toThrow(/evaluation_database_single_row/);
@@ -1002,7 +1003,7 @@ describe('los signos vitales de la atención', () => {
     await expect(annul(tested.id, admin.id)).rejects.toThrow(/record_version_test_mark_annulment_pkey/); // prettier-ignore
     await expect(prisma.$executeRaw`UPDATE record_version_test_mark_annulment SET reason = 'otra'`).rejects.toThrow(/insert-only/); // prettier-ignore
     await expect(prisma.$executeRaw`DELETE FROM record_version_test_mark_annulment`).rejects.toThrow(/insert-only/); // prettier-ignore
-    await expect(prisma.$executeRaw`TRUNCATE record_version_test_mark_annulment`).rejects.toThrow(/insert-only/); // prettier-ignore
+    await expect(owner().$executeRaw`TRUNCATE record_version_test_mark_annulment`).rejects.toThrow(/insert-only/); // prettier-ignore
     // The mark it annuls stays, as the version does.
     expect(await prisma.recordVersionTestMark.count()).toBe(1);
   });

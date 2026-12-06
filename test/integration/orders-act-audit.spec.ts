@@ -9,7 +9,7 @@ import type { PrismaService } from '../../src/shared/infrastructure/prisma/prism
 import type { ScopedRequester } from '../../src/shared/kernel/requester';
 
 import { aScene } from './orders-fixtures';
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import { createUser } from './setup/fixtures';
 import { refuseAuditRowsOf } from './setup/write-audit';
 
@@ -24,6 +24,7 @@ import { refuseAuditRowsOf } from './setup/write-audit';
  * the real recorder, so the reads' failure policy is the adapter's own.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 const TYPE = 'service_order';
 
 const quietLogger = {
@@ -79,11 +80,8 @@ const orderOf = (prisma: PrismaClient, id: string) =>
   });
 
 /** Runs `act` with the trail refused, then lets it through again. */
-async function refused(
-  prisma: PrismaClient,
-  act: () => Promise<unknown>,
-): Promise<void> {
-  const allow = await refuseAuditRowsOf(prisma, TYPE);
+async function refused(act: () => Promise<unknown>): Promise<void> {
+  const allow = await refuseAuditRowsOf(owner(), TYPE);
   try {
     await expect(act()).rejects.toThrow(/access_audit row refused/);
   } finally {
@@ -96,7 +94,7 @@ describe('ORD-191 los actos de la orden escriben su fila en su transacción', ()
     const prisma = db();
     const { service, requester, draft } = await aService(prisma);
 
-    await refused(prisma, () => service.compose(draft, requester));
+    await refused(() => service.compose(draft, requester));
     await expect(prisma.serviceOrder.count()).resolves.toBe(0);
 
     // Control positivo: la misma llamada, con la bitácora abierta.
@@ -115,26 +113,26 @@ describe('ORD-191 los actos de la orden escriben su fila en su transacción', ()
       service.rewrite({ ...draft, priority: 'URGENT', orderId: id, revision: await revision() }, requester); // prettier-ignore
 
     // Reescribir.
-    await refused(prisma, rewrite);
+    await refused(rewrite);
     expect((await orderOf(prisma, id)).priority).toBe('ROUTINE');
     await rewrite();
     expect((await orderOf(prisma, id)).priority).toBe('URGENT');
 
     // Descartar.
-    await refused(prisma, () => service.discard(id, requester));
+    await refused(() => service.discard(id, requester));
     expect((await orderOf(prisma, id)).status).toBe('DRAFT');
     await service.discard(id, requester);
     expect((await orderOf(prisma, id)).status).toBe('DISCARDED');
 
     // Recuperar.
-    await refused(prisma, () => service.restore(id, requester));
+    await refused(() => service.restore(id, requester));
     expect((await orderOf(prisma, id)).status).toBe('DISCARDED');
     await service.restore(id, requester);
     expect((await orderOf(prisma, id)).status).toBe('DRAFT');
 
     // Emitir.
     const issue = async () => service.issue(id, await revision(), requester);
-    await refused(prisma, issue);
+    await refused(issue);
     expect((await orderOf(prisma, id)).status).toBe('DRAFT');
     await issue();
     expect((await orderOf(prisma, id)).status).toBe('ISSUED');
@@ -159,7 +157,7 @@ describe('ORD-191 los actos de la orden escriben su fila en su transacción', ()
       prisma.accessAudit.count({ where: { resourceType: TYPE, resourceId: id, action: 'READ', userId } }); // prettier-ignore
 
     // Con la bitácora caída, la orden se abre igual y no queda fila.
-    const allow = await refuseAuditRowsOf(prisma, TYPE);
+    const allow = await refuseAuditRowsOf(owner(), TYPE);
     try {
       await expect(service.byId(id, reader)).resolves.toMatchObject({ id });
       await expect(service.ofEncounter(scene.encounter.id, reader)).resolves.toHaveLength(1); // prettier-ignore

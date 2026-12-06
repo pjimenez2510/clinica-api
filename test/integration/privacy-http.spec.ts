@@ -23,7 +23,7 @@ import {
 } from '../../src/shared/domain/clinic-time';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createDiagnosis,
   createEncounter,
@@ -107,6 +107,7 @@ interface RequestBody {
  */
 describe('privacy por HTTP', () => {
   const db = useDatabase();
+  const owner = useOwnerDatabase();
   let app: NestExpressApplication;
   let prisma: PrismaClient;
   let registry: RolePermissionRegistry;
@@ -258,7 +259,7 @@ describe('privacy por HTTP', () => {
    * fail-closed requirements. Dropped by the returned function.
    */
   async function refuseTrail(resourceType: string, action: string) {
-    await prisma.$executeRawUnsafe(`
+    await owner().$executeRawUnsafe(`
       CREATE OR REPLACE FUNCTION test_refuse_trail() RETURNS TRIGGER
       LANGUAGE plpgsql AS $$
       BEGIN
@@ -267,14 +268,14 @@ describe('privacy por HTTP', () => {
         END IF;
         RETURN NEW;
       END; $$`);
-    await prisma.$executeRawUnsafe(`
+    await owner().$executeRawUnsafe(`
       CREATE TRIGGER trg_test_refuse_trail BEFORE INSERT ON access_audit
       FOR EACH ROW EXECUTE FUNCTION test_refuse_trail()`);
     return async () => {
-      await prisma.$executeRawUnsafe(
+      await owner().$executeRawUnsafe(
         'DROP TRIGGER trg_test_refuse_trail ON access_audit',
       );
-      await prisma.$executeRawUnsafe('DROP FUNCTION test_refuse_trail()');
+      await owner().$executeRawUnsafe('DROP FUNCTION test_refuse_trail()');
     };
   }
 

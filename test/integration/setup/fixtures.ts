@@ -533,6 +533,11 @@ export async function createIssuedPrescription(
      * the copy switched off for the one write, which is what this does.
      */
     issuedBeforeAllergyCopy?: boolean;
+    /**
+     * `useOwnerDatabase()`, with `issuedBeforeAllergyCopy`: switching a
+     * trigger off is DDL, which the API's account cannot do.
+     */
+    owner?: PrismaClient;
   } = {},
 ) {
   const {
@@ -563,7 +568,10 @@ export async function createIssuedPrescription(
         }
       : {};
   if (options.issuedBeforeAllergyCopy === true) {
-    return prisma.$transaction(async (tx) => {
+    if (!options.owner) {
+      throw new Error('issuedBeforeAllergyCopy needs the owner connection');
+    }
+    return options.owner.$transaction(async (tx) => {
       await tx.$executeRawUnsafe(
         'ALTER TABLE "prescription" DISABLE TRIGGER "prescription_allergies_required_at_issue"',
       );

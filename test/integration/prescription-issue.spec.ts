@@ -21,7 +21,7 @@ import type { AccessAuditRecorder } from '../../src/shared/audit/access-audit.po
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { attemptWhileAnnulled } from './setup/encounter-race';
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import { revisionNow } from './setup/read-revision';
 import { auditBy } from './setup/write-audit';
 import {
@@ -63,6 +63,7 @@ import {
  * check would look indistinguishable from a database guarantee.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 /** PR-038, PR-039. Art. 5.e of the receta, demanded at the issue. */
 const INDICATIONS = {
@@ -1037,14 +1038,14 @@ describe('la receta contra PostgreSQL', () => {
      * escribió en la misma transacción, así que sólo la atomicidad puede
      * deshacerla.
      */
-    await prisma.$executeRawUnsafe(`
+    await owner().$executeRawUnsafe(`
       CREATE OR REPLACE FUNCTION test_refuse_prescription_insert()
       RETURNS TRIGGER LANGUAGE plpgsql AS $$
       BEGIN
         RAISE EXCEPTION 'test_forced_failure';
       END;
       $$`);
-    await prisma.$executeRawUnsafe(`
+    await owner().$executeRawUnsafe(`
       CREATE TRIGGER test_refuse_prescription_insert
         BEFORE INSERT ON prescription FOR EACH ROW
         WHEN (NEW.encounter_id = '${encounter.id}'::uuid)
@@ -1054,10 +1055,10 @@ describe('la receta contra PostgreSQL', () => {
         service.correct(composed.prescription.id, 'Error de prescripción', who),
       ).rejects.toThrow(/test_forced_failure/);
     } finally {
-      await prisma.$executeRawUnsafe(
+      await owner().$executeRawUnsafe(
         'DROP TRIGGER IF EXISTS test_refuse_prescription_insert ON prescription',
       );
-      await prisma.$executeRawUnsafe(
+      await owner().$executeRawUnsafe(
         'DROP FUNCTION IF EXISTS test_refuse_prescription_insert()',
       );
     }

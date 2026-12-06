@@ -27,7 +27,7 @@ import {
 import { extractDatabaseProblem } from '../../src/shared/http/database-problem';
 import '../../src/modules/encounter/infrastructure/encounter.constraints';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import { auditBy, openAudit } from './setup/write-audit';
 import {
   answerScreening,
@@ -53,6 +53,7 @@ import {
  * not edit signed notes» is a custom.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 const COMPLETE_002: NoteContent = {
   motivoConsulta: 'Dolor abdominal de dos días',
@@ -281,7 +282,7 @@ describe('la nota clínica firmada', () => {
     await aDraft(prisma);
 
     await failsWith(
-      prisma.$executeRawUnsafe(`TRUNCATE TABLE clinical_note CASCADE`),
+      owner().$executeRawUnsafe(`TRUNCATE TABLE clinical_note CASCADE`),
       'cannot be modified',
     );
 

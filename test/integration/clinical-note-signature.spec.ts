@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createEncounter,
   createPatient,
@@ -18,6 +18,7 @@ import {
  */
 describe('a note is signed, or it is not', () => {
   const db = useDatabase();
+  const owner = useOwnerDatabase();
 
   async function noteContext() {
     const prisma = db();
@@ -257,7 +258,9 @@ describe('a note is signed, or it is not', () => {
     });
 
     await expect(
-      prisma.$executeRawUnsafe('TRUNCATE TABLE clinical_note'),
-    ).rejects.toThrow();
+      // CASCADE, or the foreign keys refuse it before the trigger runs and
+      // the test would pass with the trigger gone.
+      owner().$executeRawUnsafe('TRUNCATE TABLE clinical_note CASCADE'),
+    ).rejects.toThrow(/signed and cannot be modified/);
   });
 });

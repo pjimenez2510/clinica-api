@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { GEMINI_MODELS } from '../../src/modules/assistant/infrastructure/model-routing';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createEncounter,
   createPatient,
@@ -21,6 +21,7 @@ import {
  * control through the same insert.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 /** An attention with its 002 (signed or not) and an answered attempt. */
 async function anAttention(prisma: PrismaClient, signed = true) {
@@ -237,7 +238,7 @@ describe('ai_suggestion_review (AS-145)', () => {
       prisma.aiSuggestionReview.delete({ where: { suggestionId: section.id } }),
     ).rejects.toThrow(/ai_suggestion_review_is_kept/);
     await expect(
-      prisma.$executeRawUnsafe('TRUNCATE ai_suggestion_review'),
+      owner().$executeRawUnsafe('TRUNCATE ai_suggestion_review'),
     ).rejects.toThrow(/insert-only/);
     expect(
       await prisma.aiSuggestionReview.count({

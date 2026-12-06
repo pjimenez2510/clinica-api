@@ -20,7 +20,7 @@ import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.ser
 
 import { clinicalDateOf } from '../../src/shared/domain/clinic-time';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createDiagnosis,
   createExamService,
@@ -77,6 +77,7 @@ interface RenderBody {
 
 describe('los documentos por HTTP', () => {
   const db = useDatabase();
+  const owner = useOwnerDatabase();
   let app: NestExpressApplication;
   let prisma: PrismaClient;
   let registry: RolePermissionRegistry;
@@ -402,10 +403,10 @@ describe('los documentos por HTTP', () => {
 
       // The THIRD insert fails inside PostgreSQL, after the first two went
       // through: only a real transaction leaves none of the three behind.
-      await prisma.$executeRawUnsafe(`
+      await owner().$executeRawUnsafe(`
         CREATE FUNCTION test_refuse_certificate() RETURNS trigger AS $$
         BEGIN RAISE EXCEPTION 'refused by the test'; END $$ LANGUAGE plpgsql`);
-      await prisma.$executeRawUnsafe(`
+      await owner().$executeRawUnsafe(`
         CREATE TRIGGER test_refuse_certificate BEFORE INSERT ON document_template
         FOR EACH ROW WHEN (NEW.kind = 'MEDICAL_CERTIFICATE')
         EXECUTE FUNCTION test_refuse_certificate()`);
@@ -418,10 +419,10 @@ describe('los documentos por HTTP', () => {
         expect(refused.status).toBeGreaterThanOrEqual(400);
         await expect(prisma.documentTemplate.count()).resolves.toBe(5);
       } finally {
-        await prisma.$executeRawUnsafe(
+        await owner().$executeRawUnsafe(
           'DROP TRIGGER test_refuse_certificate ON document_template',
         );
-        await prisma.$executeRawUnsafe(
+        await owner().$executeRawUnsafe(
           'DROP FUNCTION test_refuse_certificate()',
         );
       }
@@ -1395,14 +1396,14 @@ describe('los documentos por HTTP', () => {
 
     it('DOC-109 si el PDF no se puede archivar, la receta se anula igual', async () => {
       const first = await emitted('PRESCRIPTION', prescriptionId);
-      await prisma.$executeRawUnsafe(`
+      await owner().$executeRawUnsafe(`
         CREATE OR REPLACE FUNCTION test_refuse_render_insert()
         RETURNS TRIGGER LANGUAGE plpgsql AS $$
         BEGIN
           RAISE EXCEPTION 'test_forced_failure';
         END;
         $$`);
-      await prisma.$executeRawUnsafe(`
+      await owner().$executeRawUnsafe(`
         CREATE TRIGGER test_refuse_render_insert
           BEFORE INSERT ON document_render FOR EACH ROW
           EXECUTE FUNCTION test_refuse_render_insert()`);
@@ -1418,10 +1419,10 @@ describe('los documentos por HTTP', () => {
           documentArchived: false,
         });
       } finally {
-        await prisma.$executeRawUnsafe(
+        await owner().$executeRawUnsafe(
           'DROP TRIGGER IF EXISTS test_refuse_render_insert ON document_render',
         );
-        await prisma.$executeRawUnsafe(
+        await owner().$executeRawUnsafe(
           'DROP FUNCTION IF EXISTS test_refuse_render_insert()',
         );
       }
@@ -2365,7 +2366,7 @@ describe('los documentos por HTTP', () => {
           id: string;
         }
       ).id;
-      await prisma.$executeRawUnsafe(`
+      await owner().$executeRawUnsafe(`
         CREATE OR REPLACE FUNCTION test_refuse_identity_trail() RETURNS TRIGGER
         LANGUAGE plpgsql AS $$
         BEGIN
@@ -2374,7 +2375,7 @@ describe('los documentos por HTTP', () => {
           END IF;
           RETURN NEW;
         END; $$`);
-      await prisma.$executeRawUnsafe(`
+      await owner().$executeRawUnsafe(`
         CREATE TRIGGER trg_test_refuse_identity_trail BEFORE INSERT ON access_audit
         FOR EACH ROW EXECUTE FUNCTION test_refuse_identity_trail()`);
       try {
@@ -2391,10 +2392,10 @@ describe('los documentos por HTTP', () => {
         });
         expect(establishment.logoImageId).toBe(logoId);
       } finally {
-        await prisma.$executeRawUnsafe(
+        await owner().$executeRawUnsafe(
           'DROP TRIGGER trg_test_refuse_identity_trail ON access_audit',
         );
-        await prisma.$executeRawUnsafe(
+        await owner().$executeRawUnsafe(
           'DROP FUNCTION test_refuse_identity_trail()',
         );
       }
@@ -2722,7 +2723,7 @@ describe('los documentos por HTTP', () => {
       const { patientId } = await aRecordWithHistory();
       const requestId = await copyRequest(patientId);
       await answer(requestId, 'GRANTED');
-      await prisma.$executeRawUnsafe(`
+      await owner().$executeRawUnsafe(`
         CREATE OR REPLACE FUNCTION test_refuse_export() RETURNS TRIGGER
         LANGUAGE plpgsql AS $$
         BEGIN
@@ -2731,7 +2732,7 @@ describe('los documentos por HTTP', () => {
           END IF;
           RETURN NEW;
         END; $$`);
-      await prisma.$executeRawUnsafe(`
+      await owner().$executeRawUnsafe(`
         CREATE TRIGGER trg_test_refuse_export BEFORE INSERT ON access_audit
         FOR EACH ROW EXECUTE FUNCTION test_refuse_export()`);
       try {
@@ -2745,10 +2746,10 @@ describe('los documentos por HTTP', () => {
           prisma.accessAudit.count({ where: { action: 'EXPORT' } }),
         ).resolves.toBe(0);
       } finally {
-        await prisma.$executeRawUnsafe(
+        await owner().$executeRawUnsafe(
           'DROP TRIGGER trg_test_refuse_export ON access_audit',
         );
-        await prisma.$executeRawUnsafe('DROP FUNCTION test_refuse_export()');
+        await owner().$executeRawUnsafe('DROP FUNCTION test_refuse_export()');
       }
     });
 

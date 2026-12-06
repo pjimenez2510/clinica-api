@@ -1,7 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createEncounter,
   createPatient,
@@ -16,6 +16,7 @@ import {
  * rewritten (AS-580). Each refusal with its positive control.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 async function anAttention(prisma: PrismaClient) {
   const site = await createSite(prisma);
@@ -283,7 +284,7 @@ describe('listening_audio_event (AS-580)', () => {
       prisma.listeningAudioEvent.delete({ where: { id: row.id } }),
     ).rejects.toThrow(/listening_audio_event_is_kept/);
     await expect(
-      prisma.$executeRawUnsafe('TRUNCATE "listening_audio_event"'),
+      owner().$executeRawUnsafe('TRUNCATE "listening_audio_event"'),
     ).rejects.toThrow(/listening_audio_event_is_kept/);
 
     // Positive control: the row is still there, as it was.

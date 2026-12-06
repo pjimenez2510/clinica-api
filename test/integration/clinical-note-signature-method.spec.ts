@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createEncounter,
   createPatient,
@@ -15,6 +15,7 @@ import {
  */
 describe('EN-156 cómo se firmó la nota', () => {
   const db = useDatabase();
+  const owner = useOwnerDatabase();
 
   async function noteContext() {
     const prisma = db();
@@ -184,12 +185,13 @@ describe('EN-156 cómo se firmó la nota', () => {
     });
     // As the rows signed before this migration are: the default only runs at
     // the act of signing, so wiping it here reproduces them.
-    await prisma.$transaction([
-      prisma.$executeRawUnsafe(
+    await owner().$transaction([
+      owner().$executeRawUnsafe(
         'ALTER TABLE clinical_note DISABLE TRIGGER trg_clinical_note_immutable',
       ),
-      prisma.$executeRaw`UPDATE clinical_note SET signature_method = NULL WHERE id = ${note.id}::uuid`,
-      prisma.$executeRawUnsafe(
+      owner()
+        .$executeRaw`UPDATE clinical_note SET signature_method = NULL WHERE id = ${note.id}::uuid`,
+      owner().$executeRawUnsafe(
         'ALTER TABLE clinical_note ENABLE TRIGGER trg_clinical_note_immutable',
       ),
     ]);

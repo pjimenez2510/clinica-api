@@ -8,7 +8,7 @@ import { Quantity } from '../../src/modules/billing/domain/money';
 import { parseClinicalDate } from '../../src/shared/domain/clinic-time';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import { createPatient, createSite, createUser } from './setup/fixtures';
 import { insertVoucher } from './setup/sri-fixtures';
 
@@ -24,6 +24,7 @@ import { insertVoucher } from './setup/sri-fixtures';
  * very same path — so a rejection cannot come from a typo in the statement.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 const SERVICE_DATE = parseClinicalDate('2026-05-11'); // fecha-fija: fecha del servicio, no se compara con el reloj
 
@@ -561,12 +562,14 @@ describe('BI-170 la forma de pago de la factura', () => {
     const invoice = await anIssuedInvoice();
     // An invoice issued before the column existed has NULL. Recreated by
     // lifting the table's triggers for one statement, which is what the
-    // migration left behind for such rows.
-    await context.prisma
-      .$executeRaw`ALTER TABLE "invoice" DISABLE TRIGGER USER`;
-    await context.prisma
-      .$executeRaw`UPDATE "invoice" SET "payment_method" = NULL WHERE "id" = ${invoice.id}::uuid`;
-    await context.prisma.$executeRaw`ALTER TABLE "invoice" ENABLE TRIGGER USER`;
+    // migration left behind for such rows. In ONE transaction of the owner:
+    // the DDL is transactional, so a failure rolls the triggers back on
+    // instead of leaving `invoice` unguarded for the rest of the run.
+    await owner().$transaction([
+      owner().$executeRaw`ALTER TABLE "invoice" DISABLE TRIGGER USER`,
+      owner().$executeRaw`UPDATE "invoice" SET "payment_method" = NULL WHERE "id" = ${invoice.id}::uuid`, // prettier-ignore
+      owner().$executeRaw`ALTER TABLE "invoice" ENABLE TRIGGER USER`,
+    ]);
 
     expect(
       await rejectionOf(

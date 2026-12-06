@@ -5,7 +5,7 @@ import { BULK_REFUTATION_NOTE } from '../../src/modules/encounter/domain/allergy
 import { PrismaPatientAllergyRepository } from '../../src/modules/encounter/infrastructure/prisma-patient-allergy.repository';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import { auditBy, auditRows, refuseAuditRowsOf } from './setup/write-audit';
 import { createPatient, createPractitioner } from './setup/fixtures';
 
@@ -17,6 +17,7 @@ import { createPatient, createPractitioner } from './setup/fixtures';
  * open, writes both.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 const TYPE = 'patient_allergy';
 const REFUSED = /access_audit row refused/;
@@ -59,7 +60,7 @@ describe('EN-319 la fila de bitácora de una alergia va en su transacción', () 
     const prisma = db();
     const chart = await aChart(prisma);
 
-    const allow = await refuseAuditRowsOf(prisma, TYPE);
+    const allow = await refuseAuditRowsOf(owner(), TYPE);
     try {
       await expect(allergiesOf(prisma).record(penicillin(chart))).rejects.toThrow(REFUSED); // prettier-ignore
       await expect(prisma.patientAllergy.count({ where: { patientId: chart.patientId } })).resolves.toBe(0); // prettier-ignore
@@ -88,7 +89,7 @@ describe('EN-319 la fila de bitácora de una alergia va en su transacción', () 
     const stored = () =>
       prisma.patientAllergy.findUniqueOrThrow({ where: { id: allergy.id }, select: { reaction: true, refutedAt: true } }); // prettier-ignore
 
-    let allow = await refuseAuditRowsOf(prisma, TYPE);
+    let allow = await refuseAuditRowsOf(owner(), TYPE);
     try {
       await expect(edit()).rejects.toThrow(REFUSED);
       await expect(refute()).rejects.toThrow(REFUSED);
@@ -104,7 +105,7 @@ describe('EN-319 la fila de bitácora de una alergia va en su transacción', () 
     expect(changed.reaction).toBe('Angioedema');
     expect(changed.refutedAt).not.toBeNull();
 
-    allow = await refuseAuditRowsOf(prisma, TYPE);
+    allow = await refuseAuditRowsOf(owner(), TYPE);
     try {
       await expect(reactivate()).rejects.toThrow(REFUSED);
       expect((await stored()).refutedAt).not.toBeNull();
@@ -128,7 +129,7 @@ describe('EN-319 la fila de bitácora de «sin alergias conocidas» va en su tra
       audit: auditBy(chart.userId, TYPE, 'CREATE'),
     };
 
-    const allow = await refuseAuditRowsOf(prisma, TYPE);
+    const allow = await refuseAuditRowsOf(owner(), TYPE);
     try {
       await expect(allergiesOf(prisma).assertNoKnownAllergies(assertion)).rejects.toThrow(REFUSED); // prettier-ignore
       await expect(prisma.patientAllergyAbsence.count({ where: { patientId: chart.patientId } })).resolves.toBe(0); // prettier-ignore
@@ -160,7 +161,7 @@ describe('EN-319 la fila de bitácora de «sin alergias conocidas» va en su tra
         },
       });
 
-    const allow = await refuseAuditRowsOf(prisma, TYPE);
+    const allow = await refuseAuditRowsOf(owner(), TYPE);
     try {
       await expect(step()).rejects.toThrow(REFUSED);
       await expect(prisma.patientAllergy.count({ where: { patientId: chart.patientId, refutedAt: null } })).resolves.toBe(2); // prettier-ignore
@@ -192,7 +193,7 @@ describe('EN-319 la fila de bitácora de «sin alergias conocidas» va en su tra
     const retractedAt = async () =>
       (await prisma.patientAllergyAbsence.findUniqueOrThrow({ where: { id: asserted.id } })).retractedAt; // prettier-ignore
 
-    const allow = await refuseAuditRowsOf(prisma, TYPE);
+    const allow = await refuseAuditRowsOf(owner(), TYPE);
     try {
       await expect(retract()).rejects.toThrow(REFUSED);
       await expect(retractedAt()).resolves.toBeNull();

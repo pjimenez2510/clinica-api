@@ -1,7 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createPatient,
   createPractitioner,
@@ -28,6 +28,7 @@ import {
  */
 describe('el historial de estados de la cita es inmutable en la base', () => {
   const db = useDatabase();
+  const owner = useOwnerDatabase();
 
   /** An appointment with one history row hanging off it. */
   async function appointmentWithHistory(prisma: PrismaClient) {
@@ -96,7 +97,7 @@ describe('el historial de estados de la cita es inmutable en la base', () => {
     await appointmentWithHistory(prisma);
 
     await expect(
-      prisma.$executeRawUnsafe('TRUNCATE TABLE agenda_status_history'),
+      owner().$executeRawUnsafe('TRUNCATE TABLE agenda_status_history'),
     ).rejects.toThrow(/append-only/);
   });
 

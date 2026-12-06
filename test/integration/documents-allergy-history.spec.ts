@@ -6,7 +6,7 @@ import { allergyHistoryOf } from '../../src/shared/clinical/allergy-history';
 import { clinicalDateOf } from '../../src/shared/domain/clinic-time';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createDiagnosis,
   createIssuedPrescription,
@@ -25,6 +25,7 @@ import {
  * allergy is active.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 const reader = (prisma: PrismaClient) =>
   new PrismaDocumentSourceReader(
@@ -79,7 +80,7 @@ async function aReceta(prisma: PrismaClient, atIssue?: Prisma.InputJsonValue) {
       },
       ...(atIssue === undefined ? {} : { allergiesAtIssue: atIssue }),
     },
-    { issuedBeforeAllergyCopy: atIssue === undefined },
+    { issuedBeforeAllergyCopy: atIssue === undefined, owner: owner() },
   );
   return { patient, prescription, encounter, site, practitioner };
 }
@@ -305,7 +306,7 @@ describe('DOC-131 la receta vuelta a generar dice lo que dijo al emitirse', () =
     const legacy = await createIssuedPrescription(
       prisma,
       { encounterId: encounter.id, siteId: site.id, prescriberId: practitioner.id }, // prettier-ignore
-      { issuedBeforeAllergyCopy: true },
+      { issuedBeforeAllergyCopy: true, owner: owner() },
     );
     const live = await printed(prisma, legacy.id);
     expect(live.allergies).toEqual(

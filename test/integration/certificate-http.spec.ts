@@ -30,7 +30,7 @@ import {
 } from '../../src/shared/domain/clinic-time';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   closeThroughCashier,
   createDiagnosis,
@@ -109,6 +109,7 @@ interface Form117Body {
 
 describe('el certificado medico por HTTP', () => {
   const db = useDatabase();
+  const owner = useOwnerDatabase();
   let app: NestExpressApplication;
   let prisma: PrismaClient;
   let registry: RolePermissionRegistry;
@@ -1602,14 +1603,14 @@ describe('el certificado medico por HTTP', () => {
      * Y un fallo forzado en la base al escribir el nuevo, DESPUÉS de anular:
      * sólo la atomicidad puede deshacer la anulación.
      */
-    await prisma.$executeRawUnsafe(`
+    await owner().$executeRawUnsafe(`
       CREATE OR REPLACE FUNCTION test_refuse_certificate_insert()
       RETURNS TRIGGER LANGUAGE plpgsql AS $$
       BEGIN
         RAISE EXCEPTION 'test_forced_failure';
       END;
       $$`);
-    await prisma.$executeRawUnsafe(`
+    await owner().$executeRawUnsafe(`
       CREATE TRIGGER test_refuse_certificate_insert
         BEFORE INSERT ON medical_certificate FOR EACH ROW
         WHEN (NEW.encounter_id = '${encounterId}'::uuid)
@@ -1621,10 +1622,10 @@ describe('el certificado medico por HTTP', () => {
       });
       expect(failed.status).not.toBe(201);
     } finally {
-      await prisma.$executeRawUnsafe(
+      await owner().$executeRawUnsafe(
         'DROP TRIGGER IF EXISTS test_refuse_certificate_insert ON medical_certificate',
       );
-      await prisma.$executeRawUnsafe(
+      await owner().$executeRawUnsafe(
         'DROP FUNCTION IF EXISTS test_refuse_certificate_insert()',
       );
     }

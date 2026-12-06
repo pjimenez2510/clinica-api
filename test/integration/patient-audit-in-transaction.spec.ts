@@ -5,7 +5,7 @@ import { PrismaPatientRepository } from '../../src/modules/patients/infrastructu
 import { addDays, clinicalDateOf } from '../../src/shared/domain/clinic-time';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import { createPatient, createUser } from './setup/fixtures';
 import { auditBy, refuseAuditRowsOf } from './setup/write-audit';
 
@@ -17,6 +17,7 @@ import { auditBy, refuseAuditRowsOf } from './setup/write-audit';
  * control).
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 const repositoryOf = (prisma: PrismaClient) =>
   new PrismaPatientRepository(prisma as unknown as PrismaService);
@@ -30,11 +31,10 @@ const trailOf = (prisma: PrismaClient, type: string, id: string) =>
 
 /** Runs `act` with the trail of `type` refused, then lets it through again. */
 async function refused(
-  prisma: PrismaClient,
   type: string,
   act: () => Promise<unknown>,
 ): Promise<void> {
-  const allow = await refuseAuditRowsOf(prisma, type);
+  const allow = await refuseAuditRowsOf(owner(), type);
   try {
     await expect(act()).rejects.toThrow(/access_audit row refused/);
   } finally {
@@ -55,7 +55,7 @@ describe('PA-085 la fusión de fichas escribe su fila en su transacción', () =>
     const merge = () =>
       repository.merge({ sourcePatientId: source.id, targetPatientId: target.id, reason: null, performedById: author.id, audit }); // prettier-ignore
 
-    await refused(prisma, 'patient', merge);
+    await refused('patient', merge);
     expect(await mergedInto(prisma, source.id)).toBeNull();
     await expect(prisma.patientMerge.count()).resolves.toBe(0);
 
@@ -67,7 +67,7 @@ describe('PA-085 la fusión de fichas escribe su fila en su transacción', () =>
 
     const undo = () =>
       repository.undoMerge({ sourcePatientId: source.id, mergeId: merged.event.mergeId, reason: null, performedById: author.id, audit }); // prettier-ignore
-    await refused(prisma, 'patient', undo);
+    await refused('patient', undo);
     expect(await mergedInto(prisma, source.id)).toBe(target.id);
 
     await expect(undo()).resolves.toMatchObject({ status: 'UNDONE' });
@@ -94,7 +94,7 @@ describe('PA-085 los grupos de prioridad escriben su fila en su transacción', (
       repository.addPriorityGroup({ patientId: patient.id, group: 'DISABILITY', startsOn: addDays(today, -30), endsOn: null, origin: 'SELF_DECLARED', evidenceDocument: null, recordedById: author.id, audit: auditBy(author.id, TYPE, 'CREATE') }); // prettier-ignore
 
     // Registrar.
-    await refused(prisma, TYPE, record);
+    await refused(TYPE, record);
     await expect(prisma.patientPriorityGroup.count()).resolves.toBe(0);
     const { id: recordId } = await record();
     await expect(prisma.patientPriorityGroup.count()).resolves.toBe(1);
@@ -106,7 +106,7 @@ describe('PA-085 los grupos de prioridad escriben su fila en su transacción', (
     // Editar.
     const edit = () =>
       repository.editPriorityGroup({ patientId: patient.id, recordId, changes: { startsOn: addDays(today, -20) }, editedById: author.id, now: new Date(), audit: update }); // prettier-ignore
-    await refused(prisma, TYPE, edit);
+    await refused(TYPE, edit);
     expect((await stored()).startsOn.toISOString().slice(0, 10)).toBe(
       addDays(today, -30),
     );
@@ -118,7 +118,7 @@ describe('PA-085 los grupos de prioridad escriben su fila en su transacción', (
     // Cerrar.
     const close = () =>
       repository.closePriorityGroup({ patientId: patient.id, recordId, endsOn: today, closedById: author.id, audit: update }); // prettier-ignore
-    await refused(prisma, TYPE, close);
+    await refused(TYPE, close);
     expect((await stored()).closedAt).toBeNull();
     await close();
     expect((await stored()).closedAt).not.toBeNull();

@@ -1,9 +1,6 @@
-import { PrismaClient } from '@prisma/client';
 import { describe, expect, inject, it } from 'vitest';
 
-import { createPgAdapter } from '../../src/shared/infrastructure/prisma/pg-adapter';
-
-import { useDatabase } from './setup/database';
+import { newTestClient, useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createPatient,
   createPractitioner,
@@ -22,6 +19,7 @@ import {
  */
 describe('clinical date is resolved in Ecuador', () => {
   const db = useDatabase();
+  const owner = useOwnerDatabase();
 
   /** 21:00 on 13 September in Guayaquil. */
   const EVENING_CONSULTATION = new Date('2026-09-14T02:00:00Z');
@@ -79,7 +77,7 @@ describe('clinical date is resolved in Ecuador', () => {
      *     nueva hereda, y un cliente construido como lo construye la
      *     aplicación.
      *
-     * Lo que queda demostrado es que `createPgAdapter` fija el huso de sesión
+     * Lo que queda demostrado es que `pgPoolConfigOf` fija el huso de sesión
      * en el arranque de cada conexión, que es lo único que separa a este
      * sistema de un `postgresql.conf` ajeno moviéndole todos los instantes
      * clínicos un día.
@@ -96,11 +94,11 @@ describe('clinical date is resolved in Ecuador', () => {
     const databaseUrl = inject('databaseUrl');
     const databaseName = new URL(databaseUrl).pathname.slice(1);
 
-    await prisma.$executeRawUnsafe(
+    await owner().$executeRawUnsafe(
       `ALTER DATABASE ${databaseName} SET TimeZone = 'Pacific/Honolulu'`,
     );
 
-    const hostile = new PrismaClient({ adapter: createPgAdapter(databaseUrl) });
+    const hostile = newTestClient();
     try {
       await hostile.$connect();
 
@@ -131,7 +129,7 @@ describe('clinical date is resolved in Ecuador', () => {
       expect(stored?.utc).toBe('2026-09-14 02:00:00');
     } finally {
       await hostile.$disconnect();
-      await prisma.$executeRawUnsafe(
+      await owner().$executeRawUnsafe(
         `ALTER DATABASE ${databaseName} RESET TimeZone`,
       );
     }
@@ -214,12 +212,13 @@ describe('clinical date is resolved in Ecuador', () => {
  * TimeZone` o un proveedor gestionado con su propio valor bastan para mover
  * TODOS los instantes clínicos de la base, en silencio y sin error.
  *
- * `createPgAdapter` lo fija en el arranque de cada conexión. Esta prueba pone
+ * `pgPoolConfigOf` lo fija en el arranque de cada conexión. Esta prueba pone
  * la base en el peor caso posible y abre una conexión nueva, que es la forma
  * exacta en que el fallo llega a producción.
  */
 describe('el instante almacenado es independiente del huso del servidor', () => {
   const db = useDatabase();
+  const owner = useOwnerDatabase();
 
   /** 19:30 del 29 de junio en Guayaquil. La tarde, que es donde duele. */
   const EVENING = new Date('2026-06-30T00:30:00Z');
@@ -237,12 +236,12 @@ describe('el instante almacenado es independiente del huso del servidor', () => 
 
     // El peor caso: la zona por defecto de la BASE, que toda conexión nueva
     // hereda. Un `SET` suelto solo tocaría una conexión del pool.
-    await prisma.$executeRawUnsafe(
+    await owner().$executeRawUnsafe(
       `ALTER DATABASE ${databaseName} SET TimeZone = 'Asia/Tokyo'`,
     );
 
     // Una conexión NUEVA, construida como la construye la aplicación.
-    const hostile = new PrismaClient({ adapter: createPgAdapter(databaseUrl) });
+    const hostile = newTestClient();
     try {
       await hostile.$connect();
 
@@ -280,7 +279,7 @@ describe('el instante almacenado es independiente del huso del servidor', () => 
       expect(stored?.utc).toBe('2026-06-30 00:30:00');
     } finally {
       await hostile.$disconnect();
-      await prisma.$executeRawUnsafe(
+      await owner().$executeRawUnsafe(
         `ALTER DATABASE ${databaseName} RESET TimeZone`,
       );
     }

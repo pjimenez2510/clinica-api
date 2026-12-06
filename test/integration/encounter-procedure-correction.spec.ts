@@ -2,7 +2,7 @@ import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
 import { aTariffConcept } from './orders-fixtures';
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createEncounter,
   createPatient,
@@ -18,6 +18,7 @@ import {
  * positive control beside it.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 async function anEncounterWithAProcedure(prisma: PrismaClient) {
   const site = await createSite(prisma);
@@ -170,10 +171,12 @@ describe('corregir y quitar un procedimiento deja rastro (EN-244 a EN-246)', () 
       prisma.$executeRaw`DELETE FROM encounter_procedure_retraction WHERE id = ${procedure.id}::uuid`,
     ).rejects.toThrow(/encounter_procedure_retraction_frozen/);
     await expect(
-      prisma.$executeRawUnsafe('TRUNCATE TABLE encounter_procedure_retraction'),
+      owner().$executeRawUnsafe(
+        'TRUNCATE TABLE encounter_procedure_retraction',
+      ),
     ).rejects.toThrow(/encounter_procedure_retraction_frozen/);
     await expect(
-      prisma.$executeRawUnsafe('TRUNCATE TABLE encounter_procedure'),
+      owner().$executeRawUnsafe('TRUNCATE TABLE encounter_procedure'),
     ).rejects.toThrow(/encounter_procedure_retraction_frozen/);
     expect(await prisma.encounterProcedureRetraction.count({ where: { id: procedure.id } })).toBe(1); // prettier-ignore
   });

@@ -15,19 +15,22 @@ import { type Env, validateEnv } from '../../src/shared/config/env.schema';
 import { PRINCIPAL } from '../../src/shared/http/auth.decorators';
 import { pgPoolConfigOf } from '../../src/shared/infrastructure/prisma/pg-adapter';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import { createPractitioner, createSite } from './setup/fixtures';
 
 /**
  * D-361 §8. Row level security on the five operational tables, for the API's
  * role (`clinica_app`), proved against PostgreSQL.
  *
- * The harness connects as the container's superuser, which RLS never
+ * This file connects as the owner (`useOwnerDatabase()`), which RLS never
  * touches: every statement under test runs after `SET LOCAL ROLE
  * clinica_app`, and the same rows read as the owner are the positive control
  * — what the role does not see is there.
  */
-const db = useDatabase();
+// Truncation between tests; every statement of this file goes through the
+// owner, which RLS never touches, and switches role where it says so.
+useDatabase();
+const owner = useOwnerDatabase();
 
 const PROTECTED = [
   'agenda_entry',
@@ -40,7 +43,7 @@ const PROTECTED = [
 let pool: Pool;
 
 beforeAll(() => {
-  pool = new Pool(pgPoolConfigOf(inject('databaseUrl')));
+  pool = new Pool(pgPoolConfigOf(inject('ownerDatabaseUrl')));
 });
 
 afterAll(async () => {
@@ -133,13 +136,13 @@ describe('D-361 §8 — row level security by site', () => {
   it.each(PROTECTED)(
     'AU-098 %s: the API role sees only the sites of its transaction; the owner sees both',
     async (table) => {
-      const { norte, sur } = await twoSitesWithRows(db());
+      const { norte, sur } = await twoSitesWithRows(owner());
 
       // Positive control: the rows are there, for the owner.
-      const owner = await db().$queryRawUnsafe<{ site_id: string }[]>(
+      const asOwner = await owner().$queryRawUnsafe<{ site_id: string }[]>(
         `SELECT DISTINCT site_id::text AS site_id FROM ${table} ORDER BY 1`,
       );
-      expect(owner.map((row) => row.site_id)).toEqual([norte, sur]);
+      expect(asOwner.map((row) => row.site_id)).toEqual([norte, sur]);
 
       expect(await asApp(norte, (c) => sitesSeen(c, table))).toEqual([norte]);
       expect(await asApp(sur, (c) => sitesSeen(c, table))).toEqual([sur]);
@@ -156,7 +159,7 @@ describe('D-361 §8 — row level security by site', () => {
   it.each(PROTECTED)(
     'AU-098 %s: without app.site_ids, or with it empty, the API role sees nothing',
     async (table) => {
-      await twoSitesWithRows(db());
+      await twoSitesWithRows(owner());
 
       expect(await asApp(undefined, (c) => sitesSeen(c, table))).toEqual([]);
       expect(await asApp('', (c) => sitesSeen(c, table))).toEqual([]);
@@ -164,8 +167,8 @@ describe('D-361 §8 — row level security by site', () => {
   );
 
   it('AU-098 the API role cannot write a row into a site out of scope, nor move one there', async () => {
-    const { norte, sur } = await twoSitesWithRows(db());
-    const practitioner = (await createPractitioner(db())).id;
+    const { norte, sur } = await twoSitesWithRows(owner());
+    const practitioner = (await createPractitioner(owner())).id;
 
     // Positive control: the same statements, in scope, go through.
     const touched = await asApp(
@@ -205,8 +208,8 @@ describe('D-361 §8 — row level security by site', () => {
   });
 
   it('AU-099 app.site_ids set in a transaction does not survive it on the same connection', async () => {
-    const { norte } = await twoSitesWithRows(db());
-    const single = new Pool({ ...pgPoolConfigOf(inject('databaseUrl')), max: 1 }); // prettier-ignore
+    const { norte } = await twoSitesWithRows(owner());
+    const single = new Pool({ ...pgPoolConfigOf(inject('ownerDatabaseUrl')), max: 1 }); // prettier-ignore
     try {
       const client = await single.connect();
       try {
@@ -232,18 +235,18 @@ describe('D-361 §8 — row level security by site', () => {
   });
 
   it('AU-102 clinica_app neither bypasses row security nor owns a table', async () => {
-    const [role] = await db().$queryRaw<
+    const [role] = await owner().$queryRaw<
       { super: boolean; bypass: boolean; login: boolean }[]
     >`SELECT rolsuper AS super, rolbypassrls AS bypass, rolcanlogin AS login
         FROM pg_roles WHERE rolname = 'clinica_app'`;
     expect(role).toEqual({ super: false, bypass: false, login: false });
 
-    const owned = await db().$queryRaw<{ n: bigint }[]>`
+    const owned = await owner().$queryRaw<{ n: bigint }[]>`
       SELECT count(*) AS n FROM pg_tables
        WHERE schemaname = 'public' AND tableowner = 'clinica_app'`;
     expect(only(owned).n).toBe(0n);
 
-    const enabled = await db().$queryRaw<
+    const enabled = await owner().$queryRaw<
       { table: string; rls: boolean; forced: boolean }[]
     >`SELECT relname AS table, relrowsecurity AS rls, relforcerowsecurity AS forced
         FROM pg_class
@@ -257,7 +260,7 @@ describe('D-361 §8 — row level security by site', () => {
   });
 
   it('AU-101 every function of public that reads one of the five tables runs as its owner', async () => {
-    const readers = await db().$queryRaw<
+    const readers = await owner().$queryRaw<
       { name: string; definer: boolean; pinned: boolean }[]
     >`SELECT p.proname AS name, p.prosecdef AS definer,
              coalesce(p.proconfig::text[] @> ARRAY['search_path=public, pg_temp'], false) AS pinned
@@ -278,9 +281,9 @@ describe('D-361 §8 — row level security by site', () => {
     // reused (SRI). Called by clinica_app scoped to Norte for the emission
     // point of Sur's invoice, it still answers 1: run as the caller, the
     // policy would have hidden the invoice and it would have answered 0.
-    const { norte, sur } = await twoSitesWithRows(db());
+    const { norte, sur } = await twoSitesWithRows(owner());
     const invoice = only(
-      await db().$queryRaw<{ point: string }[]>`
+      await owner().$queryRaw<{ point: string }[]>`
         SELECT emission_point_id::text AS point FROM invoice WHERE site_id = ${sur}::uuid`,
     );
 
@@ -301,7 +304,7 @@ describe('D-361 §8 — row level security by site', () => {
 
   it('AU-101 the helpers that read past the policy cannot be called by the API role, except the one number it reads', async () => {
     const can = only(
-      await db().$queryRaw<
+      await owner().$queryRaw<
         {
           clear: boolean;
           settle: boolean;
@@ -340,9 +343,9 @@ describe('D-361 §8 — row level security by site', () => {
   it('AU-101 AG-192 a practitioner on leave at another site is blocked for whoever asks', async () => {
     // Who is on duty (AG-129, AG-192) excludes a practitioner under a live
     // block at ANY site: the database answers it past the policy, yes or no.
-    const { norte, sur } = await twoSitesWithRows(db());
+    const { norte, sur } = await twoSitesWithRows(owner());
     const block = only(
-      await db().$queryRaw<{ practitioner: string; at: Date }[]>`
+      await owner().$queryRaw<{ practitioner: string; at: Date }[]>`
         SELECT practitioner_id::text AS practitioner, starts_at + interval '1 second' AS at
           FROM agenda_entry WHERE site_id = ${sur}::uuid AND kind = 'BLOCK'`,
     );
@@ -363,7 +366,7 @@ describe('D-361 §8 — row level security by site', () => {
   });
 
   it('AU-098 the policy is an index condition on the site, not a filter after the scan', async () => {
-    const { norte } = await twoSitesWithRows(db());
+    const { norte } = await twoSitesWithRows(owner());
     const plan = await asApp(norte, async (c) => {
       await c.query('SET LOCAL enable_seqscan = off');
       const { rows } = await c.query<{ 'QUERY PLAN': string }>(
@@ -424,7 +427,7 @@ describe('D-361 §8 — PrismaService scopes every statement by the request', ()
   }
 
   it('AU-100 a loose query, raw SQL and both kinds of transaction see only the sites of the request', async () => {
-    const { norte, sur } = await twoSitesWithRows(db());
+    const { norte, sur } = await twoSitesWithRows(owner());
     const prisma = service();
 
     const seen = await as(at(norte), async () => ({
@@ -466,7 +469,7 @@ describe('D-361 §8 — PrismaService scopes every statement by the request', ()
   });
 
   it('AU-098 with no principal and no exception the API reads no row; a listed exception reads every site', async () => {
-    const { norte, sur } = await twoSitesWithRows(db());
+    const { norte, sur } = await twoSitesWithRows(owner());
     const prisma = service();
 
     expect(
@@ -485,11 +488,11 @@ describe('D-361 §8 — PrismaService scopes every statement by the request', ()
     // Prisma merges same-shaped `findUnique` calls of one tick into one
     // statement, sent from the context of the first: Norte's request would
     // read Sur's invoice, or Sur's would get null for its own.
-    const { norte, sur } = await twoSitesWithRows(db());
+    const { norte, sur } = await twoSitesWithRows(owner());
     const prisma = service();
     const idAt = async (siteId: string) =>
       only(
-        await db().$queryRaw<{ id: string }[]>`
+        await owner().$queryRaw<{ id: string }[]>`
           SELECT id::text AS id FROM invoice WHERE site_id = ${siteId}::uuid`,
       ).id;
     const [atNorte, atSur] = [await idAt(norte), await idAt(sur)];
@@ -512,7 +515,7 @@ describe('D-361 §8 — PrismaService scopes every statement by the request', ()
   });
 
   it('AU-098 a value of app.site_ids left on the connection is not inherited by work with no scope', async () => {
-    await twoSitesWithRows(db());
+    await twoSitesWithRows(owner());
     const prisma = service({ DB_POOL_MAX: '1' });
     // A session-level value, as a hand-written `SET` would leave it.
     await as(undefined, () =>
@@ -533,7 +536,7 @@ describe('D-361 §8 — PrismaService scopes every statement by the request', ()
   });
 
   it('AU-099 a connection does not carry the sites of one request to the next', async () => {
-    const { norte, sur } = await twoSitesWithRows(db());
+    const { norte, sur } = await twoSitesWithRows(owner());
     // ONE connection: every statement below runs on the same one.
     const prisma = service({ DB_POOL_MAX: '1' });
 

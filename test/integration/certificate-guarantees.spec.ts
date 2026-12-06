@@ -13,7 +13,7 @@ import { PrismaCertificateRepository } from '../../src/modules/certificates/infr
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { attemptWhileAnnulled } from './setup/encounter-race';
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import { auditBy } from './setup/write-audit';
 import {
   createEncounter,
@@ -41,6 +41,7 @@ import {
  * beside the permitted case going through the same path.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 interface Scene {
   siteId: string;
@@ -216,7 +217,7 @@ describe('CER-009 el número del certificado: propio, por sede, sin huecos e inm
     // dentro de la transacción para demostrar que, si faltara, la base seguiría
     // diciendo que no.
     await expect(
-      prisma.$transaction(async (tx) => {
+      owner().$transaction(async (tx) => {
         await tx.$executeRaw`ALTER TABLE medical_certificate DISABLE TRIGGER medical_certificate_number_immutable`;
         await tx.$executeRaw`ALTER TABLE medical_certificate DISABLE TRIGGER medical_certificate_frozen`;
         await tx.$executeRaw`UPDATE medical_certificate SET number = 1 WHERE number = 2`;

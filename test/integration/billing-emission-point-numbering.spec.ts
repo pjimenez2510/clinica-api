@@ -1,6 +1,5 @@
-import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
-import { beforeEach, describe, expect, inject, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { seedBilling } from '../../prisma/seed-billing.mts';
 import { seedSpecialties } from '../../prisma/seed-specialties.mts';
@@ -11,7 +10,7 @@ import { Quantity } from '../../src/modules/billing/domain/money';
 import { clinicalDateOf } from '../../src/shared/domain/clinic-time';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { newTestClient, useDatabase } from './setup/database';
 import { createPatient, createSite } from './setup/fixtures';
 import { authoriseVoucher, insertVoucher } from './setup/sri-fixtures';
 
@@ -280,12 +279,7 @@ describe('BI-308 la factura sale con el próximo número', () => {
     await fixNext(50);
     const one = await anAccountReadyToInvoice();
     const other = await anAccountReadyToInvoice();
-
-    const url = inject('databaseUrl');
-    const clients = [
-      new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) }),
-      new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) }),
-    ];
+    const clients = [newTestClient(), newTestClient()];
     try {
       const results = await Promise.all(
         clients.map((client, index) =>
@@ -311,12 +305,7 @@ describe('BI-308 la factura sale con el próximo número', () => {
     await fixNext(7, '04');
     const one = await anAuthorisedInvoice();
     const other = await anAuthorisedInvoice();
-
-    const url = inject('databaseUrl');
-    const clients = [
-      new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) }),
-      new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) }),
-    ];
+    const clients = [newTestClient(), newTestClient()];
     try {
       const notes = await Promise.all(
         clients.map((client, index) =>

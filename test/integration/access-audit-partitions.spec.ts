@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { AccessAuditPartitions } from '../../src/shared/infrastructure/audit/access-audit-partitions';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 
 /**
  * Audit M13. `access_audit` is partitioned by month in America/Guayaquil. The
@@ -23,6 +23,8 @@ import { useDatabase } from './setup/database';
  * (`INTEGRATION_DB_ROLE`), and a refusal for lack of privilege must not pass
  * for the trigger's.
  */
+const owner = useOwnerDatabase();
+
 const clock = () => new Date();
 const ZONE = 'America/Guayaquil';
 const OWNER = 'owner';
@@ -87,13 +89,12 @@ async function as(
   { commit = false } = {},
 ): Promise<unknown> {
   const rollback = new Error('rolled back on purpose');
+  // The owner on its own connection (D-439 §3): the test's client is the
+  // API's account, which cannot become the owner.
+  const client = who === OWNER ? owner() : prisma;
   try {
-    await prisma.$transaction(async (tx) => {
-      await tx.$executeRawUnsafe(
-        who === OWNER
-          ? `SELECT set_config('role', session_user, true)`
-          : 'SET LOCAL ROLE clinica_app',
-      );
+    await client.$transaction(async (tx) => {
+      if (who === API) await tx.$executeRawUnsafe('SET LOCAL ROLE clinica_app');
       await tx.$executeRawUnsafe(sql);
       if (!commit) throw rollback;
     });
@@ -301,10 +302,10 @@ describe('M13 · la bitácora de accesos, particionada por mes', () => {
     ).toBe('passed');
     expect(await exists(prisma, name)).toBe(true);
     if (!existed) {
-      const [owner] = await prisma.$queryRawUnsafe<{ owner: string }[]>(
+      const [creator] = await prisma.$queryRawUnsafe<{ owner: string }[]>(
         `SELECT pg_get_userbyid(relowner) AS owner FROM pg_class WHERE oid = '${name}'::regclass`,
       );
-      expect(owner!.owner).not.toBe(API);
+      expect(creator!.owner).not.toBe(API);
     }
 
     // Its seal: no privilege for the API's role, and its own TRUNCATE trigger.

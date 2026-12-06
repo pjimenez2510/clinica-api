@@ -23,7 +23,7 @@ import {
 } from '../../src/shared/domain/clinic-time';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createPatient,
   createPractitioner,
@@ -78,6 +78,7 @@ async function arrivedEntry(prisma: PrismaClient) {
 
 describe('la referencia de la llegada en la base (E15)', () => {
   const db = useDatabase();
+  const owner = useOwnerDatabase();
 
   describe('AG-201 arrival_referral', () => {
     it('AG-201 guarda el origen, la fecha y el motivo con quién y cuándo, una por cita', async () => {
@@ -147,7 +148,7 @@ describe('la referencia de la llegada en la base (E15)', () => {
         prisma.arrivalReferral.delete({ where: { id: stored.id } }),
       ).rejects.toThrow(/arrival_referral is insert-only/);
       await expect(
-        prisma.$executeRawUnsafe('TRUNCATE TABLE arrival_referral CASCADE'),
+        owner().$executeRawUnsafe('TRUNCATE TABLE arrival_referral CASCADE'),
       ).rejects.toThrow(/insert-only/);
 
       const row = await prisma.arrivalReferral.findUniqueOrThrow({
@@ -364,7 +365,7 @@ describe('la referencia de la llegada en la base (E15)', () => {
         prisma.arrivalReferralAttachment.delete({ where: { id: first.id } }),
       ).rejects.toThrow(/insert-only/);
       await expect(
-        prisma.$executeRawUnsafe('TRUNCATE TABLE arrival_referral_attachment'),
+        owner().$executeRawUnsafe('TRUNCATE TABLE arrival_referral_attachment'),
       ).rejects.toThrow(/insert-only/);
       expect(
         await prisma.arrivalReferralAttachment.count({

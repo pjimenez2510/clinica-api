@@ -16,7 +16,7 @@ import {
   placeIssued,
   aScene,
 } from './orders-fixtures';
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import { clinicalDateOf } from '../../src/shared/domain/clinic-time';
 
 import {
@@ -38,6 +38,7 @@ import type { ScopedRequester } from '../../src/shared/kernel/requester';
  * by whatever bypasses the application.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 // ORD-190. The requester's account exists: a report records who transcribed it.
 beforeEach(async () => {
@@ -213,7 +214,7 @@ describe('la constancia del aviso de un valor crítico contra PostgreSQL', () =>
         DELETE FROM "critical_result_notice" WHERE "id" = ${notice.id}::uuid`,
     ).rejects.toThrow(/append-only/);
     await expect(
-      prisma.$executeRawUnsafe('TRUNCATE "critical_result_notice"'),
+      owner().$executeRawUnsafe('TRUNCATE "critical_result_notice"'),
     ).rejects.toThrow(/append-only/);
 
     const stored = await prisma.criticalResultNotice.findUniqueOrThrow({

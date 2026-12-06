@@ -21,7 +21,7 @@ import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
 import { addDays, clinicalDateOf } from '../../src/shared/domain/clinic-time';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import { createPatient, createSite } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
 
@@ -88,6 +88,7 @@ interface Summary {
  */
 describe('caja: quien supervisa los cierres (B26)', () => {
   const db = useDatabase();
+  const owner = useOwnerDatabase();
   let app: NestExpressApplication;
   let prisma: PrismaClient;
   let registry: RolePermissionRegistry;
@@ -351,7 +352,7 @@ describe('caja: quien supervisa los cierres (B26)', () => {
     await expect(insert(otraCaja.userId, 'otra')).rejects.toThrow(/cash_session_review_pkey|duplicate key/); // prettier-ignore
     await expect(prisma.$executeRaw`UPDATE cash_session_review SET note = 'cambiada' WHERE cash_session_id = ${short.id}::uuid`).rejects.toThrow(/cash_session_review_is_final/); // prettier-ignore
     await expect(prisma.$executeRaw`DELETE FROM cash_session_review WHERE cash_session_id = ${short.id}::uuid`).rejects.toThrow(/cash_session_review_is_final/); // prettier-ignore
-    await expect(prisma.$executeRawUnsafe('TRUNCATE cash_session_review')).rejects.toThrow(/cash_session_review_is_final/); // prettier-ignore
+    await expect(owner().$executeRawUnsafe('TRUNCATE cash_session_review')).rejects.toThrow(/cash_session_review_is_final/); // prettier-ignore
     // And the close it signs off does not change either (BI-252).
     await expect(prisma.$executeRaw`UPDATE cash_session SET note = 'otra' WHERE id = ${short.id}::uuid`).rejects.toThrow(/cash_session_is_final/); // prettier-ignore
 

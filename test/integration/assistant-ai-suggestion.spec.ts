@@ -13,7 +13,7 @@ import { GEMINI_MODELS } from '../../src/modules/assistant/infrastructure/model-
 import { PrismaSuggestionStore } from '../../src/modules/assistant/infrastructure/prisma-suggestion.store';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import {
   createDiagnosis,
   createEncounter,
@@ -29,6 +29,7 @@ import {
  * Every refusal has its positive control through the same path.
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 
 async function anEncounterWithNote(prisma: PrismaClient) {
   const site = await createSite(prisma);
@@ -352,7 +353,7 @@ describe('ai_suggestion (assistant)', () => {
     await expect(
       // CASCADE: `ai_suggestion_review` (E1) points here, and a plain
       // TRUNCATE would be refused by its foreign key before any trigger.
-      prisma.$executeRawUnsafe('TRUNCATE ai_suggestion CASCADE'),
+      owner().$executeRawUnsafe('TRUNCATE ai_suggestion CASCADE'),
     ).rejects.toThrow(/insert-only/);
   });
 

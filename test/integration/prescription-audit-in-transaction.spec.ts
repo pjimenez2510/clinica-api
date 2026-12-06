@@ -5,7 +5,7 @@ import { PrismaPrescriptionRepository } from '../../src/modules/prescription/inf
 import { writeItem } from '../../src/modules/prescription/domain/written-item';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import { revisionNow } from './setup/read-revision';
 import { auditBy, refuseAuditRowsOf } from './setup/write-audit';
 import {
@@ -24,6 +24,7 @@ import {
  * a test trigger, and accepted once the trigger is gone (positive control).
  */
 const db = useDatabase();
+const owner = useOwnerDatabase();
 const TYPE = 'prescription';
 
 const repositoryOf = (prisma: PrismaClient) =>
@@ -103,7 +104,7 @@ describe('EN-319 la fila de bitácora de una receta va en la transacción de la 
     const scene = await aScene(prisma);
     const repository = repositoryOf(prisma);
 
-    const allow = await refuseAuditRowsOf(prisma, TYPE);
+    const allow = await refuseAuditRowsOf(owner(), TYPE);
     try {
       await expect(repository.create(draftOf(scene))).rejects.toThrow(
         /access_audit row refused/,
@@ -139,7 +140,7 @@ describe('EN-319 la fila de bitácora de una receta va en la transacción de la 
       repository.issue({ ...query, audit: update }, issuePlan);
 
     // Reescribir.
-    let allow = await refuseAuditRowsOf(prisma, TYPE);
+    let allow = await refuseAuditRowsOf(owner(), TYPE);
     try {
       await expect(rewrite()).rejects.toThrow(/access_audit row refused/);
       const kept = await prisma.prescription.findUniqueOrThrow({ where: { id } }); // prettier-ignore
@@ -151,7 +152,7 @@ describe('EN-319 la fila de bitácora de una receta va en la transacción de la 
     expect((await prisma.prescription.findUniqueOrThrow({ where: { id } })).warningSigns).toBe('Dolor de pecho'); // prettier-ignore
 
     // Descartar.
-    allow = await refuseAuditRowsOf(prisma, TYPE);
+    allow = await refuseAuditRowsOf(owner(), TYPE);
     try {
       await expect(discard()).rejects.toThrow(/access_audit row refused/);
       expect(await statusOf(prisma, id)).toBe('DRAFT');
@@ -162,7 +163,7 @@ describe('EN-319 la fila de bitácora de una receta va en la transacción de la 
     expect(await statusOf(prisma, id)).toBe('DISCARDED');
 
     // Recuperar.
-    allow = await refuseAuditRowsOf(prisma, TYPE);
+    allow = await refuseAuditRowsOf(owner(), TYPE);
     try {
       await expect(restore()).rejects.toThrow(/access_audit row refused/);
       expect(await statusOf(prisma, id)).toBe('DISCARDED');
@@ -173,7 +174,7 @@ describe('EN-319 la fila de bitácora de una receta va en la transacción de la 
     expect(await statusOf(prisma, id)).toBe('DRAFT');
 
     // Emitir.
-    allow = await refuseAuditRowsOf(prisma, TYPE);
+    allow = await refuseAuditRowsOf(owner(), TYPE);
     try {
       await expect(issue()).rejects.toThrow(/access_audit row refused/);
       const kept = await prisma.prescription.findUniqueOrThrow({ where: { id } }); // prettier-ignore
@@ -212,7 +213,7 @@ describe('EN-319 la fila de bitácora de una receta va en la transacción de la 
     const correct = () =>
       repository.correct({ prescriptionId: toCorrect, prescriberId: scene.practitioner.id, sites: 'all', cancel: plan(), audit: { annulment: update, draft: auditBy(scene.userId, TYPE, 'CREATE') } }); // prettier-ignore
 
-    const allow = await refuseAuditRowsOf(prisma, TYPE);
+    const allow = await refuseAuditRowsOf(owner(), TYPE);
     try {
       await expect(cancel()).rejects.toThrow(/access_audit row refused/);
       await expect(correct()).rejects.toThrow(/access_audit row refused/);

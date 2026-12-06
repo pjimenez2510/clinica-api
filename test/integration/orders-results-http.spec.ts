@@ -18,7 +18,7 @@ import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.ser
 import { addDays, clinicalDateOf } from '../../src/shared/domain/clinic-time';
 
 import { aTariffConcept, seedExams } from './orders-fixtures';
-import { useDatabase } from './setup/database';
+import { useDatabase, useOwnerDatabase } from './setup/database';
 import { withReadRevision } from './setup/read-revision';
 import {
   createEncounter,
@@ -48,6 +48,7 @@ interface Problem {
 
 describe('los resultados por HTTP', () => {
   const db = useDatabase();
+  const owner = useOwnerDatabase();
   let app: NestExpressApplication;
   let prisma: PrismaClient;
   let registry: RolePermissionRegistry;
@@ -789,7 +790,7 @@ describe('los resultados por HTTP', () => {
       migration,
     )?.[0];
     expect(fill).toBeDefined();
-    await prisma.$transaction(async (tx) => {
+    await owner().$transaction(async (tx) => {
       await tx.$executeRawUnsafe(
         'ALTER TABLE "diagnostic_report" DISABLE TRIGGER "trg_diagnostic_report_recorded_by_frozen"',
       );
