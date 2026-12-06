@@ -2778,6 +2778,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   nada de lo que devuelva se guarda. Un fallo de estos pasos NO DEBERÁ
   convertir la firma en un error: la firma ya está guardada, y el fallo
   queda en el log sin texto.
+  _Enmendado por AS-685 (06-12-2026): las secciones y el fin del intento, en una sola transacción; lo cancelado no deja nada._
 
   > Lo que se cuela entre la comprobación y la firma —una escucha que
   > empieza, un borrador que pide la escucha al detenerse— se detiene aquí.
@@ -2835,6 +2836,7 @@ alias, ni pasar un valor del puerto por`as never`o`as any`, salvo
   DEBERÁ fallar, empezar ni terminar el intento pedido de nuevo, ni mostrarse
   en la Nota ni leer la historia (AS-090, AS-260); y cancelar NO DEBERÁ cortar
   un intento pedido después.
+  _Enmendado por AS-685 (06-12-2026): las secciones y el fin del intento, en una sola transacción; lo cancelado no deja nada._
 
 ### 41. En la pestaña Nota (solo interfaz)
 
@@ -7569,6 +7571,25 @@ tanda queda terminada en `confirm` (sin pasada entera), `replaceRun` (READY) o `
   como hasta ahora.
 - **AS-684** _(solo interfaz)_ — Ante `ASSISTANT_TRANSCRIPT_TURN_MOVED` la hoja de la conversación DEBERÁ releerla y
   decir que la conversación cambió y que se vuelva a tocar la línea.
+
+
+### 105. Lo cancelado del borrador no queda guardado (D-335 §1, 06-12-2026)
+
+**Cubre:** REQ-178 · **Flujos:** F-04 · **Plan:** `planes/fix-borrador-una-transaccion.md` · **Solo servidor:** AS-685
+
+Un intento del borrador guardaba sus secciones en `ai_suggestion` y luego, en otra transacción, se daba por
+terminado. «Dejar de esperar», la firma o la revocación de la autorización de grabar caídas entre las dos dejaban
+las secciones como propuestas ocultas que nadie veía (AS-090) y que calidad contaba como reemplazadas (AS-346).
+El autor decidió no guardarlas: minimización de datos.
+
+- **AS-685** _(enmienda AS-143, AS-147 y AS-169)_ — CUANDO un intento del borrador termine de redactarse, el
+  sistema DEBERÁ guardar sus secciones en `ai_suggestion` y darlo por terminado en **una sola transacción**. SI al
+  terminar ese intento ya no estaba redactándose —lo canceló «Dejar de esperar», la firma o la revocación de la
+  autorización (AS-143, AS-147, AS-169)— o la autorización de grabar ya no está vigente, ENTONCES NO DEBERÁ quedar
+  guardada ninguna de sus secciones, ni oculta. Una cancelación que llega cuando el intento ya terminó lo encuentra
+  terminado, como hasta ahora.
+  > Se prueba contra PostgreSQL: una cancelación entre las secciones y el final deja cero filas de ese intento; sin
+  > ella, todas (control positivo).
 
 ## Códigos de error nuevos
 
