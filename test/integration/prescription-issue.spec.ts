@@ -1141,6 +1141,99 @@ describe('la receta contra PostgreSQL', () => {
     ).resolves.toMatchObject({ status: 'CANCELLED' });
   });
 
+  it('PR-138 con el registro ACESS vencido ayer, en blanco o sin caducidad, o sin teléfono, corregir se rechaza con el código de la emisión sin anular ni abrir borrador; caduca hoy en Guayaquil y con teléfono, corrige', async () => {
+    // D-441. El borrador de la corrección no lo podría emitir nadie (PR-100):
+    // se rechaza ANTES de anular. Lo que se prueba contra la base: ni la
+    // receta cambia, ni nace una receta, ni se escribe bitácora.
+    const prisma = db();
+    const { encounter, practitioner, requester } = await anEncounter(prisma);
+    const concept = await aCnmbConcept(prisma, {
+      code: 'J01CA04',
+      display: 'Amoxicilina',
+      validFrom: new Date('2019-01-01'), // fecha-fija: vigente desde siempre
+    });
+    const service = serviceOf(prisma);
+    const who = { userId: requester.userId, sites: [...requester.sites] };
+    const composed = await service.compose(
+      { encounterId: encounter.id, ...INDICATIONS, items: [aLine(concept.id)] },
+      who,
+    );
+    await service.issue(
+      composed.prescription.id,
+      await revisionNow(prisma, 'prescription', composed.prescription.id),
+      who,
+    );
+    /** The `date` column's day, offset from today in Guayaquil. */
+    const clinicDay = (offset: number) =>
+      new Date(`${addDays(clinicalDateOf(new Date()), offset)}T00:00:00.000Z`);
+    const profile = async (data: {
+      acessRegistration: string | null;
+      acessExpiresOn: Date | null;
+      contactPhone: string | null;
+    }) => {
+      await prisma.user.update({
+        where: { id: practitioner.userId },
+        data: {
+          acessRegistration: data.acessRegistration,
+          acessExpiresOn: data.acessExpiresOn,
+        },
+      });
+      await prisma.practitioner.update({
+        where: { id: practitioner.id },
+        data: { emergencyContactPhone: data.contactPhone },
+      });
+    };
+    /** What a correction writes: the annulment, the draft, the trail. */
+    const counts = async () => ({
+      active: await prisma.prescription.count({
+        where: { id: composed.prescription.id, status: 'ACTIVE' },
+      }),
+      prescriptions: await prisma.prescription.count({
+        where: { encounterId: encounter.id },
+      }),
+      items: await prisma.prescriptionItem.count(),
+      audit: await prisma.accessAudit.count(),
+    });
+    const before = await counts();
+    expect(before).toMatchObject({ active: 1, prescriptions: 1 });
+
+    const inForce = {
+      acessRegistration: 'ACESS-11223',
+      acessExpiresOn: clinicDay(30),
+      contactPhone: '0991234567',
+    };
+    for (const [refused, code] of [
+      [
+        { ...inForce, acessExpiresOn: clinicDay(-1) },
+        'PRESCRIBER_NOT_LICENSED',
+      ],
+      [{ ...inForce, acessRegistration: '   ' }, 'PRESCRIBER_NOT_LICENSED'],
+      [{ ...inForce, acessExpiresOn: null }, 'PRESCRIBER_NOT_LICENSED'],
+      [{ ...inForce, contactPhone: null }, 'PRESCRIBER_CONTACT_REQUIRED'],
+    ] as const) {
+      await profile(refused);
+      await expect(
+        service.correct(composed.prescription.id, 'Error de prescripción', who),
+      ).rejects.toMatchObject({ code });
+      expect(await counts()).toEqual(before);
+    }
+
+    // Control positivo en el borde: caduca al final de hoy, con teléfono.
+    await profile({ ...inForce, acessExpiresOn: clinicDay(0) });
+    const corrected = await service.correct(
+      composed.prescription.id,
+      'Error de prescripción',
+      who,
+    );
+    expect(corrected.draft.status).toBe('DRAFT');
+    expect(await counts()).toEqual({
+      active: 0,
+      prescriptions: 2,
+      items: before.items + 1,
+      audit: before.audit + 2,
+    });
+  });
+
   it('PR-011 descarta un borrador con su motivo, sin borrar ninguna fila', async () => {
     // La salida que un borrador equivocado no tenía: nada se borra, así que se
     // demuestra contando. Y el borrador descartado sigue en la ficha, que es

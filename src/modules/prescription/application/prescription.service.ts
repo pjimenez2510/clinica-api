@@ -31,12 +31,11 @@ import {
 import type { KnownAllergy } from '../domain/allergy-check';
 import { assertPrescriptionComplete } from '../domain/prescription-content';
 import { composeDocument } from '../domain/prescription-document';
+import { assertPrescriberMayIssue } from '../domain/prescription-write-rules';
 import type { DeclaredPresentation } from '../domain/prescription-vocabulary';
 import { writeItem, type WrittenItem } from '../domain/written-item';
 import {
   AllergyContraindicationError,
-  PrescriberContactRequiredError,
-  PrescriberNotLicensedError,
   PrescriberProfileRequiredError,
   PrescriptionEncounterNotFoundError,
   PrescriptionEncounterNotOpenError,
@@ -349,30 +348,9 @@ export class PrescriptionService {
         // PR-121. Nobody issues lines they did not see.
         assertRevision(snapshot.revision, revision);
 
-        /**
-         * PR-034, ST-002. Art. 5.d.ii prints the ACESS registration ON the
-         * document, and it has to be in force on the day of issue: no number,
-         * no expiry date (a registration with no date can never be shown to
-         * be in force) or a date that has passed, and there is no
-         * prescription to issue.
-         */
-        const { acessRegistration, acessExpiresOn } = snapshot.prescriber;
-        if (acessRegistration === null || acessRegistration.trim() === '') {
-          throw new PrescriberNotLicensedError();
-        }
-        if (
-          acessExpiresOn === null ||
-          acessExpiresOn.toISOString().slice(0, 10) < today
-        ) {
-          throw new PrescriberNotLicensedError();
-        }
-
-        // PR-040. Art. 5.e.vi prints a number to call beside the warning
-        // signs; without one there is no prescription to issue.
-        const { contactPhone } = snapshot.prescriber;
-        if (contactPhone === null || contactPhone.trim() === '') {
-          throw new PrescriberContactRequiredError();
-        }
+        // PR-034, PR-040. The registration in force and the contact number,
+        // by the rule «Corregir» also applies (PR-138).
+        assertPrescriberMayIssue(snapshot.prescriber, today);
 
         // PR-021. Art. 5.a.ii wants the city, and there is none to print.
         if (snapshot.cityOfPrescription === null) {

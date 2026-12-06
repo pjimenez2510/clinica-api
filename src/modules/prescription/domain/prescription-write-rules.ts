@@ -19,6 +19,8 @@ import {
   PrescriptionEncounterNotOpenError,
   PrescriptionNotEditableError,
   PrescriptionOfAnotherPrescriberError,
+  PrescriberContactRequiredError,
+  PrescriberNotLicensedError,
 } from './prescription.errors';
 
 /** What a write needs to know about the prescription it locked. */
@@ -64,6 +66,49 @@ export function assertCorrectable(
     throw new PrescriptionOfAnotherPrescriberError();
   }
   assertAttentionAdmitsPrescribing(row.encounterStatus);
+}
+
+/** PR-034, PR-040. What the receta prints of its prescriber, read under the lock. */
+export interface PrescriberOnReceta {
+  acessRegistration: string | null;
+  acessExpiresOn: Date | null;
+  contactPhone: string | null;
+}
+
+/**
+ * PR-034, PR-040, PR-138. Whether the prescriber could put their name on a
+ * receta on the clinical day `today` (`YYYY-MM-DD` in Ecuador). The ISSUE
+ * judges it, and so does «Corregir» before annulling anything (D-441): the
+ * draft a correction opens could not be issued otherwise, by anybody
+ * (PR-100). One function for both, so the two can never disagree.
+ *
+ * PR-034, ST-002. Art. 5.d.ii prints the ACESS registration ON the document,
+ * and it has to be in force on that day: no number, no expiry date (a
+ * registration with no date can never be shown to be in force) or a date that
+ * has passed, and there is no prescription. The comparison is of calendar
+ * dates and never `Date.now()` against a timestamp: `acess_expires_on` is a
+ * `date`, and the last day of the registration still enables.
+ *
+ * PR-040. Art. 5.e.vi prints a number to call beside the warning signs;
+ * without one there is no prescription either.
+ */
+export function assertPrescriberMayIssue(
+  prescriber: PrescriberOnReceta,
+  today: string,
+): void {
+  const { acessRegistration, acessExpiresOn, contactPhone } = prescriber;
+  if (acessRegistration === null || acessRegistration.trim() === '') {
+    throw new PrescriberNotLicensedError();
+  }
+  if (
+    acessExpiresOn === null ||
+    acessExpiresOn.toISOString().slice(0, 10) < today
+  ) {
+    throw new PrescriberNotLicensedError();
+  }
+  if (contactPhone === null || contactPhone.trim() === '') {
+    throw new PrescriberContactRequiredError();
+  }
 }
 
 /**

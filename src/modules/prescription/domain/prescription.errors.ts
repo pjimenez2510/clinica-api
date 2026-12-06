@@ -415,6 +415,9 @@ export class PrescriberProfileRequiredError extends ForbiddenError {
  * a registration that lapses on Tuesday stops enabling on Wednesday without
  * anybody touching a row.
  *
+ * Also refuses «Corregir» an issued prescription (PR-138, D-441): its draft
+ * could not be issued, so the prescription is not annulled.
+ *
  * NO DATE AND NO REGISTRATION NUMBER in the message: it reaches the logs, and
  * neither is the caller's to be told by this endpoint.
  */

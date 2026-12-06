@@ -576,6 +576,9 @@ export interface PrescriptionRepository {
    * `PrescriptionOfAnotherPrescriberError` when it is somebody else's, and
    * with `PrescriptionEncounterNotOpenError` when the attention no longer
    * admits a prescription — all judged on the locked rows, before writing.
+   * `PrescriberNotLicensedError` and `PrescriberContactRequiredError` when
+   * the draft could not be issued (PR-138): the issue's rule, on the clinical
+   * day of `cancel.cancelledAt`, before anything is annulled.
    */
   correct(request: PrescriptionCorrection): Promise<CorrectedPrescription>;
 

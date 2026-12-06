@@ -1453,6 +1453,11 @@ describe('los documentos por HTTP', () => {
         select: { sequenceNumber: true },
       });
 
+      // PR-040, PR-138. Only who could issue the draft corrects.
+      await prisma.practitioner.update({
+        where: { id: practitionerId },
+        data: { emergencyContactPhone: '0991234567' },
+      });
       const corrected = await post(
         `/prescriptions/${prescriptionId}/correct`,
         doctorToken,
