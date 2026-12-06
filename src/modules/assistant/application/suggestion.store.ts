@@ -29,6 +29,8 @@ export interface SuggestionStore {
     suggestions: readonly NewSuggestion[],
     proposedAt: Date,
     sites: SiteScopeFilter,
+    /** AS-685. Inside a transaction already open (the draft's end); else its own. */
+    scope?: TransactionScope,
   ): Promise<SuggestionView[]>;
 
   /**

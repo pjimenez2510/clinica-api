@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
+import type { TransactionScope } from '../../../shared/contracts/transaction-scope';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import type {
   NoteDraftStore,
@@ -131,13 +132,26 @@ export class PrismaNoteDraftStore implements NoteDraftStore {
     aiRunId: string,
     at: Date,
     unheard: readonly UnheardStretch[],
+    within?: (scope: TransactionScope) => Promise<void>,
   ) {
-    const { count } = await this.prisma.noteDraft.updateMany({
-      where: { id, attempts: attempt, status: 'RUNNING' },
-      // AS-662. What it read without hearing, kept with it.
-      data: { status: 'DONE', aiRunId, finishedAt: at, unheardMs: unheard.flatMap((u) => [u.startMs, u.endMs]) }, // prettier-ignore
-    });
-    return count === 1;
+    // AS-685. What the attempt keeps and its end, all or none: a
+    // cancellation committed before the end leaves the row out of `RUNNING`,
+    // and one that comes after waits for this row and finds it done.
+    return this.prisma
+      .$transaction(async (tx) => {
+        await within?.(tx as unknown as TransactionScope);
+        const { count } = await tx.noteDraft.updateMany({
+          where: { id, attempts: attempt, status: 'RUNNING' },
+          // AS-662. What it read without hearing, kept with it.
+          data: { status: 'DONE', aiRunId, finishedAt: at, unheardMs: unheard.flatMap((u) => [u.startMs, u.endMs]) }, // prettier-ignore
+        });
+        if (count !== 1) throw new NotRunningAnyMore();
+        return true;
+      })
+      .catch((error: unknown) => {
+        if (error instanceof NotRunningAnyMore) return false;
+        throw error;
+      });
   }
 
   async fail(id: string, attempt: number, code: string, at: Date) {
@@ -166,6 +180,9 @@ export class PrismaNoteDraftStore implements NoteDraftStore {
     return count;
   }
 }
+
+/** AS-685. Undoes what `within` wrote: the attempt was failed meanwhile. */
+class NotRunningAnyMore extends Error {}
 
 /** The two unique guarantees of the table: another draft got there first. */
 function refusedAsTaken(error: unknown): boolean {

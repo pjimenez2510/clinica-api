@@ -3,7 +3,9 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
+import { SuggestionService } from '../../src/modules/assistant/application/suggestion.service';
 import { PrismaNoteDraftStore } from '../../src/modules/assistant/infrastructure/prisma-note-draft.store';
+import { PrismaSuggestionStore } from '../../src/modules/assistant/infrastructure/prisma-suggestion.store';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';
@@ -340,5 +342,163 @@ describe('note_draft (AS-086)', () => {
     expect(await store.ofVersion(encounter.id, version('cancelled'))).toMatchObject({ status: 'DONE', attempts: 2, unheard: [{ startMs: 41_000, endMs: 72_000 }] }); // prettier-ignore
     // AS-090. Only the run that finished it counts for what is shown.
     expect(await store.doneRunIds(encounter.id)).toEqual([run.id]);
+  });
+});
+
+/** Until another session of this database waits on a row lock (bounded). */
+async function waitingOnALock(prisma: PrismaClient) {
+  for (let polls = 0; polls < 200; polls += 1) {
+    const [row] = await prisma.$queryRaw<{ waiting: number }[]>`
+      SELECT count(*)::int AS waiting FROM pg_stat_activity
+       WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+    if ((row?.waiting ?? 0) > 0) return;
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  throw new Error('the cancellation never waited on the row');
+}
+
+/**
+ * AS-685 (D-335 §1). The sections of an attempt and its end, in one
+ * transaction: a cancellation that falls between them leaves nothing of that
+ * attempt in `ai_suggestion`, not even hidden.
+ */
+describe('note_draft and ai_suggestion in one transaction (AS-685)', () => {
+  const CANCELLED = 'ASSISTANT_DRAFT_CANCELLED';
+  const SOURCES = [
+    { kind: 'transcript' as const, fromMs: 12_000, toMs: 18_500 },
+  ];
+
+  async function aRunningDraft(prisma: PrismaClient) {
+    const { encounter, userId } = await anAttention(prisma);
+    const store = new PrismaNoteDraftStore(prisma as unknown as PrismaService);
+    const suggestions = new SuggestionService(
+      new PrismaSuggestionStore(prisma as unknown as PrismaService),
+      () => new Date(),
+    );
+    const at = new Date();
+    const draft = (await store.queue({ encounterId: encounter.id, upToMs: 60_000, transcriptVersion: version(`tx ${randomUUID()}`), source: 'whole', requestedBy: userId, at }))!; // prettier-ignore
+    expect(await store.start(draft.id, 1, at)).toBe(true);
+    const run = await prisma.aiRun.create({
+      data: {
+        requestId: randomUUID(),
+        attempt: 1,
+        provider: 'fake',
+        model: 'guion-de-demostracion',
+        tier: 'quality',
+        purpose: 'note-draft',
+        promptVersion: 'v1',
+        outcome: 'ok',
+        costUsd: 0,
+        worstCaseUsd: 0,
+        priceValidFrom: at,
+        latencyMs: 1,
+        startedAt: at,
+        encounterId: encounter.id,
+      },
+    });
+    const sections = ['motivoConsulta', 'enfermedadActual'].map((section) => ({
+      encounterId: encounter.id,
+      aiRunId: run.id,
+      kind: 'note-section' as const,
+      proposal: { draftId: draft.id, section, text: 'Cefalea de tres días' },
+      sources: SOURCES,
+    }));
+    return { encounter, userId, store, suggestions, draft, run, sections, at };
+  }
+
+  const keptOf = (prisma: PrismaClient, aiRunId: string) =>
+    prisma.aiSuggestion.count({ where: { aiRunId } });
+
+  it('AS-685: without a cancellation, every section and the draft done (positive control)', async () => {
+    const prisma = db();
+    const { userId, store, suggestions, draft, run, sections, at, encounter } = await aRunningDraft(prisma); // prettier-ignore
+
+    const finished = await store.succeed(
+      draft.id,
+      1,
+      run.id,
+      at,
+      [],
+      (scope) =>
+      suggestions.propose(sections, { userId, sites: 'all' }, scope).then(() => undefined), // prettier-ignore
+    );
+
+    expect(finished).toBe(true);
+    expect(await keptOf(prisma, run.id)).toBe(2);
+    expect(await store.ofVersion(encounter.id, draft.transcriptVersion)).toMatchObject({ status: 'DONE', aiRunId: run.id }); // prettier-ignore
+    // A cancellation that comes once it finished finds it finished.
+    expect(await store.cancelInFlight(encounter.id, CANCELLED, at)).toEqual([]);
+    expect(await keptOf(prisma, run.id)).toBe(2);
+  });
+
+  it('AS-685: a cancellation between the sections and the end leaves no row of that attempt', async () => {
+    const prisma = db();
+    const { userId, store, suggestions, draft, run, sections, at, encounter } = await aRunningDraft(prisma); // prettier-ignore
+
+    const finished = await store.succeed(
+      draft.id,
+      1,
+      run.id,
+      at,
+      [],
+      async (scope) => {
+        await suggestions.propose(sections, { userId, sites: 'all' }, scope);
+        // «Dejar de esperar», the signature or the revocation, from another
+        // connection, once the sections are written and before the end.
+        const cancelled = await store.cancelInFlight(
+          encounter.id,
+          CANCELLED,
+          at,
+        );
+        expect(cancelled).toEqual([{ id: draft.id, attempts: 1 }]);
+      },
+    );
+
+    expect(finished).toBe(false);
+    expect(await keptOf(prisma, run.id)).toBe(0);
+    expect(await store.ofVersion(encounter.id, draft.transcriptVersion)).toMatchObject({ status: 'FAILED', failureCode: CANCELLED, aiRunId: null }); // prettier-ignore
+  });
+
+  it('AS-685: a cancellation that waits for the row being finished finds it finished: every section kept, nothing cancelled', async () => {
+    const prisma = db();
+    const { userId, store, suggestions, draft, run, sections, at, encounter } = await aRunningDraft(prisma); // prettier-ignore
+    let cancelling!: Promise<{ id: string; attempts: number }[]>;
+
+    const finished = await store.succeed(
+      draft.id,
+      1,
+      run.id,
+      at,
+      [],
+      async (scope) => {
+        await suggestions.propose(sections, { userId, sites: 'all' }, scope);
+        // The row held as the end holds it, so the cancellation from another
+        // connection waits for this transaction instead of passing before it.
+        const tx = scope as unknown as PrismaClient;
+        await tx.$queryRaw`SELECT id FROM note_draft WHERE id = ${draft.id}::uuid FOR UPDATE`;
+        cancelling = store.cancelInFlight(encounter.id, CANCELLED, at);
+        await waitingOnALock(prisma);
+      },
+    );
+
+    expect(finished).toBe(true);
+    expect(await cancelling).toEqual([]);
+    expect(await keptOf(prisma, run.id)).toBe(2);
+    expect(await store.ofVersion(encounter.id, draft.transcriptVersion)).toMatchObject({ status: 'DONE' }); // prettier-ignore
+  });
+
+  it('AS-685: a refusal inside the transaction (the authorization revoked) keeps no section and does not end the draft', async () => {
+    const prisma = db();
+    const { userId, store, suggestions, draft, run, sections, at, encounter } = await aRunningDraft(prisma); // prettier-ignore
+
+    await expect(
+      store.succeed(draft.id, 1, run.id, at, [], async (scope) => {
+        await suggestions.propose(sections, { userId, sites: 'all' }, scope);
+        throw new Error('revoked');
+      }),
+    ).rejects.toThrow('revoked');
+
+    expect(await keptOf(prisma, run.id)).toBe(0);
+    expect(await store.ofVersion(encounter.id, draft.transcriptVersion)).toMatchObject({ status: 'RUNNING' }); // prettier-ignore
   });
 });

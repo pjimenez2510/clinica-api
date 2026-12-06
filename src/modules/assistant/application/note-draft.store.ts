@@ -1,3 +1,4 @@
+import type { TransactionScope } from '../../../shared/contracts/transaction-scope';
 import type { NoteDraftStatus } from '../domain/note-draft';
 import type { UnheardStretch } from '../domain/note-draft';
 import type { SettledSource } from '../domain/whole-pass';
@@ -62,8 +63,13 @@ export interface NoteDraftStore {
    * again since (AS-147). False when it was not queued any more.
    */
   start(id: string, attempt: number, at: Date): Promise<boolean>;
-  /** False when it was not running any more (it failed meanwhile). */
-  succeed(id: string, attempt: number, aiRunId: string, at: Date, unheard: readonly UnheardStretch[]): Promise<boolean>; // prettier-ignore
+  /**
+   * False when it was not running any more (it failed meanwhile). AS-685.
+   * `within` writes what the attempt keeps in the same transaction, before
+   * the end: not running any more, nothing of it stays; a refusal it throws
+   * undoes it and reaches the caller, the draft still running.
+   */
+  succeed(id: string, attempt: number, aiRunId: string, at: Date, unheard: readonly UnheardStretch[], within?: (scope: TransactionScope) => Promise<void>): Promise<boolean>; // prettier-ignore
   fail(id: string, attempt: number, code: string, at: Date): Promise<void>;
   /**
    * AS-143, AS-147. What the attention has queued or being written, failed
