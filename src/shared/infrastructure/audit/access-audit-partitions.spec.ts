@@ -69,6 +69,26 @@ describe('AccessAuditPartitions', () => {
     ]);
   });
 
+  it('M13 al apagar espera la pasada en curso antes de que se cierre la conexión', async () => {
+    let finish: (rows: unknown) => void = () => undefined;
+    const { partitions, lines } = partitionsWith(
+      () => new Promise((resolve) => (finish = resolve)),
+    );
+
+    partitions.onApplicationBootstrap();
+    let destroyed = false;
+    const destroying = partitions.onModuleDestroy().then(() => {
+      destroyed = true;
+    });
+    await Promise.resolve();
+    expect(destroyed).toBe(false);
+
+    finish([{ created: 0, default_has_rows: false }]);
+    await destroying;
+    expect(destroyed).toBe(true);
+    expect(lines).toEqual([]);
+  });
+
   it('M13 un fallo de la base se registra y no se lanza: la DEFAULT recoge las filas', async () => {
     const refused = new Error('lock timeout');
     const { partitions, lines } = partitionsWith(() => Promise.reject(refused));
@@ -96,7 +116,7 @@ describe('AccessAuditPartitions', () => {
     await vi.advanceTimersByTimeAsync(ACCESS_AUDIT_PARTITIONS_EVERY_MS);
     expect(queryRaw).toHaveBeenCalledTimes(2);
 
-    partitions.onApplicationShutdown();
+    await partitions.onModuleDestroy();
     await vi.advanceTimersByTimeAsync(ACCESS_AUDIT_PARTITIONS_EVERY_MS * 2);
     expect(queryRaw).toHaveBeenCalledTimes(2);
   });

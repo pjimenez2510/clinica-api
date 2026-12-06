@@ -2,7 +2,7 @@ import {
   Inject,
   Injectable,
   type OnApplicationBootstrap,
-  type OnApplicationShutdown,
+  type OnModuleDestroy,
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
 
@@ -45,9 +45,10 @@ export interface AccessAuditPartitionsRun {
  */
 @Injectable()
 export class AccessAuditPartitions
-  implements OnApplicationBootstrap, OnApplicationShutdown
+  implements OnApplicationBootstrap, OnModuleDestroy
 {
   private timer: NodeJS.Timeout | undefined;
+  private running: Promise<unknown> = Promise.resolve();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -58,18 +59,25 @@ export class AccessAuditPartitions
   }
 
   onApplicationBootstrap(): void {
-    void this.run();
-    this.timer = setInterval(
-      () => void this.run(),
-      ACCESS_AUDIT_PARTITIONS_EVERY_MS,
-    );
+    this.running = this.run();
+    this.timer = setInterval(() => {
+      this.running = this.run();
+    }, ACCESS_AUDIT_PARTITIONS_EVERY_MS);
     // A daily timer must not keep a script or a test process alive.
     this.timer.unref();
   }
 
-  onApplicationShutdown(): void {
+  /**
+   * At MODULE destroy, and awaiting the run in flight: `PrismaService` ends
+   * its pool in `onApplicationShutdown`, which Nest runs only after every
+   * `onModuleDestroy` has resolved. A context that closes right after booting
+   * (a script, a test) would otherwise cut the boot run mid-query and log a
+   * failure that never happened.
+   */
+  async onModuleDestroy(): Promise<void> {
     clearInterval(this.timer);
     this.timer = undefined;
+    await this.running;
   }
 
   /** One run; `null` when the database refused it (already logged). */

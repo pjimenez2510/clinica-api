@@ -13,7 +13,8 @@
 -- copy would be done in batches outside the migration (audit M14).
 --
 -- WHAT STAYS THE SAME, AND MUST:
---   - every column, default, `CHECK` and column comment;
+--   - every column, default, `CHECK`, and the comments of the columns and of
+--     the two payload `CHECK`s;
 --   - `trg_access_audit_immutable` (UPDATE, DELETE) and
 --     `trg_access_audit_no_truncate` (TRUNCATE), on the parent AND on every
 --     partition (see «The seal» below);
@@ -22,8 +23,10 @@
 --
 -- WHAT CHANGES:
 --   - the primary key is `(id, occurred_at)`: PostgreSQL requires every unique
---     constraint of a partitioned table to include the partition key. `id`
---     still comes from the sequence and nothing references it.
+--     constraint of a partitioned table to include the partition key. So the
+--     key alone no longer stops two rows sharing an `id`; what does is that
+--     an `id` can ONLY come from the sequence (`access_audit_assign_id`, below):
+--     a row cannot be forged with the number of a real one.
 --   - the API's role (`clinica_app`) writes and reads through the parent only;
 --     it holds no privilege on a partition, and it cannot detach or drop one
 --     (only the owner can).
@@ -42,7 +45,8 @@ ALTER SEQUENCE access_audit_id_seq OWNED BY NONE;
 
 -- ── The parent ─────────────────────────────────────────────────────────────
 CREATE TABLE access_audit (
-  id               bigint NOT NULL DEFAULT nextval('access_audit_id_seq'),
+  -- No default: `access_audit_assign_id` gives every row its number.
+  id               bigint NOT NULL,
   occurred_at      timestamptz(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   user_id          uuid,
   resource_type    varchar(64) NOT NULL,
@@ -107,6 +111,17 @@ COMMENT ON COLUMN access_audit.context_type IS
   'AG-073. Desde qué tipo de recurso se llegó al acceso (hoy, agenda_entry). Nulo cuando el acceso no se hizo desde otro recurso.';
 COMMENT ON COLUMN access_audit.context_id IS
   'AG-073. Identificador del recurso desde el que se llegó. Va con context_type o no va.';
+-- Verbatim from `20261124044742_receivables_export_trail`.
+COMMENT ON CONSTRAINT access_audit_payload_only_for_declared_resources
+  ON access_audit IS
+  'D-017, D-150 (AD-10), D-362 §1. Lista blanca de tipos de recurso que pueden '
+  'llevar valor anterior y posterior: configuración, administración y la '
+  'descarga de saldos (receivables_report). Ningún recurso de paciente: esta '
+  'tabla vigila quién mira la historia, es de solo inserción y no se purga.';
+COMMENT ON CONSTRAINT access_audit_receivables_export_payload
+  ON access_audit IS
+  'BI-355 (D-362 §1). La fila de una descarga del CSV de saldos sólo dice sus '
+  'filtros y cuántas filas salieron: ningún deudor.';
 
 -- A row-level BEFORE trigger on a partitioned table is cloned onto every
 -- partition, present and future (PostgreSQL 13+): an UPDATE or DELETE aimed
@@ -169,9 +184,10 @@ SELECT access_audit_seal_partition('access_audit_default');
 -- in the default — misplaced, never lost. The caller is told.
 --
 -- `lock_timeout`: creating a partition takes an ACCESS EXCLUSIVE lock on the
--- parent for an instant, and every insert queues behind a waiting lock. Two
--- seconds at most, once a month; if it cannot get it, the next run (a day
--- later, three months ahead) tries again.
+-- parent for an instant, and every insert of the trail — inside a clinical
+-- request's transaction, whose own budget is `DB_LOCK_TIMEOUT_MS` — queues
+-- behind a waiting lock. Half a second at most, once a month; if it cannot
+-- get it, the next run (a day later, three months ahead) tries again.
 CREATE FUNCTION access_audit_ensure_partitions(p_at timestamptz, p_months_ahead integer)
 RETURNS TABLE (created integer, default_has_rows boolean)
 LANGUAGE plpgsql
@@ -179,7 +195,7 @@ SECURITY DEFINER
 SET search_path = public, pg_temp
 SET "TimeZone" = 'UTC'
 SET datestyle = 'ISO, YMD'
-SET lock_timeout = '2s'
+SET lock_timeout = '500ms'
 AS $$
 DECLARE
   v_month   timestamp;
@@ -250,18 +266,72 @@ SELECT
   trace_id, emergency_reason, before, after, context_type, context_id
 FROM access_audit_unpartitioned;
 
--- The old table leaves only if every row arrived.
+-- The old table leaves only if every row arrived, whole: the same digest of
+-- every column, in id order, on both sides — not only the same count.
 DO $$
 DECLARE
-  v_old bigint;
-  v_new bigint;
+  v_old text;
+  v_new text;
 BEGIN
-  SELECT count(*) INTO v_old FROM access_audit_unpartitioned;
-  SELECT count(*) INTO v_new FROM access_audit;
+  SELECT md5(coalesce(string_agg(row(id, occurred_at, user_id, resource_type,
+           resource_id, action, ip, user_agent, trace_id, emergency_reason,
+           before, after, context_type, context_id)::text, '|' ORDER BY id), ''))
+    INTO v_old FROM access_audit_unpartitioned;
+  SELECT md5(coalesce(string_agg(row(id, occurred_at, user_id, resource_type,
+           resource_id, action, ip, user_agent, trace_id, emergency_reason,
+           before, after, context_type, context_id)::text, '|' ORDER BY id), ''))
+    INTO v_new FROM access_audit;
   IF v_old <> v_new THEN
-    RAISE EXCEPTION 'access_audit copy: % rows in the old table, % in the new', v_old, v_new;
+    RAISE EXCEPTION 'access_audit copy: the new table does not hold the same rows';
+  END IF;
+  -- The next number is past every copied one.
+  IF (SELECT max(id) FROM access_audit) >
+     (SELECT CASE WHEN is_called THEN last_value ELSE last_value - 1 END
+        FROM access_audit_id_seq) THEN
+    RAISE EXCEPTION 'access_audit copy: the sequence is behind the copied ids';
   END IF;
 END
 $$;
 
 DROP TABLE access_audit_unpartitioned;
+
+-- PostgreSQL 18 names NOT NULL constraints, and the old table held the plain
+-- names when the new one was created: the new ones got a `1`. Back to plain.
+DO $$
+DECLARE
+  r record;
+BEGIN
+  FOR r IN SELECT conname FROM pg_constraint
+            WHERE conrelid = 'access_audit'::regclass AND contype = 'n'
+              AND conname LIKE '%\_not\_null1'
+  LOOP
+    EXECUTE format('ALTER TABLE access_audit RENAME CONSTRAINT %I TO %I',
+                   r.conname, left(r.conname, -1));
+  END LOOP;
+END
+$$;
+
+-- ── Every id from the sequence ─────────────────────────────────────────────
+-- Created AFTER the copy, which had to keep the old numbers. From here on an
+-- insert that brings its own `id` is refused: «row 1234» names one row before
+-- an auditor, as it did when `id` alone was the key. Cloned onto every
+-- partition, like the immutability trigger.
+CREATE FUNCTION access_audit_assign_id()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
+BEGIN
+  IF NEW.id IS NOT NULL THEN
+    RAISE EXCEPTION 'access_audit ids come from its sequence: an insert cannot choose one'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  NEW.id := nextval('access_audit_id_seq');
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER trg_access_audit_assign_id
+  BEFORE INSERT ON access_audit
+  FOR EACH ROW
+  EXECUTE FUNCTION access_audit_assign_id();
