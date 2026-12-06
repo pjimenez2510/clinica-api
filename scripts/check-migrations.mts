@@ -168,7 +168,7 @@ const lockingIndexes = migrationsUnderIndexPolicy(
     readFileSync(join(MIGRATIONS, name, 'migration.sql'), 'utf8'),
   ).map(
     (found) =>
-      `${name}/migration.sql:${found.line} ${found.kind} "${found.index}"${found.table ? ` on "${found.table}"` : ''} without CONCURRENTLY`,
+      `${name}/migration.sql:${found.line} ${found.kind} "${found.index}"${found.table ? ` on "${found.table}"` : ''}${found.kind === 'CONCURRENTLY IF NOT EXISTS' ? '' : ' without CONCURRENTLY'}`,
   ),
 );
 if (lockingIndexes.length > 0) {
@@ -177,7 +177,9 @@ if (lockingIndexes.length > 0) {
       lockingIndexes.map((p) => `  ${p}`).join('\n') +
       '\n\nWrite CREATE INDEX CONCURRENTLY or DROP INDEX CONCURRENTLY; for a' +
       '\nconstraint, build its index CONCURRENTLY and ADD CONSTRAINT … USING INDEX.' +
-      '\nNot IF NOT EXISTS: it would skip an INVALID index left by a failed build (audit M14).\n',
+      '\nNot IF NOT EXISTS: it would skip an INVALID index left by a failed build.' +
+      '\nAn EXCLUDE cannot adopt an index: if its lock is accepted, say so and why on' +
+      '\nthe line before, "-- index-lock-accepted: <reason>" (audit M14).\n',
   );
   process.exit(1);
 }
