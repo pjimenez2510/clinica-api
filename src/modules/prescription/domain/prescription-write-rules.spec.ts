@@ -5,12 +5,12 @@ import { RecordChangedError } from '../../../shared/domain/errors/record-changed
 
 import {
   ControlledSubstanceNotPrescribableError,
+  PrescriberContactRequiredError,
+  PrescriberNotLicensedError,
   PrescriptionDraftOfAnotherPrescriberError,
   PrescriptionEncounterNotOpenError,
   PrescriptionNotEditableError,
   PrescriptionOfAnotherPrescriberError,
-  PrescriberContactRequiredError,
-  PrescriberNotLicensedError,
 } from './prescription.errors';
 import {
   assertCorrectable,

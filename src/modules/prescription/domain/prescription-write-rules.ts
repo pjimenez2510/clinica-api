@@ -15,12 +15,12 @@ import { assertRevision } from '../../../shared/domain/errors/record-changed.err
 import { admitsPrescribing, type PrescriptionStatus } from './prescription';
 import {
   ControlledSubstanceNotPrescribableError,
+  PrescriberContactRequiredError,
+  PrescriberNotLicensedError,
   PrescriptionDraftOfAnotherPrescriberError,
   PrescriptionEncounterNotOpenError,
   PrescriptionNotEditableError,
   PrescriptionOfAnotherPrescriberError,
-  PrescriberContactRequiredError,
-  PrescriberNotLicensedError,
 } from './prescription.errors';
 
 /** What a write needs to know about the prescription it locked. */
@@ -69,7 +69,7 @@ export function assertCorrectable(
 }
 
 /** PR-034, PR-040. What the receta prints of its prescriber, read under the lock. */
-export interface PrescriberOnReceta {
+export interface PrescriberOnPrescription {
   acessRegistration: string | null;
   acessExpiresOn: Date | null;
   contactPhone: string | null;
@@ -93,7 +93,7 @@ export interface PrescriberOnReceta {
  * without one there is no prescription either.
  */
 export function assertPrescriberMayIssue(
-  prescriber: PrescriberOnReceta,
+  prescriber: PrescriberOnPrescription,
   today: string,
 ): void {
   const { acessRegistration, acessExpiresOn, contactPhone } = prescriber;

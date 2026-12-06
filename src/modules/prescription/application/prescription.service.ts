@@ -471,6 +471,10 @@ export class PrescriptionService {
    * ONE transaction. What the doctor sees is the draft, ready to edit; the
    * annulled one stays in the chart with its register.
    *
+   * ⚠️ ONLY WHO COULD ISSUE THE DRAFT (PR-138, D-441): with the ACESS
+   * registration out of force or no contact number, the issue's own rule
+   * refuses the correction before anything is annulled.
+   *
    * ⚠️ ONLY ITS PRESCRIBER, by the rule of PR-100: the draft comes out in the
    * name of whoever corrects, so a colleague correcting would be a receta
    * with the words of one doctor and the name of another. The colleague can

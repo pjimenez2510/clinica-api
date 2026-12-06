@@ -24,6 +24,7 @@ import {
   PrescriptionNotFoundError,
 } from '../domain/prescription.errors';
 import type { SubstanceKeys } from '../domain/allergy-check';
+import { clinicalDateOf } from '../../../shared/domain/clinic-time';
 import { substanceKeysIn } from '../../../shared/infrastructure/clinical/substance-keys';
 import {
   allergyRecordFromJson,
@@ -31,7 +32,6 @@ import {
 } from '../../../shared/clinical/allergy-history';
 import type { ItemContent } from '../domain/prescription-content';
 import type { PrescriptionStatus } from '../domain/prescription';
-import { clinicalDateOf } from '../../../shared/domain/clinic-time';
 import {
   assertAttentionAdmitsPrescribing,
   assertCorrectable,
