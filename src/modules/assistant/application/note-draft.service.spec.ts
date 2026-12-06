@@ -51,6 +51,7 @@ import { NoteDraftService, type DraftRequester } from './note-draft.service';
 import type { NoteDraftStore, StoredNoteDraft } from './note-draft.store';
 import type { Pseudonymizer } from './pseudonymizer.port';
 import type { NewSuggestion } from './suggestion.store';
+import type { TransactionScope } from '../../../shared/contracts/transaction-scope';
 import type { SuggestionService } from './suggestion.service';
 import { withStrictTrail } from './export-trail.fixtures';
 import { Principal } from '../../../shared/authorisation/principal';
@@ -216,10 +217,22 @@ class World {
       if (draft) Object.assign(draft, { status: 'RUNNING', startedAt: at });
       return Promise.resolve(Boolean(draft));
     },
-    succeed: (id, attempt, aiRunId, at, unheard) => {
+    // AS-685. One transaction, as the database: what `within` proposed is
+    // undone when it throws or the attempt is no longer running.
+    succeed: async (id, attempt, aiRunId, at, unheard, within) => {
+      const before = this.suggestions.length;
+      try {
+        await within?.({} as TransactionScope);
+        this.duringEnd?.();
+      } catch (error) {
+        this.suggestions.length = before;
+        throw error;
+      }
       const draft = this.drafts.find((d) => d.id === id && d.attempts === attempt && d.status === 'RUNNING'); // prettier-ignore
-      if (draft) Object.assign(draft, { status: 'DONE', aiRunId, finishedAt: at, unheard: [...unheard] }); // prettier-ignore
-      return Promise.resolve(Boolean(draft));
+      if (draft)
+        Object.assign(draft, { status: 'DONE', aiRunId, finishedAt: at, unheard: [...unheard] }); // prettier-ignore
+      else this.suggestions.length = before;
+      return Boolean(draft);
     },
     fail: (id, attempt, failureCode, at) => {
       // Only one in flight, as `note_draft` does: a cancelled one keeps its code.
@@ -366,6 +379,9 @@ class World {
       return { revision: this.noteRevision };
     },
   };
+
+  /** AS-685. What happens between the sections and the end, in the transaction. */
+  duringEnd: (() => void) | null = null;
 
   /** AS-161, AS-169 (A3). The site switch and the authorization to record. */
   enabledSites = [SITE];
@@ -1344,6 +1360,42 @@ describe('NoteDraftService — the site switch and the authorization (A3)', () =
     await service.settled();
 
     expect(world.prompts).toHaveLength(1);
+    expect(world.drafts[0]).toMatchObject({ status: 'FAILED', failureCode: 'ASSISTANT_DRAFT_CANCELLED' }); // prettier-ignore
+    expect(world.suggestions).toHaveLength(0);
+    expect(world.chartReads).toHaveLength(0);
+  });
+
+  it('AS-685 cancelled between the sections and the end: nothing of the attempt is kept and the chart is not read', async () => {
+    const world = new World();
+    const service = world.service();
+    world.duringEnd = () => {
+      for (const draft of world.drafts) Object.assign(draft, { status: 'FAILED', failureCode: 'ASSISTANT_DRAFT_CANCELLED' }); // prettier-ignore
+    };
+
+    await service.request(ENCOUNTER, doctor);
+    await service.settled();
+
+    expect(world.prompts).toHaveLength(1);
+    expect(world.drafts[0]).toMatchObject({ status: 'FAILED', failureCode: 'ASSISTANT_DRAFT_CANCELLED' }); // prettier-ignore
+    expect(world.suggestions).toHaveLength(0);
+    expect(world.chartReads).toHaveLength(0);
+  });
+
+  it('AS-685 AS-573 revoked once the sections are written, before the end: asked again in the transaction, nothing is kept', async () => {
+    const world = new World();
+    const writing = world.suggestionService.propose.bind(
+      world.suggestionService,
+    );
+    world.suggestionService.propose = async (...args) => {
+      const views = await writing(...args);
+      world.authorized = false;
+      return views;
+    };
+    const service = world.service();
+
+    await service.request(ENCOUNTER, doctor);
+    await service.settled();
+
     expect(world.drafts[0]).toMatchObject({ status: 'FAILED', failureCode: 'ASSISTANT_DRAFT_CANCELLED' }); // prettier-ignore
     expect(world.suggestions).toHaveLength(0);
     expect(world.chartReads).toHaveLength(0);

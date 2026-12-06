@@ -682,33 +682,47 @@ export class NoteDraftService implements OnModuleInit {
       if (written.runId === null) throw new AssistantProposalNotKeptError();
       const runId = written.runId;
 
-      if (written.sections.length > 0) {
-        // The store locks the attention: one closed meanwhile keeps nothing.
-        await this.suggestions.propose(
-          written.sections.map((section) => {
-            const proposal: SectionProposal = {
-              draftId: draft.id,
-              section: section.section,
-              title: section.title,
-              text: section.text,
-              phrases: section.phrases,
-              demo: this.demo,
-            };
-            return {
-              encounterId: encounter.id,
-              aiRunId: runId,
-              kind: 'note-section' as const,
-              proposal: { ...proposal },
-              sources: section.sources,
-            };
-          }),
-          { userId: draft.requestedBy, sites: 'all' },
-        );
-      }
-      if (!(await this.drafts.succeed(draft.id, draft.attempts, runId, this.clock(), unheard))) { // prettier-ignore
+      const sections = written.sections.map((section) => {
+        const proposal: SectionProposal = {
+          draftId: draft.id,
+          section: section.section,
+          title: section.title,
+          text: section.text,
+          phrases: section.phrases,
+          demo: this.demo,
+        };
+        return {
+          encounterId: encounter.id,
+          aiRunId: runId,
+          kind: 'note-section' as const,
+          proposal: { ...proposal },
+          sources: section.sources,
+        };
+      });
+      // AS-685 (D-335 §1). The sections and the end in one transaction:
+      // cancelled before the end («Dejar de esperar», the signature, the
+      // authorization revoked), nothing of this attempt is kept, not even hidden.
+      const finished = await this.drafts.succeed(
+        draft.id,
+        draft.attempts,
+        runId,
+        this.clock(),
+        unheard,
+        async (scope) => {
+          // prettier-ignore
+          // The store locks the attention: one closed meanwhile keeps nothing.
+          if (sections.length > 0) {
+          await this.suggestions.propose(sections, { userId: draft.requestedBy, sites: 'all' }, scope); // prettier-ignore
+        }
+          // AS-685, AS-573. Revoked since it was asked after the model: undone.
+          if (!(await this.recording.isAuthorized(encounter.patientId))) {
+            throw new AssistantDraftCancelledError();
+          }
+        },
+      );
+      if (!finished) {
         // It was failed meanwhile (cancelled, or a restart elsewhere): its
-        // proposals are not shown, because only those of the run that
-        // finished a draft are (AS-090, AS-147), and the chart is not read.
+        // sections went with it (AS-685), and the chart is not read.
         this.logger.warn({ encounter_id: encounter.id }, 'a draft finished after it was failed');
         return;
       } // prettier-ignore
