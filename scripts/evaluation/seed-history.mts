@@ -11,9 +11,9 @@ import type { CertificateService as CertificatesType } from '../../src/modules/c
 import type { ClinicalCodingService as CodingType } from '../../src/modules/encounter/application/clinical-coding.service.ts';
 import type { ClinicalNoteService as NotesType } from '../../src/modules/encounter/application/clinical-note.service.ts';
 import type { EncounterService as EncounterType } from '../../src/modules/encounter/application/encounter.service.ts';
-import type { NoKnownAllergiesService as NoAllergiesType } from '../../src/modules/encounter/application/no-known-allergies.service.ts';
-import type { PatientAllergyService as AllergiesType } from '../../src/modules/encounter/application/patient-allergy.service.ts';
-import type { PatientHistoryService as HistoryType } from '../../src/modules/encounter/application/patient-history.service.ts';
+import type { NoKnownAllergiesService as NoAllergiesType } from '../../src/modules/clinical-record/application/no-known-allergies.service.ts';
+import type { PatientAllergyService as AllergiesType } from '../../src/modules/clinical-record/application/patient-allergy.service.ts';
+import type { PatientHistoryService as HistoryType } from '../../src/modules/clinical-record/application/patient-history.service.ts';
 import type { ViolenceScreeningService as ScreeningType } from '../../src/modules/encounter/application/violence-screening.service.ts';
 import type { DiagnosticReportService as ReportsType } from '../../src/modules/orders/application/diagnostic-report.service.ts';
 import type { ServiceOrderService as OrdersType } from '../../src/modules/orders/application/service-order.service.ts';
@@ -75,9 +75,9 @@ const encounters = get<EncounterType>('modules/encounter/application/encounter.s
 const notes = get<NotesType>('modules/encounter/application/clinical-note.service', 'ClinicalNoteService'); // prettier-ignore
 const coding = get<CodingType>('modules/encounter/application/clinical-coding.service', 'ClinicalCodingService'); // prettier-ignore
 const screening = get<ScreeningType>('modules/encounter/application/violence-screening.service', 'ViolenceScreeningService'); // prettier-ignore
-const allergies = get<AllergiesType>('modules/encounter/application/patient-allergy.service', 'PatientAllergyService'); // prettier-ignore
-const noAllergies = get<NoAllergiesType>('modules/encounter/application/no-known-allergies.service', 'NoKnownAllergiesService'); // prettier-ignore
-const histories = get<HistoryType>('modules/encounter/application/patient-history.service', 'PatientHistoryService'); // prettier-ignore
+const allergies = get<AllergiesType>('modules/clinical-record/application/patient-allergy.service', 'PatientAllergyService'); // prettier-ignore
+const noAllergies = get<NoAllergiesType>('modules/clinical-record/application/no-known-allergies.service', 'NoKnownAllergiesService'); // prettier-ignore
+const histories = get<HistoryType>('modules/clinical-record/application/patient-history.service', 'PatientHistoryService'); // prettier-ignore
 const prescriptions = get<PrescriptionsType>('modules/prescription/application/prescription.service', 'PrescriptionService'); // prettier-ignore
 const orders = get<OrdersType>('modules/orders/application/service-order.service', 'ServiceOrderService'); // prettier-ignore
 const reports = get<ReportsType>('modules/orders/application/diagnostic-report.service', 'DiagnosticReportService'); // prettier-ignore

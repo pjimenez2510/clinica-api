@@ -1,7 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
-import { BULK_REFUTATION_NOTE } from '../../src/modules/encounter/domain/allergy-refutation';
+import { BULK_REFUTATION_NOTE } from '../../src/modules/clinical-record/domain/allergy-refutation';
 import {
   AllergyAlreadyRefutedError,
   AllergyNotRefutedError,
@@ -10,9 +10,9 @@ import {
   HistoryNotRefutedError,
   PatientAllergyNotFoundError,
   RefutationReasonRequiredError,
-} from '../../src/modules/encounter/domain/encounter.errors';
-import { PrismaPatientAllergyRepository } from '../../src/modules/encounter/infrastructure/prisma-patient-allergy.repository';
-import { PrismaPatientHistoryRepository } from '../../src/modules/encounter/infrastructure/prisma-patient-history.repository';
+} from '../../src/modules/clinical-record/domain/clinical-record.errors';
+import { PrismaPatientAllergyRepository } from '../../src/modules/clinical-record/infrastructure/prisma-patient-allergy.repository';
+import { PrismaPatientHistoryRepository } from '../../src/modules/clinical-record/infrastructure/prisma-patient-history.repository';
 import { PrismaActiveAllergyReader } from '../../src/shared/infrastructure/clinical/prisma-active-allergy.reader';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 

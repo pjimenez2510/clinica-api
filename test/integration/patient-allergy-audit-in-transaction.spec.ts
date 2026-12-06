@@ -1,8 +1,8 @@
 import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
-import { BULK_REFUTATION_NOTE } from '../../src/modules/encounter/domain/allergy-refutation';
-import { PrismaPatientAllergyRepository } from '../../src/modules/encounter/infrastructure/prisma-patient-allergy.repository';
+import { BULK_REFUTATION_NOTE } from '../../src/modules/clinical-record/domain/allergy-refutation';
+import { PrismaPatientAllergyRepository } from '../../src/modules/clinical-record/infrastructure/prisma-patient-allergy.repository';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase, useOwnerDatabase } from './setup/database';

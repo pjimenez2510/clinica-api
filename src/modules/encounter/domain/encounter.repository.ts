@@ -21,6 +21,7 @@
  * on later — which is precisely the race AG-045 was left open by.
  */
 
+import type { PatientChartStatus } from '../../../shared/contracts/patient-chart.port';
 import type { SiteScopeFilter as SharedSiteScopeFilter } from '../../../shared/kernel/requester';
 import type { WriteAudit } from '../../../shared/audit/access-audit.port';
 import type { AfterDischargeRefusal } from './practitioner-licence';
@@ -111,11 +112,8 @@ export interface EncounterView {
  * a birth date across the boundary — and a field that is never loaded is a
  * field that cannot end up in a log.
  */
-export interface PatientChartStatus {
-  id: string;
-  /** Non-null when a merge absorbed this chart: it no longer opens (PA-045). */
-  mergedIntoId: string | null;
-}
+// Defined in the contract `clinical-record` asks `patients` through (BA-3).
+export type { PatientChartStatus };
 
 /**
  * EN-237. The chart that absorbed another: what an attention opened on the

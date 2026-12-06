@@ -1,12 +1,12 @@
 import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
-import { HistoryAlreadyRefutedError } from '../../src/modules/encounter/domain/encounter.errors';
+import { HistoryAlreadyRefutedError } from '../../src/modules/clinical-record/domain/clinical-record.errors';
 import { PrismaEncounterRepository } from '../../src/modules/encounter/infrastructure/prisma-encounter.repository';
 import {
   PrismaPatientHistoryRepository,
   historyLockKey,
-} from '../../src/modules/encounter/infrastructure/prisma-patient-history.repository';
+} from '../../src/modules/clinical-record/infrastructure/prisma-patient-history.repository';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase, useOwnerDatabase } from './setup/database';

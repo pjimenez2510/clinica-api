@@ -4,12 +4,7 @@ import { NOTE_DRAFT_WRITER } from '../../shared/clinical/note-draft-writer.port'
 
 import { ACCESS_AUDIT_RECORDER } from '../../shared/audit/access-audit.port';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
-import {
-  ACTIVE_ALLERGY_READER,
-  SURVIVING_CHART_ALLERGY_READER,
-} from '../../shared/clinical/patient-allergy.port';
 import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/prisma-access-audit.recorder';
-import { PrismaActiveAllergyReader } from '../../shared/infrastructure/clinical/prisma-active-allergy.reader';
 
 import {
   ChartSummaryController,
@@ -47,31 +42,23 @@ import { EncounterController } from './encounter.controller';
 import { EncounterExitController } from './encounter-exit.controller';
 import { EncounterExitService } from './application/encounter-exit.service';
 import { EncounterService } from './application/encounter.service';
-import { PatientAllergyController } from './patient-allergy.controller';
-import { NoKnownAllergiesService } from './application/no-known-allergies.service';
-import { PatientAllergyService } from './application/patient-allergy.service';
-import { PatientHistoryController } from './patient-history.controller';
+import { EncounterAllergiesService } from './application/encounter-allergies.service';
 import { PatientVitalsController } from './patient-vitals.controller';
 import { VitalsHistoryService } from './application/vitals-history.service';
 import { VITALS_HISTORY_REPOSITORY } from './domain/vitals-history.repository';
 import { PrismaVitalsHistoryRepository } from './infrastructure/prisma-vitals-history.repository';
-import { PatientHistoryService } from './application/patient-history.service';
-import { PATIENT_HISTORY_REPOSITORY } from './domain/patient-history.repository';
-import { PrismaPatientHistoryRepository } from './infrastructure/prisma-patient-history.repository';
 import { CHART_SUMMARY_REPOSITORY } from './domain/chart-summary.repository';
 import { CLINICAL_CODING_REPOSITORY } from './domain/clinical-coding.repository';
 import { PROCEDURE_CONSENT_REPOSITORY } from './domain/procedure-consent.repository';
 import { CLINICAL_NOTE_REPOSITORY } from './domain/clinical-note.repository';
 import { ENCOUNTER_REPOSITORY } from './domain/encounter.repository';
 import { ENCOUNTER_EXIT_REPOSITORY } from './domain/encounter-exit.repository';
-import { PATIENT_ALLERGY_REPOSITORY } from './domain/patient-allergy.repository';
 import { PrismaChartSummaryRepository } from './infrastructure/prisma-chart-summary.repository';
 import { PrismaClinicalCodingRepository } from './infrastructure/prisma-clinical-coding.repository';
 import { PrismaProcedureConsentRepository } from './infrastructure/prisma-procedure-consent.repository';
 import { PrismaClinicalNoteRepository } from './infrastructure/prisma-clinical-note.repository';
 import { PrismaEncounterRepository } from './infrastructure/prisma-encounter.repository';
 import { PrismaEncounterExitRepository } from './infrastructure/prisma-encounter-exit.repository';
-import { PrismaPatientAllergyRepository } from './infrastructure/prisma-patient-allergy.repository';
 import { ReferralController } from './referral.controller';
 import { ReferralService } from './application/referral.service';
 import { REFERRAL_REPOSITORY } from './domain/referral.repository';
@@ -133,8 +120,6 @@ import { PrismaViolenceScreeningRepository } from './infrastructure/prisma-viole
     HivTestController,
     ViolenceScreeningController,
     ReferralController,
-    PatientAllergyController,
-    PatientHistoryController,
     PatientVitalsController,
     ChartSummaryController,
     NoteTemplateController,
@@ -150,11 +135,9 @@ import { PrismaViolenceScreeningRepository } from './infrastructure/prisma-viole
     HivTestService,
     ViolenceScreeningService,
     ReferralService,
-    PatientAllergyService,
-    NoKnownAllergiesService,
-    PatientHistoryService,
     ChartSummaryService,
     AllergyInquiryService,
+    EncounterAllergiesService,
     VitalsHistoryService,
     NoteTemplateService,
     BackgroundSnapshotReader,
@@ -191,16 +174,8 @@ import { PrismaViolenceScreeningRepository } from './infrastructure/prisma-viole
     },
     { provide: REFERRAL_REPOSITORY, useClass: PrismaReferralRepository },
     {
-      provide: PATIENT_ALLERGY_REPOSITORY,
-      useClass: PrismaPatientAllergyRepository,
-    },
-    {
       provide: ALLERGY_INQUIRY_REPOSITORY,
       useClass: PrismaAllergyInquiryRepository,
-    },
-    {
-      provide: PATIENT_HISTORY_REPOSITORY,
-      useClass: PrismaPatientHistoryRepository,
     },
     {
       provide: CHART_SUMMARY_REPOSITORY,
@@ -213,28 +188,6 @@ import { PrismaViolenceScreeningRepository } from './infrastructure/prisma-viole
     {
       provide: NOTE_TEMPLATE_REPOSITORY,
       useClass: PrismaNoteTemplateRepository,
-    },
-    /**
-     * EN-084. The SHARED reader, wired here and — identically — by
-     * `PrescriptionModule` when it exists.
-     *
-     * ⚠️ IT IS NOT A REPOSITORY OF THIS MODULE, and that is the point. «Las
-     * alergias activas de una ficha» is the one question two modules ask, and
-     * no module may import another, so the statement lives in `shared` and
-     * both wire the same class. The alternative — each module writing its own
-     * `patientAllergy.findMany` — is two statements of one predicate, and the
-     * one that would eventually be wrong is the one that forgets `chartScope`
-     * and hides the penicillin allergy of an absorbed chart.
-     */
-    { provide: ACTIVE_ALLERGY_READER, useClass: PrismaActiveAllergyReader },
-    /**
-     * EN-237. The band, the summary and the signed snapshot ask the
-     * prescription's question —«from the surviving chart»— which the same
-     * adapter answers: one statement for what is shown and what is checked.
-     */
-    {
-      provide: SURVIVING_CHART_ALLERGY_READER,
-      useExisting: ACTIVE_ALLERGY_READER,
     },
     { provide: ACCESS_AUDIT_RECORDER, useClass: PrismaAccessAuditRecorder },
     ClinicalNoteDraftWriter,
@@ -249,16 +202,24 @@ export class EncounterModule {
    * them (no module imports another) and no new `@Global` appears (M7).
    * AG-215 (D-361 §1): the agenda provides `APPOINTMENT_FLOW`. Audit A1,
    * EN-218: `prescription` and `orders` provide the discard of the drafts an
-   * annulment takes with it.
+   * annulment takes with it. BA-3: `clinical-record` provides the background
+   * the summary shows and a signed note freezes (`PATIENT_BACKGROUND_READER`)
+   * and the active allergies (`SURVIVING_CHART_ALLERGY_READER`).
    */
   static withOwners(owners: {
     appointments: Type | DynamicModule;
     prescriptions: Type | DynamicModule;
     orders: Type | DynamicModule;
+    clinicalRecord: Type | DynamicModule;
   }): DynamicModule {
     return {
       module: EncounterModule,
-      imports: [owners.appointments, owners.prescriptions, owners.orders],
+      imports: [
+        owners.appointments,
+        owners.prescriptions,
+        owners.orders,
+        owners.clinicalRecord,
+      ],
     };
   }
 }

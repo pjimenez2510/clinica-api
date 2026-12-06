@@ -65,12 +65,9 @@ import {
 } from '../domain/background-snapshot';
 import type {
   AllergyAbsenceAssertion,
-  PatientAllergyRepository,
-} from '../domain/patient-allergy.repository';
-import type {
   HistoryView,
-  PatientHistoryRepository,
-} from '../domain/patient-history.repository';
+  PatientBackgroundReader,
+} from '../../../shared/contracts/patient-background.port';
 import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
@@ -302,6 +299,9 @@ class FakeBackground {
   standingAbsenceFor(): Promise<AllergyAbsenceAssertion | null> {
     return Promise.resolve(this.absence);
   }
+  activeHistoryFor(): Promise<HistoryView[]> {
+    return Promise.resolve(this.history);
+  }
 }
 
 /** EN-203. The published templates, and which specialty the attention is of. */
@@ -320,13 +320,6 @@ class FakeTemplates {
   }
   specialtyOfEncounter() {
     return Promise.resolve(this.specialtyId);
-  }
-}
-
-class FakeHistory {
-  constructor(private readonly background: FakeBackground) {}
-  activeFor(): Promise<HistoryView[]> {
-    return Promise.resolve(this.background.history);
   }
 }
 
@@ -391,8 +384,7 @@ describe('los casos de uso de la nota clínica', () => {
       audit,
       new BackgroundSnapshotReader(
         background,
-        background as unknown as PatientAllergyRepository,
-        new FakeHistory(background) as unknown as PatientHistoryRepository,
+        background satisfies PatientBackgroundReader,
         // EN-237: no chart here was merged.
         {
           findSurvivingChart: () => Promise.resolve(null),

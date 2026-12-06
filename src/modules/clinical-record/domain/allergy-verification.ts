@@ -1,5 +1,5 @@
 import type { AllergyInformant } from '../../../shared/clinical/patient-allergy.port';
-import { AllergyInformantRequiredError } from './encounter.errors';
+import { AllergyInformantRequiredError } from './clinical-record.errors';
 import type { NewVerification } from './patient-allergy.repository';
 
 /**

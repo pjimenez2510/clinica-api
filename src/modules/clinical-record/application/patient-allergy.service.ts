@@ -9,21 +9,18 @@ import {
 import {
   SURVIVING_CHART_ALLERGY_READER,
   type ActiveAllergy,
-  type AllergyCriticality,
   type SurvivingChartAllergyReader,
 } from '../../../shared/clinical/patient-allergy.port';
 import {
-  ENCOUNTER_REPOSITORY,
-  type EncounterRepository,
-} from '../domain/encounter.repository';
+  PATIENT_CHART_LOOKUP,
+  type PatientChartLookup,
+} from '../../../shared/contracts/patient-chart.port';
 import {
   PatientAllergyNotFoundError,
   PatientChartNotOpenError,
-} from '../domain/encounter.errors';
+} from '../domain/clinical-record.errors';
 import {
   PATIENT_ALLERGY_REPOSITORY,
-  type AllergyAbsenceAssertion,
-  type AllergyChanges,
   type AllergyVersionView,
   type AllergyView,
   type PatientAllergyRepository,
@@ -31,6 +28,12 @@ import {
 import type { AllergyInformant } from '../../../shared/clinical/patient-allergy.port';
 import { newVerification } from '../domain/allergy-verification';
 import type { ScopedRequester } from '../../../shared/kernel/requester';
+import type {
+  AllergyChart,
+  EditAllergyRequest,
+  RecordAllergyRequest,
+  RefuteAllergyRequest,
+} from './patient-allergy.types';
 
 /**
  * Its own resource type in the trail, and not `'patient'`.
@@ -51,57 +54,6 @@ import type { ScopedRequester } from '../../../shared/kernel/requester';
  * being held up by the same stopgap for the vital signs.
  */
 const RESOURCE_TYPE = 'patient_allergy';
-
-/** EN-080, EN-083. What recording an allergy needs to be told. */
-export interface RecordAllergyRequest {
-  patientId: string;
-  /** EN-080. A CNMB concept when the allergen is a drug; absent otherwise. */
-  substanceConceptId?: string;
-  substanceText: string;
-  reaction?: string;
-  /** EN-083. Asked for, never defaulted into an assertion nobody made. */
-  criticality: AllergyCriticality;
-  /** EN-323. Who said it; required of whoever does not prescribe. */
-  informant?: AllergyInformant;
-  /** EN-323. The session holds `record:write`: it is born confirmed. */
-  prescribes: boolean;
-}
-
-/**
- * EN-082, EN-087. The chart's allergies as the listing serves them.
- *
- * ═══════════════════════════════════════════════════════════════════════════
- * TRES ESTADOS, NO DOS — y la lista sola sólo podía expresar dos
- * ═══════════════════════════════════════════════════════════════════════════
- *
- *   - `allergies` con filas                  → hay alergias registradas
- *   - `allergies` vacío, `noKnownAllergies`  → «sin alergias conocidas (quién, cuándo)»
- *   - `allergies` vacío y `null`             → «no se preguntó»
- *
- * `null` es «no se preguntó» y NUNCA «no tiene». Es la dirección segura y la
- * que el estándar obliga: lo contrario sería el sistema afirmando por su cuenta
- * algo que ningún clínico dijo.
- */
-export interface AllergyChart {
-  /** EN-082. Worst first, refuted ones included. */
-  allergies: readonly AllergyView[];
-  /** EN-087. The STANDING assertion, or `null` for «no se preguntó». */
-  noKnownAllergies: AllergyAbsenceAssertion | null;
-}
-
-/** EN-082, EN-224. What ruling one out needs to be told; the reason is optional. */
-export interface RefuteAllergyRequest {
-  patientId: string;
-  allergyId: string;
-  notes?: string;
-}
-
-/** EN-225. Editing one allergy in its row. */
-export interface EditAllergyRequest {
-  patientId: string;
-  allergyId: string;
-  changes: AllergyChanges;
-}
 
 /**
  * REQ-008 — the half that saves a life, and the half that hides one.
@@ -144,8 +96,8 @@ export class PatientAllergyService {
      */
     @Inject(SURVIVING_CHART_ALLERGY_READER)
     private readonly activeAllergies: SurvivingChartAllergyReader,
-    @Inject(ENCOUNTER_REPOSITORY)
-    private readonly encounters: EncounterRepository,
+    @Inject(PATIENT_CHART_LOOKUP)
+    private readonly charts: PatientChartLookup,
     @Inject(ACCESS_AUDIT_RECORDER)
     private readonly audit: AccessAuditRecorder,
     private readonly logger: PinoLogger,
@@ -423,14 +375,14 @@ export class PatientAllergyService {
   /**
    * EN-001, PA-045. The chart exists and no merge absorbed it.
    *
-   * REUSES `EncounterRepository.findPatientChart` rather than asking the same
-   * question a second way. A chart that does not exist and one that was
+   * ASKS `patients` (`PATIENT_CHART_LOOKUP`), the owner of the chart, rather
+   * than asking the same question a second way. A chart that does not exist and one that was
    * absorbed answer the same refusal, for the reason written on
    * `PatientChartNotOpenError`: the surviving MRN of somebody else's chart is
    * not a datum this module hands out one guess at a time.
    */
   private async requireOpenChart(patientId: string): Promise<string> {
-    const chart = await this.encounters.findPatientChart(patientId);
+    const chart = await this.charts.findPatientChart(patientId);
     if (!chart || chart.mergedIntoId !== null) {
       throw new PatientChartNotOpenError();
     }

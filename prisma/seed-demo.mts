@@ -121,9 +121,9 @@ const services: DemoServices = {
   notes: get('modules/encounter/application/clinical-note.service', 'ClinicalNoteService'), // prettier-ignore
   coding: get('modules/encounter/application/clinical-coding.service', 'ClinicalCodingService'), // prettier-ignore
   screening: get('modules/encounter/application/violence-screening.service', 'ViolenceScreeningService'), // prettier-ignore
-  allergies: get('modules/encounter/application/patient-allergy.service', 'PatientAllergyService'), // prettier-ignore
-  noAllergies: get('modules/encounter/application/no-known-allergies.service', 'NoKnownAllergiesService'), // prettier-ignore
-  histories: get('modules/encounter/application/patient-history.service', 'PatientHistoryService'), // prettier-ignore
+  allergies: get('modules/clinical-record/application/patient-allergy.service', 'PatientAllergyService'), // prettier-ignore
+  noAllergies: get('modules/clinical-record/application/no-known-allergies.service', 'NoKnownAllergiesService'), // prettier-ignore
+  histories: get('modules/clinical-record/application/patient-history.service', 'PatientHistoryService'), // prettier-ignore
   referrals: get('modules/encounter/application/referral.service', 'ReferralService'), // prettier-ignore
   prescriptions: get('modules/prescription/application/prescription.service', 'PrescriptionService'), // prettier-ignore
   orders: get('modules/orders/application/service-order.service', 'ServiceOrderService'), // prettier-ignore

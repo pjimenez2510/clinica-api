@@ -66,7 +66,19 @@ function movedTestLines(): Map<string, number> {
     const mergeBase = git('merge-base', 'HEAD', BASE);
     diff = execFileSync(
       'git',
-      ['diff', '-U0', mergeBase, '--', '*.spec.ts', '*.fixtures.ts', 'test/'],
+      // `--no-renames`: a spec moved with `git mv` (chore/clinical-record)
+      // would otherwise diff as a rename with no removed lines, and every
+      // pinned date it carries would look newly written.
+      [
+        'diff',
+        '-U0',
+        '--no-renames',
+        mergeBase,
+        '--',
+        '*.spec.ts',
+        '*.fixtures.ts',
+        'test/',
+      ],
       { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
     );
   } catch {

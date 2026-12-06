@@ -31,7 +31,7 @@ import {
 import {
   toActiveAllergyResponse,
   toNoKnownAllergiesResponse,
-} from './dto/active-allergy.mapper';
+} from '../../shared/http/clinical-background/active-allergy.mapper';
 import {
   AllergyInquiryDto,
   ChartSummaryDto,
@@ -45,7 +45,7 @@ import {
   type OccurrenceProposalResponse,
   type VisitSequenceProposalResponse,
 } from './dto/chart-summary.dto';
-import { toHistoryResponse } from './dto/patient-history.mapper';
+import { toHistoryResponse } from '../../shared/http/clinical-background/history.mapper';
 import type { ScopedRequester } from '../../shared/kernel/requester';
 
 /**

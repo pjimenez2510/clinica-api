@@ -121,11 +121,14 @@ const OWNERS: Readonly<Record<string, readonly string[]>> = {
     'DocumentRender',
     'DocumentCounter',
   ],
-  encounter: [
+  // BA-3: the patient's background, cut out of `encounter`.
+  'clinical-record': [
     'PatientAllergy',
-    'EncounterAllergyInquiry',
     'PatientHistory',
     'PatientAllergyAbsence',
+  ],
+  encounter: [
+    'EncounterAllergyInquiry',
     'Encounter',
     'EncounterStatusHistory',
     'EncounterVitals',

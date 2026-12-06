@@ -92,11 +92,11 @@ const SHARED_CLINICAL_IMPORTS = [
     'src/shared/infrastructure/clinical/standing-allergy-absence.ts',
   ],
   [
-    'src/modules/encounter/encounter.module.ts',
+    'src/modules/clinical-record/clinical-record.module.ts',
     'src/shared/infrastructure/clinical/prisma-active-allergy.reader.ts',
   ],
   [
-    'src/modules/encounter/infrastructure/prisma-patient-allergy.repository.ts',
+    'src/modules/clinical-record/infrastructure/prisma-patient-allergy.repository.ts',
     'src/shared/infrastructure/clinical/standing-allergy-absence.ts',
   ],
   [

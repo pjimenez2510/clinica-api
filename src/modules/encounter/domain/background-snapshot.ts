@@ -25,8 +25,10 @@ import type {
   ActiveAllergy,
   AllergyVerification,
 } from '../../../shared/clinical/patient-allergy.port';
-import type { AllergyAbsenceAssertion } from './patient-allergy.repository';
-import type { HistoryView } from './patient-history.repository';
+import type {
+  AllergyAbsenceAssertion,
+  HistoryView,
+} from '../../../shared/contracts/patient-background.port';
 
 /** A note's `content`; declared here so this file does not import the note. */
 type NoteContent = Readonly<Record<string, unknown>>;

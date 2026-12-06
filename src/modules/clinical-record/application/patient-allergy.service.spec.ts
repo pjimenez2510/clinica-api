@@ -18,7 +18,7 @@ import {
   AllergyInformantRequiredError,
   PatientAllergyNotFoundError,
   PatientChartNotOpenError,
-} from '../domain/encounter.errors';
+} from '../domain/clinical-record.errors';
 import type {
   AllergyAbsenceAssertion,
   AllergyVersionView,
@@ -32,10 +32,7 @@ import type {
   RefuteAllergy,
   RefutedAndAsserted,
 } from '../domain/patient-allergy.repository';
-import type {
-  EncounterRepository,
-  PatientChartStatus,
-} from '../domain/encounter.repository';
+import type { PatientChartStatus } from '../../../shared/contracts/patient-chart.port';
 import { PatientAllergyService } from './patient-allergy.service';
 import type { ScopedRequester } from '../../../shared/kernel/requester';
 
@@ -269,7 +266,7 @@ describe('las alergias del paciente', () => {
     service = new PatientAllergyService(
       allergies,
       reader,
-      encounters as unknown as EncounterRepository,
+      encounters,
       audit,
       logger,
     );

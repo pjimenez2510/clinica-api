@@ -33,8 +33,8 @@ import {
   type VitalsReading,
   type VitalsRequester,
 } from './application/encounter.service';
-import { PatientAllergyService } from './application/patient-allergy.service';
-import { toActiveAllergyResponse } from './dto/active-allergy.mapper';
+import { EncounterAllergiesService } from './application/encounter-allergies.service';
+import { toActiveAllergyResponse } from '../../shared/http/clinical-background/active-allergy.mapper';
 import { assertBmiNotSupplied } from './domain/vital-signs';
 import type { VitalSignsView } from './domain/encounter.repository';
 import {
@@ -99,7 +99,7 @@ export class EncounterController {
      * EN-081. Injected for ONE route — the opening — and read through the
      * shared port, so this controller never learns where an allergy is stored.
      */
-    private readonly allergies: PatientAllergyService,
+    private readonly allergies: EncounterAllergiesService,
     private readonly currentUser: CurrentUserService,
     /** EN-336. The reference its `encounter` events will carry (AU-097). */
     private readonly liveRefs: LiveEventRefs,

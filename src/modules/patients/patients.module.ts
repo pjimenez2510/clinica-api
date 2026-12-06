@@ -12,6 +12,8 @@ import { PatientPriorityService } from './application/patient-priority.service';
 import { PatientsService } from './application/patients.service';
 import { PATIENT_REPOSITORY } from './domain/patient.repository';
 import { PrismaPatientRepository } from './infrastructure/prisma-patient.repository';
+import { PATIENT_CHART_LOOKUP } from '../../shared/contracts/patient-chart.port';
+import { PrismaPatientChartLookup } from './infrastructure/prisma-patient-chart.lookup';
 import { PatientMergeController } from './patient-merge.controller';
 import { PatientPriorityController } from './patient-priority.controller';
 import { PatientSexualOrientationController } from './patient-sexual-orientation.controller';
@@ -51,6 +53,9 @@ import { PatientsController } from './patients.controller';
       provide: ACCESS_AUDIT_BATCH_RECORDER,
       useExisting: ACCESS_AUDIT_RECORDER,
     },
+    // BA-3. `clinical-record` asks whether a chart is open before writing on it.
+    { provide: PATIENT_CHART_LOOKUP, useClass: PrismaPatientChartLookup },
   ],
+  exports: [PATIENT_CHART_LOOKUP],
 })
 export class PatientsModule {}

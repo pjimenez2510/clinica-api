@@ -2266,6 +2266,12 @@ OF weight_kg, height_cm`. Es un disparador y no una columna generada de
 
 ## 6. Alergias y antecedentes (REQ-008)
 
+> **Desde el 06-12-2026 el código de esta sección vive en el módulo
+> `clinical-record`** (`auditoria-arquitectura.md` BA-3). Los requisitos siguen
+> declarados aquí con su `EN-###`; `clinical-record/SPEC.md` los cita. Se
+> quedan en `encounter` los que leen los antecedentes desde la atención
+> (EN-081, EN-237, EN-159, EN-206, EN-326, EN-333), por contrato.
+
 - **EN-080** — El sistema DEBERÁ registrar las alergias del paciente de forma
   **estructurada**, con la sustancia, la reacción y su criticidad, y NO DEBERÁ
   guardarlas únicamente como prosa dentro de la nota.

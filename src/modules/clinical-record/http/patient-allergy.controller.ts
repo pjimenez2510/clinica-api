@@ -1,4 +1,3 @@
-import { toSiteScope } from '../../shared/authorisation/site-scope';
 import {
   Body,
   Controller,
@@ -13,50 +12,38 @@ import {
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
-  ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
 import type { Request } from 'express';
 
-import { CurrentUserService } from '../../shared/authorisation/current-user.service';
-import { RequirePermission } from '../../shared/http/auth.decorators';
-import type { Permission } from '../../shared/authorisation/permission.catalogue';
+import { CurrentUserService } from '../../../shared/authorisation/current-user.service';
+import { RequirePermission } from '../../../shared/http/auth.decorators';
 
-import { NoKnownAllergiesService } from './application/no-known-allergies.service';
-import { PatientAllergyService } from './application/patient-allergy.service';
-import type { AllergyView } from './domain/patient-allergy.repository';
-import {
-  toNoKnownAllergiesResponse,
-  toVerificationResponse,
-} from './dto/active-allergy.mapper';
+import { PatientAllergyService } from '../application/patient-allergy.service';
+import { toNoKnownAllergiesResponse } from '../../../shared/http/clinical-background/active-allergy.mapper';
+import { toAllergyResponse } from './mappers/patient-allergy.mapper';
 import {
   AllergyDto,
   AllergyListDto,
   AllergyVersionListDto,
-  AssertRefutingDto,
-  AssertRefutingResponseDto,
   EditAllergyDto,
-  NoKnownAllergiesAssertedDto,
-  AssertNoKnownAllergiesDto,
   ReactivateAllergyDto,
   RecordAllergyDto,
   RefuteAllergyDto,
   type AllergyListResponse,
   type AllergyResponse,
   type AllergyVersionListResponse,
-  type AssertRefutingResponse,
-  type NoKnownAllergiesAssertedResponse,
 } from './dto/patient-allergy.dto';
-import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
-import type { ScopedRequester } from '../../shared/kernel/requester';
+import { requesterOf, sessionPrescribes } from './requester';
+import { AnnouncesClinicalChange } from '../../../shared/events/announces-clinical-change';
 
 /**
  * REQ-008 — allergies: recorded, listed, and ruled out but never deleted.
  *
  * ═══════════════════════════════════════════════════════════════════════════
- * ⚠️ IT LIVES UNDER `/patients/:patientId` AND IN `encounter`. BOTH ARE RIGHT.
+ * ⚠️ IT LIVES UNDER `/patients/:patientId`, AND IN `clinical-record`.
  * ═══════════════════════════════════════════════════════════════════════════
  *
  * The URL is rooted at the chart because an allergy belongs to a PERSON and
@@ -64,12 +51,12 @@ import type { ScopedRequester } from '../../shared/kernel/requester';
  * attention would make the same allergy reachable at as many URLs as the
  * patient has visits, and unreachable at all before the first one.
  *
- * The CODE is in this module because REQ-008's rule is «visible de manera
- * permanente durante la consulta», and the consultation is here. `patients`
- * left it explicitly out of its own scope — «sólo se puede comprobar cuando
- * exista la consulta» — and `patient_allergy` has gone since the first
- * migration without a single line of code. The SPEC says so in its scope
- * section: «la tabla vive en `patients` y la regla es de aquí».
+ * The CODE lived in `encounter` until 06-12-2026, because REQ-008's rule is
+ * «visible de manera permanente durante la consulta». It moved here (audit
+ * BA-3) because none of it shares a transaction with the attention; the
+ * consultation still shows it, through `SURVIVING_CHART_ALLERGY_READER` and
+ * `PATIENT_BACKGROUND_READER`. `patients` keeps the chart and left this out
+ * of its own scope.
  *
  * ═══════════════════════════════════════════════════════════════════════════
  * `record:read` / `record:write`, AND `'global'` SITE SCOPE
@@ -101,7 +88,6 @@ import type { ScopedRequester } from '../../shared/kernel/requester';
 export class PatientAllergyController {
   constructor(
     private readonly allergies: PatientAllergyService,
-    private readonly noKnownAllergies: NoKnownAllergiesService,
     private readonly currentUser: CurrentUserService,
   ) {}
 
@@ -136,7 +122,7 @@ export class PatientAllergyController {
   ): Promise<AllergyListResponse> {
     const chart = await this.allergies.listFor(
       patientId,
-      this.requester(req, 'record:read'),
+      requesterOf(this.currentUser, req, 'record:read'),
     );
 
     return {
@@ -187,65 +173,12 @@ export class PatientAllergyController {
         criticality: dto.criticality,
         // EN-323. Unconfirmed unless the session prescribes.
         informant: dto.informant,
-        prescribes: this.prescribes(),
+        prescribes: sessionPrescribes(this.currentUser),
       },
-      this.requester(req, 'background:write'),
+      requesterOf(this.currentUser, req, 'background:write'),
     );
 
     return toAllergyResponse(allergy);
-  }
-
-  /**
-   * EN-087. «Sin alergias conocidas», afirmado por quien está en la sesión.
-   *
-   * ═══════════════════════════════════════════════════════════════════════════
-   * UNA RUTA, PORQUE ES UN ACTO — y ahí está toda la decisión
-   * ═══════════════════════════════════════════════════════════════════════════
-   *
-   * The alternative anybody reaches for is a flag on the chart, set from the
-   * patient form. That is the thing HL7's International Patient Summary
-   * forbids by name: `nilknown` is «una afirmación positiva por parte de un
-   * usuario clínico, y no una posición por defecto afirmada por un sistema
-   * informático a falta de otra información». A route with a permission, an
-   * author taken from the session and an audit entry is what makes the record
-   * say WHO — and «Sin alergias conocidas (Dra. X, 14-03-2026)» is a different
-   * sentence from «Alergias: no registradas».
-   *
-   * `record:write` AND NOT `nursing:write`, like recording one: asserting that
-   * a patient has no known allergies drives what may be prescribed, and it is
-   * the same clinical judgement seen from the other side.
-   *
-   * IT IS NOT EDITED. What ends an assertion is recording an allergy — the
-   * ordinary course of events: it was asked, there was none, and in October
-   * one appeared — or, since EN-226, withdrawing it when it was a mistake
-   * (`…/none-known/retract`), which keeps the row and says who and when.
-   *
-   * 201, because what it leaves behind is a row that did not exist.
-   */
-  @Post('allergies/none-known')
-  @RequirePermission('background:write', 'global')
-  @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({
-    summary: 'Afirmar que el paciente no tiene alergias conocidas',
-  })
-  @ApiCreatedResponse({ type: NoKnownAllergiesAssertedDto })
-  async assertNoKnownAllergies(
-    @Param('patientId', ParseUUIDPipe) patientId: string,
-    @Body() dto: AssertNoKnownAllergiesDto,
-    @Req() req: Request,
-  ): Promise<NoKnownAllergiesAssertedResponse> {
-    const assertion = await this.noKnownAllergies.assertNoKnownAllergies(
-      patientId,
-      // The author is the SESSION and never a field in the body: a caller who
-      // could name the clinician could put somebody else's name behind an
-      // assertion that changes what gets prescribed.
-      this.requester(req, 'background:write'),
-      // EN-323. Who said it, and whether the session prescribes.
-      { prescribes: this.prescribes(), informant: dto.informant },
-    );
-
-    // AS-265. Its id: what links the assistant's proposal it answers.
-    return { id: assertion.id, ...toNoKnownAllergiesResponse(assertion) };
   }
 
   /**
@@ -273,7 +206,7 @@ export class PatientAllergyController {
   ): Promise<AllergyResponse> {
     const refuted = await this.allergies.refute(
       { patientId, allergyId, notes: dto.notes },
-      this.requester(req, 'record:write'),
+      requesterOf(this.currentUser, req, 'record:write'),
     );
     return toAllergyResponse(refuted);
   }
@@ -313,7 +246,7 @@ export class PatientAllergyController {
             : { criticality: dto.criticality }),
         },
       },
-      this.requester(req, 'record:write'),
+      requesterOf(this.currentUser, req, 'record:write'),
     );
     return toAllergyResponse(edited);
   }
@@ -338,8 +271,11 @@ export class PatientAllergyController {
     const reactivated = await this.allergies.reactivate(
       patientId,
       allergyId,
-      { prescribes: this.prescribes(), informant: dto.informant },
-      this.requester(req, 'background:write'),
+      {
+        prescribes: sessionPrescribes(this.currentUser),
+        informant: dto.informant,
+      },
+      requesterOf(this.currentUser, req, 'background:write'),
     );
     return toAllergyResponse(reactivated);
   }
@@ -357,7 +293,7 @@ export class PatientAllergyController {
     const versions = await this.allergies.versionsOf(
       patientId,
       allergyId,
-      this.requester(req, 'record:read'),
+      requesterOf(this.currentUser, req, 'record:read'),
     );
     return {
       items: versions.map((version) => ({
@@ -367,86 +303,6 @@ export class PatientAllergyController {
         allergy: toAllergyResponse(version.allergy),
       })),
     };
-  }
-
-  /**
-   * EN-226. «Descartar estas y afirmar»: the active allergies the screen
-   * listed are ruled out, with «Descartada al afirmar sin alergias
-   * conocidas», and «sin alergias conocidas» is asserted, in one step.
-   * `record:write`, because ruling out is. One of HIGH criticality refuses
-   * it (`ALLERGY_REFUTED_ALONE`, D-140.3). The response names what this step
-   * ruled out, which is what «Deshacer» reactivates.
-   */
-  @Post('allergies/none-known/refuting-active')
-  @RequirePermission('record:write', 'global')
-  @HttpCode(HttpStatus.CREATED)
-  @ApiOperation({
-    summary: 'Descartar las alergias activas y afirmar que no hay ninguna',
-  })
-  @ApiCreatedResponse({ type: AssertRefutingResponseDto })
-  async assertRefuting(
-    @Param('patientId', ParseUUIDPipe) patientId: string,
-    @Body() dto: AssertRefutingDto,
-    @Req() req: Request,
-  ): Promise<AssertRefutingResponse> {
-    const { assertion, refutedAllergyIds } =
-      await this.noKnownAllergies.assertRefuting(
-        patientId,
-        dto.allergyIds,
-        this.requester(req, 'record:write'),
-      );
-    return { ...toNoKnownAllergiesResponse(assertion), refutedAllergyIds };
-  }
-
-  /**
-   * EN-226. Withdraws the standing «sin alergias conocidas» asserted by
-   * mistake. `background:write`, like asserting it: it moves the chart back
-   * to «no se preguntó», never towards fewer allergies. 204: there is
-   * nothing standing left to return.
-   */
-  @Post('allergies/none-known/retract')
-  @RequirePermission('background:write', 'global')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Retirar «Sin alergias conocidas»' })
-  @ApiNoContentResponse()
-  async retractNoKnownAllergies(
-    @Param('patientId', ParseUUIDPipe) patientId: string,
-    @Req() req: Request,
-  ): Promise<void> {
-    await this.noKnownAllergies.retract(
-      patientId,
-      this.requester(req, 'background:write'),
-    );
-  }
-
-  /**
-   * Who is asking, for the access trail.
-   *
-   * The site scope is resolved anyway and travels unused: `ScopedRequester`
-   * is the module's one shape, and a second one that omitted the field would be a
-   * shape somebody eventually passes to a method that needs it. What makes
-   * these routes `'global'` is the declaration on each of them, which is what
-   * `route-authorisation.spec.ts` reads.
-   */
-  /**
-   * EN-325. The standing «sin alergias conocidas», confirmed. Declared
-   * BEFORE `allergies/:allergyId/confirm`, which would take `none-known` as
-   * an id.
-   */
-  @Post('allergies/none-known/confirm')
-  @RequirePermission('record:write', 'global')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Confirmar «sin alergias conocidas»' })
-  @ApiOkResponse({ type: NoKnownAllergiesAssertedDto })
-  async confirmNoKnownAllergies(
-    @Param('patientId', ParseUUIDPipe) patientId: string,
-    @Req() req: Request,
-  ): Promise<NoKnownAllergiesAssertedResponse> {
-    const assertion = await this.noKnownAllergies.confirm(
-      patientId,
-      this.requester(req, 'record:write'),
-    );
-    return { id: assertion.id, ...toNoKnownAllergiesResponse(assertion) };
   }
 
   /**
@@ -466,47 +322,8 @@ export class PatientAllergyController {
   ): Promise<AllergyResponse> {
     const allergy = await this.allergies.confirm(
       { patientId, allergyId },
-      this.requester(req, 'record:write'),
+      requesterOf(this.currentUser, req, 'record:write'),
     );
     return toAllergyResponse(allergy);
   }
-
-  /** EN-323. The session prescribes: what it records is born confirmed. */
-  private prescribes(): boolean {
-    return this.currentUser.requirePrincipal().can('record:write');
-  }
-
-  private requester(req: Request, permission: Permission): ScopedRequester {
-    const scope = this.currentUser.requirePrincipal().sitesFor(permission);
-
-    return {
-      userId: this.currentUser.requireUserId(),
-      sites: toSiteScope(scope),
-      ip: req.ip,
-      userAgent: req.get('user-agent'),
-    };
-  }
-}
-
-/** Instants leave as ISO 8601; the client renders them in Ecuadorian time. */
-function toAllergyResponse(allergy: AllergyView): AllergyResponse {
-  return {
-    id: allergy.id,
-    patientId: allergy.patientId,
-    substanceConceptId: allergy.substanceConceptId,
-    substanceText: allergy.substanceText,
-    reaction: allergy.reaction,
-    criticality: allergy.criticality,
-    recordedAt: allergy.recordedAt.toISOString(),
-    // EN-082. `null` means «sigue contando»; a date means somebody ruled it
-    // out and wrote why. The row is never absent.
-    refutedAt: allergy.refutedAt?.toISOString() ?? null,
-    refutedNotes: allergy.refutedNotes,
-    // EN-086. `null` only for rows older than the column.
-    recordedBy: allergy.recordedBy,
-    refutedBy: allergy.refutedBy,
-    changedAt: allergy.changedAt?.toISOString() ?? null,
-    changedBy: allergy.changedBy,
-    verification: toVerificationResponse(allergy.verification),
-  };
 }

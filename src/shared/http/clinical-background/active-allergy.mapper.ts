@@ -1,15 +1,15 @@
 import type {
   ActiveAllergy,
   AllergyVerification,
-} from '../../../shared/clinical/patient-allergy.port';
+} from '../../clinical/patient-allergy.port';
 
-import type { AllergyAbsenceAssertion } from '../domain/patient-allergy.repository';
+import type { AllergyAbsenceAssertion } from '../../contracts/patient-background.port';
 
 import type {
   ActiveAllergyResponse,
   AllergyVerificationResponse,
   NoKnownAllergiesResponse,
-} from './patient-allergy.dto';
+} from './background.schemas';
 
 /**
  * EN-081. One active allergy, on its way out.

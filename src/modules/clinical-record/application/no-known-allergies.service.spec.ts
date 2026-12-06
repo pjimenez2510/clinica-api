@@ -14,11 +14,8 @@ import {
   ChartHasAllergiesError,
   NoKnownAllergiesNotStandingError,
   PatientChartNotOpenError,
-} from '../domain/encounter.errors';
-import type {
-  EncounterRepository,
-  PatientChartStatus,
-} from '../domain/encounter.repository';
+} from '../domain/clinical-record.errors';
+import type { PatientChartStatus } from '../../../shared/contracts/patient-chart.port';
 import { BULK_REFUTATION_NOTE } from '../domain/allergy-refutation';
 import type {
   AllergyAbsenceAssertion,
@@ -147,7 +144,7 @@ describe('«sin alergias conocidas»', () => {
     service = new NoKnownAllergiesService(
       absences as unknown as PatientAllergyRepository,
       reader,
-      encounters as unknown as EncounterRepository,
+      encounters,
       logger,
     );
   });

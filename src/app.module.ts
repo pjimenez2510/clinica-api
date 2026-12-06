@@ -16,6 +16,7 @@ import { DocumentsModule } from './modules/documents/documents.module';
 import { IdentityLookupModule } from './modules/identity-lookup/identity-lookup.module';
 import { PrivacyModule } from './modules/privacy/privacy.module';
 import { NoticesModule } from './modules/notices/notices.module';
+import { ClinicalRecordModule } from './modules/clinical-record/clinical-record.module';
 import { EncounterModule } from './modules/encounter/encounter.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { OrganizationModule } from './modules/organization/organization.module';
@@ -50,6 +51,15 @@ import { buildLoggerConfig } from './shared/observability/logger.config';
 const STAFF = StaffModule.withOwners({
   agenda: AgendaModule,
   accounts: AuthModule,
+});
+
+/**
+ * BA-3. The patient's background, cut out of `encounter`: it asks `patients`
+ * whether a chart is open (`PATIENT_CHART_LOOKUP`) and gives `encounter` what
+ * the attention shows and freezes. One value, so Nest builds one module.
+ */
+const CLINICAL_RECORD = ClinicalRecordModule.withOwners({
+  charts: PatientsModule,
 });
 
 /**
@@ -128,6 +138,7 @@ const STAFF = StaffModule.withOwners({
     LiveEventsModule,
     AuthModule,
     PatientsModule,
+    CLINICAL_RECORD,
     IdentityLookupModule,
     // Audit A1: the authorization to record is `privacy`'s.
     AssistantModule.withPrivacy(PrivacyModule),
@@ -141,6 +152,7 @@ const STAFF = StaffModule.withOwners({
       appointments: AgendaModule,
       prescriptions: PrescriptionModule,
       orders: OrdersModule,
+      clinicalRecord: CLINICAL_RECORD,
     }),
     OrdersModule,
     PrescriptionModule,

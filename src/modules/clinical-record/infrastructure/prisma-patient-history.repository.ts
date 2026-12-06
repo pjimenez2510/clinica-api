@@ -12,7 +12,7 @@ import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.serv
 import {
   HistoryAlreadyRefutedError,
   HistoryNotRefutedError,
-} from '../domain/encounter.errors';
+} from '../domain/clinical-record.errors';
 import type {
   EditHistory,
   HistoryAuthor,
