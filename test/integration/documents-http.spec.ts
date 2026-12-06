@@ -2366,7 +2366,7 @@ describe('los documentos por HTTP', () => {
           id: string;
         }
       ).id;
-      await prisma.$executeRawUnsafe(`
+      await owner().$executeRawUnsafe(`
         CREATE OR REPLACE FUNCTION test_refuse_identity_trail() RETURNS TRIGGER
         LANGUAGE plpgsql AS $$
         BEGIN
@@ -2375,7 +2375,7 @@ describe('los documentos por HTTP', () => {
           END IF;
           RETURN NEW;
         END; $$`);
-      await prisma.$executeRawUnsafe(`
+      await owner().$executeRawUnsafe(`
         CREATE TRIGGER trg_test_refuse_identity_trail BEFORE INSERT ON access_audit
         FOR EACH ROW EXECUTE FUNCTION test_refuse_identity_trail()`);
       try {
@@ -2392,10 +2392,10 @@ describe('los documentos por HTTP', () => {
         });
         expect(establishment.logoImageId).toBe(logoId);
       } finally {
-        await prisma.$executeRawUnsafe(
+        await owner().$executeRawUnsafe(
           'DROP TRIGGER trg_test_refuse_identity_trail ON access_audit',
         );
-        await prisma.$executeRawUnsafe(
+        await owner().$executeRawUnsafe(
           'DROP FUNCTION test_refuse_identity_trail()',
         );
       }
