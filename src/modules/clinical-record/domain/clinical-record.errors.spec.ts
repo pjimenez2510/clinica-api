@@ -19,6 +19,7 @@ import {
   NoKnownAllergiesNotStandingError,
   PatientAllergyNotFoundError,
   PatientHistoryNotFoundError,
+  PatientHistoryOutOfScopeError,
   RefutationReasonRequiredError,
 } from './clinical-record.errors';
 
@@ -47,6 +48,8 @@ const EVERY_ERROR: readonly DomainError[] = [
   new RefutationReasonRequiredError(),
   new AllergyRefutedAloneError(),
   new ChartHasAllergiesError(),
+  // EN-318. Los antecedentes se leen donde se atiende al paciente.
+  new PatientHistoryOutOfScopeError(),
 ];
 
 describe('el contrato de errores de los antecedentes', () => {

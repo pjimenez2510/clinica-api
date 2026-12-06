@@ -7,9 +7,6 @@ import {
   historySchema,
 } from '../../../../shared/http/clinical-background/background.schemas';
 
-export { historySchema };
-export type { HistoryResponse } from '../../../../shared/http/clinical-background/background.schemas';
-
 /**
  * EN-085. One entry of the patient's history.
  *

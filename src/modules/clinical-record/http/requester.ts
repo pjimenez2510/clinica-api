@@ -10,11 +10,12 @@ import type { ScopedRequester } from '../../../shared/kernel/requester';
  * of this module build (ADR-008 amendment of 23-11, rule 5: an HTTP utility
  * of one module lives in its `http/`, never exported from a controller).
  *
- * The site scope is resolved anyway and travels unused: `ScopedRequester` is
- * the module's one shape, and a second one that omitted the field would be a
- * shape somebody eventually passes to a method that needs it. What makes
- * these routes `'global'` is the declaration on each of them, which is what
- * `route-authorisation.spec.ts` reads.
+ * The site scope is always resolved, and whether it binds depends on the
+ * route: the allergy routes are `'global'` (read network-wide, for the
+ * patient's safety) and carry it unused, while the history routes are
+ * `'query'` and `PatientHistoryService` refuses a caller with no appointment
+ * or attention at its sites (`PATIENT_HISTORY_OUT_OF_SCOPE`, EN-318). The
+ * declaration on each route is what `route-authorisation.spec.ts` reads.
  *
  * Until `@Requester()` exists in `shared/http` (audit BC-16).
  */

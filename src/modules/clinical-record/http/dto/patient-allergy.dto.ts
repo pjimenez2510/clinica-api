@@ -5,20 +5,7 @@ import {
   ALLERGY_CRITICALITY,
   ALLERGY_INFORMANT,
   activeAllergySchema,
-  allergyVerificationSchema,
   noKnownAllergiesSchema,
-} from '../../../../shared/http/clinical-background/background.schemas';
-
-// The shapes `encounter` repeats inside its own responses (BA-3).
-export {
-  activeAllergySchema,
-  allergyVerificationSchema,
-  noKnownAllergiesSchema,
-};
-export type {
-  ActiveAllergyResponse,
-  AllergyVerificationResponse,
-  NoKnownAllergiesResponse,
 } from '../../../../shared/http/clinical-background/background.schemas';
 
 /**
@@ -287,7 +274,7 @@ export class AssertRefutingResponseDto extends createZodDto(
   assertRefutingResponseSchema,
 ) {}
 
-/** Response types inferred from the schemas; `ActiveAllergyResponse` is what `active-allergy.mapper.ts` returns. */
+/** Response types inferred from the schemas. */
 export type NoKnownAllergiesAssertedResponse = z.infer<
   typeof noKnownAllergiesAssertedSchema
 >;

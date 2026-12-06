@@ -30,9 +30,9 @@ import {
   RecordHistoryDto,
   RefuteHistoryDto,
   type HistoryListResponse,
-  type HistoryResponse,
   type HistoryVersionListResponse,
 } from './dto/patient-history.dto';
+import type { HistoryResponse } from '../../../shared/http/clinical-background/background.schemas';
 import { toHistoryResponse } from '../../../shared/http/clinical-background/history.mapper';
 import { requesterOf } from './requester';
 import { AnnouncesClinicalChange } from '../../../shared/events/announces-clinical-change';
