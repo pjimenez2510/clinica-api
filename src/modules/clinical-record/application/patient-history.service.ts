@@ -17,38 +17,20 @@ import {
 } from '../domain/clinical-record.errors';
 import {
   PATIENT_HISTORY_REPOSITORY,
-  type HistoryChanges,
   type HistoryVersionView,
   type HistoryView,
-  type PatientHistoryKind,
   type PatientHistoryRepository,
 } from '../domain/patient-history.repository';
 
 import type { ScopedRequester } from '../../../shared/kernel/requester';
+import type {
+  EditHistoryRequest,
+  RecordHistoryRequest,
+  RefuteHistoryRequest,
+} from './patient-history.types';
 
 /** Its own resource type, so «¿quién leyó los antecedentes?» has an answer. */
 const RESOURCE_TYPE = 'patient_history';
-
-export interface RecordHistoryRequest {
-  patientId: string;
-  kind: PatientHistoryKind;
-  description: string;
-  relative?: string;
-}
-
-export interface RefuteHistoryRequest {
-  patientId: string;
-  historyId: string;
-  /** EN-224. Optional, from the screen's list. */
-  notes?: string;
-}
-
-/** EN-225. Editing one entry in its row. */
-export interface EditHistoryRequest {
-  patientId: string;
-  historyId: string;
-  changes: HistoryChanges;
-}
 
 /**
  * EN-085, EN-164. The patient's personal and family history.

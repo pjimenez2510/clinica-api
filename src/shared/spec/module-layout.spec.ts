@@ -93,8 +93,6 @@ const SERVICE_TYPES_OF_TODAY: Readonly<Record<string, number>> = {
   'src/modules/billing/application/service-catalogue.service.ts': 3,
   'src/modules/billing/application/tariff-publication.service.ts': 1,
   'src/modules/certificates/application/certificate.service.ts': 4,
-  'src/modules/clinical-record/application/patient-allergy.service.ts': 4,
-  'src/modules/clinical-record/application/patient-history.service.ts': 3,
   'src/modules/configuration/application/holidays.service.ts': 2,
   'src/modules/documents/application/document.service.ts': 4,
   'src/modules/encounter/application/chart-summary.service.ts': 3,
