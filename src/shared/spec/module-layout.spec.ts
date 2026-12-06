@@ -139,7 +139,6 @@ const CONTROLLER_SERVICES_OF_TODAY: Readonly<Record<string, number>> = {
   'src/modules/auth/auth.controller.ts': 3,
   'src/modules/billing/billing-catalogue.controller.ts': 2,
   'src/modules/billing/billing.controller.ts': 6,
-  'src/modules/clinical-record/http/patient-allergy.controller.ts': 2,
   'src/modules/configuration/configuration.controller.ts': 2,
   'src/modules/encounter/encounter.controller.ts': 2,
   'src/modules/privacy/privacy.controller.ts': 3,

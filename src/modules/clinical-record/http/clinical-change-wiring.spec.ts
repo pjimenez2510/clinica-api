@@ -6,7 +6,7 @@ import {
   type ClinicalChangeTarget,
 } from '../../../shared/events/announces-clinical-change';
 
-import { PatientAllergyController } from './patient-allergy.controller';
+import { NoKnownAllergiesController } from './no-known-allergies.controller';
 
 const reflector = new Reflector();
 
@@ -24,6 +24,6 @@ function targetOf(
 
 describe('qué rutas de los antecedentes anuncian su cambio', () => {
   it('EN-286: las alergias anuncian la ficha de la ruta', () => {
-    expect(targetOf(PatientAllergyController, 'assertNoKnownAllergies')).toEqual({ subject: 'patient', param: 'patientId' }); // prettier-ignore
+    expect(targetOf(NoKnownAllergiesController, 'assertNoKnownAllergies')).toEqual({ subject: 'patient', param: 'patientId' }); // prettier-ignore
   });
 });

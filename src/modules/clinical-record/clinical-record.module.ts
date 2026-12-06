@@ -16,6 +16,7 @@ import { PatientBackgroundService } from './application/patient-background.servi
 import { PatientHistoryService } from './application/patient-history.service';
 import { PATIENT_ALLERGY_REPOSITORY } from './domain/patient-allergy.repository';
 import { PATIENT_HISTORY_REPOSITORY } from './domain/patient-history.repository';
+import { NoKnownAllergiesController } from './http/no-known-allergies.controller';
 import { PatientAllergyController } from './http/patient-allergy.controller';
 import { PatientHistoryController } from './http/patient-history.controller';
 import { PrismaPatientAllergyRepository } from './infrastructure/prisma-patient-allergy.repository';
@@ -47,7 +48,13 @@ import { PrismaPatientHistoryRepository } from './infrastructure/prisma-patient-
  * allergy are accountable acts (EN-319, EN-123), written by the use cases.
  */
 @Module({
-  controllers: [PatientAllergyController, PatientHistoryController],
+  controllers: [
+    // Before `PatientAllergyController`: `allergies/none-known/confirm` would
+    // otherwise reach `allergies/:allergyId/confirm`.
+    NoKnownAllergiesController,
+    PatientAllergyController,
+    PatientHistoryController,
+  ],
   providers: [
     PatientAllergyService,
     NoKnownAllergiesService,

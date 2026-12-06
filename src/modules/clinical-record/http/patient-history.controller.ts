@@ -1,4 +1,3 @@
-import { toSiteScope } from '../../../shared/authorisation/site-scope';
 import {
   Body,
   Controller,
@@ -21,7 +20,6 @@ import type { Request } from 'express';
 
 import { CurrentUserService } from '../../../shared/authorisation/current-user.service';
 import { RequirePermission } from '../../../shared/http/auth.decorators';
-import type { Permission } from '../../../shared/authorisation/permission.catalogue';
 
 import { PatientHistoryService } from '../application/patient-history.service';
 import {
@@ -36,8 +34,8 @@ import {
   type HistoryVersionListResponse,
 } from './dto/patient-history.dto';
 import { toHistoryResponse } from '../../../shared/http/clinical-background/history.mapper';
+import { requesterOf } from './requester';
 import { AnnouncesClinicalChange } from '../../../shared/events/announces-clinical-change';
-import type { ScopedRequester } from '../../../shared/kernel/requester';
 
 /**
  * EN-085, EN-164. The patient's personal and family history.
@@ -69,7 +67,7 @@ export class PatientHistoryController {
   ): Promise<HistoryListResponse> {
     const entries = await this.history.listFor(
       patientId,
-      this.requester(req, 'record:read'),
+      requesterOf(this.currentUser, req, 'record:read'),
     );
     return { items: entries.map(toHistoryResponse) };
   }
@@ -95,7 +93,7 @@ export class PatientHistoryController {
         description: dto.description,
         relative: dto.relative,
       },
-      this.requester(req, 'background:write'),
+      requesterOf(this.currentUser, req, 'background:write'),
     );
     return toHistoryResponse(entry);
   }
@@ -117,7 +115,7 @@ export class PatientHistoryController {
   ): Promise<HistoryResponse> {
     const refuted = await this.history.refute(
       { patientId, historyId, notes: dto.notes },
-      this.requester(req, 'record:write'),
+      requesterOf(this.currentUser, req, 'record:write'),
     );
     return toHistoryResponse(refuted);
   }
@@ -149,7 +147,7 @@ export class PatientHistoryController {
           ...(dto.relative === undefined ? {} : { relative: dto.relative }),
         },
       },
-      this.requester(req, 'record:write'),
+      requesterOf(this.currentUser, req, 'record:write'),
     );
     return toHistoryResponse(edited);
   }
@@ -171,7 +169,7 @@ export class PatientHistoryController {
     const reactivated = await this.history.reactivate(
       patientId,
       historyId,
-      this.requester(req, 'background:write'),
+      requesterOf(this.currentUser, req, 'background:write'),
     );
     return toHistoryResponse(reactivated);
   }
@@ -189,7 +187,7 @@ export class PatientHistoryController {
     const versions = await this.history.versionsOf(
       patientId,
       historyId,
-      this.requester(req, 'record:read'),
+      requesterOf(this.currentUser, req, 'record:read'),
     );
     return {
       items: versions.map((version) => ({
@@ -198,18 +196,6 @@ export class PatientHistoryController {
         replacedAt: version.replacedAt.toISOString(),
         entry: toHistoryResponse(version.entry),
       })),
-    };
-  }
-
-  /** Who is asking, and at which sites they hold the route's permission. */
-  private requester(req: Request, permission: Permission): ScopedRequester {
-    const scope = this.currentUser.requirePrincipal().sitesFor(permission);
-
-    return {
-      userId: this.currentUser.requireUserId(),
-      sites: toSiteScope(scope),
-      ip: req.ip,
-      userAgent: req.get('user-agent'),
     };
   }
 }
