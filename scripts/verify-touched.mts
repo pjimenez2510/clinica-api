@@ -52,6 +52,32 @@ function touchedFiles(): string[] {
   return [...files].filter((f) => existsSync(f)).sort();
 }
 
+/**
+ * Lines REMOVED from any test file of the branch, deleted files included. A
+ * line added elsewhere with the same text was moved, not written: splitting a
+ * spec in two (chore/agenda-partida) carries its pinned-clock dates along, and
+ * they are no newer in the second file than they were in the first.
+ */
+function movedTestLines(): Set<string> {
+  let diff = '';
+  try {
+    const mergeBase = git('merge-base', 'HEAD', BASE);
+    diff = execFileSync(
+      'git',
+      ['diff', '-U0', mergeBase, '--', '*.spec.ts', '*.spec.mts', 'test/'],
+      { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+    );
+  } catch {
+    diff = '';
+  }
+  const removed = new Set<string>();
+  for (const line of diff.split('\n')) {
+    if (line.startsWith('-') && !line.startsWith('---'))
+      removed.add(line.slice(1).trim());
+  }
+  return removed;
+}
+
 /** Lines added to test files that write an absolute date by hand. */
 function handWrittenDates(tests: string[]): string[] {
   if (tests.length === 0) return [];
@@ -88,8 +114,10 @@ function handWrittenDates(tests: string[]): string[] {
   }
   const DATE =
     /(new Date\(\s*['"`]?\d{4}[-,]|Date\.UTC\(\s*\d{4}|['"`]\d{4}-\d{2}-\d{2}[^'"`]*['"`])/;
+  const moved = movedTestLines();
   return added
     .filter(({ line }) => DATE.test(line) && !/fecha-fija:/.test(line))
+    .filter(({ line }) => !moved.has(line.trim()))
     .map(({ file, line }) => `${file}: ${line.trim()}`);
 }
 
