@@ -1,10 +1,19 @@
+import { Test } from '@nestjs/testing';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
   PREPARATION_VITALS_READING,
   type PreparationVitalsReading,
 } from '../../shared/contracts/preparation-vitals-reading.port';
+import {
+  DEMO_LLM_ANSWERS,
+  type DemoAnswers,
+} from '../../shared/language-model/demo-script.port';
+import { PREPARATION_PURPOSE } from '../../shared/language-model/preparation-purpose';
+import { CONSULTATION_VITALS_PURPOSE } from './application/consultation-vitals.prompts';
 import type { PreparationReadingService } from './application/preparation-reading.service';
+import { AssistantPreparationReadingController } from './assistant-preparation-reading.controller';
+import { VitalsCaptureDemoModule } from './vitals-capture-demo.module';
 import { VitalsCaptureModule } from './vitals-capture.module';
 
 type Factory = {
@@ -40,5 +49,19 @@ describe('what vitals-capture serves and lends (audit A11, fourth cut)', () => {
     expect(Object.keys(port)).toEqual(['read']);
     await expect(port.read('encounter-1', requester)).resolves.toBeUndefined();
     expect(read).toHaveBeenCalledWith('encounter-1', requester); // control: it does read
+  });
+});
+
+describe('what the fourth cut keeps for the screen and the demonstration', () => {
+  it('AS-245 the preparation reading keeps the operationId the web client calls', () => {
+    const operation = Reflect.getMetadata('swagger/apiOperation', Object.getOwnPropertyDescriptor(AssistantPreparationReadingController.prototype, 'readPreparation')!.value as object) as { operationId?: string }; // prettier-ignore
+    expect(operation.operationId).toBe('AssistantPreparationController_readPreparation_v1'); // prettier-ignore
+  });
+
+  it('AS-029 AS-254 AS-432 lends the demonstration both readings of the vital signs, and nothing else', async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [VitalsCaptureDemoModule] }).compile(); // prettier-ignore
+    const answers = moduleRef.get<DemoAnswers>(DEMO_LLM_ANSWERS);
+    expect(Object.keys(answers).sort()).toEqual([CONSULTATION_VITALS_PURPOSE, PREPARATION_PURPOSE].sort()); // prettier-ignore
+    for (const answer of Object.values(answers)) expect(typeof answer).toBe('function'); // prettier-ignore
   });
 });
