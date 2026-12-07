@@ -23,25 +23,10 @@ const CONTROLLER_IMPORTS = [];
  * Frozen: no new file there, and no new [importer, file] pair.
  */
 const SHARED_CLINICAL_FILES = [
-  'src/shared/infrastructure/clinical/prisma-arrival-referral.reader.ts',
   'src/shared/infrastructure/clinical/prisma-clinical-change-sites.ts',
-  'src/shared/infrastructure/clinical/prisma-coding-context.reader.ts',
-  'src/shared/infrastructure/clinical/prisma-note-draft-context.reader.ts',
 ];
 
 const SHARED_CLINICAL_IMPORTS = [
-  [
-    'src/modules/assistant/assistant.module.ts',
-    'src/shared/infrastructure/clinical/prisma-arrival-referral.reader.ts',
-  ],
-  [
-    'src/modules/assistant/assistant.module.ts',
-    'src/shared/infrastructure/clinical/prisma-coding-context.reader.ts',
-  ],
-  [
-    'src/modules/assistant/assistant.module.ts',
-    'src/shared/infrastructure/clinical/prisma-note-draft-context.reader.ts',
-  ],
   [
     'src/shared/infrastructure/shared-infrastructure.module.ts',
     'src/shared/infrastructure/clinical/prisma-clinical-change-sites.ts',

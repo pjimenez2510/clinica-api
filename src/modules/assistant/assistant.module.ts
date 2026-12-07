@@ -35,16 +35,10 @@ import {
   type RecordingAuthorization,
 } from '../../shared/clinical/recording-authorization.port';
 import { assistantEnabledProvider } from '../../shared/config/assistant-enabled';
-import { CODING_CONTEXT_READER } from '../../shared/clinical/coding-context.port';
-import { ARRIVAL_REFERRAL_READER } from '../../shared/clinical/arrival-referral.port';
-import { NOTE_DRAFT_CONTEXT_READER } from '../../shared/clinical/note-draft-context.port';
 import type { Env } from '../../shared/config/env.schema';
 import { LiveEventBus } from '../../shared/events/live-event-bus';
 import { DomainError } from '../../shared/domain/errors/domain-error';
 import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/prisma-access-audit.recorder';
-import { PrismaCodingContextReader } from '../../shared/infrastructure/clinical/prisma-coding-context.reader';
-import { PrismaArrivalReferralReader } from '../../shared/infrastructure/clinical/prisma-arrival-referral.reader';
-import { PrismaNoteDraftContextReader } from '../../shared/infrastructure/clinical/prisma-note-draft-context.reader';
 
 import { AI_RUN_STORE, type AiRunStore } from './application/ai-run.store';
 import { ChartContextService } from './application/chart-context.service';
@@ -427,8 +421,6 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
       inject: [ConfigService],
       useFactory: buildPseudonymizer,
     },
-    // AS-027, AS-028, AS-035. What the assistant reads, through `shared/`.
-    { provide: CODING_CONTEXT_READER, useClass: PrismaCodingContextReader },
     // AS-548. The band of the attention: clinica-ai's status, the month's room.
     {
       provide: ASSISTANT_SERVICE_PROBE,
@@ -534,13 +526,9 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     ConsultationVitalsReadingService,
     // AS-086 to AS-097. The draft of the note (C2), told by the listening.
     { provide: NOTE_DRAFT_STORE, useClass: PrismaNoteDraftStore },
-    { provide: NOTE_DRAFT_CONTEXT_READER, useClass: PrismaNoteDraftContextReader }, // prettier-ignore
     { provide: NOTE_DRAFT_CLOCK, useValue: () => new Date() },
     NoteDraftService,
     SettledProposals,
-    // AS-536. The referral of the arrival, for the chart context: origin and
-    // reason, never the sheet.
-    { provide: ARRIVAL_REFERRAL_READER, useClass: PrismaArrivalReferralReader }, // prettier-ignore
     ChartProposalService,
     // AS-470. What the chart records, for the draft, the questions and the problems.
     ChartContextService,
@@ -634,7 +622,12 @@ export class AssistantModule
    *   standing «sin alergias conocidas», through the SAME readers the receta
    *   checks with (PR-062, PR-117, PR-118), and what the conversation says of
    *   the chart, as records (AS-260 to AS-265): `SURVIVING_CHART_ALLERGY_READER`,
-   *   `ALLERGY_ABSENCE_READER` and `CHART_BACKGROUND_READER`.
+   *   `ALLERGY_ABSENCE_READER` and `CHART_BACKGROUND_READER`;
+   * - `encounterContext`: the attention, its diagnoses and its note
+   *   (AS-027, AS-028, AS-035), the note's draft (AS-086 to AS-097) and the
+   *   referral of the arrival —origin and reason, never the sheet— (AS-536):
+   *   `CODING_CONTEXT_READER`, `NOTE_DRAFT_CONTEXT_READER` and
+   *   `ARRIVAL_REFERRAL_READER`.
    */
   static withOwners(owners: {
     privacy: Type | DynamicModule;
@@ -643,6 +636,7 @@ export class AssistantModule
     orders: Type | DynamicModule;
     prescriptions: Type | DynamicModule;
     clinicalRecord: Type | DynamicModule;
+    encounterContext: Type | DynamicModule;
   }): DynamicModule {
     return {
       module: AssistantModule,
@@ -653,6 +647,7 @@ export class AssistantModule
         owners.orders,
         owners.prescriptions,
         owners.clinicalRecord,
+        owners.encounterContext,
       ],
     };
   }

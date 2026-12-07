@@ -1,4 +1,4 @@
-import { siteWhere } from '../../authorisation/site-scope';
+import { siteWhere } from '../../../shared/authorisation/site-scope';
 import { Injectable } from '@nestjs/common';
 
 import type {
@@ -7,16 +7,16 @@ import type {
   CodingEncounter,
   CodingPeople,
   ConsultationNote,
-} from '../../clinical/coding-context.port';
-import { FORM_002_BUILT_IN_SECTIONS } from '../../clinical/form-002';
-import { clinicalDateOf } from '../../domain/clinic-time';
+} from '../../../shared/clinical/coding-context.port';
+import { FORM_002_BUILT_IN_SECTIONS } from '../../../shared/clinical/form-002';
+import { clinicalDateOf } from '../../../shared/domain/clinic-time';
 import {
   chartScopeOfSurvivor,
   personCharts,
   chartScopeRows,
   chartScopeSelect,
-} from '../prisma/patient-chart-scope';
-import { PrismaService } from '../prisma/prisma.service';
+} from '../../../shared/infrastructure/prisma/patient-chart-scope';
+import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 
 /** The consultation note: the one the assistant reads (AS-028). */
 const CONSULTATION_FORM = '002';

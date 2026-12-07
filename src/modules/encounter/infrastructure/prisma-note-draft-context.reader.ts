@@ -1,13 +1,13 @@
 import { Injectable } from '@nestjs/common';
 
-import { FORM_002_BUILT_IN_SECTIONS } from '../../clinical/form-002';
+import { FORM_002_BUILT_IN_SECTIONS } from '../../../shared/clinical/form-002';
 import type {
   ClinicalVocabulary,
   DraftNote,
   DraftNoteSection,
   NoteDraftContextReader,
-} from '../../clinical/note-draft-context.port';
-import { PrismaService } from '../prisma/prisma.service';
+} from '../../../shared/clinical/note-draft-context.port';
+import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 
 const CONSULTATION_FORM = '002';
 /** AS-092. How many signed notes lend their words to the protected set. */

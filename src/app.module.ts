@@ -17,6 +17,7 @@ import { IdentityLookupModule } from './modules/identity-lookup/identity-lookup.
 import { PrivacyModule } from './modules/privacy/privacy.module';
 import { NoticesModule } from './modules/notices/notices.module';
 import { ClinicalRecordModule } from './modules/clinical-record/clinical-record.module';
+import { EncounterContextModule } from './modules/encounter/encounter-context.module';
 import { EncounterModule } from './modules/encounter/encounter.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { OrganizationModule } from './modules/organization/organization.module';
@@ -156,6 +157,7 @@ const PRESCRIPTION = PrescriptionModule.withOwners({
       orders: OrdersModule,
       prescriptions: PRESCRIPTION,
       clinicalRecord: CLINICAL_RECORD,
+      encounterContext: EncounterContextModule,
     }),
     AgendaModule,
     CatalogsModule,
