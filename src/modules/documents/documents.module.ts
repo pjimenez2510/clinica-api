@@ -5,7 +5,9 @@ import express from 'express';
 
 import type { Env } from '../../shared/config/env.schema';
 
+import { ACCESS_AUDIT_RECORDER } from '../../shared/audit/access-audit.port';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
+import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/prisma-access-audit.recorder';
 import {
   RIDE_ISSUER,
   type RideIssuer,
@@ -22,6 +24,8 @@ import { DocumentVerificationController } from './document-verification.controll
 import { ClinicalRecordCopyController } from './clinical-record-copy.controller';
 import { DocumentsController } from './documents.controller';
 import { InvoiceDocumentsController } from './invoice-documents.controller';
+import { PractitionerSigningController } from './practitioner-signing.controller';
+import { PractitionerSigningService } from './application/practitioner-signing.service';
 import { AnnulledDocumentArchiverService } from './application/annulled-document.archiver';
 import { DocumentIdentityService } from './application/document-identity.service';
 import { DocumentService } from './application/document.service';
@@ -34,6 +38,16 @@ import {
 } from './domain/document-source';
 import { DOCUMENT_REPOSITORY } from './domain/document.repository';
 import { MAX_IMAGE_BYTES } from './domain/document-image';
+import {
+  CERTIFICATE_VAULT,
+  PDF_SIGNING_SERVICE,
+  PRACTITIONER_CERTIFICATE_REPOSITORY,
+  SIGNATURE_LOCKOUT,
+} from './domain/practitioner-signing';
+import { ClinicaAiPdfSigning } from './infrastructure/clinica-ai.pdf-signing';
+import { InMemorySignatureLockout } from './infrastructure/in-memory.signature-lockout';
+import { MasterKeyCertificateVault } from './infrastructure/master-key.certificate-vault';
+import { PrismaPractitionerCertificateRepository } from './infrastructure/prisma-practitioner-certificate.repository';
 import { PdfKitDocumentRenderer } from './infrastructure/pdfkit-document.renderer';
 import { PrismaDocumentRepository } from './infrastructure/prisma-document.repository';
 import { PrismaDocumentSourceReader } from './infrastructure/prisma-document-source.reader';
@@ -63,7 +77,9 @@ import { SharpImageNormaliser } from './infrastructure/sharp-image.normaliser';
  * inside their own transaction. THIS MODULE IS THAT PRINT — what leaves is a
  * FILE, forwardable and storable, not a screen somebody looked at — so the
  * trail is written by the repository, in the same transaction as the artefact,
- * and it FAILS CLOSED: no trail, no bytes (DOC-091).
+ * and it FAILS CLOSED: no trail, no bytes (DOC-091). The recorder wired below
+ * is for the practitioner's certificate of signature only (DOC-135, DOC-137):
+ * uploading or retiring one is an act on an account, not a disclosure.
  *
  * ⚠️ TWO SERVICES, AND IT IS ADR-008 §2 APPLIED RATHER THAN SYMMETRY.
  * `DocumentIdentityService` shares NO dependency with `DocumentService` — no
@@ -80,12 +96,37 @@ import { SharpImageNormaliser } from './infrastructure/sharp-image.normaliser';
     DocumentTemplatesController,
     DocumentIdentityController,
     DocumentVerificationController,
+    PractitionerSigningController,
   ],
   providers: [
     DocumentService,
     DocumentIdentityService,
     DocumentVerificationService,
     CurrentUserService,
+    /**
+     * DOC-135 to DOC-143, ADR-019. The practitioner's certificate, sealed
+     * with the master key of ADR-004, and the PAdES signature made by
+     * `clinica-ai` (pyHanko) at the address and with the secret the assistant
+     * already uses: one service, one secret.
+     */
+    PractitionerSigningService,
+    {
+      provide: PRACTITIONER_CERTIFICATE_REPOSITORY,
+      useClass: PrismaPractitionerCertificateRepository,
+    },
+    { provide: CERTIFICATE_VAULT, useClass: MasterKeyCertificateVault },
+    { provide: SIGNATURE_LOCKOUT, useClass: InMemorySignatureLockout },
+    {
+      provide: PDF_SIGNING_SERVICE,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) =>
+        new ClinicaAiPdfSigning({
+          baseUrl: config.get('ASSISTANT_AI_SERVICE_URL', { infer: true }),
+          secret: config.get('ASSISTANT_AI_SERVICE_SECRET', { infer: true }),
+          timeoutMs: config.get('ASSISTANT_AI_SERVICE_TIMEOUT_MS', { infer: true }), // prettier-ignore
+        }),
+    },
+    { provide: ACCESS_AUDIT_RECORDER, useClass: PrismaAccessAuditRecorder },
     { provide: DOCUMENT_REPOSITORY, useClass: PrismaDocumentRepository },
     { provide: DOCUMENT_SOURCE_READER, useClass: PrismaDocumentSourceReader },
     /**

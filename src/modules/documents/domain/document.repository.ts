@@ -28,6 +28,26 @@ export interface NewDocumentRender {
   /** DOC-007, DOC-010. The two travel together or neither does. */
   supersedesId: string | null;
   supersedeReason: string | null;
+  /** DOC-138. The PAdES signature of `content`, when it carries one. */
+  signature: NewRenderSignature | null;
+}
+
+/** DOC-138, DOC-142. All four, or `null`. */
+export interface NewRenderSignature {
+  certificateId: string;
+  level: 'PAdES-B-T' | 'PAdES-B-LT';
+  timestamp: Date;
+  tsa: string;
+}
+
+/**
+ * DOC-100, DOC-144. What the list of PDFs says of a signed one; `null` on
+ * every render that is not signed, which is what lets nothing else say so.
+ */
+export interface RenderSignature {
+  level: 'PAdES-B-T' | 'PAdES-B-LT';
+  timestamp: Date;
+  holderName: string;
 }
 
 /** DOC-092. The metadata, without dragging the bytes out of TOAST. */
@@ -45,6 +65,7 @@ export interface DocumentRenderSummary {
   issuedById: string;
   supersedesId: string | null;
   supersedeReason: string | null;
+  signature: RenderSignature | null;
 }
 
 /** The bytes, plus the metadata that has to travel with them. */

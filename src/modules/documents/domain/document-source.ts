@@ -192,6 +192,8 @@ export interface CertificatePrintData {
   siteId: string;
   form: Form117;
   issuedBy: PractitionerIdentity;
+  /** DOC-139. The account of the practitioner in block E: the only one who may sign it electronically. */
+  issuedByUserId: string;
 }
 
 /** One line of the RIDE's detail table. */

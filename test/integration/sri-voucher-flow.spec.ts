@@ -19,6 +19,7 @@ import { seedBilling } from '../../prisma/seed-billing.mts';
 import { seedSpecialties } from '../../prisma/seed-specialties.mts';
 import { Quantity } from '../../src/modules/billing/domain/money';
 import { DocumentService } from '../../src/modules/documents/application/document.service';
+import type { PractitionerSigningService } from '../../src/modules/documents/application/practitioner-signing.service';
 import { PdfKitDocumentRenderer } from '../../src/modules/documents/infrastructure/pdfkit-document.renderer';
 import { PrismaDocumentRepository } from '../../src/modules/documents/infrastructure/prisma-document.repository';
 import { PrismaDocumentSourceReader } from '../../src/modules/documents/infrastructure/prisma-document-source.reader';
@@ -1251,6 +1252,8 @@ describe('SRI-085, SRI-087 la nota de crédito por el camino de la factura', () 
       documents,
       reader,
       new PdfKitDocumentRenderer(),
+      // An unsigned RIDE: the practitioner's signature is never asked for.
+      {} as PractitionerSigningService,
     ).emit(
       { kind: 'CREDIT_NOTE_RIDE', subjectId: creditNoteId },
       { userId, sites: [siteId] },

@@ -44,6 +44,12 @@ import type {
 } from '../domain/document.repository';
 import type { DocumentLayout } from '../domain/page-layout';
 import type { ScopedRequester } from '../../../shared/kernel/requester';
+import type { PractitionerSigningService } from './practitioner-signing.service';
+import {
+  ElectronicSignatureNotAvailableError,
+  ElectronicSignaturePasswordInvalidError,
+} from '../domain/practitioner-signing.errors';
+import type { SignatureBox } from '../domain/document-rendering.port';
 
 /**
  * The use cases, exercised with in-memory doubles.
@@ -202,6 +208,14 @@ class FakeRepository implements DocumentRepository {
       issuedById: render.issuedById,
       supersedesId: render.supersedesId,
       supersedeReason: render.supersedeReason,
+      signature:
+        render.signature === null
+          ? null
+          : {
+              level: render.signature.level,
+              timestamp: render.signature.timestamp,
+              holderName: 'TITULAR DEL CERTIFICADO',
+            },
       content: render.content,
     };
     this.renders.push(stored);
@@ -408,6 +422,17 @@ class RecordingRenderer implements DocumentRenderer {
     );
   }
 
+  async renderForSignature(
+    layout: DocumentLayout,
+    images: LayoutImages,
+    metadata: DocumentMetadata,
+  ) {
+    return {
+      content: await this.render(layout, images, metadata),
+      signatureBox: { page: 0, x1: 400, y1: 260, x2: 550, y2: 320 },
+    };
+  }
+
   pageCountOf(): number {
     return this.pages;
   }
@@ -429,8 +454,40 @@ class FakeNormaliser implements ImageNormaliser {
 
 const requester: ScopedRequester = { userId: 'user-1', sites: 'all' };
 
+/** `PractitionerSigningService` as `DocumentService` uses it: grant, then sign. */
+class FakeSigning {
+  refuse: Error | null = null;
+  failSigning: Error | null = null;
+  readonly signed: { pdf: Buffer; box: SignatureBox; password: string; qrUrl: string | null }[] = []; // prettier-ignore
+
+  grant() {
+    if (this.refuse) return Promise.reject(this.refuse);
+    return Promise.resolve({
+      certificate: { id: 'certificate-of-the-doctor' },
+    });
+  }
+
+  sign(
+    _grant: unknown,
+    pdf: Buffer,
+    box: SignatureBox,
+    password: string,
+    qrUrl: string | null,
+  ) {
+    if (this.failSigning) return Promise.reject(this.failSigning);
+    this.signed.push({ pdf, box, password, qrUrl });
+    return Promise.resolve({
+      content: Buffer.concat([pdf, Buffer.from(':signed')]),
+      level: 'PAdES-B-LT' as const,
+      timestamp: new Date(0),
+      tsa: 'http://tsa.prueba.invalid',
+    });
+  }
+}
+
 let repository: FakeRepository;
 let sources: FakeSources;
+let signing: FakeSigning;
 let renderer: RecordingRenderer;
 let service: DocumentService;
 
@@ -438,7 +495,13 @@ beforeEach(() => {
   repository = new FakeRepository();
   sources = new FakeSources();
   renderer = new RecordingRenderer();
-  service = new DocumentService(repository, sources, renderer);
+  signing = new FakeSigning();
+  service = new DocumentService(
+    repository,
+    sources,
+    renderer,
+    signing as unknown as PractitionerSigningService,
+  );
 });
 
 describe('DOC-001 el borrador no archiva nada', () => {
@@ -1335,5 +1398,70 @@ describe('DOC-118 DOC-119 la copia certificada de la historia clínica', () => {
     };
     await service.clinicalRecordCopy('request-1', requester);
     expect(sources.contextSites).toEqual(['site-1']);
+  });
+});
+
+describe('DOC-138 a DOC-141 el certificado de reposo firmado', () => {
+  beforeEach(() => {
+    repository.templates = [
+      ...repository.templates,
+      { ...template, id: 'template-certificate', kind: 'MEDICAL_CERTIFICATE' },
+    ];
+    sources.subject = sampleSubject('MEDICAL_CERTIFICATE', new Date());
+  });
+
+  const request = { kind: 'MEDICAL_CERTIFICATE' as const, subjectId: 'sample' };
+
+  it('DOC-138 archiva en una sola fila los bytes FIRMADOS, con su huella y la firma', async () => {
+    const summary = await service.emit(request, requester, {
+      password: 'clave',
+    });
+
+    expect(repository.renders).toHaveLength(1);
+    const [stored] = repository.renders;
+    expect(stored!.content.toString()).toMatch(/:signed$/);
+    expect(stored!.sha256).toBe(
+      createHash('sha256').update(stored!.content).digest('hex'),
+    );
+    expect(summary.signature?.level).toBe('PAdES-B-LT');
+    // The box the renderer reported, and the password, only on the way to sign.
+    expect(signing.signed[0]!.box).toEqual({ page: 0, x1: 400, y1: 260, x2: 550, y2: 320 }); // prettier-ignore
+    expect(signing.signed[0]!.password).toBe('clave');
+  });
+
+  it('DOC-141 el PDF que se firma se compone con el pie de firma electrónica; el que no, no', async () => {
+    await service.emit(request, requester, { password: 'clave' });
+    await service.emit(request, requester);
+
+    const [signed, unsigned] = renderer.calls.map((call) =>
+      JSON.stringify(call.layout.blocks),
+    );
+    expect(signed).toContain('Firma electrónica del profesional y sello');
+    expect(unsigned).not.toContain('Firma electrónica del profesional');
+  });
+
+  it('DOC-139 si no puede firmar, no se pinta ni se archiva nada', async () => {
+    signing.refuse = new ElectronicSignatureNotAvailableError();
+
+    await expect(
+      service.emit(request, requester, { password: 'clave' }),
+    ).rejects.toBeInstanceOf(ElectronicSignatureNotAvailableError);
+    expect(renderer.calls).toHaveLength(0);
+    expect(repository.renders).toHaveLength(0);
+  });
+
+  it('DOC-140 si la firma falla, el PDF compuesto para firmarse se descarta', async () => {
+    signing.failSigning = new ElectronicSignaturePasswordInvalidError();
+
+    await expect(
+      service.emit(request, requester, { password: 'mala' }),
+    ).rejects.toBeInstanceOf(ElectronicSignaturePasswordInvalidError);
+    expect(renderer.calls).toHaveLength(1);
+    expect(repository.renders).toHaveLength(0);
+
+    // D-046: the same document emits without a signature all the same.
+    const unsigned = await service.emit(request, requester);
+    expect(unsigned.signature).toBeNull();
+    expect(repository.renders).toHaveLength(1);
   });
 });

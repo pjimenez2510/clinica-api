@@ -135,6 +135,7 @@ export function sampleSubject(
         data: {
           subjectId: 'sample',
           siteId: 'sample',
+          issuedByUserId: 'sample',
           // The same composer the issued certificate goes through: a sample
           // laid out by hand would preview a 117 nobody issues.
           form: composeForm117({

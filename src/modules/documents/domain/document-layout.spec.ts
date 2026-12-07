@@ -1202,6 +1202,7 @@ describe('DOC-075 el certificado sobre el formulario 117 y la plantilla aprobada
     data: {
       subjectId: 'certificate-1',
       siteId: 'site-1',
+      issuedByUserId: 'user-1',
       form: formData,
       issuedBy: prescriber,
     },
@@ -1322,6 +1323,30 @@ describe('DOC-075 el certificado sobre el formulario 117 y la plantilla aprobada
     expect(
       noteOf(composeLayout(certificate(attendance), context, template)),
     ).toEqual([]);
+  });
+
+  it('DOC-141 el reposo firmado electrónicamente dice que se valida en línea; sin firma, sigue la nota de credencial', () => {
+    const noteText = (layout: DocumentLayout) =>
+      textOf(
+        layout.blocks.flatMap((block) =>
+          block.kind === 'note' ? [block] : [],
+        ),
+      );
+
+    const signed = noteText(
+      composeLayout(certificate(), context, template, {
+        electronicSignature: true,
+      }),
+    );
+    expect(signed).toContain('hasta 8 días después del fin del reposo');
+    expect(signed).toContain('lleva la firma electrónica del profesional');
+    expect(signed).not.toContain('se valida en ventanilla');
+
+    const unsigned = noteText(composeLayout(certificate(), context, template));
+    expect(unsigned).toContain('se valida en ventanilla');
+    expect(unsigned).not.toContain(
+      'lleva la firma electrónica del profesional',
+    );
   });
 
   it('DOC-075 CER-029 un reposo anulado no lleva instrucciones para validarlo', () => {

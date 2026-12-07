@@ -64,6 +64,9 @@ const SUMMARY_SELECT = {
   issuedById: true,
   supersedesId: true,
   supersedeReason: true,
+  signatureLevel: true,
+  signatureTimestamp: true,
+  signatureCertificate: { select: { holderName: true } },
 } satisfies Prisma.DocumentRenderSelect;
 
 /** The shape `SUMMARY_SELECT` produces: an artefact without its bytes. */
@@ -120,6 +123,17 @@ function toSummary(row: RenderRow): DocumentRenderSummary {
     issuedById: row.issuedById,
     supersedesId: row.supersedesId,
     supersedeReason: row.supersedeReason,
+    // DOC-142 keeps the four together: one present is all present.
+    signature:
+      row.signatureCertificate === null ||
+      row.signatureLevel === null ||
+      row.signatureTimestamp === null
+        ? null
+        : {
+            level: row.signatureLevel as 'PAdES-B-T' | 'PAdES-B-LT',
+            timestamp: row.signatureTimestamp,
+            holderName: row.signatureCertificate.holderName,
+          },
   };
 }
 
@@ -245,6 +259,10 @@ export class PrismaDocumentRepository implements DocumentRepository {
           issuedById: render.issuedById,
           supersedesId: render.supersedesId,
           supersedeReason: render.supersedeReason,
+          signatureCertificateId: render.signature?.certificateId ?? null,
+          signatureLevel: render.signature?.level ?? null,
+          signatureTimestamp: render.signature?.timestamp ?? null,
+          signatureTsa: render.signature?.tsa ?? null,
         },
         select: SUMMARY_SELECT,
       });

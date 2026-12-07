@@ -33,6 +33,7 @@ import { DocumentRenderNotFoundError } from './domain/document.errors';
 import { toRenderResponse } from './documents.presenter';
 import {
   DocumentRenderDto,
+  EmitRequestDto,
   RenderRequestDto,
   SupersedeRequestDto,
   type DocumentRenderResponse,
@@ -113,15 +114,20 @@ export class DocumentsController {
    */
   @Post('renders')
   @RequirePermission('record:read', 'query')
-  @ApiOperation({ summary: 'Emitir y archivar el documento' })
+  @ApiOperation({
+    summary:
+      'Emitir y archivar el documento; con `electronicSignature`, firmado en PAdES por quien lo emitió',
+  })
   @ApiCreatedResponse({ type: DocumentRenderDto })
   async emit(
-    @Body() body: RenderRequestDto,
+    @Body() body: EmitRequestDto,
     @Req() req: Request,
   ): Promise<DocumentRenderResponse> {
+    // DOC-138. The password goes to the signature and nowhere else (DOC-136).
     const stored = await this.documents.emit(
       { kind: body.kind as ClinicalDocumentKind, subjectId: body.subjectId },
       this.requester(req, 'record:read'),
+      body.electronicSignature,
     );
     return toRenderResponse(stored);
   }

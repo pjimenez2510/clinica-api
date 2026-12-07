@@ -664,7 +664,12 @@ export function composeCertificateLayout(
   data: CertificatePrintData,
   context: DocumentContext,
   template: DocumentTemplate,
+  options: LayoutOptions = {},
 ): DocumentLayout {
+  // DOC-141. Composed to be signed: the paper says so only because the
+  // signature follows, and a PDF composed like this whose signature fails is
+  // discarded (DOC-100).
+  const electronic = options.electronicSignature === true;
   const form = data.form;
   const blocks: Block[] = [];
 
@@ -843,8 +848,11 @@ export function composeCertificateLayout(
     // CER-028. The credential signed it; the box is for the seal, never a
     // drawn stroke.
     signature: {
-      caption: 'Firma (credencial del profesional en el sistema) y sello',
+      caption: electronic
+        ? 'Firma electrónica del profesional y sello'
+        : 'Firma (credencial del profesional en el sistema) y sello',
       image: data.issuedBy.seal !== null ? 'seal' : null,
+      ...(electronic ? { electronic: true } : {}),
     },
   });
 
@@ -864,7 +872,9 @@ export function composeCertificateLayout(
       lines: [
         {
           label: 'Validación en el IESS: ',
-          text: 'hasta 8 días después del fin del reposo. Este certificado lleva firma por credencial: se valida en ventanilla, impreso y firmado a mano. La validación en línea exige firma electrónica del profesional.',
+          text: electronic
+            ? 'hasta 8 días después del fin del reposo. Este certificado lleva la firma electrónica del profesional: se valida en línea con este PDF original.'
+            : 'hasta 8 días después del fin del reposo. Este certificado lleva firma por credencial: se valida en ventanilla, impreso y firmado a mano. La validación en línea exige firma electrónica del profesional.',
         },
         // A.M. 5216-A only where there is something it covers: a health
         // datum, which is exactly when the diagnosis is printed.
@@ -2436,10 +2446,20 @@ export function composeOrderResultsLayout(
 }
 
 /** The one entry point: a subject and a template in, a layout out. */
+/** How a document is composed beyond its data. */
+export interface LayoutOptions {
+  /**
+   * DOC-141. Composed to carry the practitioner's PAdES signature. Only the
+   * medical certificate honours it in this delivery (DOC-139).
+   */
+  electronicSignature?: boolean;
+}
+
 export function composeLayout(
   subject: DocumentSubject,
   context: DocumentContext,
   template: DocumentTemplate,
+  options: LayoutOptions = {},
 ): DocumentLayout {
   switch (subject.kind) {
     case 'PRESCRIPTION':
@@ -2447,7 +2467,7 @@ export function composeLayout(
     case 'SERVICE_ORDER':
       return composeServiceOrderLayout(subject.data, context, template);
     case 'MEDICAL_CERTIFICATE':
-      return composeCertificateLayout(subject.data, context, template);
+      return composeCertificateLayout(subject.data, context, template, options); // prettier-ignore
     case 'INVOICE_RIDE':
       return composeInvoiceLayout(subject.data, context, template);
     case 'ENCOUNTER_SUMMARY':

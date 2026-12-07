@@ -1624,6 +1624,30 @@ export const DOMAIN_ERROR_CODES = [
   'ENCOUNTER_SUMMARY_NOT_AVAILABLE',
   // DOC-125 (D-348): la orden emitida todavía no tiene ningún informe (409).
   'ORDER_RESULTS_NOT_AVAILABLE',
+  // La firma PAdES del profesional (DOC-135 a DOC-143, ADR-019).
+  //   * `PRACTITIONER_CERTIFICATE_INVALID` (422) — el .p12 no abre con esa
+  //     clave o no es un .p12. **Uno solo para los dos**: distinguirlos es un
+  //     oráculo para quien adivina la clave de un .p12 robado.
+  //   * `PRACTITIONER_CERTIFICATE_EXPIRED` (422), `…_TOO_LARGE` (422).
+  //   * `PRACTITIONER_CERTIFICATE_NOT_FOUND` (404) — no tiene uno vigente.
+  //   * `PRACTITIONER_CERTIFICATE_STORE_NOT_CONFIGURED` (503) — falta la
+  //     clave maestra de ADR-004.
+  //   * `ELECTRONIC_SIGNATURE_NOT_AVAILABLE` (409) — DOC-139: no es su
+  //     documento, no es un certificado médico, está anulado o no hay
+  //     certificado vigente.
+  //   * `ELECTRONIC_SIGNATURE_PASSWORD_INVALID` (422) — DOC-140.
+  //   * `ELECTRONIC_SIGNATURE_UNAVAILABLE` (503) — DOC-140: `clinica-ai` o la
+  //     TSA no responden, o la firma no validó. Nada se archivó.
+  //   * `ELECTRONIC_SIGNATURE_LOCKED` (429) — DOC-143.
+  'PRACTITIONER_CERTIFICATE_INVALID',
+  'PRACTITIONER_CERTIFICATE_EXPIRED',
+  'PRACTITIONER_CERTIFICATE_TOO_LARGE',
+  'PRACTITIONER_CERTIFICATE_NOT_FOUND',
+  'PRACTITIONER_CERTIFICATE_STORE_NOT_CONFIGURED',
+  'ELECTRONIC_SIGNATURE_NOT_AVAILABLE',
+  'ELECTRONIC_SIGNATURE_PASSWORD_INVALID',
+  'ELECTRONIC_SIGNATURE_UNAVAILABLE',
+  'ELECTRONIC_SIGNATURE_LOCKED',
   // Protección de datos (`privacy`, PD-001..PD-075).
   //   * `DATA_SUBJECT_NOT_FOUND` (404) — la ficha no existe. Propio y no
   //     `PATIENT_NOT_FOUND`, que es de `patients`: un código lo declara una sola

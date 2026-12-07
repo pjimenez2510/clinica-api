@@ -45,8 +45,59 @@ const renderRequestSchema = z.object({
   subjectId: z.uuid('Seleccione el documento que quiere imprimir'),
 });
 
-/** Body of POST /documents/drafts and POST /documents/renders; `kind` admits only the clinical kinds. */
+/** Body of POST /documents/drafts; `kind` admits only the clinical kinds. */
 export class RenderRequestDto extends createZodDto(renderRequestSchema) {}
+
+/** DOC-136. Typed for this signature, and dropped when the request ends. */
+const certificatePassword = z
+  .string('Escriba la clave de su firma electrónica')
+  .min(1, 'Escriba la clave de su firma electrónica')
+  .max(200, 'La clave es demasiado larga');
+
+/**
+ * DOC-002, DOC-138. Emitting; with `electronicSignature`, signed with the
+ * practitioner's certificate. Without it, emitted as always (D-046).
+ */
+const emitRequestSchema = renderRequestSchema.extend({
+  electronicSignature: z.object({ password: certificatePassword }).optional(),
+});
+
+/** Body of POST /documents/renders. */
+export class EmitRequestDto extends createZodDto(emitRequestSchema) {}
+
+/** base64 of `bytes` plus padding: refused by the schema before decoding. */
+const base64Of = (bytes: number, required: string, tooLarge: string) =>
+  z
+    .string(required)
+    .min(1, required)
+    .max(Math.ceil(bytes / 3) * 4 + 4, tooLarge)
+    .regex(/^[A-Za-z0-9+/]+={0,2}$/, 'El archivo no llegó completo; vuelva a adjuntarlo'); // prettier-ignore
+
+/**
+ * DOC-135. The practitioner's .p12, its password and, if the .p12 lacks it,
+ * the chain of the accredited entity (intermediate and root, PEM or DER).
+ */
+const uploadPractitionerCertificateSchema = z.object({
+  pkcs12Base64: base64Of(
+    64 * 1024,
+    'Adjunte el archivo .p12 de su firma electrónica',
+    'El archivo es demasiado grande para ser un certificado .p12',
+  ),
+  password: certificatePassword,
+  chainBase64: z
+    .array(
+      base64Of(
+        16 * 1024,
+        'Adjunte el certificado de la cadena',
+        'El archivo es demasiado grande para ser un certificado de la cadena',
+      ),
+    )
+    .max(10, 'Adjunte como mucho diez certificados de la cadena')
+    .default([]),
+});
+export class UploadPractitionerCertificateDto extends createZodDto(
+  uploadPractitionerCertificateSchema,
+) {}
 
 /**
  * DOC-007, DOC-108. Emitting a correction.
@@ -154,7 +205,35 @@ const renderSummarySchema = z.object({
   issuedById: z.uuid(),
   supersedesId: z.uuid().nullable(),
   supersedeReason: z.string().nullable(),
+  /** DOC-138, DOC-144. Only when the PDF carries a valid PAdES signature. */
+  signature: z
+    .object({
+      level: z.enum(['PAdES-B-T', 'PAdES-B-LT']),
+      timestamp: z.iso.datetime(),
+      holderName: z.string(),
+    })
+    .nullable(),
 });
+
+/** DOC-137. What is said of a practitioner's certificate: never the file. */
+const practitionerCertificateSchema = z.object({
+  id: z.uuid(),
+  holderName: z.string(),
+  subject: z.string(),
+  issuer: z.string(),
+  serialNumber: z.string(),
+  notBefore: z.iso.datetime(),
+  notAfter: z.iso.datetime(),
+  /** Whether its chain reaches a root: then the signature is PAdES-B-LT. */
+  chainComplete: z.boolean(),
+  createdAt: z.iso.datetime(),
+});
+export class PractitionerCertificateDto extends createZodDto(
+  practitionerCertificateSchema,
+) {}
+export type PractitionerCertificateResponse = z.infer<
+  typeof practitionerCertificateSchema
+>;
 
 /** Response of every route that emits or reads an archived render, clinical documents and RIDEs alike. */
 export class DocumentRenderDto extends createZodDto(renderSummarySchema) {}
