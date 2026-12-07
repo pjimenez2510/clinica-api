@@ -66,11 +66,8 @@ import {
   type Lexicon,
 } from '../../src/modules/assistant/domain/lexicon.ts';
 import {
-  conversationOf,
   inventedSection,
-  preparationOf as heardInSignos,
   readDraft,
-  type TranscriptLine,
 } from '../../src/modules/assistant/domain/note-draft.ts';
 import { backedQuestions } from '../../src/modules/assistant/domain/note-questions.ts';
 import {
@@ -122,6 +119,11 @@ import {
   baselineRequest,
 } from './baseline.ts';
 import { type Libreto, SPEAKER_LABEL } from './cases.ts';
+import {
+  conversationOf,
+  preparationOf as heardInSignos,
+  type TranscriptLine,
+} from '../../src/shared/listening/marked-lines';
 import { type Reading, scoreReading, scoredFact, substanceNames, type ShownChart, type ShownLine, type Verdict } from './score.ts'; // prettier-ignore
 
 /** One second per line on the listening's clock, as in `examenes-nota`. */

@@ -12,7 +12,7 @@ import {
 import type { CnmbMedicine } from '../../../shared/clinical/prescribing-context.port';
 
 import { instruction } from '../../../shared/language-model/llm-client.port';
-import { withPlaceholderRule } from './placeholder-rule.prompts';
+import { withPlaceholderRule } from '../../../shared/language-model/placeholder-rule.prompts';
 
 /**
  * AS-063, AS-064, AS-078. The two calls of «Proponer la receta», copied from

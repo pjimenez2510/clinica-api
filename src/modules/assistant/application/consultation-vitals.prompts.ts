@@ -4,7 +4,7 @@ import { CONSULTATION_ROLES, VALUE_KINDS } from '../domain/consultation-vitals';
 import { PREPARATION_FIELDS, SAID_UNITS } from '../domain/preparation-reading';
 
 import { instruction } from '../../../shared/language-model/llm-client.port';
-import { withPlaceholderRule } from './placeholder-rule.prompts';
+import { withPlaceholderRule } from '../../../shared/language-model/placeholder-rule.prompts';
 
 /**
  * AS-427 to AS-431 (D-286). The one call that reads the consultation for the

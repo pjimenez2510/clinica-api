@@ -16,17 +16,12 @@ import {
   type RecordingAuthorization,
 } from '../../../shared/clinical/recording-authorization.port';
 import { DomainError } from '../../../shared/domain/errors/domain-error';
-import {
-  AssistantTranscriptEmptyError,
-  AssistantTranscriptNotSettledError,
-} from '../domain/assistant.errors';
 import { AssistantRecordingNotAuthorizedError } from '../../../shared/domain/errors/recording-authorization.errors';
 import {
   AssistantEncounterClosedError,
   AssistantEncounterNotFoundError,
 } from '../../../shared/domain/errors/encounter-access.errors';
-import { transcriptVersion } from '../domain/citation';
-import { unheardVersion, type TranscriptLine } from '../domain/note-draft';
+import { transcriptVersion } from '../../../shared/listening/citation';
 import { type UnheardStretch } from '../../../shared/listening/transcript';
 import {
   readingLinesOf,
@@ -36,8 +31,7 @@ import {
   type Speaker,
 } from '../domain/preparation-reading';
 
-import { whileAuthorized } from './authorized-llm';
-import { ASSISTANT_DEMO } from './diagnosis-proposal.service';
+import { whileAuthorized } from '../../../shared/language-model/authorized-llm';
 import {
   LLM_CLIENT,
   type LlmClient,
@@ -51,7 +45,16 @@ import {
   type Pseudonymizer,
 } from '../../../shared/language-model/pseudonymizer.port';
 import { readPreparation } from './read-preparation';
-import { recordExport } from './export-trail';
+import { recordExport } from '../../../shared/language-model/export-trail';
+import {
+  AssistantTranscriptEmptyError,
+  AssistantTranscriptNotSettledError,
+} from '../../../shared/domain/errors/transcript-reading.errors';
+import {
+  unheardVersion,
+  type TranscriptLine,
+} from '../../../shared/listening/marked-lines';
+import { ASSISTANT_DEMO } from '../../../shared/config/assistant-demo';
 
 /** AS-251. How long the person preparing waits for the assistant before the rules read. */
 export const PREPARATION_READING_LIMIT_MS = 20_000;

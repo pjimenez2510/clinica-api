@@ -1,4 +1,4 @@
-import { overlapping } from './citation';
+import { overlapping } from '../../../shared/listening/citation';
 import {
   foldText,
   locateQuote,

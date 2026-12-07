@@ -5,8 +5,6 @@ import {
   readerTurnsOf,
   turnsOf,
 } from '../../../shared/listening/conversation';
-import type { TranscriptLine } from './note-draft';
-import { conversationOf } from './note-draft';
 import { AUTHOR_PREPARATION_WORDS } from './preparation-reading.author.fixtures';
 import {
   readingLinesOf,
@@ -15,6 +13,10 @@ import {
   sentencesOf,
   type AnsweredPreparation,
 } from './preparation-reading';
+import {
+  type TranscriptLine,
+  conversationOf,
+} from '../../../shared/listening/marked-lines';
 
 /** The service's way: turns, as the readers join them, into lines (AS-596). */
 const linesOf = (words = AUTHOR_PREPARATION_WORDS) =>

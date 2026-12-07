@@ -2,7 +2,6 @@ import { PseudonymizerFailedError } from '../domain/assistant.errors';
 import { carriesSummary, type ChartFact } from '../domain/chart-context';
 import { unshiftDates } from '../../../shared/language-model/date-restore';
 import type { Lexicon } from '../domain/lexicon';
-import type { TranscriptLine } from '../domain/note-draft';
 import type { UnheardStretch } from '../../../shared/listening/transcript';
 import {
   type BackedQuestion,
@@ -20,7 +19,7 @@ import {
 } from '../../../shared/language-model/llm-client.port';
 import { instructionsFor } from './history-summary.prompts';
 import { templateBlock } from './note-draft.prompts';
-import { withUnheard } from './placeholder-rule.prompts';
+import { withUnheard } from '../../../shared/language-model/placeholder-rule.prompts';
 import {
   QUESTIONS_MAX_TOKENS,
   QUESTIONS_PURPOSE,
@@ -31,6 +30,7 @@ import {
   type Pseudonymizer,
   restorePlaceholders,
 } from '../../../shared/language-model/pseudonymizer.port';
+import { type TranscriptLine } from '../../../shared/listening/marked-lines';
 
 export interface QuestionsDependencies {
   pseudonymizer: Pseudonymizer;

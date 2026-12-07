@@ -8,17 +8,14 @@ import type {
 } from '../../../shared/clinical/coding-context.port';
 import type { RecordingAuthorization } from '../../../shared/clinical/recording-authorization.port';
 import {
-  AssistantTranscriptEmptyError,
   LlmCallFailed,
   PseudonymizerFailedError,
-  AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
 import { AssistantRecordingNotAuthorizedError } from '../../../shared/domain/errors/recording-authorization.errors';
 import {
   AssistantEncounterClosedError,
   AssistantEncounterNotFoundError,
 } from '../../../shared/domain/errors/encounter-access.errors';
-import type { TranscriptLine } from '../domain/note-draft';
 
 import type {
   LlmClient,
@@ -27,7 +24,12 @@ import type {
 import type { ListeningConversation } from '../../../shared/listening/conversation.port';
 import { PreparationReadingService } from './preparation-reading.service';
 import type { Pseudonymizer } from '../../../shared/language-model/pseudonymizer.port';
-import { withStrictTrail } from './export-trail.fixtures';
+import { withStrictTrail } from '../../../shared/language-model/export-trail.fixtures';
+import {
+  AssistantTranscriptEmptyError,
+  AssistantTranscriptNotSettledError,
+} from '../../../shared/domain/errors/transcript-reading.errors';
+import { type TranscriptLine } from '../../../shared/listening/marked-lines';
 
 const ENCOUNTER_ID = '01900000-0000-7000-8000-000000000001';
 const LINES: TranscriptLine[] = [

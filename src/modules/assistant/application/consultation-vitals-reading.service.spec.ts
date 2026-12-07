@@ -7,11 +7,7 @@ import type {
   CodingEncounterStatus,
 } from '../../../shared/clinical/coding-context.port';
 import type { RecordingAuthorization } from '../../../shared/clinical/recording-authorization.port';
-import {
-  AssistantTranscriptEmptyError,
-  LlmCallFailed,
-  AssistantTranscriptNotSettledError,
-} from '../domain/assistant.errors';
+import { LlmCallFailed } from '../domain/assistant.errors';
 import { AssistantRecordingNotAuthorizedError } from '../../../shared/domain/errors/recording-authorization.errors';
 import {
   AssistantEncounterClosedError,
@@ -27,7 +23,11 @@ import type {
 } from '../../../shared/language-model/llm-client.port';
 import type { ListeningConversation } from '../../../shared/listening/conversation.port';
 import type { Pseudonymizer } from '../../../shared/language-model/pseudonymizer.port';
-import { withStrictTrail } from './export-trail.fixtures';
+import { withStrictTrail } from '../../../shared/language-model/export-trail.fixtures';
+import {
+  AssistantTranscriptEmptyError,
+  AssistantTranscriptNotSettledError,
+} from '../../../shared/domain/errors/transcript-reading.errors';
 
 const ENCOUNTER_ID = '01900000-0000-7000-8000-000000000002';
 const DOCTOR = 'a-doctor';

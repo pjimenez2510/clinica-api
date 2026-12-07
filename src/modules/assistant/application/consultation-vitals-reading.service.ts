@@ -16,28 +16,22 @@ import {
   type RecordingAuthorization,
 } from '../../../shared/clinical/recording-authorization.port';
 import { DomainError } from '../../../shared/domain/errors/domain-error';
-import {
-  AssistantTranscriptEmptyError,
-  AssistantTranscriptNotSettledError,
-} from '../domain/assistant.errors';
 import { AssistantRecordingNotAuthorizedError } from '../../../shared/domain/errors/recording-authorization.errors';
 import {
   AssistantEncounterClosedError,
   AssistantEncounterNotFoundError,
   AssistantNotEncounterOwnerError,
 } from '../../../shared/domain/errors/encounter-access.errors';
-import { transcriptVersion } from '../domain/citation';
+import { transcriptVersion } from '../../../shared/listening/citation';
 import {
   heardSentencesOf,
   readConsultationByRules,
   type ConsultationVitalsProposal,
   type HeardLine,
 } from '../domain/consultation-vitals';
-import { unheardVersion } from '../domain/note-draft';
 import { type UnheardStretch } from '../../../shared/listening/transcript';
 
-import { whileAuthorized } from './authorized-llm';
-import { ASSISTANT_DEMO } from './diagnosis-proposal.service';
+import { whileAuthorized } from '../../../shared/language-model/authorized-llm';
 import {
   CONSULTATION_VITALS_LLM,
   type LlmClient,
@@ -52,7 +46,13 @@ import {
   type Pseudonymizer,
 } from '../../../shared/language-model/pseudonymizer.port';
 import { readConsultationVitals } from './read-consultation-vitals';
-import { recordExport } from './export-trail';
+import { recordExport } from '../../../shared/language-model/export-trail';
+import {
+  AssistantTranscriptEmptyError,
+  AssistantTranscriptNotSettledError,
+} from '../../../shared/domain/errors/transcript-reading.errors';
+import { unheardVersion } from '../../../shared/listening/marked-lines';
+import { ASSISTANT_DEMO } from '../../../shared/config/assistant-demo';
 
 /**
  * AS-428. Whether the consultation is read for Signos at all

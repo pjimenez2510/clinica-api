@@ -1,8 +1,12 @@
 import { neutralisedData } from '../../../shared/language-model/data-blocks';
-import { conversationOf, lineOf, type TranscriptLine } from './note-draft';
 import { type UnheardStretch } from '../../../shared/listening/transcript';
 import { spokenIn } from './order-reading';
 import type { SuggestionStatus } from './suggestion';
+import {
+  conversationOf,
+  lineOf,
+  type TranscriptLine,
+} from '../../../shared/listening/marked-lines';
 
 /**
  * AS-119 to AS-124. The questions «Para completar la nota», without any

@@ -17,10 +17,8 @@ import { pruneToAllowlist } from '../../../shared/observability/log-privacy';
 import {
   AssistantNoteNotOpenError,
   AssistantReadingInProgressError,
-  AssistantTranscriptEmptyError,
   LlmCallFailed,
   SuggestionNotFoundError,
-  AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
 import { AssistantRecordingNotAuthorizedError } from '../../../shared/domain/errors/recording-authorization.errors';
 import {
@@ -29,7 +27,6 @@ import {
   AssistantNotEncounterOwnerError,
 } from '../../../shared/domain/errors/encounter-access.errors';
 import { type ChartContext, EMPTY_CHART } from '../domain/chart-context';
-import type { TranscriptLine } from '../domain/note-draft';
 import { noteDigestInput } from '../domain/note-questions';
 import {
   decisionOf,
@@ -57,7 +54,12 @@ import { QUESTIONS_PROMPT_VERSION } from './note-questions.prompts';
 import type { Pseudonymizer } from '../../../shared/language-model/pseudonymizer.port';
 import type { SuggestionService } from './suggestion.service';
 import type { NewSuggestion } from './suggestion.store';
-import { withStrictTrail } from './export-trail.fixtures';
+import { withStrictTrail } from '../../../shared/language-model/export-trail.fixtures';
+import {
+  AssistantTranscriptEmptyError,
+  AssistantTranscriptNotSettledError,
+} from '../../../shared/domain/errors/transcript-reading.errors';
+import { type TranscriptLine } from '../../../shared/listening/marked-lines';
 
 /**
  * AS-119, AS-121 to AS-125. The questions «Para completar la nota» with every

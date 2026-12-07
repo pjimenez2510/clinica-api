@@ -8,7 +8,6 @@ import {
   READER_JOIN_GAP_MS,
   TURN_GAP_MS,
 } from '../../../shared/listening/conversation';
-import { lineOf, type TranscriptLine } from './note-draft';
 import { foldText } from './problem-coding';
 import { nowOf, referredBetween, referredStretches } from './referred-reading';
 import {
@@ -20,6 +19,10 @@ import {
   type HeightPosition,
 } from './vitals-dictation';
 import { PLAUSIBLE, type PlausibleRange } from './vitals-plausibility';
+import {
+  lineOf,
+  type TranscriptLine,
+} from '../../../shared/listening/marked-lines';
 
 /**
  * B3 (AS-245 to AS-251). The preparation listened to, read into a proposal for

@@ -21,7 +21,6 @@ import {
   type AnsweredConsultation,
   type ConsultationVitalsProposal,
 } from '../../src/modules/assistant/domain/consultation-vitals.ts';
-import { conversationOf } from '../../src/modules/assistant/domain/note-draft.ts';
 import { DemoLlmProvider } from '../../src/modules/assistant/infrastructure/demo/demo-llm.provider.ts';
 import { DEMO_PRICES } from '../../src/modules/ai-gateway/infrastructure/llm-pricing.ts';
 import { caseText } from '../case-text.ts';
@@ -45,6 +44,7 @@ import {
   type ConsultationCase,
   type ScoredConsultation,
 } from './score.ts';
+import { conversationOf } from '../../src/shared/listening/marked-lines';
 
 export const USAGE = `Los signos dichos en la consulta (D-286, AS-436): SC-109 y SC-110
 

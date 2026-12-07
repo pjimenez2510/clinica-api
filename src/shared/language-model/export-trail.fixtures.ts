@@ -1,7 +1,7 @@
 import type {
   AccessAuditRecorder,
   AccessAuditStrictRecorder,
-} from '../../../shared/audit/access-audit.port';
+} from '../audit/access-audit.port';
 
 /**
  * AS-621. A test recorder that also answers `recordOrRefuse`, by the SAME

@@ -8,7 +8,6 @@ import type { LlmClient } from '../../src/shared/language-model/llm-client.port.
 import type { Pseudonymizer } from '../../src/shared/language-model/pseudonymizer.port.ts';
 import { readPreparation } from '../../src/modules/assistant/application/read-preparation.ts';
 import { AssistantSpendingCeilingReachedError } from '../../src/modules/assistant/domain/assistant.errors.ts';
-import type { TranscriptLine } from '../../src/modules/assistant/domain/note-draft.ts';
 import {
   sentencesOf,
   type PreparationProposal,
@@ -45,6 +44,7 @@ import {
   verdict,
   type ScoredCase,
 } from './score.ts';
+import { type TranscriptLine } from '../../src/shared/listening/marked-lines';
 
 export const USAGE = `La preparación escuchada (B3, AS-255): la lectura del producto sobre preparaciones inventadas
 

@@ -14,7 +14,6 @@ import {
   AI_RUN_STORE,
   type AiRunStore,
 } from '../../src/modules/ai-gateway/application/ai-run.store';
-import { ASSISTANT_DEMO } from '../../src/modules/assistant/application/diagnosis-proposal.service';
 import {
   CONSULTATION_VITALS_LLM,
   LLM_CLIENT,
@@ -48,6 +47,7 @@ import {
 } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
 import { sayLines } from '../support/transcript-words';
+import { ASSISTANT_DEMO } from '../../src/shared/config/assistant-demo';
 
 /**
  * AS-427 to AS-433 (D-286) by HTTP, with real sessions, the seed's roles and

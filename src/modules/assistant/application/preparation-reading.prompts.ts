@@ -7,7 +7,7 @@ import {
 } from '../domain/preparation-reading';
 
 import { instruction } from '../../../shared/language-model/llm-client.port';
-import { withPlaceholderRule } from './placeholder-rule.prompts';
+import { withPlaceholderRule } from '../../../shared/language-model/placeholder-rule.prompts';
 
 /**
  * AS-245 to AS-250 (B3). The one call that reads a preparation listened to.
@@ -24,7 +24,6 @@ import { withPlaceholderRule } from './placeholder-rule.prompts';
 
 /** The version stored beside every attempt (`ai_run.prompt_version`). */
 export const PREPARATION_PROMPT_VERSION = 'b3-preparation-8';
-export const PREPARATION_PURPOSE = 'preparation-reading';
 /** A preparation's lines and a dozen readings fit well within this. */
 export const PREPARATION_MAX_TOKENS = 2_400;
 

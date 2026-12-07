@@ -21,7 +21,7 @@ import {
 } from './preparation-reading.prompts';
 import type { Pseudonymizer } from '../../../shared/language-model/pseudonymizer.port';
 import { VitalsDictationService } from './vitals-dictation.service';
-import { withStrictTrail } from './export-trail.fixtures';
+import { withStrictTrail } from '../../../shared/language-model/export-trail.fixtures';
 
 const ENCOUNTER: CodingEncounter = {
   id: '01900000-0000-7000-8000-000000000001',

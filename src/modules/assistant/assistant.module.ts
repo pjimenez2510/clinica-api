@@ -33,6 +33,7 @@ import {
 import { ACCESS_AUDIT_RECORDER } from '../../shared/audit/access-audit.port';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import { ASSISTANT_AT_SIGNING } from '../../shared/clinical/assistant-at-signing.port';
+import { assistantDemoProvider } from '../../shared/config/assistant-demo';
 import { assistantEnabledProvider } from '../../shared/config/assistant-enabled';
 import type { Env } from '../../shared/config/env.schema';
 import { DomainError } from '../../shared/domain/errors/domain-error';
@@ -42,7 +43,6 @@ import { ChartContextService } from './application/chart-context.service';
 import { ChartProposalService } from './application/chart-proposal.service';
 import { ENCOUNTER_VITALS_READER } from './application/encounter-vitals.reader';
 import {
-  ASSISTANT_DEMO,
   DIAGNOSIS_PROPOSAL_CLOCK,
   DiagnosisProposalService,
 } from './application/diagnosis-proposal.service';
@@ -173,12 +173,7 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     AssistantStatusService,
     { provide: ACCESS_AUDIT_RECORDER, useClass: PrismaAccessAuditRecorder },
     { provide: DIAGNOSIS_PROPOSAL_CLOCK, useValue: () => new Date() },
-    {
-      provide: ASSISTANT_DEMO,
-      inject: [ConfigService],
-      useFactory: (config: ConfigService<Env, true>): boolean =>
-        config.get('ASSISTANT_FAKE_PROVIDER', { infer: true }) === true,
-    },
+    assistantDemoProvider,
     assistantEnabledProvider,
     // AS-679. Who someone is now, for what proposes in their name in the background.
     { provide: BACKGROUND_PRINCIPAL, useClass: PrismaBackgroundPrincipals },

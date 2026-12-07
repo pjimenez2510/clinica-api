@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { instruction } from '../../../shared/language-model/llm-client.port';
-import { withPlaceholderRule } from './placeholder-rule.prompts';
+import { withPlaceholderRule } from '../../../shared/language-model/placeholder-rule.prompts';
 
 /**
  * AS-088, AS-089, AS-095. The one call of the draft, adapted from SigmAI

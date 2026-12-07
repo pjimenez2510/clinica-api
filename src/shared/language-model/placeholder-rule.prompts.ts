@@ -2,7 +2,7 @@ import {
   extendedInstruction,
   instruction,
   type SystemInstruction,
-} from '../../../shared/language-model/llm-client.port';
+} from './llm-client.port';
 
 /**
  * AS-559. The kinds of placeholder `clinica-ai` writes (`privacy/rules.py`,

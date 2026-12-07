@@ -6,7 +6,6 @@ import {
   type HeardLine,
 } from '../domain/consultation-vitals';
 import { unshiftDates } from '../../../shared/language-model/date-restore';
-import { conversationOf } from '../domain/note-draft';
 import { type UnheardStretch } from '../../../shared/listening/transcript';
 import { carriesAnIdentifier } from '../domain/problem-coding';
 
@@ -26,7 +25,8 @@ import {
   type Pseudonymizer,
   restorePlaceholders,
 } from '../../../shared/language-model/pseudonymizer.port';
-import { withUnheard } from './placeholder-rule.prompts';
+import { withUnheard } from '../../../shared/language-model/placeholder-rule.prompts';
+import { conversationOf } from '../../../shared/listening/marked-lines';
 
 export interface ConsultationVitalsDependencies {
   pseudonymizer: Pseudonymizer;

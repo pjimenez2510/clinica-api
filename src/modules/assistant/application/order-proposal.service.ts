@@ -29,7 +29,6 @@ import {
   SuggestionInvalidError,
   SuggestionNotFoundError,
   SuggestionOrderMismatchError,
-  AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
 import {
   AssistantEncounterClosedError,
@@ -64,11 +63,8 @@ import type {
   SuggestionView,
 } from '../domain/suggestion';
 
-import {
-  ASSISTANT_DEMO,
-  type ProposalRequester,
-} from './diagnosis-proposal.service';
-import { whileAuthorized } from './authorized-llm';
+import { type ProposalRequester } from './diagnosis-proposal.service';
+import { whileAuthorized } from '../../../shared/language-model/authorized-llm';
 import {
   LISTENING_CONVERSATION,
   type ListeningConversation,
@@ -88,7 +84,7 @@ import {
   examsAnswer,
   MOST_EXAMS,
 } from './order-reading.prompts';
-import { withUnheard } from './placeholder-rule.prompts';
+import { withUnheard } from '../../../shared/language-model/placeholder-rule.prompts';
 import {
   PSEUDONYMIZER,
   type Pseudonymizer,
@@ -98,7 +94,9 @@ import {
   type SuggestionRequester,
   SuggestionService,
 } from './suggestion.service';
-import { recordExport } from './export-trail';
+import { recordExport } from '../../../shared/language-model/export-trail';
+import { AssistantTranscriptNotSettledError } from '../../../shared/domain/errors/transcript-reading.errors';
+import { ASSISTANT_DEMO } from '../../../shared/config/assistant-demo';
 
 /** AS-112. The same deadline as the other readings: a physician is waiting. */
 export const ORDER_READING_LIMIT_MS = 90_000;

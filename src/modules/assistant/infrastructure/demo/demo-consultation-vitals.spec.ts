@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import { readConsultationAnswer } from '../../domain/consultation-vitals';
-import { conversationOf } from '../../domain/note-draft';
 
 import { consultationVitalsOf } from './demo-consultation-vitals';
+import { conversationOf } from '../../../../shared/listening/marked-lines';
 
 describe('AS-432 the demonstration reads a consultation for Signos', () => {
   it('AS-432 points every reading of each line, and the barrier and the closed list leave out what is not of now', () => {

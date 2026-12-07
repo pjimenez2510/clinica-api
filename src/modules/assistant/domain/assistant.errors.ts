@@ -115,25 +115,6 @@ export class AssistantProposalNotKeptError extends ExternalServiceError {
   }
 }
 
-/**
- * AS-621 (D-369 §4). The `EXPORT` row that has to precede sending the
- * attention's text to a provider could not be written, so nothing was sent.
- * For the physician it is the assistant being unavailable — the same words as
- * a provider that does not answer — and retrying may work; the code is its
- * own so the log and the screen's maps can tell it from a provider failure.
- */
-export class AssistantExportNotRecordedError extends ExternalServiceError {
-  readonly code = 'ASSISTANT_EXPORT_NOT_RECORDED';
-  readonly service = 'access_audit';
-  readonly isRetryable = true;
-  override readonly userTitle =
-    'El asistente no está disponible en este momento. Vuelva a pedirlo en unos minutos o siga escribiendo como siempre';
-
-  constructor() {
-    super('The EXPORT trail row was refused: nothing was sent to a provider');
-  }
-}
-
 /** AS-040. A reading of this attention is already out: one at a time. */
 export class AssistantReadingInProgressError extends ConflictError {
   readonly code = 'ASSISTANT_READING_IN_PROGRESS';
@@ -238,32 +219,6 @@ export class SuggestionOrderMismatchError extends ValidationError {
 
   constructor() {
     super('The order line is not of the encounter or of the suggestion');
-  }
-}
-
-/** AS-086. Nothing was transcribed yet: there is nothing to draft from. */
-/**
- * AS-648. The listening is open, or its last run's transcript may still
- * change (its closing pass or C6 is on the way): what reads the conversation
- * is proposed once it settles (AS-647), never by hand before.
- */
-export class AssistantTranscriptNotSettledError extends ConflictError {
-  readonly code = 'ASSISTANT_TRANSCRIPT_NOT_SETTLED';
-  override readonly userTitle =
-    'La transcripción todavía se está preparando. Se propondrá sola al terminar';
-
-  constructor() {
-    super('The listening is open or its transcript is not settled yet');
-  }
-}
-
-export class AssistantTranscriptEmptyError extends ValidationError {
-  readonly code = 'ASSISTANT_TRANSCRIPT_EMPTY';
-  override readonly userTitle =
-    'Todavía no hay nada transcrito. Use «Escuchar» y pida el borrador después';
-
-  constructor() {
-    super('The attention has no transcript to draft from');
   }
 }
 

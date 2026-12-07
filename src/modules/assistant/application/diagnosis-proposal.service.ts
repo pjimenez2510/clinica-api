@@ -99,11 +99,10 @@ import {
   type SuggestionRequester,
   SuggestionService,
 } from './suggestion.service';
-import { recordExport } from './export-trail';
+import { recordExport } from '../../../shared/language-model/export-trail';
+import { ASSISTANT_DEMO } from '../../../shared/config/assistant-demo';
 
 export const DIAGNOSIS_PROPOSAL_CLOCK = Symbol('DIAGNOSIS_PROPOSAL_CLOCK');
-/** AS-029. Whether the chain is the fake of the demonstration mode. */
-export const ASSISTANT_DEMO = Symbol('ASSISTANT_DEMO');
 
 /** AS-040. SigmAI's `NAMING_LIMIT_MS`: the physician is waiting on a button. */
 export const READING_LIMIT_MS = 90_000;

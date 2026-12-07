@@ -9,7 +9,6 @@ import { CHART_PURPOSE } from '../../application/chart-background.prompts';
 import { DRAFT_PURPOSE } from '../../application/note-draft.prompts';
 import { QUESTIONS_PURPOSE } from '../../application/note-questions.prompts';
 import { PATIENT_INSTRUCTIONS_PURPOSE } from '../../application/patient-instructions.prompts';
-import { PREPARATION_PURPOSE } from '../../application/preparation-reading.prompts';
 import { CONSULTATION_VITALS_PURPOSE } from '../../application/consultation-vitals.prompts';
 import { EXAMS_PURPOSE } from '../../application/order-reading.prompts';
 import {
@@ -29,6 +28,7 @@ import {
 import { consultationVitalsOf } from './demo-consultation-vitals';
 import { preparationOf } from './demo-preparation';
 import script from './demo-script.json';
+import { PREPARATION_PURPOSE } from '../../../../shared/language-model/preparation-purpose';
 
 const QUOTE_REACH = 60;
 

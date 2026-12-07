@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 
-import type { RecordingAuthorization } from '../../../shared/clinical/recording-authorization.port';
-import { AssistantRecordingNotAuthorizedError } from '../../../shared/domain/errors/recording-authorization.errors';
+import type { RecordingAuthorization } from '../clinical/recording-authorization.port';
+import { AssistantRecordingNotAuthorizedError } from '../domain/errors/recording-authorization.errors';
 
 import { whileAuthorized } from './authorized-llm';
 import {
@@ -11,7 +11,7 @@ import {
   type LlmClient,
   type LlmRequest,
   type PseudonymizedText,
-} from '../../../shared/language-model/llm-client.port';
+} from './llm-client.port';
 
 function model() {
   const sent: LlmRequest<z.ZodType>[] = [];

@@ -10,7 +10,6 @@ import {
 } from '../../../shared/clinical/coding-context.port';
 import { AssistantEncounterNotFoundError } from '../../../shared/domain/errors/encounter-access.errors';
 
-import { ASSISTANT_DEMO } from './diagnosis-proposal.service';
 import {
   LLM_HEADROOM,
   type LlmHeadroom,
@@ -20,6 +19,7 @@ import {
   type ServiceProbe,
   type SpeechState,
 } from '../../../shared/language-model/service-probe.port';
+import { ASSISTANT_DEMO } from '../../../shared/config/assistant-demo';
 
 /** AS-548. Whether the text proposals can be asked for now. */
 export type ServiceState = 'ok' | 'unreachable' | 'ceiling' | 'not-configured';

@@ -14,11 +14,11 @@ import {
   readConsultationByRules,
   type AnsweredConsultation,
 } from '../domain/consultation-vitals';
-import { conversationOf } from '../domain/note-draft';
 import {
   readPreparationAnswer,
   sentencesOf,
 } from '../domain/preparation-reading';
+import { conversationOf } from '../../../shared/listening/marked-lines';
 
 // The readers of the assistant over the conversation the listening gives
 // them (AS-596): the lines `ConversationService.transcript` returns for a

@@ -36,7 +36,6 @@ import {
   SuggestionChartMismatchError,
   SuggestionInvalidError,
   SuggestionNotFoundError,
-  AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
 import { AssistantRecordingNotAuthorizedError } from '../../../shared/domain/errors/recording-authorization.errors';
 import {
@@ -61,14 +60,12 @@ import {
 import type { Speaker } from '../../../shared/listening/transcript';
 import { foldText } from '../domain/problem-coding';
 import type { Lexicon } from '../domain/lexicon';
-import type { TranscriptLine } from '../domain/note-draft';
 import type { UnheardStretch } from '../../../shared/listening/transcript';
 import type { SuggestionKind, SuggestionView } from '../domain/suggestion';
 
-import { whileAuthorized } from './authorized-llm';
+import { whileAuthorized } from '../../../shared/language-model/authorized-llm';
 import { readChart } from './chart-reader';
-import { ASSISTANT_DEMO } from './diagnosis-proposal.service';
-import { recordExport } from './export-trail';
+import { recordExport } from '../../../shared/language-model/export-trail';
 import {
   LISTENING_CONVERSATION,
   PREPARATION_LISTENING_CONVERSATION,
@@ -90,6 +87,9 @@ import {
   type SuggestionRequester,
   SuggestionService,
 } from './suggestion.service';
+import { AssistantTranscriptNotSettledError } from '../../../shared/domain/errors/transcript-reading.errors';
+import { type TranscriptLine } from '../../../shared/listening/marked-lines';
+import { ASSISTANT_DEMO } from '../../../shared/config/assistant-demo';
 
 /** AS-623. How long the preparation's chart reading is waited for. */
 export const PREPARATION_CHART_LIMIT_MS = 90_000;

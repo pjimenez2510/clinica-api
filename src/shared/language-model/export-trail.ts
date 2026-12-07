@@ -1,8 +1,8 @@
 import type {
   AccessAuditEntry,
   AccessAuditStrictRecorder,
-} from '../../../shared/audit/access-audit.port';
-import { AssistantExportNotRecordedError } from '../domain/assistant.errors';
+} from '../audit/access-audit.port';
+import { AssistantExportNotRecordedError } from '../domain/errors/assistant-export.errors';
 
 /**
  * AS-621 (D-369 §4, EN-122). The `EXPORT` row that precedes sending the

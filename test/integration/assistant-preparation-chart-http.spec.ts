@@ -16,7 +16,6 @@ import {
   AI_RUN_STORE,
   type AiRunStore,
 } from '../../src/modules/ai-gateway/application/ai-run.store';
-import { ASSISTANT_DEMO } from '../../src/modules/assistant/application/diagnosis-proposal.service';
 import { LLM_CLIENT } from '../../src/shared/language-model/llm-client.port';
 import { NoteDraftService } from '../../src/modules/assistant/application/note-draft.service';
 import {
@@ -43,6 +42,7 @@ import {
 } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
 import { sayLines } from '../support/transcript-words';
+import { ASSISTANT_DEMO } from '../../src/shared/config/assistant-demo';
 
 /**
  * AS-623 to AS-626 by HTTP against PostgreSQL: the preparation's

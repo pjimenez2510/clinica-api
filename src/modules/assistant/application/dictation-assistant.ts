@@ -17,7 +17,7 @@ import {
 import { DomainError } from '../../../shared/domain/errors/domain-error';
 import type { PreparationProposal } from '../domain/preparation-reading';
 
-import { whileAuthorized } from './authorized-llm';
+import { whileAuthorized } from '../../../shared/language-model/authorized-llm';
 import {
   LLM_CLIENT,
   type LlmClient,
@@ -28,7 +28,7 @@ import {
   type Pseudonymizer,
 } from '../../../shared/language-model/pseudonymizer.port';
 import { readPreparation } from './read-preparation';
-import { recordExport } from './export-trail';
+import { recordExport } from '../../../shared/language-model/export-trail';
 
 /**
  * AS-458. Whether the provider may read a dictation: the fake provider, or

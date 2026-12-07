@@ -18,12 +18,10 @@ import {
   type Lexicon,
 } from '../../src/modules/assistant/domain/lexicon.ts';
 import {
-  conversationOf,
   cutLines,
   type DraftSection,
   inventedSection,
   readDraft,
-  type TranscriptLine,
 } from '../../src/modules/assistant/domain/note-draft.ts';
 import { DRAFT_HISTORY_PROMPT_VERSION } from '../../src/modules/assistant/application/history-summary.prompts.ts';
 import { DRAFT_PROMPT_VERSION } from '../../src/modules/assistant/application/note-draft.prompts.ts';
@@ -34,6 +32,10 @@ import type { Catalogues } from '../catalogue.ts';
 import type { EvalTask, Metric } from '../task.ts';
 
 import { judgeRequest, readVerdicts } from './note.ts';
+import {
+  conversationOf,
+  type TranscriptLine,
+} from '../../src/shared/listening/marked-lines';
 
 export const DRAFT_PROMPT_VERSIONS = { D: DRAFT_PROMPT_VERSION } as const;
 

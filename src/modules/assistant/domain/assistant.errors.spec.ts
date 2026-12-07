@@ -11,7 +11,6 @@ import { DOMAIN_ERROR_CODES } from '../../../shared/domain/errors/error-catalogu
 
 import {
   AssistantAllergyCheckFailedError,
-  AssistantExportNotRecordedError,
   AssistantDraftCancelledError,
   AssistantAllergyContraindicationError,
   AssistantPrescriptionLineNotReadyError,
@@ -24,8 +23,6 @@ import {
   SuggestionAlreadyDecidedError,
   SuggestionInvalidError,
   SuggestionNotFoundError,
-  AssistantTranscriptEmptyError,
-  AssistantTranscriptNotSettledError,
   AssistantNoteNotOpenError,
   AssistantDraftInterruptedError,
   AssistantDraftFailedError,
@@ -97,20 +94,6 @@ describe('assistant errors', () => {
       /para este paciente/,
     ],
     [
-      'AS-648',
-      () => new AssistantTranscriptNotSettledError(),
-      'ASSISTANT_TRANSCRIPT_NOT_SETTLED',
-      ConflictError,
-      /se está preparando/,
-    ],
-    [
-      'AS-086',
-      () => new AssistantTranscriptEmptyError(),
-      'ASSISTANT_TRANSCRIPT_EMPTY',
-      ValidationError,
-      /Escuchar/,
-    ],
-    [
       'AS-086',
       () => new AssistantNoteNotOpenError(),
       'ASSISTANT_NOTE_NOT_OPEN',
@@ -170,16 +153,6 @@ describe('assistant errors', () => {
       expect(DOMAIN_ERROR_CODES).toContain(error.code);
     },
   );
-
-  it('AS-621 answers ASSISTANT_EXPORT_NOT_RECORDED as a retryable 503 that says the assistant is not available', () => {
-    const error = new AssistantExportNotRecordedError();
-
-    expect(error.code).toBe('ASSISTANT_EXPORT_NOT_RECORDED');
-    expect(error).toBeInstanceOf(ExternalServiceError);
-    expect(error.isRetryable).toBe(true);
-    expect(error.userTitle).toMatch(/no está disponible en este momento/);
-    expect(DOMAIN_ERROR_CODES).toContain(error.code);
-  });
 
   it('AS-040 a proposal that could not be kept may be asked for again', () => {
     expect(new AssistantProposalNotKeptError().isRetryable).toBe(true);

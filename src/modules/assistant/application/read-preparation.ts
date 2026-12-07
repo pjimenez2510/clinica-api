@@ -1,6 +1,5 @@
 import { PseudonymizerFailedError } from '../domain/assistant.errors';
 import { unshiftDates } from '../../../shared/language-model/date-restore';
-import { conversationOf, type TranscriptLine } from '../domain/note-draft';
 import { type UnheardStretch } from '../../../shared/listening/transcript';
 import {
   readingLinesOf,
@@ -21,14 +20,18 @@ import {
   PREPARATION_INSTRUCTIONS,
   PREPARATION_MAX_TOKENS,
   PREPARATION_PROMPT_VERSION,
-  PREPARATION_PURPOSE,
   preparationAnswer,
 } from './preparation-reading.prompts';
 import {
   type Pseudonymizer,
   restorePlaceholders,
 } from '../../../shared/language-model/pseudonymizer.port';
-import { withUnheard } from './placeholder-rule.prompts';
+import { withUnheard } from '../../../shared/language-model/placeholder-rule.prompts';
+import {
+  conversationOf,
+  type TranscriptLine,
+} from '../../../shared/listening/marked-lines';
+import { PREPARATION_PURPOSE } from '../../../shared/language-model/preparation-purpose';
 
 export interface PreparationReadingDependencies {
   pseudonymizer: Pseudonymizer;

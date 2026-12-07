@@ -29,10 +29,6 @@ import {
   type ChartProposal,
   withUnheardDoubt,
 } from '../../src/modules/assistant/domain/chart-background.ts';
-import {
-  conversationOf,
-  type TranscriptLine,
-} from '../../src/modules/assistant/domain/note-draft.ts';
 import type { UnheardStretch } from '../../src/shared/listening/transcript.ts';
 import {
   backedLines,
@@ -62,6 +58,10 @@ import type { EvalTask, Scores } from '../task.ts';
 
 import { heardCase } from './draft.ts';
 import { searchLikeTheProduct } from './prescription-from-note.ts';
+import {
+  conversationOf,
+  type TranscriptLine,
+} from '../../src/shared/listening/marked-lines';
 
 /**
  * AS-277. What the author asked of the assistant on 13-10-2026, measured as

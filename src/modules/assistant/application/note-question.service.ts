@@ -26,9 +26,7 @@ import {
   AssistantNoteNotOpenError,
   AssistantProposalNotKeptError,
   AssistantReadingInProgressError,
-  AssistantTranscriptEmptyError,
   SuggestionNotFoundError,
-  AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
 import { AssistantRecordingNotAuthorizedError } from '../../../shared/domain/errors/recording-authorization.errors';
 import {
@@ -42,7 +40,6 @@ import {
   chartFacts,
   exportResourceOf,
 } from '../domain/chart-context';
-import { unheardVersion, type TranscriptLine } from '../domain/note-draft';
 import {
   currentQuestions,
   noteDigestInput,
@@ -50,10 +47,9 @@ import {
 } from '../domain/note-questions';
 import { type SuggestionView, validSources } from '../domain/suggestion';
 
-import { whileAuthorized } from './authorized-llm';
+import { whileAuthorized } from '../../../shared/language-model/authorized-llm';
 import { ChartContextService } from './chart-context.service';
 import { instructionsFor } from './history-summary.prompts';
-import { ASSISTANT_DEMO } from './diagnosis-proposal.service';
 import { LexiconCache } from './lexicon-cache';
 import {
   LISTENING_CONVERSATION,
@@ -64,7 +60,7 @@ import {
   type LlmClient,
 } from '../../../shared/language-model/llm-client.port';
 import { NOTE_DRAFT_CLOCK } from './note-draft.service';
-import { withUnheard } from './placeholder-rule.prompts';
+import { withUnheard } from '../../../shared/language-model/placeholder-rule.prompts';
 import {
   NOTE_QUESTION_CHECK_STORE,
   type NoteQuestionCheckStore,
@@ -79,7 +75,16 @@ import {
   type SuggestionRequester,
   SuggestionService,
 } from './suggestion.service';
-import { recordExport } from './export-trail';
+import { recordExport } from '../../../shared/language-model/export-trail';
+import {
+  AssistantTranscriptEmptyError,
+  AssistantTranscriptNotSettledError,
+} from '../../../shared/domain/errors/transcript-reading.errors';
+import {
+  unheardVersion,
+  type TranscriptLine,
+} from '../../../shared/listening/marked-lines';
+import { ASSISTANT_DEMO } from '../../../shared/config/assistant-demo';
 
 /** AS-124. A review's own deadline: the physician is waiting for it. */
 export const QUESTIONS_LIMIT_MS = 45_000;

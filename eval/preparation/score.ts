@@ -1,8 +1,8 @@
-import type { TranscriptLine } from '../../src/modules/assistant/domain/note-draft.ts';
 import type { PreparationProposal } from '../../src/modules/assistant/domain/preparation-reading.ts';
 import { quantile, wilson, type Interval } from '../stats.ts';
 
 import type { PreparationCase } from './cases.ts';
+import { type TranscriptLine } from '../../src/shared/listening/marked-lines';
 
 export type ValueOutcome = 'correct' | 'wrong' | 'empty' | 'invented';
 

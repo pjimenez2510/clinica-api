@@ -13,7 +13,6 @@ import {
   ASSISTANT_STATUS_CLOCK,
   STATUS_PROBE_TTL_MS,
 } from '../../src/modules/assistant/application/assistant-status.service';
-import { ASSISTANT_DEMO } from '../../src/modules/assistant/application/diagnosis-proposal.service';
 import {
   ASSISTANT_SERVICE_PROBE,
   type ServiceProbe,
@@ -36,6 +35,7 @@ import {
   enableAssistant,
 } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
+import { ASSISTANT_DEMO } from '../../src/shared/config/assistant-demo';
 
 /**
  * AS-548 (D-320 §1) with real sessions, the seed's roles and PostgreSQL: who

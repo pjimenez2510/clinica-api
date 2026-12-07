@@ -18,11 +18,9 @@ import { type ChartContext, EMPTY_CHART } from '../domain/chart-context';
 import {
   AssistantNoteNotOpenError,
   AssistantDraftRetryLimitError,
-  AssistantTranscriptEmptyError,
   LlmCallFailed,
   SuggestionInvalidError,
   SuggestionNotFoundError,
-  AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
 import { AssistantRecordingNotAuthorizedError } from '../../../shared/domain/errors/recording-authorization.errors';
 import {
@@ -30,8 +28,7 @@ import {
   AssistantEncounterNotFoundError,
   AssistantNotEncounterOwnerError,
 } from '../../../shared/domain/errors/encounter-access.errors';
-import { transcriptVersion } from '../domain/citation';
-import type { TranscriptLine } from '../domain/note-draft';
+import { transcriptVersion } from '../../../shared/listening/citation';
 import type { SettledSource } from '../../../shared/listening/transcript';
 import {
   decisionOf,
@@ -55,8 +52,13 @@ import type { Pseudonymizer } from '../../../shared/language-model/pseudonymizer
 import type { NewSuggestion } from './suggestion.store';
 import type { TransactionScope } from '../../../shared/contracts/transaction-scope';
 import type { SuggestionService } from './suggestion.service';
-import { withStrictTrail } from './export-trail.fixtures';
+import { withStrictTrail } from '../../../shared/language-model/export-trail.fixtures';
 import { Principal } from '../../../shared/authorisation/principal';
+import {
+  AssistantTranscriptEmptyError,
+  AssistantTranscriptNotSettledError,
+} from '../../../shared/domain/errors/transcript-reading.errors';
+import { type TranscriptLine } from '../../../shared/listening/marked-lines';
 
 /**
  * AS-086, AS-087, AS-090, AS-093 to AS-097. The draft of the note with every

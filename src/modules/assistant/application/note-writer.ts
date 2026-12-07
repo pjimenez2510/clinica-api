@@ -7,13 +7,7 @@ import {
 } from '../domain/chart-context';
 import { unshiftDates } from '../../../shared/language-model/date-restore';
 import { correctLine, type Lexicon } from '../domain/lexicon';
-import {
-  conversationOf,
-  type DraftSection,
-  preparationOf,
-  readDraft,
-  type TranscriptLine,
-} from '../domain/note-draft';
+import { type DraftSection, readDraft } from '../domain/note-draft';
 import { type UnheardStretch } from '../../../shared/listening/transcript';
 import { carriesAnIdentifier } from '../domain/problem-coding';
 
@@ -35,7 +29,12 @@ import {
   type Pseudonymizer,
   restorePlaceholders,
 } from '../../../shared/language-model/pseudonymizer.port';
-import { withUnheard } from './placeholder-rule.prompts';
+import { withUnheard } from '../../../shared/language-model/placeholder-rule.prompts';
+import {
+  conversationOf,
+  preparationOf,
+  type TranscriptLine,
+} from '../../../shared/listening/marked-lines';
 
 export interface WriterDependencies {
   pseudonymizer: Pseudonymizer;

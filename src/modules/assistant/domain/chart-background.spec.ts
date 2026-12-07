@@ -10,7 +10,10 @@ import {
   heldAlready,
   type ChartProposal,
 } from './chart-background';
-import { conversationOf, type TranscriptLine } from './note-draft';
+import {
+  conversationOf,
+  type TranscriptLine,
+} from '../../../shared/listening/marked-lines';
 
 /** The libreto's lines, as the recogniser would give them. */
 const LINES: TranscriptLine[] = [

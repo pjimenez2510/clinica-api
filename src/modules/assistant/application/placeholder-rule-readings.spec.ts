@@ -6,10 +6,7 @@ import { DRAFT_INSTRUCTIONS } from './note-draft.prompts';
 import { QUESTIONS_INSTRUCTIONS } from './note-questions.prompts';
 import { EXAMS_INSTRUCTIONS } from './order-reading.prompts';
 import { PATIENT_INSTRUCTIONS_INSTRUCTIONS } from './patient-instructions.prompts';
-import {
-  PLACEHOLDER_KINDS,
-  PLACEHOLDER_RULE,
-} from './placeholder-rule.prompts';
+import { PLACEHOLDER_RULE } from '../../../shared/language-model/placeholder-rule.prompts';
 import {
   DICTATION_INSTRUCTIONS,
   PREPARATION_INSTRUCTIONS,
@@ -30,14 +27,7 @@ const READINGS = {
   sheet: PATIENT_INSTRUCTIONS_INSTRUCTIONS,
 };
 
-describe('AS-559 the placeholders the instructions announce', () => {
-  it('AS-559 the rule names every kind clinica-ai writes, and no other', () => {
-    const named = [...PLACEHOLDER_RULE.matchAll(/\[([A-Z]+)_1\]/g)].map(([, kind]) => kind!.toLowerCase()); // prettier-ignore
-
-    expect(named).toEqual([...PLACEHOLDER_KINDS]);
-    expect(PLACEHOLDER_RULE).not.toContain('PERSONA');
-  });
-
+describe('AS-559 the placeholder rule in every reading', () => {
   it.each(Object.entries(READINGS))(
     'AS-559 the %s reading carries the one rule, once, just before its data rule',
     (_reading, instructions) => {

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { preparationAnswer } from '../../application/preparation-reading.prompts';
-import { conversationOf } from '../../domain/note-draft';
 import { readPreparationAnswer } from '../../domain/preparation-reading';
 
 import { preparationOf } from './demo-preparation';
+import { conversationOf } from '../../../../shared/listening/marked-lines';
 
 const LINES = [
   'Buenos días, ¿qué le trae por aquí?',

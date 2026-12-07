@@ -7,7 +7,6 @@ import type {
   Speaker as VoiceLabel,
   SpeakerSource,
 } from '../../../shared/listening/transcript';
-import { lineOf, type TranscriptLine } from './note-draft';
 import {
   readingLinesOf,
   readPreparationAnswer,
@@ -26,6 +25,10 @@ import {
   spokenNumberRuns,
   type HeightPosition,
 } from './vitals-dictation';
+import {
+  lineOf,
+  type TranscriptLine,
+} from '../../../shared/listening/marked-lines';
 
 /**
  * D-286 (AS-427 to AS-434). The consultation listened to, read for the Signos

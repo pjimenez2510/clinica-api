@@ -1,13 +1,13 @@
 import { DATA_BLOCK_NAMES } from '../../../shared/language-model/data-blocks';
-import { unheardLine } from '../domain/note-draft';
 import { type UnheardStretch } from '../../../shared/listening/transcript';
 import { z } from 'zod';
 
 import type { OrderableExam } from '../../../shared/clinical/ordering-context.port';
 
 import { instruction } from '../../../shared/language-model/llm-client.port';
-import { withPlaceholderRule } from './placeholder-rule.prompts';
+import { withPlaceholderRule } from '../../../shared/language-model/placeholder-rule.prompts';
 import { noteText } from './problem-coding.prompts';
+import { unheardLine } from '../../../shared/listening/marked-lines';
 
 /**
  * AS-103, AS-104, AS-113. The one call of «Proponer exámenes»: the exams the

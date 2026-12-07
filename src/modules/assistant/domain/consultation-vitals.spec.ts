@@ -8,7 +8,7 @@ import {
   type AnsweredConsultation,
   type HeardLine,
 } from './consultation-vitals';
-import { conversationOf } from './note-draft';
+import { conversationOf } from '../../../shared/listening/marked-lines';
 
 /** An invented consultation: the physician, the patient, and a nurse who takes the pressure. */
 const LINES: HeardLine[] = [

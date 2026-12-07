@@ -16,7 +16,6 @@ import {
   AI_RUN_STORE,
   type AiRunStore,
 } from '../../src/modules/ai-gateway/application/ai-run.store';
-import { ASSISTANT_DEMO } from '../../src/modules/assistant/application/diagnosis-proposal.service';
 import { LLM_CLIENT } from '../../src/shared/language-model/llm-client.port';
 import { PSEUDONYMIZER } from '../../src/shared/language-model/pseudonymizer.port';
 import { ASSISTANT_ENABLED } from '../../src/shared/config/assistant-enabled';
@@ -41,6 +40,7 @@ import {
 import { expectPublicTariffCacheable } from './setup/no-store';
 import { closeApp, listenForTests } from './setup/http-server';
 import { sayLines } from '../support/transcript-words';
+import { ASSISTANT_DEMO } from '../../src/shared/config/assistant-demo';
 
 /**
  * AS-103 to AS-112 by HTTP, against PostgreSQL, with real sessions and the

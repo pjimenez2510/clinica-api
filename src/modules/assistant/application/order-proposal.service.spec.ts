@@ -18,7 +18,6 @@ import {
   AssistantReadingInProgressError,
   SuggestionInvalidError,
   SuggestionOrderMismatchError,
-  AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
 import { AssistantRecordingNotAuthorizedError } from '../../../shared/domain/errors/recording-authorization.errors';
 import {
@@ -46,7 +45,8 @@ import {
 import type { Pseudonymizer } from '../../../shared/language-model/pseudonymizer.port';
 import type { NewSuggestion } from './suggestion.store';
 import type { SuggestionService } from './suggestion.service';
-import { withStrictTrail } from './export-trail.fixtures';
+import { withStrictTrail } from '../../../shared/language-model/export-trail.fixtures';
+import { AssistantTranscriptNotSettledError } from '../../../shared/domain/errors/transcript-reading.errors';
 
 /**
  * AS-103 to AS-113 with every dependency faked. All notes, conversations and

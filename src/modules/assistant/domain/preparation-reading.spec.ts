@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { conversationOf, type TranscriptLine } from './note-draft';
 import {
   readPreparationAnswer,
   readPreparationByRules,
@@ -8,6 +7,10 @@ import {
   sentencesOf,
   type AnsweredPreparation,
 } from './preparation-reading';
+import {
+  conversationOf,
+  type TranscriptLine,
+} from '../../../shared/listening/marked-lines';
 
 /** An invented preparation: the nurse asks, the patient answers. */
 const LINES: TranscriptLine[] = [

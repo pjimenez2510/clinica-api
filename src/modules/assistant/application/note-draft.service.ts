@@ -40,10 +40,8 @@ import {
   AssistantDraftRetryLimitError,
   AssistantNoteNotOpenError,
   AssistantProposalNotKeptError,
-  AssistantTranscriptEmptyError,
   SuggestionInvalidError,
   SuggestionNotFoundError,
-  AssistantTranscriptNotSettledError,
   AssistantDraftTranscriptChangedError,
 } from '../domain/assistant.errors';
 import { AssistantRecordingNotAuthorizedError } from '../../../shared/domain/errors/recording-authorization.errors';
@@ -59,7 +57,7 @@ import {
 import { sitesWithin } from '../../../shared/authorisation/site-scope';
 import { withAssistant } from '../../../shared/authorisation/assistant-sites';
 import { chartFacts, exportResourceOf } from '../domain/chart-context';
-import { transcriptVersion } from '../domain/citation';
+import { transcriptVersion } from '../../../shared/listening/citation';
 import {
   asStoredSection,
   type DraftDoubt,
@@ -73,9 +71,8 @@ import { type UnheardStretch } from '../../../shared/listening/transcript';
 import type { SuggestionStatus, SuggestionView } from '../domain/suggestion';
 import type { SettledSource } from '../../../shared/listening/transcript';
 
-import { whileAuthorized } from './authorized-llm';
+import { whileAuthorized } from '../../../shared/language-model/authorized-llm';
 import { ChartContextService } from './chart-context.service';
-import { ASSISTANT_DEMO } from './diagnosis-proposal.service';
 import { LexiconCache } from './lexicon-cache';
 import {
   LISTENING_CONVERSATION,
@@ -105,7 +102,12 @@ import {
   type SuggestionRequester,
   SuggestionService,
 } from './suggestion.service';
-import { recordExport } from './export-trail';
+import { recordExport } from '../../../shared/language-model/export-trail';
+import {
+  AssistantTranscriptEmptyError,
+  AssistantTranscriptNotSettledError,
+} from '../../../shared/domain/errors/transcript-reading.errors';
+import { ASSISTANT_DEMO } from '../../../shared/config/assistant-demo';
 
 export const NOTE_DRAFT_CLOCK = Symbol('NOTE_DRAFT_CLOCK');
 

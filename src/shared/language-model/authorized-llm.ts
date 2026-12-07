@@ -1,7 +1,7 @@
-import type { RecordingAuthorization } from '../../../shared/clinical/recording-authorization.port';
-import { AssistantRecordingNotAuthorizedError } from '../../../shared/domain/errors/recording-authorization.errors';
+import type { RecordingAuthorization } from '../clinical/recording-authorization.port';
+import { AssistantRecordingNotAuthorizedError } from '../domain/errors/recording-authorization.errors';
 
-import type { LlmClient } from '../../../shared/language-model/llm-client.port';
+import type { LlmClient } from './llm-client.port';
 
 /**
  * AS-573 (AS-169). The model, for a reading of what the patient said: the

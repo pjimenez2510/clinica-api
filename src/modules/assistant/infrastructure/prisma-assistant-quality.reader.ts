@@ -13,9 +13,9 @@ import type {
   QualityScope,
   QualityWindow,
 } from '../application/assistant-quality.reader';
-import { PREPARATION_PURPOSE } from '../application/preparation-reading.prompts';
 import type { SiteWeekSums, TaskFigures } from '../domain/assistant-quality';
 import { parseClinicalDate } from '../../../shared/domain/clinic-time';
+import { PREPARATION_PURPOSE } from '../../../shared/language-model/preparation-purpose';
 
 /**
  * E19 (AS-345 to AS-351) over PostgreSQL: counted by SQL, read by nobody.
