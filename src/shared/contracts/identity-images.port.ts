@@ -40,6 +40,12 @@ export interface PractitionerSeal {
    * has none or it was deactivated — one answer for both.
    */
   activePractitionerOf(userId: string): Promise<string | null>;
+  /**
+   * DOC-128. Whether the profile exists, asked BEFORE the image is stored: a
+   * `document_image` row can never be deleted (DOC-058), so a wrong id must
+   * not leave one behind.
+   */
+  practitionerExists(practitionerId: string): Promise<boolean>;
   attachSeal(
     practitionerId: string,
     imageId: string,

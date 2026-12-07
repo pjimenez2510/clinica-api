@@ -346,6 +346,10 @@ class FakeRepository implements DocumentRepository {
     return Promise.resolve(this.practitionerOfUser.get(userId) ?? null);
   }
 
+  practitionerExists(): Promise<boolean> {
+    return Promise.resolve(this.attachSucceeds);
+  }
+
   attachSeal(practitionerId: string, imageId: string): Promise<boolean> {
     if (!this.attachSucceeds) return Promise.resolve(false);
     this.sealOf.set(practitionerId, imageId);
@@ -1022,6 +1026,25 @@ describe('DOC-054 la identidad visual se reencoda siempre', () => {
     await expect(
       identity.removeOwnSeal({ userId: 'user-sin-ficha' }),
     ).rejects.toThrow(OwnSealProfileRequiredError);
+    expect(repository.savedImages).toHaveLength(0);
+  });
+
+  it('DOC-128 un profesional que no existe no deja la imagen guardada', async () => {
+    repository.attachSucceeds = false;
+    const identity = new DocumentIdentityService(
+      repository,
+      new FakeNormaliser(),
+      repository,
+      repository,
+    );
+
+    await expect(
+      identity.setPractitionerSeal(
+        'nope',
+        Buffer.from([0x89, 0x50, 0x4e, 0x47]),
+        { userId: 'user-1' },
+      ),
+    ).rejects.toThrow(DocumentSubjectNotFoundError);
     expect(repository.savedImages).toHaveLength(0);
   });
 

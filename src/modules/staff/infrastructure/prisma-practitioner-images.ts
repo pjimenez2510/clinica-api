@@ -27,6 +27,14 @@ export class PrismaPractitionerImages implements PractitionerSeal {
     return row?.id ?? null;
   }
 
+  /** DOC-128. Active or not: the administration manages both. */
+  async practitionerExists(practitionerId: string): Promise<boolean> {
+    const count = await this.prisma.practitioner.count({
+      where: { id: practitionerId },
+    });
+    return count === 1;
+  }
+
   /**
    * DOC-128, DOC-148. Repoints the seal and says so in the trail, in one
    * transaction. The row is locked first, so two uploads racing each other

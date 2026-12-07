@@ -2447,12 +2447,39 @@ describe('los documentos por HTTP', () => {
         where: { id: practitionerId },
         data: { active: false },
       });
-      const inactive = await get('/documents/identity/my-seal', doctorToken);
-      expect(inactive.status).toBe(403);
-      expect((inactive.body as Problem).code).toBe('OWN_SEAL_PROFILE_REQUIRED');
+      try {
+        const before = await prisma.documentImage.count();
+        for (const inactive of [
+          await put(
+            '/documents/identity/my-seal',
+            doctorToken,
+            await noisyPng(),
+          ),
+          await get('/documents/identity/my-seal', doctorToken),
+        ]) {
+          expect(inactive.status, inactive.text).toBe(403);
+          expect((inactive.body as Problem).code).toBe(
+            'OWN_SEAL_PROFILE_REQUIRED',
+          );
+        }
+        await expect(prisma.documentImage.count()).resolves.toBe(before);
+      } finally {
+        await prisma.practitioner.update({
+          where: { id: practitionerId },
+          data: { active: true },
+        });
+      }
+
+      // Control: the same account with its profile active stores the image.
+      await put(
+        '/documents/identity/my-seal',
+        doctorToken,
+        await noisyPng(),
+      ).expect(200);
+      await expect(prisma.documentImage.count()).resolves.toBe(images + 1);
     });
 
-    it('DOC-133 DOC-134 si la bitácora no se puede escribir, no se quita nada; con ella, sí', async () => {
+    it('DOC-128 DOC-133 DOC-134 si la bitácora no se puede escribir, el sello no cambia ni se quita; con ella, sí', async () => {
       const seal = `/documents/identity/practitioners/${practitionerId}/seal`;
       const logo = `/documents/identity/establishments/${establishmentId}/logo`;
       const sealId = (
@@ -2481,6 +2508,15 @@ describe('los documentos por HTTP', () => {
         for (const path of [seal, logo]) {
           const refused = await remove(path, adminToken);
           expect(refused.status).toBeGreaterThanOrEqual(500);
+        }
+        // DOC-128, DOC-148. Repointing writes its trail row in the same
+        // transaction: without it, neither route changes the seal.
+        for (const [path, token] of [
+          [seal, adminToken],
+          ['/documents/identity/my-seal', doctorToken],
+        ] as const) {
+          const refused = await put(path, token, await noisyPng());
+          expect(refused.status, refused.text).toBeGreaterThanOrEqual(500);
         }
         const practitioner = await prisma.practitioner.findUniqueOrThrow({
           where: { id: practitionerId },

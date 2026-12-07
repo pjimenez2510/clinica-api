@@ -96,6 +96,10 @@ export class DocumentIdentityService {
     bytes: Buffer,
     requester: Requester,
   ): Promise<StoredImageSummary> {
+    // Before storing: an image row cannot be deleted (DOC-058).
+    if (!(await this.practitioners.practitionerExists(practitionerId))) {
+      throw new DocumentSubjectNotFoundError();
+    }
     const stored = await this.store(bytes, 'seal', requester.userId);
     const attached = await this.practitioners.attachSeal(
       practitionerId,

@@ -1,4 +1,4 @@
-import type { StoredImage } from './document-image';
+import type { ImageSlot, StoredImage } from './document-image';
 import type { DocumentLayout } from './page-layout';
 
 /** DOC-138. Where the visible signature goes: a page (0-based) and a rectangle in PDF points. */
@@ -101,7 +101,7 @@ export interface ImageNormaliser {
    * something else. That the two formats match does not make the step
    * redundant: what is stored is not the file, it is the pixels.
    */
-  normalise(bytes: Buffer, slot: 'logo' | 'seal' | 'signature'): Promise<NormalisedImage>; // prettier-ignore
+  normalise(bytes: Buffer, slot: ImageSlot): Promise<NormalisedImage>;
 }
 
 export const IMAGE_NORMALISER = Symbol('IMAGE_NORMALISER');
