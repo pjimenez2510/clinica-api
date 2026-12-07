@@ -28,7 +28,6 @@ export interface LayoutImages {
   logo: StoredImage | null;
   /** DOC-060. `null` prints a labelled empty box, never a drawn seal. */
   seal: StoredImage | null;
-  signature: StoredImage | null;
 }
 
 /** DOC-024. What goes into the PDF's own metadata. */

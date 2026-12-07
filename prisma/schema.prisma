@@ -215,7 +215,7 @@ model User {
   voucherRenumberings            VoucherRenumbering[]       @relation("VoucherRenumberer")
 
   /// REQ-090. Who loaded each issuer certificate (SRI-082).
-  signingCertificatesUploaded SigningCertificate[] @relation("SigningCertificateUploader")
+  signingCertificatesUploaded     SigningCertificate[]             @relation("SigningCertificateUploader")
   practitionerSigningCertificates PractitionerSigningCertificate[]
 
   /// DOC-002, DOC-030, DOC-056. The printable side of the system: the
@@ -1658,7 +1658,7 @@ model Practitioner {
   schedulable Boolean @default(true)
   active      Boolean @default(true)
 
-  /// DOC-057, DOC-060. THE PRESCRIBER'S SEAL AND SIGNATURE, which art. 5 of the
+  /// DOC-057, DOC-060. THE PRESCRIBER'S SEAL, which art. 5 of the
   /// Resolución ACESS-2023-0030 demands TWICE — `d.iii` on the prescriber block
   /// and `e.iv` on the tear-off indications — and for which there was not even
   /// a column until this migration.
@@ -1669,9 +1669,6 @@ model Practitioner {
   /// 5.d.iii is textual: «no se aceptarán rúbricas o trazos por firma».
   sealImageId String?        @map("seal_image_id") @db.Uuid
   sealImage   DocumentImage? @relation("PractitionerSeal", fields: [sealImageId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "practitioner_seal_image_fk")
-
-  signatureImageId String?        @map("signature_image_id") @db.Uuid
-  signatureImage   DocumentImage? @relation("PractitionerSignature", fields: [signatureImageId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "practitioner_signature_image_fk")
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -5826,9 +5823,8 @@ model DocumentImage {
   /// row and repointing the reference — an image that changes underneath would
   /// change what a seal says with nothing recording it, and the seal is one of
   /// the two things art. 5 asks for twice.
-  establishmentLogos     Establishment[] @relation("EstablishmentLogo")
-  practitionerSeals      Practitioner[]  @relation("PractitionerSeal")
-  practitionerSignatures Practitioner[]  @relation("PractitionerSignature")
+  establishmentLogos Establishment[] @relation("EstablishmentLogo")
+  practitionerSeals  Practitioner[]  @relation("PractitionerSeal")
 
   @@map("document_image")
 }

@@ -32,7 +32,7 @@ import type { DocumentHeader, DocumentLayout } from '../domain/page-layout';
  * happens, which is somebody adding a `doc.font('Helvetica')` line.
  */
 
-const images: LayoutImages = { logo: null, seal: null, signature: null };
+const images: LayoutImages = { logo: null, seal: null };
 
 const header: DocumentHeader = {
   establishmentName: 'Centro de Especialidades Bahía',
@@ -470,7 +470,7 @@ describe('DOC-059, DOC-060 las imágenes de la identidad', () => {
     };
     const pdf = await renderer.render(
       withLogo,
-      { logo: image, seal: null, signature: null },
+      { logo: image, seal: null },
       metadata,
     );
     expect(pdf.toString('latin1')).toContain('/XObject');
@@ -489,7 +489,7 @@ describe('DOC-059, DOC-060 las imágenes de la identidad', () => {
     };
     const pdf = await renderer.render(
       sealed,
-      { logo: null, seal: image, signature: null },
+      { logo: null, seal: image },
       metadata,
     );
     expect(pdf.toString('latin1')).toContain('/XObject');
@@ -527,11 +527,7 @@ describe('DOC-093 el fallo de composición no cuenta nada al llamador', () => {
     };
 
     await expect(
-      renderer.render(
-        withLogo,
-        { logo: corrupt, seal: null, signature: null },
-        metadata,
-      ),
+      renderer.render(withLogo, { logo: corrupt, seal: null }, metadata),
     ).rejects.toThrow(DocumentRenderFailedError);
   });
 });
@@ -1131,11 +1127,7 @@ describe('DOC-103 DOC-104 la cabecera y los títulos como la plantilla', () => {
       },
     };
     const content = contentOf(
-      await renderer.render(
-        tall,
-        { logo, seal: null, signature: null },
-        metadata,
-      ),
+      await renderer.render(tall, { logo, seal: null }, metadata),
     );
 
     const image = /([\d.]+) 0 0 (-[\d.]+) ([\d.]+) ([\d.]+) cm\n\/I\d+ Do/.exec(content); // prettier-ignore
@@ -1162,7 +1154,7 @@ describe('DOC-103 DOC-104 la cabecera y los títulos como la plantilla', () => {
     const content = contentOf(
       await renderer.render(
         { ...layout, instructionsSheet: null, frame: { ...layout.frame, header: null }, blocks: [{ kind: 'logo' }] }, // prettier-ignore
-        { logo, seal: null, signature: null },
+        { logo, seal: null },
         metadata,
       ),
     );

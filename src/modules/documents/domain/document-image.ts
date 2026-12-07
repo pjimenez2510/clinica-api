@@ -50,7 +50,7 @@ export const ALLOWED_IMAGE_MIME_TYPES = ['image/png', 'image/jpeg'] as const;
 export type AllowedImageMimeType = (typeof ALLOWED_IMAGE_MIME_TYPES)[number];
 
 /** Which slot the image is being uploaded into. Only used to name the field. */
-export type ImageSlot = 'logo' | 'seal' | 'signature';
+export type ImageSlot = 'logo' | 'seal';
 
 /**
  * The format the BYTES say they are.

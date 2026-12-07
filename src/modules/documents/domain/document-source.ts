@@ -70,7 +70,6 @@ export interface PractitionerIdentity {
   contactPhone: string | null;
   /** DOC-060. `null` prints a labelled empty box. */
   seal: StoredImage | null;
-  signature: StoredImage | null;
 }
 
 /** What every document says about the person it is about. */

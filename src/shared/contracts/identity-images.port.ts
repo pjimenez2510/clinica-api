@@ -27,18 +27,29 @@ export interface EstablishmentLogo {
   ): Promise<DetachOutcome>;
 }
 
-export interface PractitionerImages {
-  attachImage(
+/**
+ * DOC-057, DOC-128, DOC-133, DOC-148. `staff`'s side of the practitioner's
+ * seal. Attaching and detaching both lock the row and leave a trail row
+ * (`staff`, `UPDATE`, the image ids before and after) in the same
+ * transaction: the image says who uploaded it, but only the trail says whose
+ * documents it was put on and who took it away.
+ */
+export interface PractitionerSeal {
+  /**
+   * DOC-148. The ACTIVE practitioner profile of an account, or `null` when it
+   * has none or it was deactivated — one answer for both.
+   */
+  activePractitionerOf(userId: string): Promise<string | null>;
+  attachSeal(
     practitionerId: string,
-    slot: 'seal' | 'signature',
     imageId: string,
+    requester: Requester,
   ): Promise<boolean>;
-  detachImage(
+  detachSeal(
     practitionerId: string,
-    slot: 'seal' | 'signature',
     requester: Requester,
   ): Promise<DetachOutcome>;
 }
 
 export const ESTABLISHMENT_LOGO = Symbol('EstablishmentLogo');
-export const PRACTITIONER_IMAGES = Symbol('PractitionerImages');
+export const PRACTITIONER_SEAL = Symbol('PractitionerSeal');

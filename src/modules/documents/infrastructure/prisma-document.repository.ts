@@ -521,24 +521,15 @@ export class PrismaDocumentRepository implements DocumentRepository {
     return toStored(row?.logoImage);
   }
 
-  /** DOC-061. `null` when there is no practitioner or the slot is empty. */
-  async findPractitionerImage(
+  /** DOC-061. `null` when there is no practitioner or no seal. */
+  async findPractitionerSeal(
     practitionerId: string,
-    slot: 'seal' | 'signature',
   ): Promise<StoredImage | null> {
-    // Only the slot asked for: the other image's bytes stay in TOAST.
-    if (slot === 'seal') {
-      const row = await this.prisma.practitioner.findUnique({
-        where: { id: practitionerId },
-        select: { sealImage: { select: STORED_IMAGE_SELECT } },
-      });
-      return toStored(row?.sealImage);
-    }
     const row = await this.prisma.practitioner.findUnique({
       where: { id: practitionerId },
-      select: { signatureImage: { select: STORED_IMAGE_SELECT } },
+      select: { sealImage: { select: STORED_IMAGE_SELECT } },
     });
-    return toStored(row?.signatureImage);
+    return toStored(row?.sealImage);
   }
 }
 

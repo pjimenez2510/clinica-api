@@ -180,7 +180,7 @@ bytes del fichero, no mirándolo.
 
 ### H3 — La identidad visual, sin abrir un agujero _(P1)_
 
-Logo del establecimiento y sello y firma del prescriptor: **PNG o JPEG
+Logo del establecimiento y sello del prescriptor: **PNG o JPEG
 únicamente**, reencodados siempre, con tope de bytes **antes** de decodificar y
 límite de píxeles contra bombas de descompresión. **SVG se rechaza.**
 
@@ -444,6 +444,15 @@ sólo en Norte no sustituye el sello ni la firma de un profesional, y una que le
 en las dos sedes y escribe sólo en Norte no anula el PDF de una receta de Sur;
 la de toda la clínica hace las dos cosas.
 **Cubre:** DOC-128, DOC-129, DOC-133, DOC-134.
+
+### H19 — El sello propio desde «Mi cuenta», sin firma escaneada (07-12-2026)
+
+**Prueba independiente:** contra PostgreSQL real, el médico sube, ve y quita
+su sello por `my-seal` y la bitácora lo nombra; el sello de otro profesional
+no cambia y la ruta del administrador le responde 403; una cuenta que escribe
+en la historia sin ficha activa recibe 403 `OWN_SEAL_PROFILE_REQUIRED` y no se
+guarda ninguna imagen.
+**Cubre:** DOC-057, DOC-128, DOC-148.
 
 ### H17 — «Sin confirmar» en el resumen y en la copia de la historia (D-399) _(03-12-2026)_
 
@@ -782,7 +791,7 @@ registrar «Penicilina» sigue diciendo «Sulfas (sin confirmar)».
 
 ---
 
-## 3. La identidad visual: logo, sello y firma (D-A-015)
+## 3. La identidad visual: logo y sello (D-A-015)
 
 - **DOC-050** — El sistema DEBERÁ aceptar como imagen **únicamente** `image/png`
   e `image/jpeg`, y SI llega cualquier otra cosa, ENTONCES DEBERÁ rechazarla con
@@ -836,8 +845,16 @@ registrar «Penicilina» sigue diciendo «Sulfas (sin confirmar)».
   reencodados**, su `mime_type`, su tamaño, su `sha256`, su **ancho** y su
   **alto**, y quién la subió y cuándo.
 
-- **DOC-057** — El **logo** DEBERÁ ser del **establecimiento**; el **sello** y la
-  **firma** DEBERÁN ser del **profesional**.
+- **DOC-057** — El **logo** DEBERÁ ser del **establecimiento**; el **sello**
+  DEBERÁ ser del **profesional**. El sistema **NO DEBERÁ** guardar ni servir una
+  firma escaneada del profesional.
+
+  > **Sin firma escaneada** (decisión del autor, 07-12-2026,
+  > `feat/mi-cuenta-firma`). Ningún documento la imprimió nunca —art. 5.d.iii:
+  > *«no se aceptarán rúbricas o trazos por firma»*; CER-028 en el
+  > certificado— y con la firma electrónica el sello visible de DOC-138 ya
+  > firma. La columna se retiró; las imágenes subidas siguen en
+  > `document_image` (DOC-058).
 
   > El art. 5 exige el sello del prescriptor **dos veces** —`d.iii` y `e.iv`—, y
   > hasta hoy no había ni columna. Es **por profesional**, no por
@@ -867,22 +884,25 @@ registrar «Penicilina» sigue diciendo «Sulfas (sin confirmar)».
   > rúbricas o trazos por firma»*.
 
 - **DOC-061** — CUANDO quien pueda leer el establecimiento (`site:read`) o el
-  personal (`staff:read`) pida la imagen vigente del logo, o del sello o la
-  firma de un profesional, el sistema DEBERÁ servir los **bytes guardados** con
+  personal (`staff:read`) pida la imagen vigente del logo, o del sello de un
+  profesional, el sistema DEBERÁ servir los **bytes guardados** con
   su `mime_type` y `X-Content-Type-Options: nosniff`, y SI no hay imagen,
   ENTONCES DEBERÁ responder 404 con `DOCUMENT_IMAGE_NOT_FOUND`.
 
   > Es lo que deja ver en pantalla qué está puesto antes de cambiarlo. Sirve los
   > bytes **reencodados** (DOC-054), nunca un fichero que llegó.
 
-- **DOC-128** — CUANDO se sustituya el sello o la firma de un profesional, el
-  sistema DEBERÁ exigir `staff:manage` concedido en toda la clínica; SI no lo
-  tiene, ENTONCES DEBERÁ responder 403 `SITE_SCOPE_DENIED` sin cambiar nada.
+- **DOC-128** — CUANDO se sustituya el sello de un profesional desde su ficha,
+  el sistema DEBERÁ exigir `staff:manage` concedido en toda la clínica, y
+  DEBERÁ dejar en la **misma transacción** una fila de bitácora (`staff`,
+  `UPDATE`) con quién, cuándo y los ids de la imagen anterior y la nueva; SI
+  no tiene el permiso en toda la clínica, ENTONCES DEBERÁ responder 403
+  `SITE_SCOPE_DENIED` sin cambiar nada.
   > Origen: D-375 §1 (25-11-2026): se imprimen en las recetas de cualquier
   > sede donde ese profesional atienda.
 
 - **DOC-133** — CUANDO quien tenga `staff:manage` concedido en toda la
-  clínica (DOC-128) **quite** el sello o la firma escaneada de un profesional,
+  clínica (DOC-128) **quite** el sello de un profesional,
   el sistema DEBERÁ dejar su referencia **en nulo** sin `UPDATE` ni `DELETE`
   sobre `document_image` (DOC-058), DEBERÁ dejar en la **misma transacción**
   una fila de bitácora (`staff`, `UPDATE`) con quién, cuándo y el id de la
@@ -892,10 +912,24 @@ registrar «Penicilina» sigue diciendo «Sulfas (sin confirmar)».
   bitácora; SI el profesional no existe, ENTONCES 404
   `DOCUMENT_SUBJECT_NOT_FOUND`; SI el permiso no es de toda la clínica,
   ENTONCES 403 `SITE_SCOPE_DENIED` sin cambiar nada.
-  > Origen: petición del autor (06-12-2026): un sello o una firma subidos por
+  > Origen: petición del autor (06-12-2026): un sello subido por
   > error, o que ya no valen, no se podían retirar. Quitar no es borrar: la
   > imagen queda en la base con quién la subió, y la bitácora dice quién la
   > retiró. Como ST-009, quitar lo que no está no es un error ni deja ruido.
+
+- **DOC-148** — CUANDO un profesional con ficha activa (`record:write`) cambie,
+  pida o quite **su propio** sello desde «Mi cuenta», el sistema DEBERÁ tomar
+  al profesional **de la sesión** —la ruta no lleva identificador—, DEBERÁ
+  hacerlo como DOC-128, DOC-061 y DOC-133 sin exigir `staff:manage`, y la
+  fila de bitácora DEBERÁ nombrar a ese profesional. SI la cuenta no tiene
+  ficha profesional activa (sin ficha o desactivada, **la misma respuesta**),
+  ENTONCES DEBERÁ responder 403 `OWN_SEAL_PROFILE_REQUIRED` sin guardar
+  ninguna imagen.
+  > Origen: decisión del autor (07-12-2026, `feat/mi-cuenta-firma`): lo que es
+  > de cada profesional lo cambia él mismo, y el administrador lo sigue
+  > pudiendo hacer (DOC-128). Sin identificador en la ruta no hay forma de
+  > nombrar el sello de otro; `record:write` en `global`, como el .p12 propio
+  > (DOC-135), porque quien firma en la historia es quien tiene sello.
 
 - **DOC-134** — CUANDO quien tenga `site:manage` concedido en toda la clínica
   (OR-068) **quite** el logo del establecimiento, el sistema DEBERÁ hacer lo
@@ -1287,8 +1321,8 @@ registrar «Penicilina» sigue diciendo «Sulfas (sin confirmar)».
   `record:read` (y la que anula a otro, además `record:write`, DOC-129); las
   del RIDE, `billing:read`; las de la plantilla,
   `config:read` para leer y `config:manage` para publicar; las del logo,
-  `site:read` para leer y `site:manage` para cambiar o quitar (DOC-134); las del sello y la firma, `staff:read` para leer
-  y `staff:manage` en toda la clínica para cambiar o quitar (DOC-128, DOC-133); y la de verificación (DOC-094) es `@Public()`
+  `site:read` para leer y `site:manage` para cambiar o quitar (DOC-134); las del sello, `staff:read` para leer
+  y `staff:manage` en toda la clínica para cambiar o quitar (DOC-128, DOC-133); las del sello propio, `record:write` en `global` (DOC-148); y la de verificación (DOC-094) es `@Public()`
   con tope de peticiones, **la única**.
 
   > **Ningún permiso nuevo, y es una decisión.** Emitir el artefacto no revela
@@ -1940,7 +1974,8 @@ nota, en entregas aparte; el B-LTA periódico, también.
 | `DOCUMENT_IMAGE_TOO_LARGE` | 422 | DOC-052, DOC-053. Por bytes **o** por píxeles, y el mensaje dice cuál |
 | `DOCUMENT_IMAGE_UNREADABLE` | 422 | El fichero dice ser PNG o JPEG y no se puede decodificar. **No es lo mismo** que el formato prohibido: aquí el formato es correcto y el contenido no |
 | `DOCUMENT_RENDER_FAILED` | 500 | La composición del PDF falló. Es lo único de este módulo que es un fallo nuestro |
-| `DOCUMENT_IMAGE_NOT_FOUND` | 404 | DOC-061. No hay logo, sello o firma puestos |
+| `DOCUMENT_IMAGE_NOT_FOUND` | 404 | DOC-061. No hay logo o sello puestos |
+| `OWN_SEAL_PROFILE_REQUIRED` | 403 | DOC-148. Quien pide su propio sello no tiene ficha profesional activa; la misma respuesta sin ficha y con la ficha desactivada |
 | `DOCUMENT_VERIFICATION_NOT_FOUND` | 404 | DOC-096. Ningún documento con ese código. **El mismo cuerpo** para todos |
 | `ENCOUNTER_SUMMARY_NOT_AVAILABLE` | 409 | DOC-111. La atención no tiene nota 002 firmada, o está anulada: no hay nada que resumir |
 | `CLINICAL_RECORD_COPY_NOT_AVAILABLE` | 409 | DOC-118. La solicitud no es de copia de la historia clínica, o no está atendida: nadie autorizó la entrega |

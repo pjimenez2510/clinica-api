@@ -12,6 +12,7 @@ import {
   DocumentTemplateNotPublishedError,
   EncounterSummaryNotAvailableError,
   OrderResultsNotAvailableError,
+  OwnSealProfileRequiredError,
 } from '../domain/document.errors';
 import { sampleSubject } from '../domain/document-samples';
 import { CLINICAL_DOCUMENT_KINDS } from '../domain/document-kind';
@@ -125,7 +126,6 @@ const prescriptionSubject = (status = 'ACTIVE'): DocumentSubject => ({
       mspCode: null,
       contactPhone: null,
       seal: null,
-      signature: null,
     },
     lines: [],
   },
@@ -189,7 +189,10 @@ class FakeRepository implements DocumentRepository {
   readonly images: StoredImageSummary[] = [];
   templates: DocumentTemplate[] = [template];
   logoOf = new Map<string, string>();
-  practitionerImages = new Map<string, string>();
+  /** Practitioner id → seal image id. */
+  sealOf = new Map<string, string>();
+  /** DOC-148. Account → its active practitioner profile. */
+  practitionerOfUser = new Map<string, string>();
   attachSucceeds = true;
 
   saveRender(
@@ -327,7 +330,7 @@ class FakeRepository implements DocumentRepository {
     return Promise.resolve(null);
   }
 
-  findPractitionerImage(): Promise<StoredImage | null> {
+  findPractitionerSeal(): Promise<StoredImage | null> {
     return Promise.resolve(null);
   }
 
@@ -338,14 +341,14 @@ class FakeRepository implements DocumentRepository {
     return Promise.resolve(true);
   }
 
-  /** `PractitionerImages`, staff's port, played by the same fake. */
-  attachImage(
-    practitionerId: string,
-    slot: 'seal' | 'signature',
-    imageId: string,
-  ): Promise<boolean> {
+  /** `PractitionerSeal`, staff's port, played by the same fake. */
+  activePractitionerOf(userId: string): Promise<string | null> {
+    return Promise.resolve(this.practitionerOfUser.get(userId) ?? null);
+  }
+
+  attachSeal(practitionerId: string, imageId: string): Promise<boolean> {
     if (!this.attachSucceeds) return Promise.resolve(false);
-    this.practitionerImages.set(`${practitionerId}:${slot}`, imageId);
+    this.sealOf.set(practitionerId, imageId);
     return Promise.resolve(true);
   }
 
@@ -357,16 +360,11 @@ class FakeRepository implements DocumentRepository {
     );
   }
 
-  /** DOC-133. As `detachLogo`, for a practitioner's seal or signature. */
-  detachImage(
-    practitionerId: string,
-    slot: 'seal' | 'signature',
-  ): Promise<DetachOutcome> {
+  /** DOC-133. As `detachLogo`, for a practitioner's seal. */
+  detachSeal(practitionerId: string): Promise<DetachOutcome> {
     if (!this.attachSucceeds) return Promise.resolve('not-found');
     return Promise.resolve(
-      this.practitionerImages.delete(`${practitionerId}:${slot}`)
-        ? 'detached'
-        : 'nothing-attached',
+      this.sealOf.delete(practitionerId) ? 'detached' : 'nothing-attached',
     );
   }
 }
@@ -968,7 +966,7 @@ describe('DOC-054 la identidad visual se reencoda siempre', () => {
     expect(repository.savedImages.at(-1)?.uploadedById).toBe('user-7');
   });
 
-  it('DOC-057 el sello y la firma van por profesional', async () => {
+  it('DOC-057 el sello va por profesional', async () => {
     const identity = new DocumentIdentityService(
       repository,
       new FakeNormaliser(),
@@ -976,25 +974,55 @@ describe('DOC-054 la identidad visual se reencoda siempre', () => {
       repository,
     );
 
-    await identity.setPractitionerImage(
+    await identity.setPractitionerSeal(
       'practitioner-1',
-      'seal',
       Buffer.from([0x89, 0x50, 0x4e, 0x47]),
-      'user-1',
-    );
-    await identity.setPractitionerImage(
-      'practitioner-1',
-      'signature',
-      Buffer.from([0x89, 0x50, 0x4e, 0x47]),
-      'user-1',
+      { userId: 'user-1' },
     );
 
-    expect(repository.practitionerImages.get('practitioner-1:seal')).toBe(
-      'image-1',
+    expect(repository.sealOf.get('practitioner-1')).toBe('image-1');
+  });
+
+  it('DOC-148 el sello propio va a la ficha de la sesión, no a otra', async () => {
+    repository.practitionerOfUser.set('user-7', 'practitioner-7');
+    const identity = new DocumentIdentityService(
+      repository,
+      new FakeNormaliser(),
+      repository,
+      repository,
     );
-    expect(repository.practitionerImages.get('practitioner-1:signature')).toBe(
-      'image-2',
+
+    await identity.setOwnSeal(Buffer.from([0x89, 0x50, 0x4e, 0x47]), {
+      userId: 'user-7',
+    });
+
+    expect([...repository.sealOf]).toEqual([['practitioner-7', 'image-1']]);
+    expect(repository.savedImages.at(-1)?.uploadedById).toBe('user-7');
+
+    await identity.removeOwnSeal({ userId: 'user-7' });
+    expect(repository.sealOf.size).toBe(0);
+  });
+
+  it('DOC-148 sin ficha profesional activa no guarda ni la imagen', async () => {
+    const identity = new DocumentIdentityService(
+      repository,
+      new FakeNormaliser(),
+      repository,
+      repository,
     );
+
+    await expect(
+      identity.setOwnSeal(Buffer.from([0x89, 0x50, 0x4e, 0x47]), {
+        userId: 'user-sin-ficha',
+      }),
+    ).rejects.toThrow(OwnSealProfileRequiredError);
+    await expect(identity.ownSeal('user-sin-ficha')).rejects.toThrow(
+      OwnSealProfileRequiredError,
+    );
+    await expect(
+      identity.removeOwnSeal({ userId: 'user-sin-ficha' }),
+    ).rejects.toThrow(OwnSealProfileRequiredError);
+    expect(repository.savedImages).toHaveLength(0);
   });
 
   it('DOC-057 avisa si el profesional o el establecimiento no existen', async () => {

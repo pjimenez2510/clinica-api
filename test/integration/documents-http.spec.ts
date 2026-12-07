@@ -26,6 +26,7 @@ import {
   createExamService,
   createIssuedPrescription,
   createPatient,
+  createPractitioner,
   createSite,
   createUser,
   acessInForce,
@@ -161,7 +162,7 @@ describe('los documentos por HTTP', () => {
       await signIn('CAJA', 'caja@clinica.ec', '0926687856', false)
     ).token;
     adminToken =
-      // Clinic-wide: the seal and the signature are changed with `staff:manage`
+      // Clinic-wide: the seal is changed with `staff:manage`
       // granted for every site (DOC-128).
       (await signIn('ADMIN', 'admin@clinica.ec', '1104637283', false, null))
         .token;
@@ -2205,11 +2206,6 @@ describe('los documentos por HTTP', () => {
 
       await get(path, adminToken).expect(200);
       await get(path, doctorToken).expect(403);
-      const signature = await get(
-        `/documents/identity/practitioners/${practitionerId}/signature`,
-        adminToken,
-      ).expect(404);
-      expect((signature.body as Problem).code).toBe('DOCUMENT_IMAGE_NOT_FOUND');
     });
 
     it('DOC-057 el logo emitido aparece en el documento', async () => {
@@ -2256,7 +2252,7 @@ describe('los documentos por HTTP', () => {
     });
   });
 
-  describe('DOC-133 DOC-134 quitar el sello, la firma y el logo', () => {
+  describe('DOC-133 DOC-134 quitar el sello y el logo', () => {
     const put = (path: string, token: string, body: Buffer) =>
       request(app.getHttpServer())
         .put(`/api/v1${path}`)
@@ -2313,11 +2309,19 @@ describe('los documentos por HTTP', () => {
         prisma.documentImage.findUnique({ where: { id: stored.id } }),
       ).resolves.not.toBeNull();
 
+      // DOC-128: putting it there left a row too; then the removal.
       const trail = await prisma.accessAudit.findMany({
         where: { resourceType: 'staff', resourceId: practitionerId },
+        orderBy: { occurredAt: 'asc' },
       });
-      expect(trail).toHaveLength(1);
+      expect(trail).toHaveLength(2);
       expect(trail[0]).toMatchObject({
+        action: 'UPDATE',
+        userId: await adminId(),
+        before: { sealImageId: null },
+        after: { sealImageId: stored.id },
+      });
+      expect(trail[1]).toMatchObject({
         action: 'UPDATE',
         userId: await adminId(),
         before: { sealImageId: stored.id },
@@ -2328,29 +2332,124 @@ describe('los documentos por HTTP', () => {
       expect((gone.body as Problem).code).toBe('DOCUMENT_IMAGE_NOT_FOUND');
     });
 
-    it('DOC-133 quitar la firma que no está responde 204 sin bitácora; un profesional inexistente, 404', async () => {
-      const path = `/documents/identity/practitioners/${practitionerId}/signature`;
+    it('DOC-133 quitar el sello que no está responde 204 sin bitácora; un profesional inexistente, 404', async () => {
+      const path = `/documents/identity/practitioners/${practitionerId}/seal`;
       await remove(path, adminToken).expect(204);
       await expect(
         prisma.accessAudit.count({ where: { resourceType: 'staff' } }),
       ).resolves.toBe(0);
 
-      // Control: with a signature, the same call removes it and leaves a row.
-      await put(path, adminToken, await noisyPng()).expect(200);
-      await remove(path, adminToken).expect(204);
-      const after = await prisma.practitioner.findUniqueOrThrow({
-        where: { id: practitionerId },
-      });
-      expect(after.signatureImageId).toBeNull();
-      await expect(
-        prisma.accessAudit.count({ where: { resourceType: 'staff' } }),
-      ).resolves.toBe(1);
-
       const missing = await remove(
-        `/documents/identity/practitioners/${randomUUID()}/signature`,
+        `/documents/identity/practitioners/${randomUUID()}/seal`,
         adminToken,
       ).expect(404);
       expect((missing.body as Problem).code).toBe('DOCUMENT_SUBJECT_NOT_FOUND');
+    });
+
+    it('DOC-148 el médico cambia y quita SU sello desde Mi cuenta, con bitácora, y nunca el de otro', async () => {
+      const other = await createPractitioner(prisma);
+      const othersSeal = (
+        await put(
+          `/documents/identity/practitioners/${other.id}/seal`,
+          adminToken,
+          await noisyPng(),
+        ).expect(200)
+      ).body as { id: string };
+      const doctorId = (
+        await prisma.practitioner.findUniqueOrThrow({
+          where: { id: practitionerId },
+        })
+      ).userId;
+
+      // Control positivo: el médico sube el suyo por la ruta propia.
+      const mine =
+        (await put('/documents/identity/my-seal', doctorToken, await noisyPng()).expect(200)) // prettier-ignore
+        .body as { id: string };
+      const seals = async () =>
+        Object.fromEntries(
+          (
+            await prisma.practitioner.findMany({
+              where: { id: { in: [practitionerId, other.id] } },
+              select: { id: true, sealImageId: true },
+            })
+          ).map((row) => [row.id, row.sealImageId]),
+        );
+      expect(await seals()).toEqual({
+        [practitionerId]: mine.id,
+        [other.id]: othersSeal.id,
+      });
+      await get('/documents/identity/my-seal', doctorToken).expect(200);
+
+      // The trail names the doctor, not an administrator.
+      const attached = await prisma.accessAudit.findMany({
+        where: { resourceType: 'staff', resourceId: practitionerId },
+      });
+      expect(attached).toHaveLength(1);
+      expect(attached[0]).toMatchObject({
+        action: 'UPDATE',
+        userId: doctorId,
+        before: { sealImageId: null },
+        after: { sealImageId: mine.id },
+      });
+
+      // Somebody else's seal is out of reach: the admin route refuses him.
+      for (const response of [
+        await put(
+          `/documents/identity/practitioners/${other.id}/seal`,
+          doctorToken,
+          await noisyPng(),
+        ),
+        await remove(
+          `/documents/identity/practitioners/${other.id}/seal`,
+          doctorToken,
+        ),
+      ]) {
+        expect(response.status, response.text).toBe(403);
+      }
+      expect(await seals()).toEqual({
+        [practitionerId]: mine.id,
+        [other.id]: othersSeal.id,
+      });
+
+      await remove('/documents/identity/my-seal', doctorToken).expect(204);
+      expect(await seals()).toEqual({
+        [practitionerId]: null,
+        [other.id]: othersSeal.id,
+      });
+      const gone = await get('/documents/identity/my-seal', doctorToken).expect(404); // prettier-ignore
+      expect((gone.body as Problem).code).toBe('DOCUMENT_IMAGE_NOT_FOUND');
+    });
+
+    it('DOC-148 una cuenta que escribe en la historia sin ficha profesional activa recibe 403 y no se guarda nada', async () => {
+      const { token } = await signIn(
+        'MEDICO',
+        'sin-ficha@clinica.ec',
+        '1710044213',
+        false,
+      );
+      const images = await prisma.documentImage.count();
+
+      for (const response of [
+        await put('/documents/identity/my-seal', token, await noisyPng()),
+        await get('/documents/identity/my-seal', token),
+        await remove('/documents/identity/my-seal', token),
+      ]) {
+        expect(response.status, response.text).toBe(403);
+        expect((response.body as Problem).code).toBe(
+          'OWN_SEAL_PROFILE_REQUIRED',
+        );
+        expect((response.body as Problem).title).toMatch(/ficha profesional/);
+      }
+      await expect(prisma.documentImage.count()).resolves.toBe(images);
+
+      // A deactivated profile answers the same.
+      await prisma.practitioner.update({
+        where: { id: practitionerId },
+        data: { active: false },
+      });
+      const inactive = await get('/documents/identity/my-seal', doctorToken);
+      expect(inactive.status).toBe(403);
+      expect((inactive.body as Problem).code).toBe('OWN_SEAL_PROFILE_REQUIRED');
     });
 
     it('DOC-133 DOC-134 si la bitácora no se puede escribir, no se quita nada; con ella, sí', async () => {

@@ -1600,7 +1600,7 @@ export const DOMAIN_ERROR_CODES = [
   //     único de este módulo que es un fallo nuestro, y no lleva ningún detalle
   //     al llamador: una traza de un motor de PDF no le dice nada a una
   //     recepcionista y puede sacar el valor de un campo con ella.
-  //   * `DOCUMENT_IMAGE_NOT_FOUND` (404) — DOC-061: no hay logo, sello o firma
+  //   * `DOCUMENT_IMAGE_NOT_FOUND` (404) — DOC-061: no hay logo o sello
   //     puestos. La pantalla dice «todavía no hay», no pinta una imagen rota.
   'DOCUMENT_IMAGE_FORMAT_NOT_ALLOWED',
   'DOCUMENT_IMAGE_NOT_FOUND',
@@ -1616,6 +1616,10 @@ export const DOMAIN_ERROR_CODES = [
   //     ese código, o un código sin forma de código. **El mismo cuerpo para
   //     todos**: distinguirlos dejaría mapear qué códigos existen.
   'DOCUMENT_VERIFICATION_NOT_FOUND',
+  //   * `OWN_SEAL_PROFILE_REQUIRED` (403) — DOC-148: quien pide su propio
+  //     sello no tiene ficha profesional activa. La misma respuesta sin ficha
+  //     y con la ficha desactivada.
+  'OWN_SEAL_PROFILE_REQUIRED',
   //   * `CLINICAL_RECORD_COPY_NOT_AVAILABLE` (409) — DOC-118. La solicitud no
   //     es de copia de la historia clínica o no está atendida.
   //   * `ENCOUNTER_SUMMARY_NOT_AVAILABLE` (409) — DOC-111. La atención no tiene

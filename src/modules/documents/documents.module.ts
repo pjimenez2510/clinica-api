@@ -226,7 +226,7 @@ export class DocumentsModule implements NestModule {
    * Audit A1 (ADR-011). The visual identity points at images this module
    * stores, but the rows it points from are not this module's: whoever
    * composes the application hands in their owners —`organization` provides
-   * `ESTABLISHMENT_LOGO`, `staff` provides `PRACTITIONER_IMAGES`—, as
+   * `ESTABLISHMENT_LOGO`, `staff` provides `PRACTITIONER_SEAL`—, as
    * `EncounterModule.withOwners` does. Audit A2: the receta's paper prints the
    * standing «sin alergias conocidas» `clinical-record` reads
    * (`ALLERGY_ABSENCE_READER`, PR-117, DOC-116).

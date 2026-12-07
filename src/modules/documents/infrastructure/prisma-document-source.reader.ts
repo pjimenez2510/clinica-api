@@ -155,7 +155,7 @@ const PATIENT_SELECT = {
 
 /**
  * Art. 5.d. The prescriber's name, ACESS registration and MSP code, with the
- * seal and signature images.
+ * seal image.
  */
 const PRACTITIONER_SELECT = {
   mspCode: true,
@@ -164,7 +164,6 @@ const PRACTITIONER_SELECT = {
     select: { firstName: true, lastName: true, acessRegistration: true },
   },
   sealImage: { select: IMAGE_SELECT },
-  signatureImage: { select: IMAGE_SELECT },
 } satisfies Prisma.PractitionerSelect;
 
 /** The shape `PRACTITIONER_SELECT` produces. */
@@ -173,7 +172,7 @@ type PractitionerRow = Prisma.PractitionerGetPayload<{
 }>;
 
 /**
- * Row to identity. A missing seal or signature stays `null`; nothing is drawn
+ * Row to identity. A missing seal stays `null`; nothing is drawn
  * in its place (DOC-060).
  */
 function toPractitioner(row: PractitionerRow): PractitionerIdentity {
@@ -184,7 +183,6 @@ function toPractitioner(row: PractitionerRow): PractitionerIdentity {
     mspCode: row.mspCode,
     contactPhone: row.emergencyContactPhone,
     seal: toStoredImage(row.sealImage),
-    signature: toStoredImage(row.signatureImage),
   };
 }
 

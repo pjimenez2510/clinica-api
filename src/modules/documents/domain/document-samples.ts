@@ -46,7 +46,6 @@ const practitioner: PractitionerIdentity = {
   acessRegistration: 'ACESS-0000-0000',
   mspCode: null,
   seal: null,
-  signature: null,
   contactPhone: '0990000000',
 };
 

@@ -656,7 +656,7 @@ describe('DOC-050 a DOC-058 la imagen guardada', () => {
     });
     await new PrismaPractitionerImages(
       context.prisma as unknown as PrismaService,
-    ).attachImage(practitioner.id, 'seal', first.id);
+    ).attachSeal(practitioner.id, first.id, { userId: context.userId });
 
     const replacement = Buffer.concat([png, Buffer.from([2])]);
     const second = await context.documents.saveImage({
@@ -669,7 +669,7 @@ describe('DOC-050 a DOC-058 la imagen guardada', () => {
     });
     await new PrismaPractitionerImages(
       context.prisma as unknown as PrismaService,
-    ).attachImage(practitioner.id, 'seal', second.id);
+    ).attachSeal(practitioner.id, second.id, { userId: context.userId });
 
     const stored = await context.prisma.practitioner.findUniqueOrThrow({
       where: { id: practitioner.id },
