@@ -1978,7 +1978,7 @@ nota, en entregas aparte; el B-LTA periódico, también.
 | DOC-138, DOC-141 | Unitarias de la composición (leyenda, pie, rectángulo del recuadro) e integración por HTTP de la fila firmada; la firma real, en `clinica-ai` (CAI-074) y en el recorrido F-04 |
 | DOC-142 | **Integración contra PostgreSQL real, por SQL directo:** el `CHECK` rechaza columnas a medias y el nivel `NULL`; control positivo con las cuatro. El disparador de DOC-139: otro emisor, sello fuera de vigencia, una receta y un certificado anulado, con control positivo |
 | DOC-100, DOC-144 | Unitarias de componente en `clinica-web` y el recorrido F-04 de la firma |
-| DOC-145 | Unitarias del servicio e **integración por HTTP** (`practitioner-signing-http.spec.ts`): la corrección firmada sustituye a la anterior y el disparador la admite; un no emisor recibe 409 sin fila; control positivo sin firma |
+| DOC-145 | Unitarias del servicio e **integración por HTTP** (`practitioner-signing-http.spec.ts`): la corrección firmada sustituye a la anterior y la base la guarda con su firma (el disparador de la firma no mira `supersedes_id`: lo suyo lo prueba DOC-139 en `practitioner-signing.spec.ts`); un no emisor recibe 409 de la aplicación sin fila; control positivo sin firma |
 | DOC-146 | Unitarias de componente en `clinica-web` y el recorrido F-04 de la firma (volver a generar firmado) |
 | DOC-147 | Unitarias de `signatureQrText`; el QR del PDF real, en el recorrido F-04 |
 

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import { DOCUMENT_TITLE, type DocumentKind } from './document-kind';
 import {
+  SIGNATURE_QR_MAX_LENGTH,
   SIGNATURE_VALIDATION_URL,
   SIGNING_SOFTWARE,
   isoInClinicTime,
@@ -59,5 +61,22 @@ describe('DOC-147 el texto del QR de la firma visible', () => {
 
   it('DOC-147 la RAZON es la clase del documento', () => {
     expect(signatureReasonOf('MEDICAL_CERTIFICATE')).toBe('Certificado médico');
+  });
+
+  it('DOC-147 con el nombre más largo admitido y cualquier clase, cabe en el QR que acepta clinica-ai', () => {
+    const kinds = Object.keys(DOCUMENT_TITLE) as DocumentKind[];
+    const longest = Math.max(
+      ...kinds.map(
+        (kind) =>
+          signatureQrText({
+            // The holder's name is a VARCHAR(200); no canton of the DPA is near 60.
+            holderName: 'N'.repeat(200),
+            reason: signatureReasonOf(kind),
+            location: 'C'.repeat(60),
+            at,
+          }).length,
+      ),
+    );
+    expect(longest).toBeLessThanOrEqual(SIGNATURE_QR_MAX_LENGTH);
   });
 });

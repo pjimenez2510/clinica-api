@@ -166,9 +166,13 @@ export function isWithinValidity(
 /** DOC-147. Where an electronic signature made in Ecuador is checked. */
 export const SIGNATURE_VALIDATION_URL = 'https://www.firmadigital.gob.ec';
 
+/** CAI-077. The longest QR text clinica-ai accepts. */
+export const SIGNATURE_QR_MAX_LENGTH = 500;
+
 /**
  * DOC-147. The program that made the signature. NEVER «FirmaEC»: the
- * signature is not made with FirmaEC, it is only checked with it.
+ * signature is not made with FirmaEC, it is only checked with it. The brand
+ * is clinica-web's `BRAND_NAME`.
  */
 export const SIGNING_SOFTWARE = 'SigmAI';
 

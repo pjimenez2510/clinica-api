@@ -539,8 +539,8 @@ export class DocumentService {
           supersedes === null
             ? null
             : supersedes.reason?.trim() ||
-              // DOC-145. Regenerated to be signed, unless it corrects.
-              (signature !== null && supersedes.cause !== 'CORRECTION'
+              // DOC-145. Regenerated to be signed (a correction never signs).
+              (signature !== null
                 ? SIGNED_REASON
                 : supersedeReasonOf(subject, supersedes.cause ?? 'AUTOMATIC')),
         signature,
