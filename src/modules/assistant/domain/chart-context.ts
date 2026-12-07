@@ -18,7 +18,7 @@ import type {
   SummaryMedication,
   SummaryResult,
   SummaryVisit,
-} from './history-summary';
+} from '../../../shared/clinical/history-summary';
 
 /**
  * The four things the chart says, in the order they are sent; then the

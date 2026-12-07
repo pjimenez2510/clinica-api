@@ -61,7 +61,7 @@ const SERVICE_TYPES_OF_TODAY: Readonly<Record<string, number>> = {
   'src/modules/assistant/application/assistant-quality.service.ts': 2,
   'src/modules/assistant/application/assistant-status.service.ts': 2,
   'src/modules/assistant/application/chart-proposal.service.ts': 1,
-  'src/modules/assistant/application/clinical-history.service.ts': 3,
+  'src/modules/clinical-record/application/clinical-history.service.ts': 3,
   'src/modules/assistant/application/consultation-vitals-reading.service.ts': 2,
   'src/modules/assistant/application/conversation.service.ts': 3,
   'src/modules/assistant/application/diagnosis-proposal.service.ts': 4,
@@ -409,7 +409,7 @@ describe('enmienda de ADR-008 del 23-11, regla 4 — el controlador traduce, no 
     const [probe] = controllerInjections([
       parse(
         'src/modules/x/x.controller.ts',
-        "import { A } from './application/a.service';\nimport { B } from './application/b.service';\nimport { LiveEventBus } from '../../shared/events/live-event-bus';\n@Controller('x')\nexport class X { constructor(private readonly a: A, private readonly b: B, private readonly bus: LiveEventBus) {} }",
+        "import { A } from './application/a.service';\nimport { B } from './application/b.service';\nimport { LiveEventBus } from '../events/live-event-bus';\n@Controller('x')\nexport class X { constructor(private readonly a: A, private readonly b: B, private readonly bus: LiveEventBus) {} }",
       ),
     ]);
     expect(probe).toEqual({

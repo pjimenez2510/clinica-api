@@ -6,7 +6,7 @@ import {
   clinicalDateOf,
   WallClockTime,
   type ClinicalDate,
-} from '../../../shared/domain/clinic-time';
+} from '../clinic-time';
 
 import { dateInNumbersAndWords } from './date-in-words';
 import { composeForm117, NA, type Form117Source } from './form-117';

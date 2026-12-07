@@ -31,18 +31,18 @@ import {
 } from '../../../shared/clinical/history-summary-switch.port';
 import { clinicalDateOf } from '../../../shared/domain/clinic-time';
 import type { ChartContext } from '../domain/chart-context';
-import type { HistoryResult } from '../domain/clinical-history';
+import type { HistoryResult } from '../../../shared/clinical/clinical-history';
 import {
   historySummaryOf,
   type HistorySummary,
-} from '../domain/history-summary';
+} from '../../../shared/clinical/history-summary';
 
 import {
   CLINICAL_HISTORY_CLOCK,
   CLINICAL_HISTORY_READER,
+  HISTORY_LIMITS,
   type ClinicalHistoryReader,
-} from './clinical-history.reader';
-import { HISTORY_LIMITS } from './clinical-history.service';
+} from '../../../shared/clinical/clinical-history.port';
 
 import { earlierDiagnoses } from './earlier-diagnoses';
 import {

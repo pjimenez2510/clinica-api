@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
-import { PrismaClinicalHistoryReader } from '../../src/modules/assistant/infrastructure/prisma-clinical-history.reader';
+import { PrismaClinicalHistoryReader } from '../../src/modules/clinical-record/infrastructure/prisma-clinical-history.reader';
 import { PrismaHistorySummarySwitch } from '../../src/modules/configuration/infrastructure/prisma-history-summary-switch';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 

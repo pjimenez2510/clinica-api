@@ -8,7 +8,7 @@ import {
   EMPTY_CHART,
   type OrderResult,
 } from './chart-context';
-import type { HistoryResult } from './clinical-history';
+import type { HistoryResult } from '../../../shared/clinical/clinical-history';
 import type { DiagnosisProposal } from './problem-coding';
 import {
   confirmingTestOf,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ClinicalDate } from '../../../shared/domain/clinic-time';
+import type { ClinicalDate } from '../clinic-time';
 
 import { dateInNumbersAndWords } from './date-in-words';
 

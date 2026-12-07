@@ -5,8 +5,8 @@ import {
 } from '../../../shared/domain/clinic-time';
 
 import type { ChartFact, OrderResult } from './chart-context';
-import type { HistoryResult } from './clinical-history';
-import { rangeOf } from './history-summary';
+import type { HistoryResult } from '../../../shared/clinical/clinical-history';
+import { rangeOf } from '../../../shared/clinical/history-summary';
 import {
   DATE_LIKE,
   type DiagnosisProposal,
