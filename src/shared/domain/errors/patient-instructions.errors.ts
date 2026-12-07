@@ -1,4 +1,4 @@
-import { ConflictError } from '../../../shared/domain/errors/domain-error';
+import { ConflictError } from './domain-error';
 
 /** AS-405. The sheet comes from the signed Plan: none before the 002 is signed. */
 export class PatientInstructionsNotAvailableError extends ConflictError {

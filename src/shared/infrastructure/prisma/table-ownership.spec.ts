@@ -73,7 +73,6 @@ const OWNERS: Readonly<Record<string, readonly string[]>> = {
     'ListeningFinalPass',
     'TranscriptWord',
     'ListeningAudioEvent',
-    'PatientInstructions',
     'ProfessionalVoiceprint',
     'NoteDraft',
     'NoteQuestionCheck',
@@ -171,6 +170,8 @@ const OWNERS: Readonly<Record<string, readonly string[]>> = {
     'AnalyteReferenceRange',
   ],
   organization: ['Establishment', 'Site', 'SiteRoom', 'EmissionPoint'],
+  // Audit A11, second cut (06-12-2026): out of `assistant`.
+  'patient-instructions': ['PatientInstructions'],
   patients: [
     'Patient',
     'PatientIdentifier',

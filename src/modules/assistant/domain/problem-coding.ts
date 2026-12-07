@@ -8,6 +8,11 @@
  * here, until C1, against the note.
  */
 
+import { foldText } from '../../../shared/domain/folded-text';
+
+// Moved to `shared/` (A11, corte 2): the patient's sheet folds its words the same way.
+export { foldText };
+
 /** The physician gets five per list (RF-F01 of SigmAI). More is a list nobody reads. */
 export const PROPOSED = 5;
 
@@ -149,21 +154,6 @@ const NEGATIONS = new Set([
 ]);
 /** How many words before the phrase a negation still governs it. */
 const NEGATION_REACH = 3;
-
-/**
- * The comparison form of a text: lowercase, without accents, every run of
- * spaces as one. A model that writes «Odinofagia de 3 días» for «odinofagia
- * de 3  dias» quoted the note; one that paraphrases it did not.
- */
-export function foldText(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .replace(/[«»"“”]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
 
 /** Where a phrase is in the note: its section and the sentence that holds it. */
 export interface LocatedQuote {

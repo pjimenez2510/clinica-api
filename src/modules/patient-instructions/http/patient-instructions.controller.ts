@@ -1,4 +1,4 @@
-import { scopeFor } from '../../shared/authorisation/site-scope';
+import { scopeFor } from '../../../shared/authorisation/site-scope';
 import {
   Body,
   Controller,
@@ -15,20 +15,20 @@ import {
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 
-import { CurrentUserService } from '../../shared/authorisation/current-user.service';
-import { RequirePermission } from '../../shared/http/auth.decorators';
+import { CurrentUserService } from '../../../shared/authorisation/current-user.service';
+import { RequirePermission } from '../../../shared/http/auth.decorators';
 
 import {
   PatientInstructionsService,
   type SheetRequester,
   type SheetView,
-} from './application/patient-instructions.service';
+} from '../application/patient-instructions.service';
 import {
   PatientInstructionsDeliveryDto,
   PatientInstructionsDto,
   PatientInstructionsWriteDto,
 } from './dto/patient-instructions.dto';
-import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
+import { AnnouncesClinicalChange } from '../../../shared/events/announces-clinical-change';
 
 /**
  * E22 (AS-405 to AS-410). The sheet the patient takes home.

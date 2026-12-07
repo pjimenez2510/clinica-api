@@ -3,7 +3,11 @@ import {
   fullDatesIn,
   withoutFullDates,
 } from '../../../shared/language-model/date-restore';
-import { sayingOf, type SheetText } from './patient-instructions';
+import {
+  colloquialIn,
+  sayingOf,
+  type SheetText,
+} from '../../../shared/clinical/patient-sheet';
 import { foldText } from './problem-coding';
 import { CALENDAR, namesTheReturn, saysADay } from './sheet-control';
 
@@ -33,6 +37,9 @@ export interface BackedSheet {
   /** AS-449. The colloquial words the kept sentences say, for the physician. */
   colloquial: string[];
 }
+
+// AS-414, AS-449. Said once for the sheet and its proposal (A11, second cut).
+export { colloquialIn } from '../../../shared/clinical/patient-sheet';
 
 const SECTIONS = ['condition', 'avoid', 'warningSigns', 'returnWhen'] as const;
 
@@ -87,42 +94,9 @@ export function proposedWords(proposed: ProposedSheet): string[] {
   return [...words];
 }
 
-/**
- * AS-414. First words of the CNMB that say what a medicine is made of or how
- * it is given, not which one it is: «Tome abundante agua» names no medicine.
- */
-const NOT_A_MEDICINE = new Set([
-  'agua', 'sales', 'suero', 'soluciones', 'combinaciones', 'agentes',
-  'complejo', 'factor', 'formulas', 'emulsiones', 'electrolitos',
-  'carbohidratos', 'aminoacidos', 'oligoelementos', 'lagrimas', 'acido',
-  'hidrato', 'sulfato', 'carbonato', 'cloruro', 'bromuro', 'gluconato',
-  'bicarbonato', 'toxina', 'toxoide', 'vacuna', 'carbon', 'hierro',
-]); // prettier-ignore
-
-/** AS-414. Whether a folded CNMB first word names a medicine. */
-export function namesAMedicine(word: string): boolean {
-  return !NOT_A_MEDICINE.has(word);
-}
-
 /** AS-414. The first word of each medicine of the receta, folded. */
 export function recetaWords(genericNames: readonly string[]): string[] {
   return genericNames.map((name) => wordsOf(name)[0] ?? '').filter(Boolean);
-}
-
-/**
- * AS-449 (D-290 §2, §8). Words for the body that are not said to a patient on
- * paper. Closed: a list that grows by guessing would flag ordinary words.
- * Named for the physician to change, never removed nor replaced: the
- * sentence may be a useful instruction (clinical review).
- */
-const COLLOQUIAL = ['pis', 'pipí', 'popó', 'caca', 'panza', 'guata', 'chichi', 'potito']; // prettier-ignore
-const COLLOQUIAL_BY_FOLD = new Map(COLLOQUIAL.map((word) => [foldText(word), word])); // prettier-ignore
-
-/** AS-449. The listed words a text says, as whole words: «piso» is not «pis». */
-export function colloquialIn(text: string): string[] {
-  return wordsOf(text)
-    .map((word) => COLLOQUIAL_BY_FOLD.get(word))
-    .filter((word): word is string => word !== undefined);
 }
 
 /**

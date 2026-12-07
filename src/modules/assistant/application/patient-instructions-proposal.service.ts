@@ -23,9 +23,9 @@ import {
   recetaWords,
   type BackedSheet,
 } from '../domain/patient-instructions-reading';
-import { initialText } from '../domain/patient-instructions';
+import { initialText } from '../../../shared/clinical/patient-sheet';
 import { controlLines } from '../domain/sheet-control';
-import { PatientInstructionsNotAvailableError } from '../domain/patient-instructions.errors';
+import { PatientInstructionsNotAvailableError } from '../../../shared/domain/errors/patient-instructions.errors';
 
 import type { ProposalRequester } from './diagnosis-proposal.service';
 import {
@@ -34,13 +34,11 @@ import {
 } from '../../../shared/language-model/llm-client.port';
 import { MOST_SENTENCES } from './patient-instructions.prompts';
 import {
-  PATIENT_INSTRUCTIONS_STORE,
-  type PatientInstructionsStore,
-} from './patient-instructions.port';
-import {
   PATIENT_INSTRUCTIONS_CLOCK,
+  PATIENT_SHEET_SOURCE,
   type PatientInstructionsClock,
-} from './patient-instructions.service';
+  type PatientSheetSource,
+} from '../../../shared/clinical/patient-sheet.port';
 import {
   PSEUDONYMIZER,
   type Pseudonymizer,
@@ -65,7 +63,7 @@ export class PatientInstructionsProposalService {
 
   constructor(
     @Inject(CODING_CONTEXT_READER) private readonly context: CodingContextReader, // prettier-ignore
-    @Inject(PATIENT_INSTRUCTIONS_STORE) private readonly store: PatientInstructionsStore, // prettier-ignore
+    @Inject(PATIENT_SHEET_SOURCE) private readonly store: PatientSheetSource, // prettier-ignore
     @Inject(PSEUDONYMIZER) private readonly pseudonymizer: Pseudonymizer,
     @Inject(LLM_CLIENT) private readonly llm: LlmClient,
     /**

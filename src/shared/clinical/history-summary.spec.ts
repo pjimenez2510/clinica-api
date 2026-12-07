@@ -6,7 +6,7 @@ import {
   clinicalDateOf,
   type ClinicalDate,
   WallClockTime,
-} from '../../../shared/domain/clinic-time';
+} from '../domain/clinic-time';
 
 import type { HistoryResult, PrescribedLine } from './clinical-history';
 import {

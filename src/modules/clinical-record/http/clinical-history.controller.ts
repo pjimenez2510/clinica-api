@@ -1,12 +1,12 @@
-import { toSiteScope } from '../../shared/authorisation/site-scope';
+import { toSiteScope } from '../../../shared/authorisation/site-scope';
 import { Controller, Get, Param, ParseUUIDPipe, Req } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 
-import { CurrentUserService } from '../../shared/authorisation/current-user.service';
-import { RequirePermission } from '../../shared/http/auth.decorators';
+import { CurrentUserService } from '../../../shared/authorisation/current-user.service';
+import { RequirePermission } from '../../../shared/http/auth.decorators';
 
-import { ClinicalHistoryService } from './application/clinical-history.service';
+import { ClinicalHistoryService } from '../application/clinical-history.service';
 import {
   ClinicalHistoryDto,
   type ClinicalHistoryResponse,
@@ -22,6 +22,10 @@ import {
  * ⚠️ NOT behind the assistant's switch (`AssistantSwitchMiddleware`) nor
  * `assistant:use` (D-256 §1): no model is called and nothing leaves the
  * database — it is a read of the chart, like «Para completar la nota» (AS-118).
+ *
+ * Moved out of `assistant` (audit A11, second cut). The class and its tag keep
+ * their names: the `operationId` of the OpenAPI is built from them, and the
+ * web client is generated from it. Renaming is a contract change of its own.
  */
 @ApiTags('assistant')
 @Controller({ path: 'patients/:patientId', version: '1' })

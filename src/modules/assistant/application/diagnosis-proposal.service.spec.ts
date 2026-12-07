@@ -27,11 +27,11 @@ import {
   SuggestionInvalidError,
 } from '../domain/assistant.errors';
 import { unshiftDates } from '../../../shared/language-model/date-restore';
-import type { HistorySummary } from '../domain/history-summary';
+import type { HistorySummary } from '../../../shared/clinical/history-summary';
 import type { SuggestionView } from '../domain/suggestion';
 
 import type { OrderingContextReader } from '../../../shared/clinical/ordering-context.port';
-import type { HistoryResult } from '../domain/clinical-history';
+import type { HistoryResult } from '../../../shared/clinical/clinical-history';
 
 import type { ChartContextService } from './chart-context.service';
 import {

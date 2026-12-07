@@ -7,7 +7,7 @@ import {
   clinicalDateOf,
   type ClinicalDate,
   WallClockTime,
-} from '../../../shared/domain/clinic-time';
+} from '../domain/clinic-time';
 
 import {
   CONTINUOUS_USE_ACTIVE_MONTHS,

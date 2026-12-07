@@ -1,10 +1,10 @@
-import type { SiteScopeFilter } from '../../../shared/kernel/requester';
+import type { SiteScopeFilter } from '../kernel/requester';
 import type {
   HistoryResult,
   HistoryVisit,
   PrescribedLine,
-} from '../domain/clinical-history';
-import type { SummaryAttention } from '../domain/history-summary';
+} from './clinical-history';
+import type { SummaryAttention } from './history-summary';
 
 /** The caller's sites for `record:read`; `'all'` is the whole clinic. */
 export type HistorySites = SiteScopeFilter;
@@ -56,3 +56,15 @@ export interface ClinicalHistoryReader {
 
 export const CLINICAL_HISTORY_READER = Symbol('CLINICAL_HISTORY_READER');
 export const CLINICAL_HISTORY_CLOCK = Symbol('CLINICAL_HISTORY_CLOCK');
+
+/**
+ * AS-207. Bounds of the history (moved from its service: the assistant's
+ * chart context reads with the same ones, AS-539). Bounds, and not request parameters: a caller-supplied limit is a
+ * bulk extraction that leaves one audit row (the argument of
+ * `VITALS_HISTORY_LIMIT`). Each total is said, so a cut is visible.
+ */
+export const HISTORY_LIMITS = {
+  results: 300,
+  visits: 100,
+  prescriptions: 200,
+} as const;

@@ -3,7 +3,7 @@ import {
   addMonths,
   clinicalDateOf,
   type ClinicalDate,
-} from '../../../shared/domain/clinic-time';
+} from '../domain/clinic-time';
 
 /**
  * AS-200 to AS-207. THE PATIENT'S HISTORY WITHOUT A MODEL (B1).

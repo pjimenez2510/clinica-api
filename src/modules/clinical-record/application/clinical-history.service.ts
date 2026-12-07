@@ -15,15 +15,16 @@ import {
   type HistoryResult,
   type Medication,
   type TimelineDay,
-} from '../domain/clinical-history';
-import { ClinicalHistoryChartNotOpenError } from '../domain/assistant.errors';
+} from '../../../shared/clinical/clinical-history';
+import { ClinicalHistoryChartNotOpenError } from '../domain/clinical-record.errors';
 
 import {
   CLINICAL_HISTORY_CLOCK,
   CLINICAL_HISTORY_READER,
+  HISTORY_LIMITS,
   type ClinicalHistoryReader,
   type HistorySites,
-} from './clinical-history.reader';
+} from '../../../shared/clinical/clinical-history.port';
 
 /**
  * Its own resource type in the trail: this read discloses the chart's
@@ -31,17 +32,6 @@ import {
  * historia de esta paciente?» has rows of its own to find.
  */
 const RESOURCE_TYPE = 'patient_clinical_history';
-
-/**
- * AS-207. Bounds, and not request parameters: a caller-supplied limit is a
- * bulk extraction that leaves one audit row (the argument of
- * `VITALS_HISTORY_LIMIT`). Each total is said, so a cut is visible.
- */
-export const HISTORY_LIMITS = {
-  results: 300,
-  visits: 100,
-  prescriptions: 200,
-} as const;
 
 export interface HistoryRequester {
   userId: string;

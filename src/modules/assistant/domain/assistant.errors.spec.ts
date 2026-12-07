@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   ConflictError,
   ExternalServiceError,
-  ForbiddenError,
   NotFoundError,
   QuotaExceededError,
   ValidationError,
@@ -19,9 +18,7 @@ import {
   SuggestionPrescriptionMismatchError,
   SuggestionOrderMismatchError,
   AssistantEncounterClosedError,
-  AssistantEncounterNotFoundError,
   AssistantNoteEmptyError,
-  AssistantNotEncounterOwnerError,
   AssistantProposalNotKeptError,
   SuggestionChartMismatchError,
   SuggestionDiagnosisMismatchError,
@@ -37,7 +34,6 @@ import {
   AssistantDraftInterruptedError,
   AssistantDraftFailedError,
   AssistantDraftRetryLimitError,
-  ClinicalHistoryChartNotOpenError,
   DictationNotHeardError,
   AssistantOtherInstanceError,
   DictationUnavailableError,
@@ -93,31 +89,10 @@ describe('assistant errors', () => {
   it.each([
     [
       'AS-039',
-      () => new AssistantEncounterNotFoundError(),
-      'ASSISTANT_ENCOUNTER_NOT_FOUND',
-      NotFoundError,
-      /no existe en las sedes/,
-    ],
-    [
-      'AS-039',
-      () => new AssistantNotEncounterOwnerError(),
-      'ASSISTANT_NOT_ENCOUNTER_OWNER',
-      ForbiddenError,
-      /profesional de la atención/,
-    ],
-    [
-      'AS-039',
       () => new AssistantEncounterClosedError(),
       'ASSISTANT_ENCOUNTER_CLOSED',
       ConflictError,
       /ya no admite/,
-    ],
-    [
-      'AS-200',
-      () => new ClinicalHistoryChartNotOpenError(),
-      'CLINICAL_HISTORY_CHART_NOT_OPEN',
-      ConflictError,
-      /historia clínica abierta/,
     ],
     [
       'AS-028',

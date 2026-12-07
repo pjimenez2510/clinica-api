@@ -263,3 +263,19 @@ export class RefutationReasonRequiredError extends ValidationError {
     super('Refuting a high-criticality allergy requires a reason');
   }
 }
+
+/**
+ * AS-200. The chart whose history was asked for does not exist or was
+ * absorbed by a merge: its history is read from the survivor. Same answer for
+ * both, so an identifier that names nothing reveals nothing (PA-024).
+ * Moved from `assistant.errors.ts` with the history (A11, second cut).
+ */
+export class ClinicalHistoryChartNotOpenError extends ConflictError {
+  readonly code = 'CLINICAL_HISTORY_CHART_NOT_OPEN';
+  override readonly userTitle =
+    'Ese paciente no tiene historia clínica abierta: si se unificó con otra ficha, ábrala desde la ficha que quedó';
+
+  constructor() {
+    super('Patient chart does not exist or was absorbed by a merge');
+  }
+}

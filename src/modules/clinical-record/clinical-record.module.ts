@@ -5,23 +5,30 @@ import { CurrentUserService } from '../../shared/authorisation/current-user.serv
 import { ALLERGY_ABSENCE_READER } from '../../shared/clinical/allergy-absence.port';
 import { CHART_BACKGROUND_READER } from '../../shared/clinical/chart-background.port';
 import {
+  CLINICAL_HISTORY_CLOCK,
+  CLINICAL_HISTORY_READER,
+} from '../../shared/clinical/clinical-history.port';
+import {
   ACTIVE_ALLERGY_READER,
   SURVIVING_CHART_ALLERGY_READER,
 } from '../../shared/clinical/patient-allergy.port';
 import { PATIENT_BACKGROUND_READER } from '../../shared/contracts/patient-background.port';
 import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/prisma-access-audit.recorder';
 
+import { ClinicalHistoryService } from './application/clinical-history.service';
 import { NoKnownAllergiesService } from './application/no-known-allergies.service';
 import { PatientAllergyService } from './application/patient-allergy.service';
 import { PatientBackgroundService } from './application/patient-background.service';
 import { PatientHistoryService } from './application/patient-history.service';
 import { PATIENT_ALLERGY_REPOSITORY } from './domain/patient-allergy.repository';
 import { PATIENT_HISTORY_REPOSITORY } from './domain/patient-history.repository';
+import { AssistantHistoryController } from './http/clinical-history.controller';
 import { NoKnownAllergiesController } from './http/no-known-allergies.controller';
 import { PatientAllergyController } from './http/patient-allergy.controller';
 import { PatientHistoryController } from './http/patient-history.controller';
 import { PrismaActiveAllergyReader } from './infrastructure/prisma-active-allergy.reader';
 import { PrismaChartBackgroundReader } from './infrastructure/prisma-chart-background.reader';
+import { PrismaClinicalHistoryReader } from './infrastructure/prisma-clinical-history.reader';
 import { PrismaPatientAllergyRepository } from './infrastructure/prisma-patient-allergy.repository';
 import { PrismaPatientHistoryRepository } from './infrastructure/prisma-patient-history.repository';
 import { PrismaAllergyAbsenceReader } from './infrastructure/standing-allergy-absence';
@@ -49,7 +56,12 @@ import { PrismaAllergyAbsenceReader } from './infrastructure/standing-allergy-ab
  *    (`documents`) and the assistant: one statement, never one per module
  *    (D-157.2);
  *  - `CHART_BACKGROUND_READER` — the chart's background as the assistant
- *    compares it with the conversation (AS-260 to AS-265).
+ *    compares it with the conversation (AS-260 to AS-265);
+ *  - `CLINICAL_HISTORY_READER` — the patient's results, medicines and
+ *    earlier attentions, for the assistant's chart context (AS-538 to
+ *    AS-545). The same reader serves «Historia» here (AS-200 to AS-207),
+ *    moved out of `assistant` (A11, second cut): no model is called and
+ *    nothing leaves the database.
  *
  * WHAT IT ASKS OF OTHERS: `PATIENT_CHART_LOOKUP`, from `patients`, the owner
  * of the chart — handed in by whoever composes the application, so this file
@@ -65,12 +77,16 @@ import { PrismaAllergyAbsenceReader } from './infrastructure/standing-allergy-ab
     NoKnownAllergiesController,
     PatientAllergyController,
     PatientHistoryController,
+    // AS-200 to AS-207 (B1, D-256 §1). Outside the assistant's switch. The
+    // class keeps its name: the `operationId` of the OpenAPI comes from it.
+    AssistantHistoryController,
   ],
   providers: [
     PatientAllergyService,
     NoKnownAllergiesService,
     PatientHistoryService,
     PatientBackgroundService,
+    ClinicalHistoryService,
     CurrentUserService,
     {
       provide: PATIENT_ALLERGY_REPOSITORY,
@@ -106,6 +122,9 @@ import { PrismaAllergyAbsenceReader } from './infrastructure/standing-allergy-ab
     { provide: ALLERGY_ABSENCE_READER, useClass: PrismaAllergyAbsenceReader },
     // AS-260 to AS-265. The chart's background, for the assistant.
     { provide: CHART_BACKGROUND_READER, useClass: PrismaChartBackgroundReader }, // prettier-ignore
+    // AS-200 to AS-207, AS-539. The history without a model, and for the assistant.
+    { provide: CLINICAL_HISTORY_READER, useClass: PrismaClinicalHistoryReader }, // prettier-ignore
+    { provide: CLINICAL_HISTORY_CLOCK, useValue: () => new Date() },
     { provide: ACCESS_AUDIT_RECORDER, useClass: PrismaAccessAuditRecorder },
   ],
   exports: [
@@ -113,6 +132,7 @@ import { PrismaAllergyAbsenceReader } from './infrastructure/standing-allergy-ab
     SURVIVING_CHART_ALLERGY_READER,
     ALLERGY_ABSENCE_READER,
     CHART_BACKGROUND_READER,
+    CLINICAL_HISTORY_READER,
   ],
 })
 export class ClinicalRecordModule {

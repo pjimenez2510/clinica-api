@@ -19,6 +19,7 @@ import { IdentityLookupModule } from './modules/identity-lookup/identity-lookup.
 import { PrivacyModule } from './modules/privacy/privacy.module';
 import { NoticesModule } from './modules/notices/notices.module';
 import { ClinicalRecordModule } from './modules/clinical-record/clinical-record.module';
+import { PatientInstructionsModule } from './modules/patient-instructions/patient-instructions.module';
 import { EncounterContextModule } from './modules/encounter/encounter-context.module';
 import { EncounterModule } from './modules/encounter/encounter.module';
 import { OrdersModule } from './modules/orders/orders.module';
@@ -169,6 +170,8 @@ const AI_GATEWAY = AiGatewayModule.withOwners({
       clinicalRecord: CLINICAL_RECORD,
       encounterContext: EncounterContextModule,
       aiGateway: AI_GATEWAY,
+      // Audit A11, second cut: the patient's sheet is not the assistant's.
+      patientSheets: PatientInstructionsModule,
     }),
     AgendaModule,
     CatalogsModule,
@@ -196,6 +199,9 @@ const AI_GATEWAY = AiGatewayModule.withOwners({
       clinicalRecord: CLINICAL_RECORD,
     }),
     PrivacyModule,
+    // E22: the patient's sheet works with the assistant off (AS-407), so it is
+    // listed here and not only reached through `AssistantModule.withOwners`.
+    PatientInstructionsModule,
     NoticesModule,
   ],
   providers: [
