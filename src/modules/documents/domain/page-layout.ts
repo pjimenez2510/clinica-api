@@ -75,6 +75,17 @@ export type SectionRow =
  */
 export type SignatureImageSlot = 'seal' | 'signature' | null;
 
+/**
+ * The box for the seal inside a section. `electronic` (DOC-138, DOC-141): the
+ * practitioner's PAdES signature goes in it after painting, and the renderer
+ * reports where; the seal, if any, shares the box.
+ */
+export interface SectionSignature {
+  readonly caption: string;
+  readonly image: SignatureImageSlot;
+  readonly electronic?: boolean;
+}
+
 /** Everything that can appear in the body of a document. */
 export type Block =
   | { readonly kind: 'heading'; readonly text: string }
@@ -141,7 +152,7 @@ export type Block =
    * title over a hairline and its data in cells. With `signature`, the box for the seal
    * sits inside it, on the right, beside the rows.
    */
-  | { readonly kind: 'section'; readonly title: string; readonly rows: readonly SectionRow[]; readonly signature?: { readonly caption: string; readonly image: SignatureImageSlot } } // prettier-ignore
+  | { readonly kind: 'section'; readonly title: string; readonly rows: readonly SectionRow[]; readonly signature?: SectionSignature } // prettier-ignore
   /**
    * DOC-078. A Code 128 barcode of `value` with the value printed under it.
    *

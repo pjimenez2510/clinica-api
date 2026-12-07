@@ -7,7 +7,14 @@ import { clinicalDateOf } from '../../../shared/domain/clinic-time';
 import {
   composeClinicalRecordCopyLayout,
   composeLayout,
+  type LayoutOptions,
 } from '../domain/document-layout';
+import {
+  ElectronicSignatureNotAvailableError,
+  ElectronicSignatureUnavailableError,
+} from '../domain/practitioner-signing.errors';
+import { PractitionerSigningService } from './practitioner-signing.service';
+import type { ElectronicSignatureRequest } from './practitioner-signing.types';
 import {
   DOCUMENT_RENDERER,
   type DocumentRenderer,
@@ -23,6 +30,7 @@ import {
   type DisclosureRecord,
   type DocumentRenderSummary,
   type DocumentRepository,
+  type NewRenderSignature,
   type StoredDocument,
 } from '../domain/document.repository';
 import {
@@ -119,10 +127,9 @@ export interface RenderedDocument {
  *    and the database refuses the statement besides.
  *  - IT DOES NOT ARCHIVE A DRAFT (DOC-014). The draft is served and forgotten;
  *    what is filed is what a pharmacy or an inspector could be handed.
- *  - IT DOES NOT SIGN ANYTHING (§7 of the SPEC). The candidate library covers
- *    only the basic PAdES level, without time-stamping, and a signature that
- *    stops validating when the doctor's certificate expires — two years — while
- *    the archive must last five is worse than none, because it looks valid.
+ *  - IT DOES NOT SIGN BY ITSELF (§7 of the SPEC, ADR-019). The practitioner's
+ *    PAdES signature is `PractitionerSigningService`'s, made in `clinica-ai`;
+ *    this only composes the PDF to be signed and files it once it is.
  *  - IT DOES NOT INVENT A TEMPLATE (DOC-037). A template that exists only in
  *    the code is the version no row records.
  */
@@ -138,6 +145,7 @@ export class DocumentService {
     private readonly sources: DocumentSourceReader,
     @Inject(DOCUMENT_RENDERER)
     private readonly renderer: DocumentRenderer,
+    private readonly signing: PractitionerSigningService,
   ) {}
 
   /**
@@ -450,23 +458,65 @@ export class DocumentService {
   async emit(
     request: RenderRequest | SupersedeRequest,
     requester: ScopedRequester,
+    electronicSignature?: ElectronicSignatureRequest,
   ): Promise<DocumentRenderSummary> {
     const { subject, images, template, layout, siteId } = await this.prepare(
       request,
       requester.sites,
+      { electronicSignature: electronicSignature !== undefined },
     );
 
     assertIssuable(subject);
 
+    // DOC-139, DOC-143. Asked BEFORE painting: a refusal files nothing.
+    const grant =
+      electronicSignature === undefined
+        ? null
+        : await this.signing.grant(subject, requester);
+
     const issuedAt = new Date();
-    const content = await this.renderer.render(layout, images, {
+    const metadata = {
       title: layout.frame.title,
       author: layout.frame.establishmentName,
       // DOC-024. The instant of EMISSION, and the very same one that goes into
       // the row: two clocks would make the file and the archive disagree about
       // when the document was produced.
       createdAt: issuedAt,
-    });
+    };
+
+    let content: Buffer;
+    let signature: NewRenderSignature | null = null;
+    if (grant === null || electronicSignature === undefined) {
+      content = await this.renderer.render(layout, images, metadata);
+    } else {
+      // DOC-138, DOC-141. The PDF composed to be signed is filed ONLY signed:
+      // if the signature fails, the throw discards it (DOC-100).
+      const painted = await this.renderer.renderForSignature(layout, images, metadata); // prettier-ignore
+      if (painted.signatureBox === null) {
+        throw new ElectronicSignatureNotAvailableError();
+      }
+      const signed = await this.signing.sign(
+        grant,
+        painted.content,
+        painted.signatureBox,
+        electronicSignature.password,
+        layout.frame.footer.verification?.url ?? null,
+        requester,
+      );
+      // DOC-138. A PAdES signature is an incremental update: what comes back
+      // starts with the very bytes composed here, or the clinical content
+      // filed would be whatever another process returned.
+      if (!startsWith(signed.content, painted.content)) {
+        throw new ElectronicSignatureUnavailableError();
+      }
+      content = signed.content;
+      signature = {
+        certificateId: grant.certificate.id,
+        level: signed.level,
+        timestamp: signed.timestamp,
+        tsa: signed.tsa,
+      };
+    }
 
     const supersedes = 'supersedesId' in request ? request : null;
 
@@ -489,6 +539,7 @@ export class DocumentService {
             ? null
             : supersedes.reason?.trim() ||
               supersedeReasonOf(subject, supersedes.cause ?? 'AUTOMATIC'),
+        signature,
       },
       isClinicalDocumentKind(subject.kind)
         ? disclosureOf(requester, request.subjectId, 'CREATE')
@@ -597,6 +648,20 @@ export class DocumentService {
   }
 
   /** The artefacts of one subject, newest first. */
+  /** DOC-144. Whether the caller may sign this document now (see `PractitionerSigningService.canSign`). */
+  async signable(
+    request: RenderRequest,
+    requester: ScopedRequester,
+  ): Promise<boolean> {
+    const subject = await this.sources.findSubject({
+      kind: request.kind,
+      subjectId: request.subjectId,
+      sites: requester.sites,
+    });
+    if (subject === null) throw new DocumentSubjectNotFoundError();
+    return this.signing.canSign(subject, requester.userId);
+  }
+
   async history(
     request: RenderRequest,
     requester: ScopedRequester,
@@ -718,7 +783,11 @@ export class DocumentService {
    * their receta carries, which is the one thing art. 10 forbids: «en ningún
    * caso pueden ser utilizadas en otros establecimientos de salud».
    */
-  private async prepare(request: RenderRequest, sites: SiteScopeFilter) {
+  private async prepare(
+    request: RenderRequest,
+    sites: SiteScopeFilter,
+    options: LayoutOptions = {},
+  ) {
     const subject = await this.sources.findSubject({
       kind: request.kind,
       subjectId: request.subjectId,
@@ -752,7 +821,7 @@ export class DocumentService {
       siteId,
       template,
       images,
-      layout: composeLayout(subject, context, template),
+      layout: composeLayout(subject, context, template, options),
     };
   }
 }
@@ -853,4 +922,11 @@ function assertIssuable(subject: DocumentSubject): void {
       // for either, so there is nothing to refuse.
       return;
   }
+}
+
+function startsWith(content: Buffer, prefix: Buffer): boolean {
+  return (
+    content.length > prefix.length &&
+    content.subarray(0, prefix.length).equals(prefix)
+  );
 }

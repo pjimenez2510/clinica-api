@@ -228,14 +228,21 @@ F-06. DOC-079 es la ausencia de un generador: lo que la pantalla enseña al
 rechazar un controlado es el aviso genérico de un rechazo del servidor, con su
 frase (PR-070), y el recorrido de controlados lo comprueba contra la API real.
 
-### H5 — La firma electrónica: el hueco declarado _(P3)_
+### H5 — La firma electrónica del certificado de reposo (D-046, D-446) _(P1, 06-12-2026)_
 
-**No se construye.** §7 dice qué falta, qué no está verificado y por qué
-simularlo sería peor que no tenerlo.
+El médico con certificado vigente sube su .p12 una vez y, al emitir el PDF de
+un certificado de reposo suyo, lo firma con la clave del .p12, que no se
+guarda. El PDF se archiva ya firmado, con sello de tiempo y la firma visible.
+Quien no tiene certificado emite como siempre.
 
-**Prueba independiente:** no la tiene, y decirlo es el punto.
+**Prueba independiente:** subir un .p12 de prueba, emitir firmado el
+certificado de un reposo y validar el PDF descargado con `pyhanko sign
+validate`: firma íntegra, sello de tiempo presente, `/ETSI.CAdES.detached`.
 
-**Cubre:** DOC-100.
+**Cubre:** DOC-100, DOC-135 a DOC-144.
+
+**Solo interfaz:** DOC-144. La pantalla de Mi cuenta y el panel del PDF; el
+servidor rechaza lo que la pantalla no ofrece (DOC-139).
 
 ### H6 — El marco aprobado en los cuatro documentos (D-095) _(P1)_
 
@@ -1767,37 +1774,122 @@ construye con sus recomendaciones mientras decide._
   > la instancia por defecto de una fuente variable, y el peso que se pidió no
   > sería el que sale.
 
-## 7. La firma electrónica: el hueco, declarado
+## 7. La firma electrónica del profesional (PAdES) — D-046, D-446, ADR-019
 
-**No se construye, y no se simula.**
+El certificado de reposo sólo se valida **en línea** en el IESS si el PDF
+original lleva la firma electrónica del médico; con la credencial del sistema
+sólo vale en ventanilla (D-075). D-046 decidió que el profesional con
+certificado vigente firme con él y que **nunca** se bloquee a quien no lo
+tiene. D-446 decidió dónde vive el .p12 (cifrado en el sistema, con la clave
+escrita en cada firma y nunca guardada) y la librería (pyHanko, en
+`clinica-ai`). ADR-019 recoge el porqué.
 
-> **Falta esquema.** No hay ninguna columna para la firma de un artefacto: ni
-> el certificado con el que se firmó, ni el instante, ni el sello de tiempo, ni
-> el resultado de la validación. Cuando se construya, la firma **sustituye los
-> bytes** —PAdES *«shall cover the entire file»*—, así que o el artefacto nace
-> firmado o hace falta una segunda fila que declare que anula a la primera
-> (DOC-007). Ninguna de las dos está decidida.
+Lo que antes impedía construirlo (§7 anterior: sin sello de tiempo, sin
+autoridad de sellado verificada) quedó resuelto: pyHanko cubre B-T, B-LT y
+B-LTA, hay TSA configurable, y FirmaEC 5.1.0 dio por válido un certificado de
+reposo firmado así con el .p12 del autor (06-12-2026).
 
-Por qué no se construye hoy:
+**Esta entrega: sólo el certificado médico** (`MEDICAL_CERTIFICATE`). Receta y
+nota, en entregas aparte; el B-LTA periódico, también.
 
-1. **La librería candidata cubre sólo el nivel básico, sin sellado de tiempo.**
-2. **No está verificado que existan autoridades de sellado de tiempo en
-   Ecuador.** Sin sello de tiempo, la firma **deja de validarse el día que
-   caduca el certificado del médico** — típicamente dos años— y el documento
-   archivado tiene que aguantar **cinco** (art. 15). Una firma que caduca antes
-   que la obligación de conservar es peor que ninguna: la primera parece válida.
-3. **Y no hace falta para trabajar.** La **ARCSA-DE-2022-012-AKRG, Disposición
-   General Décima**, admite para la receta electrónica *«la signatura realizada
-   en el sistema informático mediante el registro con usuario y clave de
-   acceso»*, que es lo que `prescription` ya hace (PR-034).
+### El certificado del profesional
+
+- **DOC-135** — CUANDO un usuario suba su certificado (.p12) con su clave, y
+  opcionalmente los certificados de la cadena de su entidad, el sistema
+  DEBERÁ comprobar que el .p12 se abre con esa clave y está vigente,
+  guardarlo cifrado (AES-256-GCM bajo la clave maestra en archivo de
+  ADR-004) junto a la cadena y a si la cadena llega a una raíz, y dejarlo
+  como **el único vigente** de ese usuario: el anterior, si lo había, deja de
+  estarlo y su fila se conserva.
+
+  > Un .p12 que no abre, que no es PKCS#12, que no trae clave privada o que
+  > ya caducó se rechaza con **un solo** error
+  > (`PRACTITIONER_CERTIFICATE_INVALID`), salvo el caducado
+  > (`PRACTITIONER_CERTIFICATE_EXPIRED`): distinguir clave equivocada de
+  > fichero dañado es un oráculo para quien adivina la clave de un .p12
+  > robado.
+
+- **DOC-136** — El sistema **NO DEBERÁ** guardar la clave del .p12 en ningún
+  sitio —base, bitácora, registro, caché, error—: viaja en la petición que
+  la necesita, se entrega a `clinica-ai` y se descarta (D-446 §1).
+
+- **DOC-137** — CUANDO un usuario pida su certificado, el sistema DEBERÁ
+  servir sólo lo que cualquiera puede saber de él (titular, emisor, serie,
+  vigencia, si la cadena está completa), **nunca** el .p12 ni la cadena; y
+  CUANDO pida quitarlo, DEBERÁ dejar de tenerlo vigente sin borrar la fila,
+  porque los PDF firmados la referencian.
+
+### Emitir el certificado de reposo firmado
+
+- **DOC-138** — CUANDO el profesional que figura en un certificado médico
+  emitido pida su PDF **firmado electrónicamente**, con la clave de su .p12,
+  el sistema DEBERÁ archivar en **una sola fila** de `document_render` el PDF
+  ya firmado en PAdES (`ETSI.CAdES.detached`) con **sello de tiempo**, con la
+  firma visible en el recuadro del bloque E —un QR y «Firmado
+  electrónicamente por: NOMBRE»—, y DEBERÁ guardar en esa fila con qué
+  certificado se firmó, el nivel logrado y el instante del sello. El
+  `sha256` DEBERÁ ser el del fichero firmado.
+
+  > **Nivel.** B-T siempre: sin sello de tiempo no se firma. B-LT cuando la
+  > cadena llega a una raíz (certificados y revocación incrustados). El que
+  > se logró se guarda (`PAdES-B-T` o `PAdES-B-LT`), y nada en pantalla
+  > promete más.
+
+- **DOC-139** — SI quien pide la firma no es el profesional del documento, o
+  no tiene certificado vigente, o el documento no es un certificado médico,
+  o el certificado médico está anulado, ENTONCES el sistema DEBERÁ
+  rechazarlo con `ELECTRONIC_SIGNATURE_NOT_AVAILABLE` **sin archivar nada**.
+  La base lo garantiza también (`trg_document_render_signature_belongs`):
+  una firma archivada es del certificado de quien emite, de un certificado
+  médico no anulado y con el sello dentro de la vigencia; el `FOR SHARE`
+  sobre el certificado médico ordena la firma con una anulación simultánea.
+
+- **DOC-140** — SI la clave no abre el .p12, ENTONCES el sistema DEBERÁ
+  rechazarlo con `ELECTRONIC_SIGNATURE_PASSWORD_INVALID` sin archivar nada; y
+  SI `clinica-ai` o la autoridad de sellado de tiempo no responden, o la
+  firma producida no valida, ENTONCES DEBERÁ rechazarlo con
+  `ELECTRONIC_SIGNATURE_UNAVAILABLE` sin archivar nada; y SI la entidad
+  revocó el certificado, ENTONCES DEBERÁ rechazarlo con
+  `PRACTITIONER_CERTIFICATE_REVOKED`, sin contarlo como clave errada. Lo que
+  `clinica-ai` devuelva firmado DEBERÁ empezar con los bytes compuestos (una
+  actualización incremental), o no se archiva. En ningún caso DEBERÁ
+  impedir emitir el mismo documento sin firma electrónica (D-046).
+
+- **DOC-141** — MIENTRAS un PDF se componga para firmarse, su leyenda del IESS
+  DEBERÁ decir que lleva firma electrónica del profesional y se valida en
+  línea, y el pie del recuadro «Firma electrónica del profesional y sello»;
+  un PDF compuesto así cuya firma falla **se descarta** y no se archiva
+  (DOC-100: ningún papel dice «firmado» sin estarlo).
+
+- **DOC-142** — Las columnas de la firma de `document_render`
+  (`signature_certificate_id`, `signature_level`, `signature_timestamp`,
+  `signature_tsa`) DEBERÁN estar **todas o ninguna**, con el nivel en
+  `PAdES-B-T`/`PAdES-B-LT` (`CHECK` en la base, que rechaza también el
+  nivel `NULL` con las demás puestas).
+
+- **DOC-143** — SI un mismo usuario acumula 5 intentos de firma con clave
+  errada en 15 minutos, ENTONCES el sistema DEBERÁ rechazar sus siguientes
+  intentos durante ese plazo, con `ELECTRONIC_SIGNATURE_LOCKED`. El intento
+  se reserva **antes** de mandar la clave, de modo que una ráfaga en paralelo
+  tampoco pasa de 5; y cada intento —firmado, clave errada, bloqueado o
+  fallido— DEBERÁ quedar en `access_audit` sobre la fila del certificado, sin
+  la clave.
+
+### En pantalla
+
+- **DOC-144** — La acción «Firmar y emitir» DEBERÁ ofrecerse sólo al
+  profesional del certificado médico que tenga certificado vigente, junto a
+  la emisión sin firma —lo decide el servidor en
+  `GET /documents/subjects/:kind/:subjectId/signature`, con las reglas de
+  DOC-139—; y la fila de un PDF firmado DEBERÁ decir «Firmado
+  electrónicamente», que **ninguna** otra fila dice (DOC-100).
 
 - **DOC-100** — El sistema **NO DEBERÁ** afirmar que un artefacto está firmado
   electrónicamente mientras no exista la firma.
 
-  > Un sello dibujado que diga «documento firmado electrónicamente» sobre un
-  > fichero sin firma es una afirmación falsa en un documento legal. Es el único
-  > requisito de esta sección y es en negativo, porque lo único que hay que
-  > hacer hoy es no mentir.
+  > Sigue vigente, y ahora tiene cómo cumplirse en positivo: sólo la fila con
+  > las columnas de DOC-142 dice «firmado», y sólo el PDF que se firmó lleva la
+  > leyenda de DOC-141.
 
 ---
 
@@ -1819,6 +1911,16 @@ Por qué no se construye hoy:
 | `ENCOUNTER_SUMMARY_NOT_AVAILABLE` | 409 | DOC-111. La atención no tiene nota 002 firmada, o está anulada: no hay nada que resumir |
 | `CLINICAL_RECORD_COPY_NOT_AVAILABLE` | 409 | DOC-118. La solicitud no es de copia de la historia clínica, o no está atendida: nadie autorizó la entrega |
 | `ORDER_RESULTS_NOT_AVAILABLE` | 409 | DOC-125. La orden está emitida y todavía no tiene ningún informe: no hay resultados que imprimir |
+| `PRACTITIONER_CERTIFICATE_INVALID` | 422 | DOC-135. El .p12 no abre con esa clave o no es un .p12: **uno solo para los dos** |
+| `PRACTITIONER_CERTIFICATE_CHAIN_INVALID` | 422 | DOC-135. El .p12 abrió y un archivo de la cadena no es un certificado |
+| `PRACTITIONER_CERTIFICATE_REVOKED` | 409 | DOC-135, DOC-140. La entidad lo revocó: ni se carga ni se firma con él |
+| `PRACTITIONER_CERTIFICATE_EXPIRED`, `…_TOO_LARGE` | 422 | DOC-135 |
+| `PRACTITIONER_CERTIFICATE_NOT_FOUND` | 404 | DOC-137 |
+| `PRACTITIONER_CERTIFICATE_STORE_NOT_CONFIGURED` | 503 | Falta la clave maestra de ADR-004 |
+| `ELECTRONIC_SIGNATURE_NOT_AVAILABLE` | 409 | DOC-139 |
+| `ELECTRONIC_SIGNATURE_PASSWORD_INVALID` | 422 | DOC-140 |
+| `ELECTRONIC_SIGNATURE_UNAVAILABLE` | 503 | DOC-140 |
+| `ELECTRONIC_SIGNATURE_LOCKED` | 429 | DOC-143 |
 
 ## 9. Niveles de prueba
 
@@ -1837,7 +1939,12 @@ Por qué no se construye hoy:
 | DOC-125 | **Integración por HTTP** (`order-results-document-http.spec.ts`): la fila de la bitácora, otra sede y otra orden que existen y no salen (control positivo: la misma orden desde su sede sí), el borrador, la orden sin informe; y un `INSERT` directo de la clase en `document_render`, con control positivo |
 | DOC-038, DOC-039, DOC-061, DOC-094 a DOC-096 | Integración por HTTP: permiso, transacción y cuerpo de la respuesta reales |
 | DOC-050 a DOC-056 | Unitarias sobre el normalizador de imagen, con ficheros sintéticos |
-| DOC-013, DOC-079, DOC-100 | **Sin prueba, porque no hay código.** Están declarados y no construidos, y el `Estado: borrador` de este documento es lo que lo hace legítimo |
+| DOC-013, DOC-079 | **Sin prueba, porque no hay código.** Están declarados y no construidos, y el `Estado: borrador` de este documento es lo que lo hace legítimo |
+| DOC-135, DOC-137, DOC-139, DOC-140, DOC-143 | Unitarias del servicio con dobles de los puertos, e **integración por HTTP** (`practitioner-signing-http.spec.ts`) con el adaptador de firma falso: subir, ver, quitar, firmar y cada rechazo sin fila archivada |
+| DOC-136 | **Integración por HTTP contra PostgreSQL real:** tras subir y firmar con una clave centinela, ninguna fila de `practitioner_signing_certificate`, `document_render` ni `access_audit` contiene la clave ni el .p12 en claro (hex, base64 ni bytes) |
+| DOC-138, DOC-141 | Unitarias de la composición (leyenda, pie, rectángulo del recuadro) e integración por HTTP de la fila firmada; la firma real, en `clinica-ai` (CAI-074) y en el recorrido F-04 |
+| DOC-142 | **Integración contra PostgreSQL real, por SQL directo:** el `CHECK` rechaza columnas a medias y el nivel `NULL`; control positivo con las cuatro. El disparador de DOC-139: otro emisor, sello fuera de vigencia, una receta y un certificado anulado, con control positivo |
+| DOC-100, DOC-144 | Unitarias de componente en `clinica-web` y el recorrido F-04 de la firma |
 
 ## 10. Preguntas abiertas
 
@@ -1849,9 +1956,9 @@ Por qué no se construye hoy:
 2. **¿Quién puede publicar una versión de plantilla?** Hoy `config:manage`, que
    es quien administra la configuración clínica. Si la clínica quiere que el
    membrete lo controle dirección y no configuración, es una fila de rol.
-3. **¿Se firma electrónicamente, y con qué autoridad de sellado de tiempo?**
-   (§7.) Necesita comprobar qué autoridades operan en Ecuador y con qué
-   vigencia. **Decisión legal.**
+3. ~~¿Se firma electrónicamente, y con qué autoridad de sellado de tiempo?~~
+   Resuelto por D-446 (§7): se firma; la TSA se configura y la que se
+   contrate es de D-446 §2.
 4. ~~¿Hay JVM en CI para veraPDF?~~ Resuelto: veraPDF corre en su contenedor
    oficial (`pnpm pdfa:check`).
 5. **¿Qué más muestra la verificación pública?** (DOC-095, D-096.) Hoy, nada

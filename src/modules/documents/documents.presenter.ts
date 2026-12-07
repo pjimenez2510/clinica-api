@@ -1,10 +1,12 @@
 import type { StoredImageSummary } from './domain/document-image';
 import type { DocumentTemplate } from './domain/document-template';
 import type { DocumentRenderSummary } from './domain/document.repository';
+import type { PractitionerCertificateSummary } from './domain/practitioner-signing';
 import type {
   DocumentImageResponse,
   DocumentRenderResponse,
   DocumentTemplateResponse,
+  PractitionerCertificateResponse,
 } from './dto/documents.dto';
 
 /**
@@ -43,6 +45,31 @@ export function toRenderResponse(
     issuedById: render.issuedById,
     supersedesId: render.supersedesId,
     supersedeReason: render.supersedeReason,
+    signature:
+      render.signature === null
+        ? null
+        : {
+            level: render.signature.level,
+            timestamp: render.signature.timestamp.toISOString(),
+            holderName: render.signature.holderName,
+          },
+  };
+}
+
+/** DOC-137. Never the file nor anything sealed. */
+export function toPractitionerCertificateResponse(
+  certificate: PractitionerCertificateSummary,
+): PractitionerCertificateResponse {
+  return {
+    id: certificate.id,
+    holderName: certificate.holderName,
+    subject: certificate.subject,
+    issuer: certificate.issuer,
+    serialNumber: certificate.serialNumber,
+    notBefore: certificate.notBefore.toISOString(),
+    notAfter: certificate.notAfter.toISOString(),
+    chainComplete: certificate.chainComplete,
+    createdAt: certificate.createdAt.toISOString(),
   };
 }
 

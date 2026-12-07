@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import { withSerialisationRetry } from '../../../shared/infrastructure/prisma/serialisation-retry';
+import { ElectronicSignatureNotAvailableError } from '../domain/practitioner-signing.errors';
 import { isClinicalDocumentKind } from '../domain/document-kind';
 import type { DocumentKind, SiteScopeFilter } from '../domain/document-kind';
 import type {
@@ -64,6 +65,9 @@ const SUMMARY_SELECT = {
   issuedById: true,
   supersedesId: true,
   supersedeReason: true,
+  signatureLevel: true,
+  signatureTimestamp: true,
+  signatureCertificate: { select: { holderName: true } },
 } satisfies Prisma.DocumentRenderSelect;
 
 /** The shape `SUMMARY_SELECT` produces: an artefact without its bytes. */
@@ -120,6 +124,17 @@ function toSummary(row: RenderRow): DocumentRenderSummary {
     issuedById: row.issuedById,
     supersedesId: row.supersedesId,
     supersedeReason: row.supersedeReason,
+    // DOC-142 keeps the four together: one present is all present.
+    signature:
+      row.signatureCertificate === null ||
+      row.signatureLevel === null ||
+      row.signatureTimestamp === null
+        ? null
+        : {
+            level: row.signatureLevel as 'PAdES-B-T' | 'PAdES-B-LT',
+            timestamp: row.signatureTimestamp,
+            holderName: row.signatureCertificate.holderName,
+          },
   };
 }
 
@@ -225,29 +240,35 @@ export class PrismaDocumentRepository implements DocumentRepository {
     disclosure: DisclosureRecord | null,
   ): Promise<DocumentRenderSummary> {
     const row = await this.prisma.$transaction(async (tx) => {
-      const created = await tx.documentRender.create({
-        data: {
-          kind: render.kind,
-          templateId: render.templateId,
-          templateVersion: render.templateVersion,
-          ...subjectColumn(render.kind, render.subjectId),
-          siteId: render.siteId,
-          // `Uint8Array` and not the `Buffer`: Prisma 7 types `Bytes` as
-          // `Uint8Array<ArrayBuffer>`, and a `Buffer` may sit on a
-          // `SharedArrayBuffer`. The view is over the same memory, so nothing
-          // is copied.
-          content: new Uint8Array(render.content),
-          // DOC-004. Written from the buffer itself, never from a caller's
-          // count: a `byte_size` that disagrees with the bytes is a
-          // `Content-Length` that truncates the download.
-          byteSize: render.content.byteLength,
-          sha256: render.sha256,
-          issuedById: render.issuedById,
-          supersedesId: render.supersedesId,
-          supersedeReason: render.supersedeReason,
-        },
-        select: SUMMARY_SELECT,
-      });
+      const created = await tx.documentRender
+        .create({
+          data: {
+            kind: render.kind,
+            templateId: render.templateId,
+            templateVersion: render.templateVersion,
+            ...subjectColumn(render.kind, render.subjectId),
+            siteId: render.siteId,
+            // `Uint8Array` and not the `Buffer`: Prisma 7 types `Bytes` as
+            // `Uint8Array<ArrayBuffer>`, and a `Buffer` may sit on a
+            // `SharedArrayBuffer`. The view is over the same memory, so nothing
+            // is copied.
+            content: new Uint8Array(render.content),
+            // DOC-004. Written from the buffer itself, never from a caller's
+            // count: a `byte_size` that disagrees with the bytes is a
+            // `Content-Length` that truncates the download.
+            byteSize: render.content.byteLength,
+            sha256: render.sha256,
+            issuedById: render.issuedById,
+            supersedesId: render.supersedesId,
+            supersedeReason: render.supersedeReason,
+            signatureCertificateId: render.signature?.certificateId ?? null,
+            signatureLevel: render.signature?.level ?? null,
+            signatureTimestamp: render.signature?.timestamp ?? null,
+            signatureTsa: render.signature?.tsa ?? null,
+          },
+          select: SUMMARY_SELECT,
+        })
+        .catch(refusedSignature);
 
       if (disclosure !== null) {
         await tx.accessAudit.create({ data: auditRow(disclosure) });
@@ -549,4 +570,19 @@ function toStored(
     width: row.width,
     height: row.height,
   };
+}
+
+/**
+ * DOC-139. `trg_document_render_signature_belongs` refused the signature —
+ * most likely the certificate was annulled while it was being signed. A bare
+ * `RAISE EXCEPTION` carries no constraint name, so it is told by its sentence.
+ */
+function refusedSignature(error: unknown): never {
+  if (
+    error instanceof Error &&
+    error.message.includes('document_render_signature_')
+  ) {
+    throw new ElectronicSignatureNotAvailableError();
+  }
+  throw error;
 }

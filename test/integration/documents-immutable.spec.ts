@@ -142,6 +142,7 @@ async function emit(
       issuedById: context.userId,
       supersedesId: overrides.supersedesId ?? null,
       supersedeReason: overrides.supersedeReason ?? null,
+      signature: null,
     },
     {
       userId: context.userId,

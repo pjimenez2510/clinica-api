@@ -1,6 +1,15 @@
 import type { StoredImage } from './document-image';
 import type { DocumentLayout } from './page-layout';
 
+/** DOC-138. Where the visible signature goes: a page (0-based) and a rectangle in PDF points. */
+export interface SignatureBox {
+  page: number;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
 /**
  * The two things this module cannot do in pure TypeScript: paint a PDF and
  * decode an image. Both are PORTS, and both adapters live in
@@ -51,6 +60,16 @@ export interface DocumentRenderer {
     images: LayoutImages,
     metadata: DocumentMetadata,
   ): Promise<Buffer>;
+  /**
+   * DOC-138. The same painting, plus WHERE the electronic signature goes: the
+   * box of the section whose signature is `electronic`, in PDF points (origin
+   * bottom-left) on its page. `null` when the layout has none.
+   */
+  renderForSignature(
+    layout: DocumentLayout,
+    images: LayoutImages,
+    metadata: DocumentMetadata,
+  ): Promise<{ content: Buffer; signatureBox: SignatureBox | null }>;
   /**
    * DOC-120. How many pages a PDF this renderer produced has: what the cover
    * of the copy of the clinical record says («Total de páginas»).

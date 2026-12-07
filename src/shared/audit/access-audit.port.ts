@@ -67,7 +67,17 @@ export type AuditAction =
    * with no care relationship are what the trail most needs to show. No
    * payload; written fail-open, like a read.
    */
-  | 'READ_DENIED';
+  | 'READ_DENIED'
+  /**
+   * DOC-143 (D-446 «bitácora de cada firma»). Every opening of a
+   * practitioner's .p12 to sign, by its outcome, on the certificate's row:
+   * the attempts with a wrong password and the lock are what an
+   * investigation of a guessed password needs to see. Never the password.
+   */
+  | 'SIGNATURE'
+  | 'SIGNATURE_WRONG_PASSWORD'
+  | 'SIGNATURE_LOCKED'
+  | 'SIGNATURE_FAILED';
 
 /**
  * A resource as it stood, in the shape the DOMAIN uses — never the ORM row.

@@ -216,6 +216,7 @@ model User {
 
   /// REQ-090. Who loaded each issuer certificate (SRI-082).
   signingCertificatesUploaded SigningCertificate[] @relation("SigningCertificateUploader")
+  practitionerSigningCertificates PractitionerSigningCertificate[]
 
   /// DOC-002, DOC-030, DOC-056. The printable side of the system: the
   /// artefacts this person emitted, the template versions they published and
@@ -5978,6 +5979,17 @@ model DocumentRender {
   supersededBy    DocumentRender? @relation("DocumentSupersession")
   supersedeReason String?         @map("supersede_reason") @db.VarChar(500)
 
+  /// DOC-138, DOC-142. The practitioner's PAdES signature of THESE bytes: all
+  /// four or none (`document_render_signature_all_or_none`). Only a row with
+  /// them may say «firmado electrónicamente» (DOC-100).
+  signatureCertificateId String?                         @map("signature_certificate_id") @db.Uuid
+  signatureCertificate   PractitionerSigningCertificate? @relation(fields: [signatureCertificateId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "document_render_signature_certificate_fk")
+  /// `PAdES-B-T` or `PAdES-B-LT`: the level reached, never the one aimed at.
+  signatureLevel         String?                         @map("signature_level") @db.VarChar(16)
+  /// The time-stamp's own instant (its `genTime`), not the server's clock.
+  signatureTimestamp     DateTime?                       @map("signature_timestamp") @db.Timestamptz(6)
+  signatureTsa           String?                         @map("signature_tsa") @db.VarChar(200)
+
   @@index([prescriptionId], map: "document_render_by_prescription")
   @@index([invoiceId], map: "document_render_by_invoice")
   @@index([creditNoteId], map: "document_render_by_credit_note")
@@ -6209,6 +6221,40 @@ model SigningCertificate {
   openings SigningCertificateOpening[]
 
   @@map("signing_certificate")
+}
+
+/// DOC-135 to DOC-137, ADR-019. A practitioner's .p12, sealed with the master
+/// key of ADR-004. THERE IS NO COLUMN FOR ITS PASSWORD (DOC-136): the
+/// practitioner types it at every signature. One active per user
+/// (`practitioner_signing_certificate_one_active`); never deleted, only
+/// retired (`trg_practitioner_signing_certificate_is_kept`).
+model PractitionerSigningCertificate {
+  id String @id @default(dbgenerated("uuidv7()")) @db.Uuid
+
+  userId String @map("user_id") @db.Uuid
+  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "practitioner_signing_certificate_user_fk")
+
+  holderName   String   @map("holder_name") @db.VarChar(200)
+  subject      String   @db.VarChar(500)
+  issuer       String   @db.VarChar(500)
+  serialNumber String   @map("serial_number") @db.VarChar(128)
+  notBefore    DateTime @map("not_before") @db.Timestamptz(6)
+  notAfter     DateTime @map("not_after") @db.Timestamptz(6)
+
+  encryptedPkcs12 Bytes   @map("encrypted_pkcs12")
+  kdfSalt         Bytes   @map("kdf_salt")
+  /// The intermediate and root certificates, PEM: public, in clear.
+  chainPem        String  @default("") @map("chain_pem") @db.Text
+  /// Whether the chain reaches a root: B-LT is possible only then.
+  chainComplete   Boolean @map("chain_complete")
+
+  active        Boolean   @default(true)
+  deactivatedAt DateTime? @map("deactivated_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  renders DocumentRender[]
+
+  @@map("practitioner_signing_certificate")
 }
 
 /// SRI-026. Every time the certificate was decrypted, and for which voucher.

@@ -1401,6 +1401,7 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
           select: {
             ...FORM_117_SOURCE_SELECT.issuedBy.select,
             ...PRACTITIONER_SELECT,
+            userId: true,
             user: {
               select: {
                 ...FORM_117_SOURCE_SELECT.issuedBy.select.user.select,
@@ -1420,6 +1421,7 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
         siteId: row.siteId,
         form: composeForm117(toForm117Source(row)),
         issuedBy: toPractitioner(row.issuedBy),
+        issuedByUserId: row.issuedBy.userId,
       },
     };
   }

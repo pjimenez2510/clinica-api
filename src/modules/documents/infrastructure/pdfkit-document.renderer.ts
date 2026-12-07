@@ -11,6 +11,7 @@ import {
 } from '../domain/page-layout';
 import { FONTS, type FontName } from './embedded-fonts';
 import type {
+  SignatureBox,
   DocumentMetadata,
   DocumentRenderer,
   LayoutImages,
@@ -201,6 +202,12 @@ type FieldRow = { entry: LabelledValue; column: number; span: number }[];
  */
 @Injectable()
 export class PdfKitDocumentRenderer implements DocumentRenderer {
+  /** DOC-138. Per document being composed: where its signature box was painted. */
+  private readonly signatureBoxes = new WeakMap<
+    PDFKit.PDFDocument,
+    SignatureBox | null
+  >();
+
   /**
    * Wraps every engine failure in `DocumentRenderFailedError`, the only error
    * the port admits.
@@ -222,6 +229,14 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     images: LayoutImages,
     metadata: DocumentMetadata,
   ): Promise<Buffer> {
+    return (await this.renderForSignature(layout, images, metadata)).content;
+  }
+
+  async renderForSignature(
+    layout: DocumentLayout,
+    images: LayoutImages,
+    metadata: DocumentMetadata,
+  ): Promise<{ content: Buffer; signatureBox: SignatureBox | null }> {
     try {
       return await this.compose(layout, images, metadata);
     } catch (cause) {
@@ -237,11 +252,11 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
    * receta's instructions sheet opens a page of its own (DOC-073), and footers
    * are painted last, once the page count is known.
    */
-  private compose(
+  private async compose(
     layout: DocumentLayout,
     images: LayoutImages,
     metadata: DocumentMetadata,
-  ): Promise<Buffer> {
+  ): Promise<{ content: Buffer; signatureBox: SignatureBox | null }> {
     const doc = new PDFDocument({
       size: 'A4',
       margin: mm(PAGE_MARGIN_MM),
@@ -266,6 +281,10 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     for (const name of Object.keys(FONTS) as FontName[]) {
       doc.registerFont(name, FONTS[name]);
     }
+
+    // DOC-138. Only this document records where the electronic signature
+    // goes; the scratch documents that measure heights paint the same box.
+    this.signatureBoxes.set(doc, null);
 
     const chunks: Buffer[] = [];
     const finished = new Promise<Buffer>((resolve, reject) => {
@@ -344,8 +363,9 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
 
     this.paintFooters(doc, layout, left, contentWidth, sheetFrom);
 
+    const signatureBox = this.signatureBoxes.get(doc) ?? null;
     doc.end();
-    return finished;
+    return { content: await finished, signatureBox };
   }
 
   /**
@@ -973,7 +993,7 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
   /** The seal, or the labelled empty box where it goes, with its caption. */
   private paintSealBox(
     doc: PDFKit.PDFDocument,
-    block: { caption: string; image: Extract<Block, { kind: 'signature' }>['image'] }, // prettier-ignore
+    block: { caption: string; image: Extract<Block, { kind: 'signature' }>['image']; electronic?: boolean }, // prettier-ignore
     images: LayoutImages,
     x: number,
     y: number,
@@ -988,9 +1008,25 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
           ? images.signature
           : null;
 
+    // DOC-138. The electronic signature takes the box; a seal, if there is
+    // one, keeps the right part of it.
+    const stampWidth =
+      block.electronic !== true ? 0 : chosen === null ? width : width * 0.62;
+    if (stampWidth > 0 && this.signatureBoxes.has(doc)) {
+      const range = doc.bufferedPageRange();
+      const pageHeight = doc.page.height;
+      this.signatureBoxes.set(doc, {
+        page: range.start + range.count - 1,
+        x1: x,
+        y1: pageHeight - (y + height),
+        x2: x + stampWidth,
+        y2: pageHeight - y,
+      });
+    }
+
     if (chosen !== null) {
-      doc.image(chosen.bytes, x, y, {
-        fit: [width, height],
+      doc.image(chosen.bytes, x + stampWidth, y, {
+        fit: [width - stampWidth, height],
         align: 'center',
         valign: 'center',
       });
