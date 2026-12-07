@@ -70,7 +70,7 @@ import { whileAuthorized } from './authorized-llm';
 import {
   LISTENING_CONVERSATION,
   type ListeningConversation,
-} from './conversation.service';
+} from '../../../shared/listening/conversation.port';
 import {
   LLM_CLIENT,
   withContext,

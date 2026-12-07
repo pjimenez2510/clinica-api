@@ -5,6 +5,9 @@ import type {
   VoicedWord,
   WordVoice,
 } from './final-pass';
+import type { SettledSource } from '../../../shared/listening/transcript';
+// The contract of the listening (A11, third cut): re-exported where it was.
+export type { SettledSource } from '../../../shared/listening/transcript';
 
 /**
  * AS-634 to AS-638, AS-672, AS-673 (D-413, D-423 B, ADR-014 §10). The voices
@@ -132,9 +135,6 @@ export function wholeReasonOf(missing: FinalPassMissing): WholeReason {
       return 'service-unavailable';
   }
 }
-
-/** AS-646. Which transcript a settled run is: C6's, or the final pass's. */
-export type SettledSource = 'whole' | 'listening';
 
 /** AS-646. The run may no longer be heard: nothing is proposed from it. */
 const HEARD_NO_MORE: readonly FinalPassMissing[] = [

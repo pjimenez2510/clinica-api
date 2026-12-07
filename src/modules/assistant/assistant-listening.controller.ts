@@ -28,17 +28,15 @@ import {
   ListeningAccess,
   type ListeningRequester,
 } from './application/listening-access';
-import {
-  ConversationService,
-  LISTENING_CONVERSATION,
-} from './application/conversation.service';
+import { ConversationService } from './application/conversation.service';
+import { LISTENING_CONVERSATION } from '../../shared/listening/conversation.port';
 import { ListeningService } from './application/listening.service';
 import { withAssistant } from '../../shared/authorisation/assistant-sites';
 import {
   ListeningDto,
   ListeningTicketDto,
   RecordingAuthorizationDto,
-} from './dto/listening.dto';
+} from '../../shared/http/listening/listening.dto';
 import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
 
 /**

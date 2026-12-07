@@ -1,3 +1,9 @@
+// The contract of the listening (A11, third cut): re-exported where it was.
+export type {
+  ListeningScope,
+  Speaker,
+  SpeakerSource,
+} from '../../../shared/listening/transcript';
 /**
  * C1. The listening of a consultation, as rules without a framework.
  *
@@ -16,12 +22,6 @@ export const BYTES_PER_MS = 32;
 export const MAX_FRAME_BYTES = 1_000 * BYTES_PER_MS;
 
 export type ListeningState = 'LISTENING' | 'PAUSED' | 'STOPPED';
-
-/**
- * AS-241 (B3). Whose conversation a listening hears: the consultation's
- * professional's, or the preparation's. Each has its own state and lines.
- */
-export type ListeningScope = 'CONSULTATION' | 'PREPARATION';
 
 /**
  * AS-051, AS-055. Why the system paused a listening nobody paused. Codes, not
@@ -54,19 +54,6 @@ export function abandoned(
     lost && now.getTime() - listening.updatedAt.getTime() >= ABANDONED_AFTER_MS
   );
 }
-
-/**
- * AS-315 (E17). Who said a line, when the professional's voiceprint was on:
- * the voice nearer it is the professional's, the other the patient's.
- */
-export type Speaker = 'PROFESSIONAL' | 'PATIENT';
-
-/**
- * AS-316, AS-317. Who said who said it: the voice model, which may correct
- * itself once it heard more, or the professional by hand, which it never
- * touches again.
- */
-export type SpeakerSource = 'MODEL' | 'PROFESSIONAL';
 
 /**
  * AS-048. Why `clinica-ai` cannot listen right now. `no-voice-detection` is

@@ -5,6 +5,10 @@ import { z } from 'zod';
  * AS-045, AS-056. The contract of the listening. The audio channel itself is
  * not HTTP and is not in OpenAPI: its messages are described in
  * `listening.gateway.ts`.
+ *
+ * In `shared/http` since the third cut of A11: the listening's controller and
+ * the preparation's (`assistant`) publish the same `ListeningDto`, and one
+ * class is one schema in the OpenAPI document.
  */
 
 const ticketSchema = z.object({

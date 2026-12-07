@@ -46,7 +46,7 @@ import {
 import {
   PREPARATION_LISTENING_CONVERSATION,
   type ListeningConversation,
-} from './conversation.service';
+} from '../../../shared/listening/conversation.port';
 import {
   PSEUDONYMIZER,
   type Pseudonymizer,

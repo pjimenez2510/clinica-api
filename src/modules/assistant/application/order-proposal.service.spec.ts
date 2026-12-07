@@ -27,7 +27,7 @@ import type { OrderProposal } from '../domain/order-reading';
 import type { SuggestionView } from '../domain/suggestion';
 
 import type { ProposalRequester } from './diagnosis-proposal.service';
-import type { ListeningConversation } from './conversation.service';
+import type { ListeningConversation } from '../../../shared/listening/conversation.port';
 import type { TranscriptLine } from './listening.store';
 import type {
   LlmAnswer,

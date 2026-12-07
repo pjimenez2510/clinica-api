@@ -17,7 +17,7 @@ import {
 } from '../domain/preparation-reading';
 import type { WordVoice } from '../domain/final-pass';
 
-import { READER_JOIN_GAP_MS } from '../domain/conversation';
+import { READER_JOIN_GAP_MS } from '../../../shared/listening/conversation';
 
 import { ConversationService, voiceByHand } from './conversation.service';
 import type {

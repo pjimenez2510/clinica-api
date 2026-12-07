@@ -56,7 +56,7 @@ import { LexiconCache } from './lexicon-cache';
 import {
   LISTENING_CONVERSATION,
   type ListeningConversation,
-} from './conversation.service';
+} from '../../../shared/listening/conversation.port';
 import {
   LLM_CLIENT,
   type LlmClient,

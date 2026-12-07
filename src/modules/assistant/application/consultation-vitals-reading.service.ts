@@ -42,7 +42,7 @@ import {
 import {
   LISTENING_CONVERSATION,
   type ListeningConversation,
-} from './conversation.service';
+} from '../../../shared/listening/conversation.port';
 import { PREPARATION_READING_LIMIT_MS } from './preparation-reading.service';
 import {
   PSEUDONYMIZER,

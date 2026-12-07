@@ -1,11 +1,11 @@
-import type {
-  ListeningState,
-  PauseReason,
-  Speaker,
-  SpeakerSource,
-} from '../domain/listening';
+import type { ListeningState, PauseReason } from '../domain/listening';
 
 import type { WriteAudit } from '../../../shared/audit/access-audit.port';
+// The contract of the listening (A11, third cut): re-exported where it was.
+export type {
+  PersonName,
+  TranscriptLine,
+} from '../../../shared/listening/transcript';
 
 /** AS-049. The listening of an attention as it is written down. */
 export interface StoredListening {
@@ -17,33 +17,6 @@ export interface StoredListening {
   startedBy: string;
   startedAt: Date;
   updatedAt: Date;
-}
-
-/** AS-529. An account as the transcript names it. */
-export interface PersonName {
-  firstName: string;
-  lastName: string;
-}
-
-export interface TranscriptLine {
-  startMs: number;
-  endMs: number;
-  text: string;
-  /** AS-315. Null, or absent, on a line heard without the voiceprint. */
-  speaker?: Speaker | null;
-  speakerSource?: SpeakerSource | null;
-  /** AS-529. Who was listening when it was heard; null on older lines. */
-  heardBy?: PersonName | null;
-  /**
-   * AS-596. A turn of the definitive transcript: its sentence is whole, and
-   * the line before is not read with it (no look-back of AS-247).
-   */
-  definitive?: true;
-  /**
-   * AS-596. The start of the turn it is a piece of: the turn's own lines and,
-   * while the pass runs, the professional's live line right after it.
-   */
-  turnStartMs?: number;
 }
 
 export interface ListeningStore {

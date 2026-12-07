@@ -98,11 +98,11 @@ import {
 } from './application/listening-audio.port';
 import { PrismaListeningAudioStore } from './infrastructure/prisma-listening-audio.store';
 import { S3ListeningAudioVault } from './infrastructure/s3-listening-audio.vault';
+import { ConversationService } from './application/conversation.service';
 import {
-  ConversationService,
   LISTENING_CONVERSATION,
   PREPARATION_LISTENING_CONVERSATION,
-} from './application/conversation.service';
+} from '../../shared/listening/conversation.port';
 import { FinalPassService } from './application/final-pass.service';
 import { SettledProposals } from './application/settled-proposals';
 import { BACKGROUND_PRINCIPAL } from '../../shared/authorisation/background-principal.port';

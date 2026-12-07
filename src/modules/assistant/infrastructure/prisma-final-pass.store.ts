@@ -27,7 +27,7 @@ import type {
 
 import type { WholeReason, WholeState } from '../domain/whole-pass';
 
-import { turnsOf, voiceByHand } from '../domain/conversation';
+import { turnsOf, voiceByHand } from '../../../shared/listening/conversation';
 import { unheardAtEnd } from '../domain/final-pass';
 
 import { SIGNED_002 } from './prisma-listening.store';

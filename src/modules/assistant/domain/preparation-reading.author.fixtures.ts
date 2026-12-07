@@ -1,4 +1,4 @@
-import type { TurnWord } from './conversation';
+import type { TurnWord } from '../../../shared/listening/conversation';
 import type { WordVoice } from './final-pass';
 
 /**

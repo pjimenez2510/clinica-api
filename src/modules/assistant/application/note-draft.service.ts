@@ -79,7 +79,7 @@ import {
   LISTENING_CONVERSATION,
   PREPARATION_LISTENING_CONVERSATION,
   type ListeningConversation,
-} from './conversation.service';
+} from '../../../shared/listening/conversation.port';
 import { LISTENING_STORE, type ListeningStore } from './listening.store';
 import {
   LLM_CLIENT,

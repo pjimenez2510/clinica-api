@@ -1,10 +1,18 @@
-import type { VoicedWord, WordVoice } from './final-pass';
-import type { Speaker, SpeakerSource } from './listening';
+import type {
+  Speaker,
+  SpeakerSource,
+  VoicedWord,
+  WordVoice,
+} from './transcript';
 
 /**
  * ADR-014 capa D (AS-592, AS-596). The turns of a listening, derived from the
  * words the final pass confirmed with who said them, and the one conversation
  * every reader reads: those turns (AS-645; nothing is live any more, AS-644).
+ *
+ * In the contract of the listening since the third cut of A11: the readers
+ * (the preparation, the signs, the draft) join and cut sentences by these
+ * same rules, so they are one text for both sides.
  */
 
 /**
@@ -276,4 +284,17 @@ export function voiceByHand(
 ): WordVoice {
   if (speaker === 'PROFESSIONAL') return 'professional';
   return voice === null || voice === 'professional' ? 'other-1' : voice;
+}
+
+/**
+ * AS-596, AS-645. The lines every reader reads: the turns of the words, as
+ * the readers join them, in order of start. What `ConversationService`
+ * answers to `transcript`, written once so a reader's test reads the same.
+ */
+export function readerLinesOf(
+  words: readonly TurnWord[],
+  cuts: readonly number[] | undefined,
+  unheard: readonly { fromMs: number; toMs: number }[],
+): ConversationLine[] {
+  return readerTurnsOf(turnsOf(words, cuts), cuts, unheard).flatMap(linesOfTurn); // prettier-ignore
 }

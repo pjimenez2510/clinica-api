@@ -38,7 +38,7 @@ import {
 } from '../domain/suggestion';
 
 import type { ChartContextService } from './chart-context.service';
-import type { ListeningConversation } from './conversation.service';
+import type { ListeningConversation } from '../../../shared/listening/conversation.port';
 import type { ListeningStore } from './listening.store';
 import type {
   LlmAnswer,

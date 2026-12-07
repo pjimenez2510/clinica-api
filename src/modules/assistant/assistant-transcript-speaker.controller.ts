@@ -27,18 +27,18 @@ import {
   ListeningAccess,
   type ListeningRequester,
 } from './application/listening-access';
+import { ConversationService } from './application/conversation.service';
 import {
-  ConversationService,
   LISTENING_CONVERSATION,
   PREPARATION_LISTENING_CONVERSATION,
-} from './application/conversation.service';
+} from '../../shared/listening/conversation.port';
 import {
   withAssistant,
   withDictation,
   type SiteScope,
 } from '../../shared/authorisation/assistant-sites';
 import { TranscriptLineNotFoundError } from './domain/assistant.errors';
-import { LineSpeakerDto } from './dto/listening.dto';
+import { LineSpeakerDto } from '../../shared/http/listening/listening.dto';
 
 /**
  * AS-594 (E17). The professional says who said a turn, by its start, in the

@@ -23,7 +23,7 @@ import type {
   LlmClient,
   PseudonymizedText,
 } from '../../../shared/language-model/llm-client.port';
-import type { ListeningConversation } from './conversation.service';
+import type { ListeningConversation } from '../../../shared/listening/conversation.port';
 import type { Pseudonymizer } from '../../../shared/language-model/pseudonymizer.port';
 import { withStrictTrail } from './export-trail.fixtures';
 

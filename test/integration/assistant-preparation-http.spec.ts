@@ -24,11 +24,11 @@ import {
   PSEUDONYMIZER,
   type Pseudonymizer,
 } from '../../src/shared/language-model/pseudonymizer.port';
+import { ConversationService } from '../../src/modules/assistant/application/conversation.service';
 import {
   LISTENING_CONVERSATION,
   PREPARATION_LISTENING_CONVERSATION,
-  ConversationService,
-} from '../../src/modules/assistant/application/conversation.service';
+} from '../../src/shared/listening/conversation.port';
 import {
   FINAL_PASS_STORE,
   LISTENING_FINAL_PASS,

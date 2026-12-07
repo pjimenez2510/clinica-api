@@ -37,7 +37,7 @@ import {
   CHART_PURPOSE,
 } from './chart-background.prompts';
 import { ChartProposalService } from './chart-proposal.service';
-import type { ListeningConversation } from './conversation.service';
+import type { ListeningConversation } from '../../../shared/listening/conversation.port';
 import type {
   LlmAnswer,
   LlmClient,

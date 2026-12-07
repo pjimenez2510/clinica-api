@@ -1,39 +1,18 @@
 import { BYTES_PER_MS, type AudioFrame } from './listening';
 import type { AudioErasureReason } from './listening-audio';
+// The contract of the listening (A11, third cut): re-exported where it was.
+export type {
+  TimedWord,
+  WordVoice,
+  VoicedWord,
+} from '../../../shared/listening/transcript';
+export { WORD_VOICES } from '../../../shared/listening/transcript';
 
 /**
  * ADR-014 E4a (AS-581 to AS-588). The final pass of `clinica-ai` (CAI-036)
  * as rules without a framework: the audio asked for as one run on the
  * clock of the listening, from where the transcript is confirmed.
  */
-
-/** CAI-036. A word as the final pass answers it, on the clock of the listening. */
-export interface TimedWord {
-  text: string;
-  startMs: number;
-  endMs: number;
-}
-
-/**
- * AS-589, AS-672. Who said a word, as kept: the professional by the
- * voiceprint, another voice in the order it first spoke, or `unsure`
- * (`no-se`). The whole pass names them (CAI-063); the final pass keeps its
- * words without (AS-671).
- */
-export const WORD_VOICES = [
-  'professional',
-  'other-1',
-  'other-2',
-  'other-3',
-  'other-4',
-  'unsure',
-] as const;
-export type WordVoice = (typeof WORD_VOICES)[number];
-
-/** AS-589. A confirmed word with who said it; null: nobody is said to. */
-export interface VoicedWord extends TimedWord {
-  voice: WordVoice | null;
-}
 
 /**
  * AS-582. How long a chunk of the kept audio lasts. The final pass is asked

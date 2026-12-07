@@ -3,11 +3,10 @@ import {
   TranscriptTurnMovedError,
 } from '../domain/assistant.errors';
 import {
-  linesOfTurn,
-  readerTurnsOf,
+  readerLinesOf,
   turnsOf,
   type TurnVoice,
-} from '../domain/conversation';
+} from '../../../shared/listening/conversation';
 import type { FinalPassMissing } from '../domain/final-pass';
 import type { UnheardStretch } from '../domain/note-draft';
 import type { ListeningScope, Speaker } from '../domain/listening';
@@ -28,29 +27,7 @@ import type {
 } from './final-pass.port';
 import { finalStateOf, wholeShownOf } from './final-pass.service';
 import type { ListeningStore, TranscriptLine } from './listening.store';
-
-/**
- * AS-596, AS-645. What every reader of a listening reads: the turns of its
- * words. The readers take this, never the store (one function, not one per
- * reader).
- */
-export interface ListeningConversation {
-  transcript(encounterId: string): Promise<TranscriptLine[]>;
-  /** AS-646. Which transcript its last run settled on; null until it settles. */
-  settled(encounterId: string): Promise<SettledSource | null>;
-  /** AS-648. The listening is open, or its last run's transcript may still change. */
-  settling(encounterId: string): Promise<boolean>;
-  /**
-   * AS-593, AS-661. The stretches the pass jumped without hearing them, in
-   * order: the same the screen is told in `final.unheard`.
-   */
-  unheard(encounterId: string): Promise<UnheardStretch[]>;
-}
-
-export const LISTENING_CONVERSATION = Symbol('LISTENING_CONVERSATION');
-export const PREPARATION_LISTENING_CONVERSATION = Symbol(
-  'PREPARATION_LISTENING_CONVERSATION',
-);
+import type { ListeningConversation } from '../../../shared/listening/conversation.port';
 
 /** AS-593. Why the definitive transcript is incomplete, as the screen is told. */
 export type FinalReason =
@@ -136,7 +113,7 @@ export class ConversationService implements ListeningConversation {
     // AS-587. What the pass jumped (audio missing, refused), never a silence.
     const unheard = progress?.unheard ?? [];
     const cuts = progress?.voiceCuts;
-    return readerTurnsOf(turnsOf(words, cuts), cuts, unheard).flatMap(linesOfTurn); // prettier-ignore
+    return readerLinesOf(words, cuts, unheard);
   }
 
   /** AS-646. Null with no run, or one not settled yet. */
@@ -257,4 +234,4 @@ export function edgeOf(
   return Math.min(progress.confirmedUntilMs, words.at(-1)?.endMs ?? 0);
 }
 
-export { voiceByHand } from '../domain/conversation';
+export { voiceByHand } from '../../../shared/listening/conversation';

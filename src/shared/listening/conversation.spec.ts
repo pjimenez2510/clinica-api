@@ -8,7 +8,7 @@ import {
   type Turn,
   type TurnWord,
 } from './conversation';
-import type { WordVoice } from './final-pass';
+import type { WordVoice } from './transcript';
 
 let seq = 0;
 /** A word of 400 ms said by `voice`, from `startMs`. */

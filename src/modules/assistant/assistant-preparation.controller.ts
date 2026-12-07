@@ -27,10 +27,8 @@ import { RequirePermission } from '../../shared/http/auth.decorators';
 import { Timeout } from '../../shared/http/interceptors/timeout.interceptor';
 
 import { TranscriptErasureService } from './application/transcript-erasure.service';
-import {
-  ConversationService,
-  PREPARATION_LISTENING_CONVERSATION,
-} from './application/conversation.service';
+import { ConversationService } from './application/conversation.service';
+import { PREPARATION_LISTENING_CONVERSATION } from '../../shared/listening/conversation.port';
 import {
   ListeningAccess,
   type ListeningRequester,
@@ -54,7 +52,10 @@ import {
   withDictation,
   withRecordWrite,
 } from '../../shared/authorisation/assistant-sites';
-import { ListeningDto, ListeningTicketDto } from './dto/listening.dto';
+import {
+  ListeningDto,
+  ListeningTicketDto,
+} from '../../shared/http/listening/listening.dto';
 import { PreparationReadingDto } from './dto/preparation.dto';
 
 /** AS-623. The chart's reading is awaited: the service's limit, and a margin. */

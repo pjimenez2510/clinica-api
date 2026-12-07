@@ -63,7 +63,7 @@ const SERVICE_TYPES_OF_TODAY: Readonly<Record<string, number>> = {
   'src/modules/assistant/application/chart-proposal.service.ts': 1,
   'src/modules/clinical-record/application/clinical-history.service.ts': 3,
   'src/modules/assistant/application/consultation-vitals-reading.service.ts': 2,
-  'src/modules/assistant/application/conversation.service.ts': 3,
+  'src/modules/assistant/application/conversation.service.ts': 2,
   'src/modules/assistant/application/diagnosis-proposal.service.ts': 4,
   'src/modules/assistant/application/final-pass.service.ts': 1,
   'src/modules/assistant/application/listening.service.ts': 2,
