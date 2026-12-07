@@ -48,6 +48,7 @@ import type { PractitionerSigningService } from './practitioner-signing.service'
 import {
   ElectronicSignatureNotAvailableError,
   ElectronicSignaturePasswordInvalidError,
+  ElectronicSignatureUnavailableError,
 } from '../domain/practitioner-signing.errors';
 import type { SignatureBox } from '../domain/document-rendering.port';
 
@@ -458,6 +459,8 @@ const requester: ScopedRequester = { userId: 'user-1', sites: 'all' };
 class FakeSigning {
   refuse: Error | null = null;
   failSigning: Error | null = null;
+  /** What a misbehaving clinica-ai would return instead of an incremental update. */
+  replaceWith: Buffer | null = null;
   readonly signed: { pdf: Buffer; box: SignatureBox; password: string; qrUrl: string | null }[] = []; // prettier-ignore
 
   grant() {
@@ -477,7 +480,7 @@ class FakeSigning {
     if (this.failSigning) return Promise.reject(this.failSigning);
     this.signed.push({ pdf, box, password, qrUrl });
     return Promise.resolve({
-      content: Buffer.concat([pdf, Buffer.from(':signed')]),
+      content: this.replaceWith ?? Buffer.concat([pdf, Buffer.from(':signed')]),
       level: 'PAdES-B-LT' as const,
       timestamp: new Date(0),
       tsa: 'http://tsa.prueba.invalid',
@@ -1447,6 +1450,15 @@ describe('DOC-138 a DOC-141 el certificado de reposo firmado', () => {
       service.emit(request, requester, { password: 'clave' }),
     ).rejects.toBeInstanceOf(ElectronicSignatureNotAvailableError);
     expect(renderer.calls).toHaveLength(0);
+    expect(repository.renders).toHaveLength(0);
+  });
+
+  it('DOC-138 lo que vuelve firmado empieza con los bytes compuestos, o no se archiva', async () => {
+    signing.replaceWith = Buffer.from('%PDF-otra-cosa:signed');
+
+    await expect(
+      service.emit(request, requester, { password: 'clave' }),
+    ).rejects.toBeInstanceOf(ElectronicSignatureUnavailableError);
     expect(repository.renders).toHaveLength(0);
   });
 

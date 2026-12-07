@@ -26,6 +26,34 @@ export class PractitionerCertificateInvalidError extends ValidationError {
   }
 }
 
+/**
+ * DOC-135. The .p12 opened, and one of the chain files is not a certificate.
+ * Not `…_INVALID`: the password was right, and saying so is no oracle.
+ */
+export class PractitionerCertificateChainInvalidError extends ValidationError {
+  readonly code = 'PRACTITIONER_CERTIFICATE_CHAIN_INVALID';
+  override readonly userTitle =
+    'Uno de los certificados de la cadena no se pudo leer. Revise que sean los certificados (.cer, .crt o .pem) de su entidad';
+
+  constructor() {
+    super('A chain file is not a certificate');
+  }
+}
+
+/**
+ * DOC-135, DOC-140. The accredited entity revoked it: nothing may be signed
+ * with it, and the screen must not say «firmado» (DOC-100).
+ */
+export class PractitionerCertificateRevokedError extends ConflictError {
+  readonly code = 'PRACTITIONER_CERTIFICATE_REVOKED';
+  override readonly userTitle =
+    'La entidad que emitió su certificado de firma lo revocó. Cargue uno vigente en Mi cuenta; mientras tanto puede emitir el documento sin firma electrónica';
+
+  constructor() {
+    super('The certificate was revoked by its issuer');
+  }
+}
+
 /** DOC-135. Opens, and is outside its validity. */
 export class PractitionerCertificateExpiredError extends ValidationError {
   readonly code = 'PRACTITIONER_CERTIFICATE_EXPIRED';

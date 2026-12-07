@@ -3,7 +3,9 @@ import { z } from 'zod';
 import {
   ElectronicSignaturePasswordInvalidError,
   ElectronicSignatureUnavailableError,
+  PractitionerCertificateChainInvalidError,
   PractitionerCertificateInvalidError,
+  PractitionerCertificateRevokedError,
 } from '../domain/practitioner-signing.errors';
 import type {
   InspectedCertificate,
@@ -12,11 +14,13 @@ import type {
   SigningRequest,
 } from '../domain/practitioner-signing';
 
+// The columns' own lengths: a longer subject would be a P2000 500 at the
+// INSERT, so it is refused here as the chain file it came from.
 const inspectedSchema = z.object({
-  holder_name: z.string().min(1),
-  subject: z.string(),
-  issuer: z.string(),
-  serial_number: z.string(),
+  holder_name: z.string().min(1).max(200),
+  subject: z.string().max(500),
+  issuer: z.string().max(500),
+  serial_number: z.string().max(128),
   not_before: z.coerce.date(),
   not_after: z.coerce.date(),
   chain_complete: z.boolean(),
@@ -32,18 +36,30 @@ const signedSchema = z.object({
 
 const refusalSchema = z.object({ code: z.string() });
 
-/** Signing waits on a TSA over the internet, and B-LT on CRLs/OCSP too. */
-const MIN_SIGNING_TIMEOUT_MS = 30_000;
+function codeOf(body: unknown): string | null {
+  const refusal = refusalSchema.safeParse(body);
+  return refusal.success ? refusal.data.code : null;
+}
+
+/**
+ * Signing waits on a TSA over the internet (20 s each in `clinica-ai`), and
+ * B-LT on CRLs/OCSP too; a B-LT that cannot gather them asks the TSA again
+ * for B-T. Two stamps and the revocation lookups, with room to spare: below
+ * that the API would say «unavailable» while `clinica-ai` finished signing.
+ */
+const MIN_SIGNING_TIMEOUT_MS = 60_000;
 
 /**
  * DOC-135 to DOC-140 over CAI-073/CAI-074 (ADR-019). `clinica-ai` opens the
  * .p12 and signs with pyHanko; this adapter carries the bytes in base64 with
  * the shared secret and translates its refusals:
  *
- * - `PKCS12_INVALID`/`CERTIFICATE_INVALID` on inspect → the upload is refused
- *   (`PractitionerCertificateInvalidError`);
+ * - `PKCS12_INVALID` on inspect → the upload is refused
+ *   (`PractitionerCertificateInvalidError`); `CERTIFICATE_INVALID`, a chain
+ *   file that is no certificate (`PractitionerCertificateChainInvalidError`);
  * - `PKCS12_INVALID` on sign → the password typed now is wrong
  *   (`ElectronicSignaturePasswordInvalidError`, counted by DOC-143);
+ * - `CERTIFICATE_REVOKED` on either → `PractitionerCertificateRevokedError`;
  * - anything else, an error status, a timeout, no secret → unavailable
  *   (`ElectronicSignatureUnavailableError`): the document is still emitted
  *   unsigned if the practitioner wants (D-046).
@@ -78,9 +94,18 @@ export class ClinicaAiPdfSigning implements PdfSigningService {
       password,
       chain: chain.map((file) => file.toString('base64')),
     });
-    if (response.status === 422)
-      throw new PractitionerCertificateInvalidError();
-    const body = inspectedSchema.safeParse(await this.json(response));
+    const json = await this.json(response);
+    if (response.status === 422) {
+      switch (codeOf(json)) {
+        case 'CERTIFICATE_INVALID':
+          throw new PractitionerCertificateChainInvalidError();
+        case 'CERTIFICATE_REVOKED':
+          throw new PractitionerCertificateRevokedError();
+        default:
+          throw new PractitionerCertificateInvalidError();
+      }
+    }
+    const body = inspectedSchema.safeParse(json);
     if (!response.ok || !body.success) {
       throw new ElectronicSignatureUnavailableError();
     }
@@ -111,11 +136,14 @@ export class ClinicaAiPdfSigning implements PdfSigningService {
     });
     const body = await this.json(response);
     if (response.status === 422) {
-      const refusal = refusalSchema.safeParse(body);
-      if (refusal.success && refusal.data.code === 'PKCS12_INVALID') {
-        throw new ElectronicSignaturePasswordInvalidError();
+      switch (codeOf(body)) {
+        case 'PKCS12_INVALID':
+          throw new ElectronicSignaturePasswordInvalidError();
+        case 'CERTIFICATE_REVOKED':
+          throw new PractitionerCertificateRevokedError();
+        default:
+          throw new ElectronicSignatureUnavailableError();
       }
-      throw new ElectronicSignatureUnavailableError();
     }
     const signed = signedSchema.safeParse(body);
     if (!response.ok || !signed.success) {

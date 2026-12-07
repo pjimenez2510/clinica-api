@@ -9,8 +9,12 @@ import {
   composeLayout,
   type LayoutOptions,
 } from '../domain/document-layout';
-import { ElectronicSignatureNotAvailableError } from '../domain/practitioner-signing.errors';
+import {
+  ElectronicSignatureNotAvailableError,
+  ElectronicSignatureUnavailableError,
+} from '../domain/practitioner-signing.errors';
 import { PractitionerSigningService } from './practitioner-signing.service';
+import type { ElectronicSignatureRequest } from './practitioner-signing.types';
 import {
   DOCUMENT_RENDERER,
   type DocumentRenderer,
@@ -81,11 +85,6 @@ export interface SupersedeRequest extends RenderRequest {
   supersedesId: string;
   reason?: string | null;
   cause?: SupersedeCause;
-}
-
-/** DOC-138. The password of the practitioner's .p12, for this one signature (DOC-136). */
-export interface ElectronicSignatureRequest {
-  password: string;
 }
 
 /** DOC-109. What was annulled, and how. */
@@ -473,7 +472,7 @@ export class DocumentService {
     const grant =
       electronicSignature === undefined
         ? null
-        : await this.signing.grant(subject, requester.userId);
+        : await this.signing.grant(subject, requester);
 
     const issuedAt = new Date();
     const metadata = {
@@ -502,8 +501,14 @@ export class DocumentService {
         painted.signatureBox,
         electronicSignature.password,
         layout.frame.footer.verification?.url ?? null,
-        requester.userId,
+        requester,
       );
+      // DOC-138. A PAdES signature is an incremental update: what comes back
+      // starts with the very bytes composed here, or the clinical content
+      // filed would be whatever another process returned.
+      if (!startsWith(signed.content, painted.content)) {
+        throw new ElectronicSignatureUnavailableError();
+      }
       content = signed.content;
       signature = {
         certificateId: grant.certificate.id,
@@ -643,6 +648,20 @@ export class DocumentService {
   }
 
   /** The artefacts of one subject, newest first. */
+  /** DOC-144. Whether the caller may sign this document now (see `PractitionerSigningService.canSign`). */
+  async signable(
+    request: RenderRequest,
+    requester: ScopedRequester,
+  ): Promise<boolean> {
+    const subject = await this.sources.findSubject({
+      kind: request.kind,
+      subjectId: request.subjectId,
+      sites: requester.sites,
+    });
+    if (subject === null) throw new DocumentSubjectNotFoundError();
+    return this.signing.canSign(subject, requester.userId);
+  }
+
   async history(
     request: RenderRequest,
     requester: ScopedRequester,
@@ -903,4 +922,11 @@ function assertIssuable(subject: DocumentSubject): void {
       // for either, so there is nothing to refuse.
       return;
   }
+}
+
+function startsWith(content: Buffer, prefix: Buffer): boolean {
+  return (
+    content.length > prefix.length &&
+    content.subarray(0, prefix.length).equals(prefix)
+  );
 }

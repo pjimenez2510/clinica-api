@@ -7,7 +7,10 @@ import {
 } from '../domain/practitioner-signing';
 
 /**
- * DOC-143. Wrong passwords per user in a sliding window, held IN THE PROCESS.
+ * DOC-143. Attempts per user in a sliding window, held IN THE PROCESS. An
+ * attempt is reserved before the password is tried and counts until settled:
+ * Node runs `reserve` to the end before any other request, so a burst of
+ * parallel signatures cannot all pass the check.
  *
  * ⚠️ A KNOWN LIMIT, NOT AN OVERSIGHT: with several replicas of the API each
  * counts on its own, and a restart forgets. The clinic runs ONE API process;
@@ -18,25 +21,36 @@ import {
  */
 @Injectable()
 export class InMemorySignatureLockout implements SignatureLockout {
-  private readonly failures = new Map<string, number[]>();
+  private readonly attempts = new Map<string, number[]>();
 
   isLocked(userId: string, now: Date): boolean {
     return this.recent(userId, now).length >= MAX_WRONG_PASSWORDS;
   }
 
-  recordFailure(userId: string, now: Date): void {
-    this.failures.set(userId, [...this.recent(userId, now), now.getTime()]);
+  reserve(userId: string, now: Date): boolean {
+    if (this.isLocked(userId, now)) return false;
+    this.attempts.set(userId, [...this.recent(userId, now), now.getTime()]);
+    return true;
+  }
+
+  release(userId: string, at: Date): void {
+    const kept = [...(this.attempts.get(userId) ?? [])];
+    const index = kept.lastIndexOf(at.getTime());
+    if (index === -1) return;
+    kept.splice(index, 1);
+    if (kept.length === 0) this.attempts.delete(userId);
+    else this.attempts.set(userId, kept);
   }
 
   clear(userId: string): void {
-    this.failures.delete(userId);
+    this.attempts.delete(userId);
   }
 
   private recent(userId: string, now: Date): number[] {
     const since = now.getTime() - LOCKOUT_WINDOW_MS;
-    const kept = (this.failures.get(userId) ?? []).filter((at) => at > since);
-    if (kept.length === 0) this.failures.delete(userId);
-    else this.failures.set(userId, kept);
+    const kept = (this.attempts.get(userId) ?? []).filter((at) => at > since);
+    if (kept.length === 0) this.attempts.delete(userId);
+    else this.attempts.set(userId, kept);
     return kept;
   }
 }

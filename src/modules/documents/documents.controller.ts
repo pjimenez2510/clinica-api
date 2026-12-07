@@ -35,8 +35,10 @@ import {
   DocumentRenderDto,
   EmitRequestDto,
   RenderRequestDto,
+  SignabilityDto,
   SupersedeRequestDto,
   type DocumentRenderResponse,
+  type SignabilityResponse,
 } from './dto/documents.dto';
 import { sendPdf, sendStored } from '../../shared/http/send-file';
 import {
@@ -315,6 +317,30 @@ export class DocumentsController {
       this.requester(req, 'record:read'),
     );
     return renders.map(toRenderResponse);
+  }
+
+  /**
+   * DOC-144. Whether «Firmar y emitir» is offered to the caller for this
+   * document: only to whoever issued it, with a valid certificate loaded,
+   * and while it is not annulled.
+   */
+  @Get('subjects/:kind/:subjectId/signature')
+  @RequirePermission('record:write', 'query')
+  @ApiOperation({ summary: 'Saber si el usuario puede firmar electrónicamente este documento' }) // prettier-ignore
+  @ApiOkResponse({ type: SignabilityDto })
+  async signability(
+    @Param('kind') kind: string,
+    @Param('subjectId', ParseUUIDPipe) subjectId: string,
+    @Req() req: Request,
+  ): Promise<SignabilityResponse> {
+    if (!isRequestableClinicalKind(kind))
+      throw new DocumentRenderNotFoundError();
+    return {
+      signable: await this.documents.signable(
+        { kind, subjectId },
+        this.writerRequester(req),
+      ),
+    };
   }
 
   /** DOC-129. The sites where the caller holds `record:read` and `record:write`. */

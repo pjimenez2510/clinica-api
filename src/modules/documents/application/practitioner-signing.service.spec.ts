@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
-import type { AccessAuditRecorder } from '../../../shared/audit/access-audit.port';
+import type {
+  AccessAuditRecorder,
+  WriteAudit,
+} from '../../../shared/audit/access-audit.port';
 import { sampleSubject } from '../domain/document-samples';
 import type { DocumentSubject } from '../domain/document-source';
 import {
@@ -9,6 +12,7 @@ import {
   ElectronicSignaturePasswordInvalidError,
   PractitionerCertificateExpiredError,
   PractitionerCertificateNotFoundError,
+  PractitionerCertificateRevokedError,
   PractitionerCertificateTooLargeError,
 } from '../domain/practitioner-signing.errors';
 import type {
@@ -53,10 +57,13 @@ function inspected(offsetFromNow: {
 
 class FakeCertificates implements PractitionerCertificateRepository {
   rows: (StoredPractitionerCertificate & { active: boolean; userId: string })[] = []; // prettier-ignore
+  /** The trail rows the real one writes in the same transaction. */
+  audits: (WriteAudit & { resourceId: string })[] = [];
 
   replaceActive(
     certificate: NewPractitionerCertificate,
     at: Date,
+    audit: WriteAudit,
   ): Promise<PractitionerCertificateSummary> {
     for (const row of this.rows) if (row.userId === certificate.userId) row.active = false; // prettier-ignore
     const row = {
@@ -66,6 +73,7 @@ class FakeCertificates implements PractitionerCertificateRepository {
       active: true,
     };
     this.rows.push(row);
+    this.audits.push({ ...audit, resourceId: row.id });
     return Promise.resolve(row);
   }
 
@@ -75,10 +83,16 @@ class FakeCertificates implements PractitionerCertificateRepository {
     );
   }
 
-  retireActive(userId: string): Promise<boolean> {
+  retireActive(
+    userId: string,
+    _at: Date,
+    audit: WriteAudit,
+  ): Promise<string | null> {
     const row = this.rows.find((r) => r.userId === userId && r.active);
-    if (row) row.active = false;
-    return Promise.resolve(row !== undefined);
+    if (row === undefined) return Promise.resolve(null);
+    row.active = false;
+    this.audits.push({ ...audit, resourceId: row.id });
+    return Promise.resolve(row.id);
   }
 }
 
@@ -102,12 +116,15 @@ class FakePdfSigning implements PdfSigningService {
   certificate = inspected({ from: -DAY, to: 365 * DAY });
   requests: SigningRequest[] = [];
   refuseSign: Error | null = null;
+  /** Answers on a later turn, as clinica-ai does: parallel calls overlap. */
+  slow = false;
   inspect(): Promise<InspectedCertificate> {
     return Promise.resolve(this.certificate);
   }
-  sign(request: SigningRequest): Promise<SignedPdf> {
+  async sign(request: SigningRequest): Promise<SignedPdf> {
     this.requests.push({ ...request, pkcs12: Buffer.from(request.pkcs12) });
-    if (this.refuseSign) return Promise.reject(this.refuseSign);
+    if (this.slow) await new Promise((resolve) => setTimeout(resolve, 5));
+    if (this.refuseSign) throw this.refuseSign;
     return Promise.resolve({
       content: Buffer.from('signed'),
       level: 'PAdES-B-LT',
@@ -123,8 +140,13 @@ class CountingLockout implements SignatureLockout {
   isLocked(userId: string) {
     return (this.counts.get(userId) ?? 0) >= MAX_WRONG_PASSWORDS;
   }
-  recordFailure(userId: string) {
+  reserve(userId: string) {
+    if (this.isLocked(userId)) return false;
     this.counts.set(userId, (this.counts.get(userId) ?? 0) + 1);
+    return true;
+  }
+  release(userId: string) {
+    this.counts.set(userId, (this.counts.get(userId) ?? 1) - 1);
   }
   clear(userId: string) {
     this.counts.delete(userId);
@@ -166,7 +188,7 @@ const BOX = { page: 0, x1: 1, y1: 2, x2: 3, y2: 4 };
 
 describe('DOC-135 cargar el certificado del profesional', () => {
   it('DOC-135 guarda el .p12 sellado, nunca en claro, y deja rastro', async () => {
-    const { service, certificates, audit } = setup();
+    const { service, certificates } = setup();
 
     const summary = await service.upload(P12, 'clave', [], actor);
 
@@ -174,7 +196,8 @@ describe('DOC-135 cargar el certificado del profesional', () => {
     expect(row!.encryptedPkcs12.equals(P12)).toBe(false);
     expect(row!.chainComplete).toBe(true);
     expect(summary).not.toHaveProperty('encryptedPkcs12');
-    expect(audit.entries).toMatchObject([
+    // In the repository's transaction, not after it (G5).
+    expect(certificates.audits).toMatchObject([
       { userId: USER, resourceType: 'practitioner_signing_certificate', action: 'CREATE' }, // prettier-ignore
     ]);
   });
@@ -182,7 +205,10 @@ describe('DOC-135 cargar el certificado del profesional', () => {
   it('DOC-136 la clave no queda en la fila ni en el rastro', async () => {
     const { service, certificates, audit } = setup();
     await service.upload(P12, 'clave-secreta-única', [], actor);
+    const grant = await service.grant(certificateOf(USER), actor);
+    await service.sign(grant, Buffer.from('pdf'), BOX, 'clave-secreta-única', null, actor); // prettier-ignore
     expect(JSON.stringify(certificates.rows)).not.toContain('clave-secreta-única'); // prettier-ignore
+    expect(JSON.stringify(certificates.audits)).not.toContain('clave-secreta-única'); // prettier-ignore
     expect(JSON.stringify(audit.entries)).not.toContain('clave-secreta-única');
   });
 
@@ -220,10 +246,10 @@ describe('DOC-135 cargar el certificado del profesional', () => {
 
 describe('DOC-137 ver y quitar el certificado', () => {
   it('DOC-137 quitarlo lo retira, deja rastro, y ya no hay certificado', async () => {
-    const { service, audit } = setup();
+    const { service, certificates } = setup();
     await service.upload(P12, 'clave', [], actor);
     await service.retire(actor);
-    expect(audit.entries.at(-1)).toMatchObject({ action: 'UPDATE' });
+    expect(certificates.audits.at(-1)).toMatchObject({ action: 'UPDATE', resourceId: 'cert-1' }); // prettier-ignore
     await expect(service.mine(USER)).rejects.toBeInstanceOf(
       PractitionerCertificateNotFoundError,
     );
@@ -237,15 +263,15 @@ describe('DOC-139 quién puede firmar qué', () => {
   it('DOC-139 sólo quien emitió el certificado, con un certificado activo y vigente', async () => {
     const { service } = setup();
     await expect(
-      service.grant(certificateOf(USER), USER),
+      service.grant(certificateOf(USER), actor),
     ).rejects.toBeInstanceOf(ElectronicSignatureNotAvailableError);
     await service.upload(P12, 'clave', [], actor);
 
     await expect(
-      service.grant(certificateOf(USER), USER),
+      service.grant(certificateOf(USER), actor),
     ).resolves.toBeDefined();
     await expect(
-      service.grant(certificateOf('otro-medico'), USER),
+      service.grant(certificateOf('otro-medico'), actor),
     ).rejects.toBeInstanceOf(ElectronicSignatureNotAvailableError);
   });
 
@@ -253,7 +279,7 @@ describe('DOC-139 quién puede firmar qué', () => {
     const { service } = setup();
     await service.upload(P12, 'clave', [], actor);
     await expect(
-      service.grant(sampleSubject('PRESCRIPTION', new Date()), USER),
+      service.grant(sampleSubject('PRESCRIPTION', new Date()), actor),
     ).rejects.toBeInstanceOf(ElectronicSignatureNotAvailableError);
 
     const subject = certificateOf(USER);
@@ -265,7 +291,7 @@ describe('DOC-139 quién puede firmar qué', () => {
         form: { ...subject.data.form, revocation: { reason: 'x', at: new Date() } as never }, // prettier-ignore
       },
     };
-    await expect(service.grant(annulled, USER)).rejects.toBeInstanceOf(
+    await expect(service.grant(annulled, actor)).rejects.toBeInstanceOf(
       ElectronicSignatureNotAvailableError,
     );
   });
@@ -275,7 +301,7 @@ describe('DOC-139 quién puede firmar qué', () => {
     await service.upload(P12, 'clave', [], actor);
     certificates.rows[0]!.notAfter = new Date(Date.now() - DAY);
     await expect(
-      service.grant(certificateOf(USER), USER),
+      service.grant(certificateOf(USER), actor),
     ).rejects.toBeInstanceOf(ElectronicSignatureNotAvailableError);
   });
 });
@@ -284,9 +310,9 @@ describe('DOC-138 DOC-140 DOC-143 firmar', () => {
   it('DOC-138 firma con el .p12 abierto, el nombre del titular y el QR; y lo borra de memoria', async () => {
     const { service, pdf, vault } = setup();
     await service.upload(P12, 'clave', [], actor);
-    const grant = await service.grant(certificateOf(USER), USER);
+    const grant = await service.grant(certificateOf(USER), actor);
 
-    const signed = await service.sign(grant, Buffer.from('pdf'), BOX, 'clave', 'https://clinica.test/verificar/X', USER); // prettier-ignore
+    const signed = await service.sign(grant, Buffer.from('pdf'), BOX, 'clave', 'https://clinica.test/verificar/X', actor); // prettier-ignore
 
     expect(signed.level).toBe('PAdES-B-LT');
     const [request] = pdf.requests;
@@ -296,15 +322,67 @@ describe('DOC-138 DOC-140 DOC-143 firmar', () => {
       'VALIDAR EN: https://clinica.test/verificar/X',
     );
     expect(request!.box).toEqual(BOX);
-    // SRI-025's rule: the opened .p12 does not outlive the call.
+    // This service's own copy of the opened .p12 is zeroed after the call.
     expect(vault.opened[0]!.every((byte) => byte === 0)).toBe(true);
+  });
+
+  it('DOC-143 una ráfaga en paralelo con claves erradas no pasa de cinco intentos', async () => {
+    const { service, pdf } = setup();
+    await service.upload(P12, 'clave', [], actor);
+    const grant = await service.grant(certificateOf(USER), actor);
+    pdf.refuseSign = new ElectronicSignaturePasswordInvalidError();
+    pdf.slow = true;
+
+    const outcomes = await Promise.all(
+      Array.from(
+        { length: 20 },
+        (_, i) =>
+        service.sign(grant, Buffer.from('pdf'), BOX, `mala-${i}`, null, actor).catch((e: unknown) => e), // prettier-ignore
+      ),
+    );
+
+    expect(pdf.requests).toHaveLength(MAX_WRONG_PASSWORDS);
+    expect(outcomes.filter((e) => e instanceof ElectronicSignatureLockedError)).toHaveLength(20 - MAX_WRONG_PASSWORDS); // prettier-ignore
+  });
+
+  it('DOC-143 cada intento queda en la bitácora con su resultado, sin la clave', async () => {
+    const { service, pdf, audit } = setup();
+    await service.upload(P12, 'clave', [], actor);
+    const grant = await service.grant(certificateOf(USER), actor);
+    const sign = (password: string) => service.sign(grant, Buffer.from('pdf'), BOX, password, null, actor).catch(() => undefined); // prettier-ignore
+
+    await sign('clave');
+    pdf.refuseSign = new ElectronicSignaturePasswordInvalidError();
+    for (let i = 0; i < MAX_WRONG_PASSWORDS; i++) await sign('mala-1234');
+    await sign('mala-1234');
+
+    expect(audit.entries.map((e) => e.action)).toEqual([
+      'SIGNATURE',
+      ...Array.from({ length: MAX_WRONG_PASSWORDS }, () => 'SIGNATURE_WRONG_PASSWORD'), // prettier-ignore
+      'SIGNATURE_LOCKED',
+    ]);
+    expect(audit.entries.every((e) => e.resourceId === 'cert-1')).toBe(true);
+    expect(JSON.stringify(audit.entries)).not.toContain('mala-1234');
+  });
+
+  it('DOC-140 un certificado revocado no firma y no cuenta como clave errada', async () => {
+    const { service, pdf, audit } = setup();
+    await service.upload(P12, 'clave', [], actor);
+    const grant = await service.grant(certificateOf(USER), actor);
+    pdf.refuseSign = new PractitionerCertificateRevokedError();
+    for (let i = 0; i < MAX_WRONG_PASSWORDS + 1; i++) {
+      await expect(
+        service.sign(grant, Buffer.from('pdf'), BOX, 'clave', null, actor),
+      ).rejects.toBeInstanceOf(PractitionerCertificateRevokedError);
+    }
+    expect(audit.entries.at(-1)).toMatchObject({ action: 'SIGNATURE_FAILED' });
   });
 
   it('DOC-143 tras cinco claves erradas en la ventana, bloquea; una correcta antes limpia la cuenta', async () => {
     const { service, pdf } = setup();
     await service.upload(P12, 'clave', [], actor);
-    const grant = await service.grant(certificateOf(USER), USER);
-    const sign = () => service.sign(grant, Buffer.from('pdf'), BOX, 'mala', null, USER); // prettier-ignore
+    const grant = await service.grant(certificateOf(USER), actor);
+    const sign = () => service.sign(grant, Buffer.from('pdf'), BOX, 'mala', null, actor); // prettier-ignore
 
     pdf.refuseSign = new ElectronicSignaturePasswordInvalidError();
     for (let i = 0; i < MAX_WRONG_PASSWORDS - 1; i++) {
@@ -316,25 +394,25 @@ describe('DOC-138 DOC-140 DOC-143 firmar', () => {
     pdf.refuseSign = new ElectronicSignaturePasswordInvalidError();
     for (let i = 0; i < MAX_WRONG_PASSWORDS - 1; i++) await sign().catch(() => undefined); // prettier-ignore
     await expect(
-      service.grant(certificateOf(USER), USER),
+      service.grant(certificateOf(USER), actor),
     ).resolves.toBeDefined();
 
     await sign().catch(() => undefined);
     await expect(
-      service.grant(certificateOf(USER), USER),
+      service.grant(certificateOf(USER), actor),
     ).rejects.toBeInstanceOf(ElectronicSignatureLockedError);
   });
 
   it('DOC-140 un fallo que no es la clave no cuenta para el bloqueo', async () => {
     const { service, pdf } = setup();
     await service.upload(P12, 'clave', [], actor);
-    const grant = await service.grant(certificateOf(USER), USER);
+    const grant = await service.grant(certificateOf(USER), actor);
     pdf.refuseSign = new Error('tsa down');
     for (let i = 0; i < MAX_WRONG_PASSWORDS + 1; i++) {
-      await service.sign(grant, Buffer.from('pdf'), BOX, 'clave', null, USER).catch(() => undefined); // prettier-ignore
+      await service.sign(grant, Buffer.from('pdf'), BOX, 'clave', null, actor).catch(() => undefined); // prettier-ignore
     }
     await expect(
-      service.grant(certificateOf(USER), USER),
+      service.grant(certificateOf(USER), actor),
     ).resolves.toBeDefined();
   });
 });

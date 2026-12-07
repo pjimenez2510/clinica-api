@@ -295,3 +295,10 @@ const verificationSchema = z.object({
 
 /** Response of GET /documents/verify/:code. */
 export class DocumentVerificationDto extends createZodDto(verificationSchema) {}
+
+/** DOC-144. Whether «Firmar y emitir» is offered to the caller. */
+const signabilitySchema = z.object({ signable: z.boolean() });
+
+export class SignabilityDto extends createZodDto(signabilitySchema) {}
+
+export type SignabilityResponse = z.infer<typeof signabilitySchema>;

@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   ElectronicSignaturePasswordInvalidError,
   ElectronicSignatureUnavailableError,
+  PractitionerCertificateChainInvalidError,
   PractitionerCertificateInvalidError,
+  PractitionerCertificateRevokedError,
 } from '../domain/practitioner-signing.errors';
 import { ClinicaAiPdfSigning, splitPem } from './clinica-ai.pdf-signing';
 
@@ -39,7 +41,8 @@ const request = {
   qr: 'FIRMADO POR: PROFESIONAL',
 };
 
-describe('DOC-135 DOC-138 DOC-140 el cliente de clinica-ai (CAI-073, CAI-074)', () => {
+// clinica-ai's side of this contract: its CAI-073 and CAI-074.
+describe('DOC-135 DOC-138 DOC-140 el cliente de clinica-ai', () => {
   it('DOC-135 inspect lleva el .p12 en base64 con el secreto y traduce la respuesta', async () => {
     const { signing, calls } = adapter(() =>
       json(200, {
@@ -74,6 +77,29 @@ describe('DOC-135 DOC-138 DOC-140 el cliente de clinica-ai (CAI-073, CAI-074)', 
     ).rejects.toBeInstanceOf(PractitionerCertificateInvalidError);
   });
 
+  it('DOC-135 una cadena ilegible y un certificado revocado tienen su propio error; un sujeto que no cabe, no se guarda', async () => {
+    await expect(
+      adapter(() => json(422, { code: 'CERTIFICATE_INVALID' })).signing.inspect(Buffer.from('p12'), 'clave', [Buffer.from('c')]), // prettier-ignore
+    ).rejects.toBeInstanceOf(PractitionerCertificateChainInvalidError);
+    await expect(
+      adapter(() => json(422, { code: 'CERTIFICATE_REVOKED' })).signing.inspect(Buffer.from('p12'), 'clave', []), // prettier-ignore
+    ).rejects.toBeInstanceOf(PractitionerCertificateRevokedError);
+    await expect(
+      adapter(() =>
+        json(200, {
+          holder_name: 'PROFESIONAL',
+          subject: 'CN='.padEnd(501, 'X'),
+          issuer: 'CN=AC',
+          serial_number: '01',
+          not_before: new Date(Date.now() - DAY).toISOString(),
+          not_after: new Date(Date.now() + 365 * DAY).toISOString(),
+          chain_complete: true,
+          chain_pem: [],
+        }),
+      ).signing.inspect(Buffer.from('p12'), 'clave', []),
+    ).rejects.toBeInstanceOf(ElectronicSignatureUnavailableError);
+  });
+
   it('DOC-138 sign manda cada certificado de la cadena por separado y devuelve los bytes firmados', async () => {
     const { signing, calls } = adapter(() =>
       json(200, {
@@ -100,6 +126,9 @@ describe('DOC-135 DOC-138 DOC-140 el cliente de clinica-ai (CAI-073, CAI-074)', 
         request,
       ),
     ).rejects.toBeInstanceOf(ElectronicSignaturePasswordInvalidError);
+    await expect(
+      adapter(() => json(422, { code: 'CERTIFICATE_REVOKED' })).signing.sign(request), // prettier-ignore
+    ).rejects.toBeInstanceOf(PractitionerCertificateRevokedError);
 
     for (const respond of [
       () => json(503, { code: 'TSA_UNAVAILABLE' }),

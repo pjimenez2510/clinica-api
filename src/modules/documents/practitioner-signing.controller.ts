@@ -19,11 +19,9 @@ import type { Request } from 'express';
 
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import { RequirePermission } from '../../shared/http/auth.decorators';
+import type { Requester } from '../../shared/kernel/requester';
 
-import {
-  PractitionerSigningService,
-  type Actor,
-} from './application/practitioner-signing.service';
+import { PractitionerSigningService } from './application/practitioner-signing.service';
 import { toPractitionerCertificateResponse } from './documents.presenter';
 import {
   PractitionerCertificateDto,
@@ -87,7 +85,7 @@ export class PractitionerSigningController {
     await this.signing.retire(this.actor(req));
   }
 
-  private actor(req: Request): Actor {
+  private actor(req: Request): Requester {
     return {
       userId: this.currentUser.requireUserId(),
       ip: req.ip,

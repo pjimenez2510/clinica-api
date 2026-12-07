@@ -1,3 +1,5 @@
+import type { WriteAudit } from '../../../shared/audit/access-audit.port';
+
 import type { SignatureBox } from './document-rendering.port';
 
 /**
@@ -54,14 +56,23 @@ export interface NewPractitionerCertificate {
 }
 
 export interface PractitionerCertificateRepository {
-  /** DOC-135. Retires the user's active one (if any) and files this, in one transaction. */
+  /**
+   * DOC-135. Retires the user's active one (if any) and files this, in one
+   * transaction — with its trail row inside it: a certificate that can sign
+   * is never loaded without a record of who loaded it.
+   */
   replaceActive(
     certificate: NewPractitionerCertificate,
     at: Date,
+    audit: WriteAudit,
   ): Promise<PractitionerCertificateSummary>;
   findActive(userId: string): Promise<StoredPractitionerCertificate | null>;
-  /** DOC-137. `false` when there was none to retire. */
-  retireActive(userId: string, at: Date): Promise<boolean>;
+  /** DOC-137. The id of the row retired, or null when there was none; the trail row goes in the same transaction. */
+  retireActive(
+    userId: string,
+    at: Date,
+    audit: WriteAudit,
+  ): Promise<string | null>;
 }
 export const PRACTITIONER_CERTIFICATE_REPOSITORY = Symbol(
   'PractitionerCertificateRepository',
@@ -114,10 +125,21 @@ export interface PdfSigningService {
 }
 export const PDF_SIGNING_SERVICE = Symbol('PdfSigningService');
 
-/** DOC-143. Wrong passwords per user, inside a window. */
+/**
+ * DOC-143. Wrong passwords per user, inside a window.
+ *
+ * An attempt is RESERVED before the password leaves for `clinica-ai` and
+ * counts as a wrong one until it is settled: checking first and counting
+ * after the answer let a burst of parallel requests all pass the check
+ * before the first failure was counted.
+ */
 export interface SignatureLockout {
   isLocked(userId: string, now: Date): boolean;
-  recordFailure(userId: string, now: Date): void;
+  /** Counts an attempt at `now`; false, and nothing counted, when the user is locked. */
+  reserve(userId: string, now: Date): boolean;
+  /** Gives back the attempt reserved at `at`: it failed for a reason that is not the password. */
+  release(userId: string, at: Date): void;
+  /** The password was right: the count starts again. */
   clear(userId: string): void;
 }
 export const SIGNATURE_LOCKOUT = Symbol('SignatureLockout');

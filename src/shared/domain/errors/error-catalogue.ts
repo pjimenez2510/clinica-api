@@ -1628,6 +1628,10 @@ export const DOMAIN_ERROR_CODES = [
   //   * `PRACTITIONER_CERTIFICATE_INVALID` (422) — el .p12 no abre con esa
   //     clave o no es un .p12. **Uno solo para los dos**: distinguirlos es un
   //     oráculo para quien adivina la clave de un .p12 robado.
+  //   * `PRACTITIONER_CERTIFICATE_CHAIN_INVALID` (422) — el .p12 abrió y un
+  //     archivo de la cadena no es un certificado.
+  //   * `PRACTITIONER_CERTIFICATE_REVOKED` (409) — la entidad lo revocó: ni
+  //     se carga ni se firma con él.
   //   * `PRACTITIONER_CERTIFICATE_EXPIRED` (422), `…_TOO_LARGE` (422).
   //   * `PRACTITIONER_CERTIFICATE_NOT_FOUND` (404) — no tiene uno vigente.
   //   * `PRACTITIONER_CERTIFICATE_STORE_NOT_CONFIGURED` (503) — falta la
@@ -1640,6 +1644,8 @@ export const DOMAIN_ERROR_CODES = [
   //     TSA no responden, o la firma no validó. Nada se archivó.
   //   * `ELECTRONIC_SIGNATURE_LOCKED` (429) — DOC-143.
   'PRACTITIONER_CERTIFICATE_INVALID',
+  'PRACTITIONER_CERTIFICATE_CHAIN_INVALID',
+  'PRACTITIONER_CERTIFICATE_REVOKED',
   'PRACTITIONER_CERTIFICATE_EXPIRED',
   'PRACTITIONER_CERTIFICATE_TOO_LARGE',
   'PRACTITIONER_CERTIFICATE_NOT_FOUND',

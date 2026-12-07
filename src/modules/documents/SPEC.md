@@ -1839,12 +1839,20 @@ nota, en entregas aparte; el B-LTA periódico, también.
   no tiene certificado vigente, o el documento no es un certificado médico,
   o el certificado médico está anulado, ENTONCES el sistema DEBERÁ
   rechazarlo con `ELECTRONIC_SIGNATURE_NOT_AVAILABLE` **sin archivar nada**.
+  La base lo garantiza también (`trg_document_render_signature_belongs`):
+  una firma archivada es del certificado de quien emite, de un certificado
+  médico no anulado y con el sello dentro de la vigencia; el `FOR SHARE`
+  sobre el certificado médico ordena la firma con una anulación simultánea.
 
 - **DOC-140** — SI la clave no abre el .p12, ENTONCES el sistema DEBERÁ
   rechazarlo con `ELECTRONIC_SIGNATURE_PASSWORD_INVALID` sin archivar nada; y
   SI `clinica-ai` o la autoridad de sellado de tiempo no responden, o la
   firma producida no valida, ENTONCES DEBERÁ rechazarlo con
-  `ELECTRONIC_SIGNATURE_UNAVAILABLE` sin archivar nada. En ningún caso DEBERÁ
+  `ELECTRONIC_SIGNATURE_UNAVAILABLE` sin archivar nada; y SI la entidad
+  revocó el certificado, ENTONCES DEBERÁ rechazarlo con
+  `PRACTITIONER_CERTIFICATE_REVOKED`, sin contarlo como clave errada. Lo que
+  `clinica-ai` devuelva firmado DEBERÁ empezar con los bytes compuestos (una
+  actualización incremental), o no se archiva. En ningún caso DEBERÁ
   impedir emitir el mismo documento sin firma electrónica (D-046).
 
 - **DOC-141** — MIENTRAS un PDF se componga para firmarse, su leyenda del IESS
@@ -1859,15 +1867,21 @@ nota, en entregas aparte; el B-LTA periódico, también.
   `PAdES-B-T`/`PAdES-B-LT` (`CHECK` en la base, que rechaza también el
   nivel `NULL` con las demás puestas).
 
-- **DOC-143** — SI un mismo usuario falla la clave del .p12 más de 5 veces en
-  15 minutos, ENTONCES el sistema DEBERÁ rechazar sus siguientes intentos de
-  firma durante ese plazo, con `ELECTRONIC_SIGNATURE_LOCKED`.
+- **DOC-143** — SI un mismo usuario acumula 5 intentos de firma con clave
+  errada en 15 minutos, ENTONCES el sistema DEBERÁ rechazar sus siguientes
+  intentos durante ese plazo, con `ELECTRONIC_SIGNATURE_LOCKED`. El intento
+  se reserva **antes** de mandar la clave, de modo que una ráfaga en paralelo
+  tampoco pasa de 5; y cada intento —firmado, clave errada, bloqueado o
+  fallido— DEBERÁ quedar en `access_audit` sobre la fila del certificado, sin
+  la clave.
 
 ### En pantalla
 
 - **DOC-144** — La acción «Firmar y emitir» DEBERÁ ofrecerse sólo al
   profesional del certificado médico que tenga certificado vigente, junto a
-  la emisión sin firma; y la fila de un PDF firmado DEBERÁ decir «Firmado
+  la emisión sin firma —lo decide el servidor en
+  `GET /documents/subjects/:kind/:subjectId/signature`, con las reglas de
+  DOC-139—; y la fila de un PDF firmado DEBERÁ decir «Firmado
   electrónicamente», que **ninguna** otra fila dice (DOC-100).
 
 - **DOC-100** — El sistema **NO DEBERÁ** afirmar que un artefacto está firmado
@@ -1897,6 +1911,16 @@ nota, en entregas aparte; el B-LTA periódico, también.
 | `ENCOUNTER_SUMMARY_NOT_AVAILABLE` | 409 | DOC-111. La atención no tiene nota 002 firmada, o está anulada: no hay nada que resumir |
 | `CLINICAL_RECORD_COPY_NOT_AVAILABLE` | 409 | DOC-118. La solicitud no es de copia de la historia clínica, o no está atendida: nadie autorizó la entrega |
 | `ORDER_RESULTS_NOT_AVAILABLE` | 409 | DOC-125. La orden está emitida y todavía no tiene ningún informe: no hay resultados que imprimir |
+| `PRACTITIONER_CERTIFICATE_INVALID` | 422 | DOC-135. El .p12 no abre con esa clave o no es un .p12: **uno solo para los dos** |
+| `PRACTITIONER_CERTIFICATE_CHAIN_INVALID` | 422 | DOC-135. El .p12 abrió y un archivo de la cadena no es un certificado |
+| `PRACTITIONER_CERTIFICATE_REVOKED` | 409 | DOC-135, DOC-140. La entidad lo revocó: ni se carga ni se firma con él |
+| `PRACTITIONER_CERTIFICATE_EXPIRED`, `…_TOO_LARGE` | 422 | DOC-135 |
+| `PRACTITIONER_CERTIFICATE_NOT_FOUND` | 404 | DOC-137 |
+| `PRACTITIONER_CERTIFICATE_STORE_NOT_CONFIGURED` | 503 | Falta la clave maestra de ADR-004 |
+| `ELECTRONIC_SIGNATURE_NOT_AVAILABLE` | 409 | DOC-139 |
+| `ELECTRONIC_SIGNATURE_PASSWORD_INVALID` | 422 | DOC-140 |
+| `ELECTRONIC_SIGNATURE_UNAVAILABLE` | 503 | DOC-140 |
+| `ELECTRONIC_SIGNATURE_LOCKED` | 429 | DOC-143 |
 
 ## 9. Niveles de prueba
 
@@ -1917,9 +1941,9 @@ nota, en entregas aparte; el B-LTA periódico, también.
 | DOC-050 a DOC-056 | Unitarias sobre el normalizador de imagen, con ficheros sintéticos |
 | DOC-013, DOC-079 | **Sin prueba, porque no hay código.** Están declarados y no construidos, y el `Estado: borrador` de este documento es lo que lo hace legítimo |
 | DOC-135, DOC-137, DOC-139, DOC-140, DOC-143 | Unitarias del servicio con dobles de los puertos, e **integración por HTTP** (`practitioner-signing-http.spec.ts`) con el adaptador de firma falso: subir, ver, quitar, firmar y cada rechazo sin fila archivada |
-| DOC-136 | **Integración contra PostgreSQL real:** tras subir y firmar, ninguna columna de ninguna fila de las dos tablas contiene la clave ni el .p12 en claro |
+| DOC-136 | **Integración por HTTP contra PostgreSQL real:** tras subir y firmar con una clave centinela, ninguna fila de `practitioner_signing_certificate`, `document_render` ni `access_audit` contiene la clave ni el .p12 en claro (hex, base64 ni bytes) |
 | DOC-138, DOC-141 | Unitarias de la composición (leyenda, pie, rectángulo del recuadro) e integración por HTTP de la fila firmada; la firma real, en `clinica-ai` (CAI-074) y en el recorrido F-04 |
-| DOC-142 | **Integración contra PostgreSQL real, por SQL directo:** el `CHECK` rechaza columnas a medias y el nivel `NULL`; control positivo con las cuatro |
+| DOC-142 | **Integración contra PostgreSQL real, por SQL directo:** el `CHECK` rechaza columnas a medias y el nivel `NULL`; control positivo con las cuatro. El disparador de DOC-139: otro emisor, sello fuera de vigencia, una receta y un certificado anulado, con control positivo |
 | DOC-100, DOC-144 | Unitarias de componente en `clinica-web` y el recorrido F-04 de la firma |
 
 ## 10. Preguntas abiertas

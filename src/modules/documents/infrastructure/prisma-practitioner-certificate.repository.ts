@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
+import type { WriteAudit } from '../../../shared/audit/access-audit.port';
+import { recordInTransaction } from '../../../shared/infrastructure/audit/access-audit-in-transaction';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 import type {
   NewPractitionerCertificate,
@@ -22,13 +24,14 @@ export class PrismaPractitionerCertificateRepository implements PractitionerCert
   async replaceActive(
     certificate: NewPractitionerCertificate,
     at: Date,
+    audit: WriteAudit,
   ): Promise<PractitionerCertificateSummary> {
-    const row = await this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction(async (tx) => {
       await tx.practitionerSigningCertificate.updateMany({
         where: { userId: certificate.userId, active: true },
         data: { active: false, deactivatedAt: at },
       });
-      return tx.practitionerSigningCertificate.create({
+      const row = await tx.practitionerSigningCertificate.create({
         data: {
           userId: certificate.userId,
           holderName: certificate.holderName,
@@ -45,8 +48,9 @@ export class PrismaPractitionerCertificateRepository implements PractitionerCert
         },
         select: SUMMARY_SELECT,
       });
+      await recordInTransaction(tx, audit, row.id);
+      return row;
     });
-    return row;
   }
 
   async findActive(
@@ -69,13 +73,24 @@ export class PrismaPractitionerCertificateRepository implements PractitionerCert
     };
   }
 
-  async retireActive(userId: string, at: Date): Promise<boolean> {
-    const { count } =
-      await this.prisma.practitionerSigningCertificate.updateMany({
+  async retireActive(
+    userId: string,
+    at: Date,
+    audit: WriteAudit,
+  ): Promise<string | null> {
+    return this.prisma.$transaction(async (tx) => {
+      const active = await tx.practitionerSigningCertificate.findFirst({
         where: { userId, active: true },
+        select: { id: true },
+      });
+      if (active === null) return null;
+      await tx.practitionerSigningCertificate.update({
+        where: { id: active.id },
         data: { active: false, deactivatedAt: at },
       });
-    return count > 0;
+      await recordInTransaction(tx, audit, active.id);
+      return active.id;
+    });
   }
 }
 
