@@ -13,6 +13,7 @@ import {
   ElectronicSignatureNotAvailableError,
   ElectronicSignatureUnavailableError,
 } from '../domain/practitioner-signing.errors';
+import { signatureReasonOf } from '../domain/practitioner-signing';
 import { PractitionerSigningService } from './practitioner-signing.service';
 import type { ElectronicSignatureRequest } from './practitioner-signing.types';
 import {
@@ -46,6 +47,7 @@ import {
 } from '../domain/document.errors';
 import { assertSlotsAreValid } from '../domain/document-template';
 import {
+  SIGNED_REASON,
   supersedeReasonOf,
   type SupersedeCause,
 } from '../domain/document-supersession';
@@ -460,11 +462,10 @@ export class DocumentService {
     requester: ScopedRequester,
     electronicSignature?: ElectronicSignatureRequest,
   ): Promise<DocumentRenderSummary> {
-    const { subject, images, template, layout, siteId } = await this.prepare(
-      request,
-      requester.sites,
-      { electronicSignature: electronicSignature !== undefined },
-    );
+    const { subject, images, template, layout, siteId, city } =
+      await this.prepare(request, requester.sites, {
+        electronicSignature: electronicSignature !== undefined,
+      });
 
     assertIssuable(subject);
 
@@ -500,7 +501,7 @@ export class DocumentService {
         painted.content,
         painted.signatureBox,
         electronicSignature.password,
-        layout.frame.footer.verification?.url ?? null,
+        { reason: signatureReasonOf(subject.kind), location: city },
         requester,
       );
       // DOC-138. A PAdES signature is an incremental update: what comes back
@@ -538,7 +539,10 @@ export class DocumentService {
           supersedes === null
             ? null
             : supersedes.reason?.trim() ||
-              supersedeReasonOf(subject, supersedes.cause ?? 'AUTOMATIC'),
+              // DOC-145. Regenerated to be signed (a correction never signs).
+              (signature !== null
+                ? SIGNED_REASON
+                : supersedeReasonOf(subject, supersedes.cause ?? 'AUTOMATIC')),
         signature,
       },
       isClinicalDocumentKind(subject.kind)
@@ -819,6 +823,7 @@ export class DocumentService {
     return {
       subject,
       siteId,
+      city: context.city,
       template,
       images,
       layout: composeLayout(subject, context, template, options),

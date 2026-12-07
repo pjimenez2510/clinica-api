@@ -77,6 +77,7 @@ const template: DocumentTemplate = {
 
 const context: DocumentContext = {
   siteName: 'Sede Centro',
+  city: 'Quito',
   siteLine: null,
   verificationBaseUrl: 'https://clinica.example/verificar',
   establishment: {
@@ -461,7 +462,7 @@ class FakeSigning {
   failSigning: Error | null = null;
   /** What a misbehaving clinica-ai would return instead of an incremental update. */
   replaceWith: Buffer | null = null;
-  readonly signed: { pdf: Buffer; box: SignatureBox; password: string; qrUrl: string | null }[] = []; // prettier-ignore
+  readonly signed: { pdf: Buffer; box: SignatureBox; password: string; place: { reason: string; location: string | null } }[] = []; // prettier-ignore
 
   grant() {
     if (this.refuse) return Promise.reject(this.refuse);
@@ -475,10 +476,10 @@ class FakeSigning {
     pdf: Buffer,
     box: SignatureBox,
     password: string,
-    qrUrl: string | null,
+    place: { reason: string; location: string | null },
   ) {
     if (this.failSigning) return Promise.reject(this.failSigning);
-    this.signed.push({ pdf, box, password, qrUrl });
+    this.signed.push({ pdf, box, password, place });
     return Promise.resolve({
       content: this.replaceWith ?? Buffer.concat([pdf, Buffer.from(':signed')]),
       level: 'PAdES-B-LT' as const,
@@ -1430,6 +1431,8 @@ describe('DOC-138 a DOC-141 el certificado de reposo firmado', () => {
     // The box the renderer reported, and the password, only on the way to sign.
     expect(signing.signed[0]!.box).toEqual({ page: 0, x1: 400, y1: 260, x2: 550, y2: 320 }); // prettier-ignore
     expect(signing.signed[0]!.password).toBe('clave');
+    // DOC-147. The QR's RAZON and LOCALIZACION: the kind and the site's city.
+    expect(signing.signed[0]!.place).toEqual({ reason: 'Certificado médico', location: 'Quito' }); // prettier-ignore
   });
 
   it('DOC-141 el PDF que se firma se compone con el pie de firma electrónica; el que no, no', async () => {
@@ -1475,5 +1478,50 @@ describe('DOC-138 a DOC-141 el certificado de reposo firmado', () => {
     const unsigned = await service.emit(request, requester);
     expect(unsigned.signature).toBeNull();
     expect(repository.renders).toHaveLength(1);
+  });
+  it('DOC-145 volver a generar firmado sustituye al anterior sin firma, con el motivo «Firmado electrónicamente»', async () => {
+    const original = await service.emit(request, requester);
+
+    const corrected = await service.emit(
+      { ...request, supersedesId: original.id },
+      requester,
+      { password: 'clave' },
+    );
+
+    expect(corrected.supersedesId).toBe(original.id);
+    expect(corrected.supersedeReason).toBe('Firmado electrónicamente');
+    expect(corrected.signature?.level).toBe('PAdES-B-LT');
+    expect(signing.signed).toHaveLength(1);
+    expect(repository.renders[1]!.content.toString()).toMatch(/:signed$/);
+  });
+
+  it('DOC-145 un motivo escrito se respeta también al firmar', async () => {
+    const original = await service.emit(request, requester);
+    const corrected = await service.emit(
+      { ...request, supersedesId: original.id, reason: 'Se corrigió el diagnóstico' }, // prettier-ignore
+      requester,
+      { password: 'clave' },
+    );
+    expect(corrected.supersedeReason).toBe('Se corrigió el diagnóstico');
+  });
+
+  it('DOC-145 si no se puede firmar al volver a generar, nada se archiva y el anterior sigue vigente', async () => {
+    const original = await service.emit(request, requester);
+    signing.refuse = new ElectronicSignatureNotAvailableError();
+
+    await expect(
+      service.emit({ ...request, supersedesId: original.id }, requester, {
+        password: 'clave',
+      }),
+    ).rejects.toBeInstanceOf(ElectronicSignatureNotAvailableError);
+    expect(repository.renders).toHaveLength(1);
+
+    // D-046: without a signature it is regenerated as always.
+    const unsigned = await service.emit(
+      { ...request, supersedesId: original.id },
+      requester,
+    );
+    expect(unsigned.signature).toBeNull();
+    expect(unsigned.supersedeReason).toBe('Nueva versión del documento');
   });
 });

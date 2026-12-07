@@ -11,6 +11,12 @@ export type SupersedeCause = 'AUTOMATIC' | 'CORRECTION';
 export const NEW_VERSION_REASON = 'Nueva versión del documento';
 
 /**
+ * DOC-145 (D-452 §2). Regenerated to carry the practitioner's electronic
+ * signature: the reason of an AUTOMATIC regeneration that comes signed.
+ */
+export const SIGNED_REASON = 'Firmado electrónicamente';
+
+/**
  * DOC-108, DOC-109. The reason the system writes on a corrected PDF. It names
  * the cause and the document's own number, never a patient datum: the reason
  * is listed beside the file in the chart.

@@ -547,6 +547,10 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
         addressLine: true,
         phone: true,
         establishmentId: true,
+        // DOC-147. The canton in the same query: every document reads this context.
+        parish: {
+          select: { display: true, parent: { select: { display: true } } },
+        },
         establishment: {
           select: {
             legalName: true,
@@ -605,6 +609,7 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
     return {
       establishment,
       siteName: site.name,
+      city: site.parish && (site.parish.parent?.display ?? site.parish.display),
       siteLine:
         activeSites > 1 ? `${site.name} · Unicódigo ${site.mspUnicode}` : null,
       verificationBaseUrl: this.verificationBaseUrl,

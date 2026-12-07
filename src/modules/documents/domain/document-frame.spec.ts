@@ -26,6 +26,7 @@ const template: DocumentTemplate = {
 
 const context: DocumentContext = {
   siteName: 'Sede Norte',
+  city: null,
   siteLine: null,
   verificationBaseUrl: 'https://clinica.example/verificar',
   establishment: {

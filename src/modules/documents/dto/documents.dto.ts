@@ -117,6 +117,8 @@ const supersedeRequestSchema = renderRequestSchema.extend({
     .min(10, 'Escriba por qué se corrige el documento anterior')
     .max(500, 'El motivo no puede superar 500 caracteres')
     .optional(),
+  /** DOC-145. Regenerated signed, as emitting is (DOC-138). */
+  electronicSignature: z.object({ password: certificatePassword }).optional(),
 });
 
 /** Body of POST /documents/renders/supersede. */

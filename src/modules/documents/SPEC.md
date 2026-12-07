@@ -239,10 +239,14 @@ Quien no tiene certificado emite como siempre.
 certificado de un reposo y validar el PDF descargado con `pyhanko sign
 validate`: firma íntegra, sello de tiempo presente, `/ETSI.CAdES.detached`.
 
-**Cubre:** DOC-100, DOC-135 a DOC-144.
+**Cubre:** DOC-100, DOC-135 a DOC-147.
 
-**Solo interfaz:** DOC-144. La pantalla de Mi cuenta y el panel del PDF; el
-servidor rechaza lo que la pantalla no ofrece (DOC-139).
+**Solo interfaz:** DOC-144, DOC-146. La pantalla de Mi cuenta y el panel del
+PDF; el servidor rechaza lo que la pantalla no ofrece (DOC-139).
+
+_Ampliada el 06-12-2026 (`feat/firma-regenerar`, D-452 §2):_ «Volver a
+generar» también firma (DOC-145, DOC-146) y el QR lleva los campos del de
+FirmaEC (DOC-147).
 
 ### H6 — El marco aprobado en los cuatro documentos (D-095) _(P1)_
 
@@ -1826,7 +1830,8 @@ nota, en entregas aparte; el B-LTA periódico, también.
   el sistema DEBERÁ archivar en **una sola fila** de `document_render` el PDF
   ya firmado en PAdES (`ETSI.CAdES.detached`) con **sello de tiempo**, con la
   firma visible en el recuadro del bloque E —un QR y «Firmado
-  electrónicamente por: NOMBRE»—, y DEBERÁ guardar en esa fila con qué
+  electrónicamente por: NOMBRE» al estilo de FirmaEC (CAI-078), con el
+  texto de DOC-147 en el QR—, y DEBERÁ guardar en esa fila con qué
   certificado se firmó, el nivel logrado y el instante del sello. El
   `sha256` DEBERÁ ser el del fichero firmado.
 
@@ -1874,6 +1879,34 @@ nota, en entregas aparte; el B-LTA periódico, también.
   tampoco pasa de 5; y cada intento —firmado, clave errada, bloqueado o
   fallido— DEBERÁ quedar en `access_audit` sobre la fila del certificado, sin
   la clave.
+
+### Volver a generar firmado (D-452 §2) y el QR
+
+- **DOC-145** — CUANDO el profesional que figura en un certificado médico no
+  anulado, con certificado vigente, pida **volver a generar** su PDF
+  (`POST /documents/renders/supersede`) con la clave de su .p12, el sistema
+  DEBERÁ archivar la versión nueva ya firmada, con las mismas reglas que
+  DOC-138 a DOC-143, que sustituye a la anterior (DOC-007) —esté firmada o
+  no—; sin motivo escrito, el de la fila DEBERÁ ser «Firmado
+  electrónicamente». SI no puede firmarse (DOC-139, DOC-140, DOC-143),
+  ENTONCES DEBERÁ rechazarlo sin archivar nada y la anterior sigue vigente.
+  Sin `electronicSignature`, volver a generar es como siempre (D-046).
+
+- **DOC-146** — MIENTRAS quien vuelve a generar el PDF pueda firmarlo
+  (DOC-144), el diálogo de «Volver a generar» DEBERÁ ofrecer «Firmar y
+  emitir», que pide la clave del .p12, y «Emitir sin firma electrónica»; y
+  CUANDO elija emitir sin firma —al volver a generar o al emitir por primera
+  vez— DEBERÁ pedirle una confirmación corta antes de archivar. Quien no
+  puede firmar ve el diálogo de siempre.
+
+- **DOC-147** — El QR de la firma visible DEBERÁ llevar, en este orden, las
+  líneas del de FirmaEC: `FIRMADO POR:` el titular en mayúsculas, `RAZON:` la
+  clase del documento («Certificado médico»), `LOCALIZACION:` el cantón de la
+  parroquia de la sede emisora (vacío si no tiene), `FECHA:` el instante en
+  que se pide la firma en hora de `America/Guayaquil` con su desfase
+  (`2026-12-02T16:15:24.036-05:00`), `VALIDAR CON:
+  https://www.firmadigital.gob.ec` y «Firmado digitalmente con SigmAI». El
+  sistema **NO DEBERÁ** decir que se firmó con FirmaEC: sólo se valida con él.
 
 ### En pantalla
 
@@ -1945,6 +1978,9 @@ nota, en entregas aparte; el B-LTA periódico, también.
 | DOC-138, DOC-141 | Unitarias de la composición (leyenda, pie, rectángulo del recuadro) e integración por HTTP de la fila firmada; la firma real, en `clinica-ai` (CAI-074) y en el recorrido F-04 |
 | DOC-142 | **Integración contra PostgreSQL real, por SQL directo:** el `CHECK` rechaza columnas a medias y el nivel `NULL`; control positivo con las cuatro. El disparador de DOC-139: otro emisor, sello fuera de vigencia, una receta y un certificado anulado, con control positivo |
 | DOC-100, DOC-144 | Unitarias de componente en `clinica-web` y el recorrido F-04 de la firma |
+| DOC-145 | Unitarias del servicio e **integración por HTTP** (`practitioner-signing-http.spec.ts`): la corrección firmada sustituye a la anterior y la base la guarda con su firma (el disparador de la firma no mira `supersedes_id`: lo suyo lo prueba DOC-139 en `practitioner-signing.spec.ts`); un no emisor recibe 409 de la aplicación sin fila; control positivo sin firma |
+| DOC-146 | Unitarias de componente en `clinica-web` y el recorrido F-04 de la firma (volver a generar firmado) |
+| DOC-147 | Unitarias de `signatureQrText`; el QR del PDF real, en el recorrido F-04 |
 
 ## 10. Preguntas abiertas
 

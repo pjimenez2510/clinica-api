@@ -145,7 +145,7 @@ export class DocumentsController {
    */
   @Post('renders/supersede')
   @RequirePermission('record:write', 'query')
-  @ApiOperation({ summary: 'Emitir un documento que anula a otro; el motivo, si no llega, lo pone el sistema' }) // prettier-ignore
+  @ApiOperation({ summary: 'Emitir un documento que anula a otro; el motivo, si no llega, lo pone el sistema; con `electronicSignature`, firmado en PAdES' }) // prettier-ignore
   @ApiCreatedResponse({ type: DocumentRenderDto })
   async supersede(
     @Body() body: SupersedeRequestDto,
@@ -161,6 +161,8 @@ export class DocumentsController {
       // DOC-129 (D-375 §3): annulling is a write. The document must be one the
       // caller both reads AND writes at; anywhere else it is not found.
       this.writerRequester(req),
+      // DOC-145. The password goes to the signature and nowhere else (DOC-136).
+      body.electronicSignature,
     );
     return toRenderResponse(stored);
   }

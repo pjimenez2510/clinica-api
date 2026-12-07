@@ -206,7 +206,7 @@ describe('DOC-135 cargar el certificado del profesional', () => {
     const { service, certificates, audit } = setup();
     await service.upload(P12, 'clave-secreta-única', [], actor);
     const grant = await service.grant(certificateOf(USER), actor);
-    await service.sign(grant, Buffer.from('pdf'), BOX, 'clave-secreta-única', null, actor); // prettier-ignore
+    await service.sign(grant, Buffer.from('pdf'), BOX, 'clave-secreta-única', PLACE, actor); // prettier-ignore
     expect(JSON.stringify(certificates.rows)).not.toContain('clave-secreta-única'); // prettier-ignore
     expect(JSON.stringify(certificates.audits)).not.toContain('clave-secreta-única'); // prettier-ignore
     expect(JSON.stringify(audit.entries)).not.toContain('clave-secreta-única');
@@ -306,20 +306,26 @@ describe('DOC-139 quién puede firmar qué', () => {
   });
 });
 
+const PLACE = { reason: 'Certificado médico', location: 'Quito' };
+
 describe('DOC-138 DOC-140 DOC-143 firmar', () => {
   it('DOC-138 firma con el .p12 abierto, el nombre del titular y el QR; y lo borra de memoria', async () => {
     const { service, pdf, vault } = setup();
     await service.upload(P12, 'clave', [], actor);
     const grant = await service.grant(certificateOf(USER), actor);
 
-    const signed = await service.sign(grant, Buffer.from('pdf'), BOX, 'clave', 'https://clinica.test/verificar/X', actor); // prettier-ignore
+    const signed = await service.sign(grant, Buffer.from('pdf'), BOX, 'clave', PLACE, actor); // prettier-ignore
 
     expect(signed.level).toBe('PAdES-B-LT');
     const [request] = pdf.requests;
     expect(request!.pkcs12.equals(P12)).toBe(true);
     expect(request!.name).toBe('PROFESIONAL DE PRUEBA FIRMA');
-    expect(request!.qr).toContain(
-      'VALIDAR EN: https://clinica.test/verificar/X',
+    // DOC-147. The QR carries FirmaEC's fields, with this place.
+    expect(request!.qr).toContain('FIRMADO POR: PROFESIONAL DE PRUEBA FIRMA');
+    expect(request!.qr).toContain('RAZON: Certificado médico');
+    expect(request!.qr).toContain('LOCALIZACION: Quito');
+    expect(request!.qr).toMatch(
+      /FECHA: \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}-05:00/,
     );
     expect(request!.box).toEqual(BOX);
     // This service's own copy of the opened .p12 is zeroed after the call.
@@ -337,7 +343,7 @@ describe('DOC-138 DOC-140 DOC-143 firmar', () => {
       Array.from(
         { length: 20 },
         (_, i) =>
-        service.sign(grant, Buffer.from('pdf'), BOX, `mala-${i}`, null, actor).catch((e: unknown) => e), // prettier-ignore
+        service.sign(grant, Buffer.from('pdf'), BOX, `mala-${i}`, PLACE, actor).catch((e: unknown) => e), // prettier-ignore
       ),
     );
 
@@ -349,7 +355,7 @@ describe('DOC-138 DOC-140 DOC-143 firmar', () => {
     const { service, pdf, audit } = setup();
     await service.upload(P12, 'clave', [], actor);
     const grant = await service.grant(certificateOf(USER), actor);
-    const sign = (password: string) => service.sign(grant, Buffer.from('pdf'), BOX, password, null, actor).catch(() => undefined); // prettier-ignore
+    const sign = (password: string) => service.sign(grant, Buffer.from('pdf'), BOX, password, PLACE, actor).catch(() => undefined); // prettier-ignore
 
     await sign('clave');
     pdf.refuseSign = new ElectronicSignaturePasswordInvalidError();
@@ -372,7 +378,7 @@ describe('DOC-138 DOC-140 DOC-143 firmar', () => {
     pdf.refuseSign = new PractitionerCertificateRevokedError();
     for (let i = 0; i < MAX_WRONG_PASSWORDS + 1; i++) {
       await expect(
-        service.sign(grant, Buffer.from('pdf'), BOX, 'clave', null, actor),
+        service.sign(grant, Buffer.from('pdf'), BOX, 'clave', PLACE, actor),
       ).rejects.toBeInstanceOf(PractitionerCertificateRevokedError);
     }
     expect(audit.entries.at(-1)).toMatchObject({ action: 'SIGNATURE_FAILED' });
@@ -382,7 +388,7 @@ describe('DOC-138 DOC-140 DOC-143 firmar', () => {
     const { service, pdf } = setup();
     await service.upload(P12, 'clave', [], actor);
     const grant = await service.grant(certificateOf(USER), actor);
-    const sign = () => service.sign(grant, Buffer.from('pdf'), BOX, 'mala', null, actor); // prettier-ignore
+    const sign = () => service.sign(grant, Buffer.from('pdf'), BOX, 'mala', PLACE, actor); // prettier-ignore
 
     pdf.refuseSign = new ElectronicSignaturePasswordInvalidError();
     for (let i = 0; i < MAX_WRONG_PASSWORDS - 1; i++) {
@@ -409,7 +415,7 @@ describe('DOC-138 DOC-140 DOC-143 firmar', () => {
     const grant = await service.grant(certificateOf(USER), actor);
     pdf.refuseSign = new Error('tsa down');
     for (let i = 0; i < MAX_WRONG_PASSWORDS + 1; i++) {
-      await service.sign(grant, Buffer.from('pdf'), BOX, 'clave', null, actor).catch(() => undefined); // prettier-ignore
+      await service.sign(grant, Buffer.from('pdf'), BOX, 'clave', PLACE, actor).catch(() => undefined); // prettier-ignore
     }
     await expect(
       service.grant(certificateOf(USER), actor),
