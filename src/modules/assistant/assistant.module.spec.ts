@@ -12,6 +12,10 @@ import {
   CLINICAL_HISTORY_CLOCK,
   CLINICAL_HISTORY_READER,
 } from '../../shared/clinical/clinical-history.port';
+import {
+  PATIENT_INSTRUCTIONS_CLOCK,
+  PATIENT_SHEET_SOURCE,
+} from '../../shared/clinical/patient-sheet.port';
 import type { Env } from '../../shared/config/env.schema';
 
 import {
@@ -269,6 +273,14 @@ describe('what went back to its owners (audit A11, second cut)', () => {
     expect(controllers).not.toContain('AssistantHistoryController');
     expect(provided).not.toContain(CLINICAL_HISTORY_READER);
     expect(provided).toContain(CLINICAL_HISTORY_CLOCK); // control: the walk sees the tokens
+  });
+
+  it("AS-405 AS-411 the sheet is patient-instructions': the proposal stays, the sheet and its store do not", () => {
+    expect(controllers).toContain('PatientInstructionsProposalController'); // control
+    expect(controllers).not.toContain('PatientInstructionsController');
+    expect(provided).not.toContain(PATIENT_SHEET_SOURCE);
+    expect(provided).toContain(PATIENT_INSTRUCTIONS_CLOCK); // control
+    expect((Reflect.getMetadata('providers', AssistantModule) as { name?: string }[]).map((p) => p.name)).not.toContain('PatientInstructionsService'); // prettier-ignore
   });
 });
 

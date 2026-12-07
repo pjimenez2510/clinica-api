@@ -14,27 +14,13 @@
 
 import {
   asWritten,
+  type IssuedLine,
   type SheetText,
 } from '../../../shared/clinical/patient-sheet';
 
 // The sections and what the physician wrote are said as the proposal says
 // them (A11, second cut): `shared/clinical/patient-sheet.ts`.
-export type { SheetText };
-
-/** One line of an issued receta (`ACTIVE` or `COMPLETED`), as it is stored. */
-export interface IssuedLine {
-  genericName: string;
-  concentration: string | null;
-  presentation: string | null;
-  doseText: string;
-  frequencyText: string;
-  routeCode: string | null;
-  durationDays: number | null;
-  /** AS-507, PR-125. «Uso continuo» instead of days; absent is days. */
-  continuousUse?: boolean;
-  quantity: number | null;
-  instructions: string | null;
-}
+export type { IssuedLine, SheetText };
 
 /** One medicine of the sheet: each part a line of the receta, or `null`. */
 export interface SheetMedication {

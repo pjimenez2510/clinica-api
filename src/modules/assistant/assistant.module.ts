@@ -159,13 +159,7 @@ import {
   MissingVoiceprintEnroller,
 } from './infrastructure/clinica-ai.voiceprint-enroller';
 import { PrismaVoiceprintStore } from './infrastructure/prisma-voiceprint.store';
-import { PATIENT_INSTRUCTIONS_STORE } from './application/patient-instructions.port';
-import {
-  PATIENT_INSTRUCTIONS_CLOCK,
-  PatientInstructionsService,
-} from './application/patient-instructions.service';
-import { PrismaPatientInstructionsStore } from './infrastructure/prisma-patient-instructions.store';
-import { PatientInstructionsController } from './patient-instructions.controller';
+import { PATIENT_INSTRUCTIONS_CLOCK } from '../../shared/clinical/patient-sheet.port';
 import { PatientInstructionsProposalService } from './application/patient-instructions-proposal.service';
 import { PatientInstructionsProposalController } from './patient-instructions-proposal.controller';
 import { dictationTranscriberFor } from './infrastructure/clinica-ai.dictation-transcriber';
@@ -258,8 +252,6 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     AssistantTranscriptSpeakerController,
     // AS-345 (E19). Outside the switch too: it reads what was registered.
     AssistantQualityController,
-    // AS-405 to AS-410 (E22). Outside the switch: the sheet works without it.
-    PatientInstructionsController,
     PatientInstructionsProposalController,
     // AS-520 to AS-524 (E33). Outside the switch: what was kept is erased
     // even when the assistant is no longer used (AS-522).
@@ -513,9 +505,9 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     },
     { provide: VOICEPRINT_STORE, useClass: PrismaVoiceprintStore },
     { provide: VOICEPRINT_CLOCK, useValue: () => new Date() },
-    { provide: PATIENT_INSTRUCTIONS_STORE, useClass: PrismaPatientInstructionsStore }, // prettier-ignore
+    // AS-411, AS-574. The proposal reads the sheet `patient-instructions`
+    // lends (`PATIENT_SHEET_SOURCE`), on this module's clock.
     { provide: PATIENT_INSTRUCTIONS_CLOCK, useValue: () => new Date() },
-    PatientInstructionsService,
     PatientInstructionsProposalService,
     VoiceprintService,
     { provide: LISTENING_VOICEPRINTS, useExisting: VoiceprintService },
@@ -570,7 +562,10 @@ export class AssistantModule
    * - `aiGateway`: the one door to a model (audit A11): `LLM_CLIENT`,
    *   `CONSULTATION_VITALS_LLM`, `LLM_HEADROOM`, `PSEUDONYMIZER`, the probe of
    *   `clinica-ai` and the purge of `ai_exchange` (AS-006, AS-015, AS-025,
-   *   AS-439, AS-548).
+   *   AS-439, AS-548);
+   * - `patientSheets`: what the proposal of the patient's sheet reads of the
+   *   attention (AS-411, AS-414, AS-574), `PATIENT_SHEET_SOURCE` — the sheet
+   *   itself is `patient-instructions`' (audit A11, second cut).
    */
   static withOwners(owners: {
     privacy: Type | DynamicModule;
@@ -581,6 +576,7 @@ export class AssistantModule
     clinicalRecord: Type | DynamicModule;
     encounterContext: Type | DynamicModule;
     aiGateway: Type | DynamicModule;
+    patientSheets: Type | DynamicModule;
   }): DynamicModule {
     return {
       module: AssistantModule,
@@ -593,6 +589,7 @@ export class AssistantModule
         owners.clinicalRecord,
         owners.encounterContext,
         owners.aiGateway,
+        owners.patientSheets,
       ],
     };
   }

@@ -11,8 +11,12 @@ import {
 import {
   AssistantEncounterNotFoundError,
   AssistantNotEncounterOwnerError,
-} from '../domain/assistant.errors';
+} from '../../../shared/domain/errors/encounter-access.errors';
 import { initialText } from '../../../shared/clinical/patient-sheet';
+import {
+  PATIENT_INSTRUCTIONS_CLOCK,
+  type PatientInstructionsClock,
+} from '../../../shared/clinical/patient-sheet.port';
 import {
   medicationOf,
   sheetSentences,
@@ -23,7 +27,7 @@ import {
   readabilityOf,
   type Readability,
 } from '../domain/patient-instructions-readability';
-import { colloquialIn } from '../domain/patient-instructions-reading';
+import { colloquialIn } from '../../../shared/clinical/patient-sheet';
 import {
   PatientInstructionsNotAvailableError,
   PatientInstructionsStaleError,
@@ -38,9 +42,6 @@ import {
   type SheetSites,
   type StoredSheet,
 } from './patient-instructions.port';
-
-export const PATIENT_INSTRUCTIONS_CLOCK = Symbol('PATIENT_INSTRUCTIONS_CLOCK');
-export type PatientInstructionsClock = () => Date;
 
 /**
  * Who asks, with the sites of `record:read` and of `record:write` as their

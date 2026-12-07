@@ -25,7 +25,7 @@ import { RequirePermission } from '../../shared/http/auth.decorators';
 import { PatientInstructionsProposalService } from './application/patient-instructions-proposal.service';
 import { ASSISTANT_ENABLED } from '../../shared/config/assistant-enabled';
 import { assistantRequester } from './assistant-requester';
-import { PatientInstructionsProposalDto } from './dto/patient-instructions.dto';
+import { PatientInstructionsProposalDto } from './dto/patient-instructions-proposal.dto';
 
 /**
  * AS-411 to AS-415 (E22). «Redactar con el asistente» in the patient's sheet.

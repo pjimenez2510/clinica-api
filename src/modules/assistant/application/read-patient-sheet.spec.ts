@@ -5,7 +5,7 @@ import { unshiftDates } from '../../../shared/language-model/date-restore';
 import { failedBarrier } from '../domain/patient-instructions-reading';
 
 import type { LlmClient } from '../../../shared/language-model/llm-client.port';
-import type { SheetSource } from './patient-instructions.port';
+import type { SheetSource } from '../../../shared/clinical/patient-sheet.port';
 import type { Pseudonymizer } from '../../../shared/language-model/pseudonymizer.port';
 import { readPatientSheet } from './read-patient-sheet';
 

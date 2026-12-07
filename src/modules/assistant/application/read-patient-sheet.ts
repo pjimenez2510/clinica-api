@@ -11,7 +11,7 @@ import {
   patientInstructionsAnswer,
   sourceText,
 } from './patient-instructions.prompts';
-import type { SheetSource } from './patient-instructions.port';
+import type { SheetSource } from '../../../shared/clinical/patient-sheet.port';
 import {
   type Pseudonymizer,
   restoreOriginal,

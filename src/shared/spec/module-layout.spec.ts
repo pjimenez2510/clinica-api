@@ -70,7 +70,7 @@ const SERVICE_TYPES_OF_TODAY: Readonly<Record<string, number>> = {
   'src/modules/assistant/application/note-draft.service.ts': 3,
   'src/modules/assistant/application/note-question.service.ts': 2,
   'src/modules/assistant/application/order-proposal.service.ts': 4,
-  'src/modules/assistant/application/patient-instructions.service.ts': 4,
+  'src/modules/patient-instructions/application/patient-instructions.service.ts': 3,
   'src/modules/assistant/application/preparation-reading.service.ts': 2,
   'src/modules/assistant/application/prescription-proposal.service.ts': 8,
   'src/modules/assistant/application/suggestion.service.ts': 1,

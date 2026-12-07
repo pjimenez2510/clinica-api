@@ -6,13 +6,28 @@
  * and neither module imports the other (CLAUDE.md §3).
  *
  * Moved without changing a line of their bodies from
- * `modules/assistant/domain/patient-instructions.ts` (`SheetText`,
+ * `modules/assistant/domain/patient-instructions.ts` (`IssuedLine`, `SheetText`,
  * `asWritten`, `sayingOf`, `initialText`) and
  * `modules/assistant/domain/patient-instructions-reading.ts`
  * (`namesAMedicine`, `colloquialIn`).
  */
 
 import { foldText } from '../domain/folded-text';
+
+/** One line of an issued receta (`ACTIVE` or `COMPLETED`), as it is stored. */
+export interface IssuedLine {
+  genericName: string;
+  concentration: string | null;
+  presentation: string | null;
+  doseText: string;
+  frequencyText: string;
+  routeCode: string | null;
+  durationDays: number | null;
+  /** AS-507, PR-125. «Uso continuo» instead of days; absent is days. */
+  continuousUse?: boolean;
+  quantity: number | null;
+  instructions: string | null;
+}
 
 /** The four sections the physician writes, or the model proposes. */
 export interface SheetText {

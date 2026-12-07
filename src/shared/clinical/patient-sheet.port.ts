@@ -1,15 +1,12 @@
-import type {
-  IssuedLine,
-  SheetMedication,
-  SheetText,
-} from '../domain/patient-instructions';
-import type { Readability } from '../domain/patient-instructions-readability';
-import type { WriteAudit } from '../../../shared/audit/access-audit.port';
+import type { IssuedLine } from './patient-sheet';
 
 /**
- * E22 (AS-405 to AS-410). What the patient's sheet reads and keeps. The sheet
- * is not the assistant's: it is read, edited and delivered with the assistant
- * off, so nothing here asks for the site switch.
+ * E22 (AS-411, AS-414, AS-574). What the assistant's proposal of the patient's
+ * sheet reads of the attention, and nothing it could write: the sheet is
+ * `patient-instructions`' (AS-405 to AS-410), whose store implements this
+ * reader and lends it by `PATIENT_SHEET_SOURCE` (audit A11, second cut). Moved
+ * from `modules/assistant/application/patient-instructions.port.ts` without
+ * changing a member.
  */
 
 /** The caller's site scope for one permission, as `Principal.sitesFor` says it. */
@@ -44,39 +41,6 @@ export interface SheetFacts {
   contact: SheetContact;
 }
 
-/** AS-410. The sheet exactly as it was handed over. */
-export interface DeliveredSheet {
-  text: SheetText;
-  medications: SheetMedication[];
-  readability: Readability | null;
-  /** AS-418. The issued recetas it was composed from. */
-  prescriptionIds: string[];
-  /** AS-446. Who to turn to, as handed over; absent before D-290. */
-  contact?: SheetContact;
-}
-
-export interface StoredSheet {
-  text: SheetText;
-  revision: number;
-  delivered: DeliveredSheet | null;
-  deliveredAt: Date | null;
-}
-
-/**
- * One write. `revision` is the one the caller read: 0 when nothing was saved
- * yet. `delivered` only when handing it over; a save keeps the last delivery.
- */
-export interface SheetWrite {
-  encounterId: string;
-  revision: number;
-  text: SheetText;
-  delivered: DeliveredSheet | null;
-  by: string;
-  at: Date;
-  /** AS-620 (EN-319). The trail row, written in the same transaction. */
-  audit: WriteAudit;
-}
-
 /** AS-411. What the model may read: the signed Plan, diagnoses and the receta's advice. */
 export interface SheetSource {
   plan: string;
@@ -85,7 +49,7 @@ export interface SheetSource {
   advice: string[];
 }
 
-export interface PatientInstructionsStore {
+export interface PatientSheetSource {
   /** AS-411. `null` while the 002 is not signed. */
   source(encounterId: string): Promise<SheetSource | null>;
   /**
@@ -102,12 +66,10 @@ export interface PatientInstructionsStore {
   nextControlAt(encounterId: string, after: Date): Promise<Date | null>;
   /** `null` when the attention does not exist or is outside `sites` (EN-121). */
   facts(encounterId: string, sites: SheetSites): Promise<SheetFacts | null>;
-  stored(encounterId: string): Promise<StoredSheet | null>;
-  /** AS-408. `null` when `revision` is not the stored one: nothing written. */
-  save(write: SheetWrite): Promise<StoredSheet | null>;
 }
 
-export const PATIENT_INSTRUCTIONS_STORE = Symbol('PATIENT_INSTRUCTIONS_STORE');
+export const PATIENT_SHEET_SOURCE = Symbol('PATIENT_SHEET_SOURCE');
 
-/** Read in the access trail as what was read or printed. */
-export const PATIENT_INSTRUCTIONS_RESOURCE_TYPE = 'patient_instructions';
+/** The sheet's clock and its proposal's: the app's, never PostgreSQL's now(). */
+export const PATIENT_INSTRUCTIONS_CLOCK = Symbol('PATIENT_INSTRUCTIONS_CLOCK');
+export type PatientInstructionsClock = () => Date;
