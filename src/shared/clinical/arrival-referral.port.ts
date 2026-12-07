@@ -9,8 +9,8 @@
  *
  * The referral is `agenda`'s and the attention `encounter`'s, and no module
  * imports another: `assistant` reads it through here, like the coding
- * context (`coding-context.port.ts`). The reader lives in
- * `shared/infrastructure/clinical`.
+ * context (`coding-context.port.ts`). The reader lives in `encounter`
+ * (`EncounterContextModule`, audit A2).
  *
  * ⚠️ NOTHING OF THE SHEET, BY TYPE. There is no reader of documents (D-307
  * §8): the sheet never travels to a provider, nor its name, nor its type. It

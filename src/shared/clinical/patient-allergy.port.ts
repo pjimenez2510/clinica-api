@@ -20,13 +20,11 @@
  * half the list, silently, and the half it drops is the penicillin allergy of
  * the absorbed chart. That is PA-009 with a prescription at the end of it.
  *
- * So there is ONE reader, in `shared/infrastructure/clinical`, and both the
- * doctor's screen and the prescriber's check are answered by the same
- * statement. `PrescriptionModule` wires it exactly as `EncounterModule` does:
- *
- * ```ts
- * { provide: ACTIVE_ALLERGY_READER, useClass: PrismaActiveAllergyReader }
- * ```
+ * So there is ONE reader, in `clinical-record` (the owner of
+ * `patient_allergy`), and both the doctor's screen and the prescriber's check
+ * are answered by the same statement: `clinical-record` provides it and
+ * exports it by token, and `encounter`, `prescription` and the assistant
+ * receive it from there (audit A2).
  *
  * ⚠️ IT READS AND IT NEVER WRITES. Recording an allergy is a clinical act with
  * its own route, its own permission and its own audit entry, and it belongs to

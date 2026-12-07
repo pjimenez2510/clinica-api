@@ -47,7 +47,8 @@ EN-206 y EN-333 (los antecedentes que congela la firma de la nota) y EN-326
 **Fuera:** el resumen de la ficha y la historia de signos (siguen en
 `encounter`; el mapa objetivo de la auditoría los trae aquí en un corte
 posterior); las alergias que lee la receta (`prescription`, por el lector
-compartido); `shared/infrastructure/clinical` (otro paso de la auditoría).
+compartido, que desde `chore/shared-clinical` vive en este módulo y se
+exporta por su token).
 
 **Alcance de lectura:** `global`, como decidió el autor (BA-11, M8 siguen
 abiertos como decisión, no como cambio de este corte).

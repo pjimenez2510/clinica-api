@@ -9,9 +9,9 @@
  * The attention, its note and its diagnoses are `encounter`'s, and no module
  * imports another (ADR-011): `assistant` reads them through here, like
  * `prescription` reads the allergies through `patient-allergy.port.ts`. The
- * reader lives in `shared/infrastructure/clinical` and carries the two rules
- * that a second copy would forget: the site scope of whoever asks (EN-121)
- * and the chart scope of the person (PA-055).
+ * reader lives in `encounter` (`EncounterContextModule`, audit A2) and
+ * carries the two rules that a second copy would forget: the site scope of
+ * whoever asks (EN-121) and the chart scope of the person (PA-055).
  *
  * ⚠️ IT READS AND IT NEVER WRITES. A diagnosis is recorded through its own
  * route (EN-040), by the physician; the assistant only proposes (P1).

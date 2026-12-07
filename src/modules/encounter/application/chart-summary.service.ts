@@ -186,7 +186,7 @@ export class ChartSummaryService {
      *
      * The receta asks the absence question since D-157.2 (PR-117, DOC-116) and
      * both are answered by ONE statement, `findStandingAllergyAbsence` in
-     * `shared/infrastructure/clinical`, so the band and the paper cannot
+     * `clinical-record`, so the band and the paper cannot
      * disagree about whether «sin alergias conocidas» still stands.
      *
      * ⚠️ THIS SERVICE WRITES NO BACKGROUND. It is a read model: it composes,
