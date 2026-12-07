@@ -32,8 +32,16 @@ que aquí se toma.
 > §75, §84 a §86, §91, §94, §99 a §101, §103, §104)— es el módulo `listening`;
 > sus AS siguen declarados aquí, sin renumerar, y `listening/SPEC.md` dice
 > cuáles implementa. Lo que lee la escucha (el borrador, las propuestas, la
-> firma, la preparación leída) sigue en este módulo, por los puertos de
+> firma) sigue en este módulo, por los puertos de
 > `src/shared/listening/`.
+>
+> **Y desde el corte 4 (07-12-2026)**, los signos —los dictados en Signos, la
+> preparación leída y los dichos en la consulta (§48 a §50, §52 a §54, §61,
+> §62, §65, §69, §71, §74; E13, E14, E24, E27)— son el módulo
+> `vitals-capture`; sus AS siguen declarados aquí, sin renumerar, y
+> `vitals-capture/SPEC.md` dice cuáles implementa. Este módulo le pide la
+> lectura de la preparación al asentarse su transcripción por
+> `PREPARATION_VITALS_READING` (AS-654).
 
 > **Cómo se lee.** `CUANDO` = disparador · `MIENTRAS` = estado que dura ·
 > `SI … ENTONCES` = comportamiento no deseado · `DONDE` = opcional · sin palabra

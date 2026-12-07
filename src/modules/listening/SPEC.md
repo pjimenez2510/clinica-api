@@ -26,7 +26,7 @@ Los que este módulo implementa (todo o en parte), con su sección de
 |---|---|---|
 | AS-045 a AS-058, AS-060 | §16 y siguientes | La escucha de la consulta: el ticket, el socket, quién puede, la purga de lo transcrito y los logs sin texto |
 | AS-163 a AS-168 | §42 | El interruptor de la sede y la autorización a grabar, pedidos otra vez en cada confirmación |
-| AS-240, AS-243, AS-244 | §51 | La preparación escuchada: su ticket y su estado (la lectura en propuesta sigue en `assistant`) |
+| AS-240, AS-243, AS-244 | §51 | La preparación escuchada: su ticket y su estado (la lectura en propuesta es de `vitals-capture`) |
 | AS-310 a AS-317 | §63 | «Mi voz»: la huella y el interruptor que la escucha lee al abrirse |
 | AS-423, AS-424, AS-461 | §67, §70 | Lo que la escucha cuenta de sí según la pestaña |
 | AS-520 a AS-524, AS-530 | §75 | Borrar ahora las transcripciones de una sede; `ai_exchange` lo borra `ai-gateway` en la misma transacción |
@@ -80,7 +80,8 @@ primer reintento, como cuando eran un solo módulo.
 
 ## 4. Fuera
 
-- La lectura de lo escuchado (borrador, preguntas, propuestas, signos, la
-  preparación leída) es de `assistant` hasta sus propios cortes.
+- La lectura de lo escuchado (borrador, preguntas, propuestas) es de
+  `assistant` hasta sus propios cortes; los signos y la preparación leída, de
+  `vitals-capture` (corte 4).
 - El léxico (`lexicon`, `lexicon-cache`) y el rastro de exportación no son de
   la escucha: corrigen y registran lo que leen las propuestas y el borrador.

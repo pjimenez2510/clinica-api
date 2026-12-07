@@ -235,6 +235,21 @@ describe('what went to the listening (audit A11, third cut)', () => {
   });
 });
 
+describe('what went to vitals-capture (audit A11, fourth cut)', () => {
+  const controllers = (Reflect.getMetadata('controllers', AssistantModule) as { name: string }[]).map((c) => c.name); // prettier-ignore
+  const provided = (Reflect.getMetadata('providers', AssistantModule) as { provide?: unknown; name?: string }[]).map((p) => p.provide ?? p.name); // prettier-ignore
+
+  it("AS-180 AS-245 AS-427 the dictated, the preparation read and the consultation read for Signos are vitals-capture's", () => {
+    expect(controllers).toContain('AssistantPreparationController'); // control: the walk sees them
+    for (const name of ['AssistantVitalsDictationController', 'AssistantConsultationVitalsController', 'AssistantPreparationReadingController']) expect(controllers).not.toContain(name); // prettier-ignore
+  });
+
+  it('AS-457 AS-654 keeps none of their services: it asks the preparation reading through its port', () => {
+    expect(provided).toContain(ASSISTANT_AT_SIGNING); // control: the walk sees the tokens
+    for (const name of ['PreparationReadingService', 'ConsultationVitalsReadingService', 'VitalsDictationService', 'DictationAssistant']) expect(provided).not.toContain(name); // prettier-ignore
+  });
+});
+
 describe('the review of signed notes (AS-144)', () => {
   it('AS-144 reviews what signatures left unreviewed at boot and once a day, even when a purge fails', async () => {
     vi.useFakeTimers();
