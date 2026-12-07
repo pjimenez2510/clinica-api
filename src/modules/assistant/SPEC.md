@@ -13,6 +13,12 @@ respaldo que decidió el autor en **D-239 §5**, el registro de cada llamada en
 (`TESIS/PROYECTO/sigmai-api/src/core/llm`, `infrastructure/llm`), que midió lo
 que aquí se toma.
 
+> **Desde el 06-12-2026 la puerta es otro módulo** (`src/modules/ai-gateway/`,
+> auditoría A11): el puerto, los adaptadores, el enrutado, `ai_run`,
+> `ai_exchange`, el techo y el seudonimizador viven allí, y el contrato en
+> `src/shared/language-model/`. Los requisitos `AS-###` de esa puerta siguen
+> declarados aquí, sin renumerar; `ai-gateway/SPEC.md` dice cuáles implementa.
+
 > **Cómo se lee.** `CUANDO` = disparador · `MIENTRAS` = estado que dura ·
 > `SI … ENTONCES` = comportamiento no deseado · `DONDE` = opcional · sin palabra
 > clave = siempre activo. `DEBERÁ` es obligación; no existe «debería».

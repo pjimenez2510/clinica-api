@@ -174,6 +174,16 @@ module.exports = {
       to: { path: SHARED_CLINICAL },
     },
     {
+      name: 'contrato-del-modelo-sin-modulos',
+      severity: 'error',
+      comment:
+        'A11 (chore/assistant-gateway, 06-12-2026): shared/language-model es el contrato entre ai-gateway y quien ' +
+        'lee con un modelo. No importa de ningún módulo: si lo hiciera, el gateway dependería del asistente por ' +
+        'la puerta de atrás. Que ai-gateway no importe de assistant lo cubre sin-imports-entre-modulos.',
+      from: { path: '^src/shared/language-model/' },
+      to: { path: '^src/modules/' },
+    },
+    {
       name: 'http-solo-aplicacion',
       // `warn` while the migration lasts (amendment, «Cómo se migra», 1 and 4):
       // a controller moved into http/ still imports what it imported at the root.
