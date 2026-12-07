@@ -1,10 +1,7 @@
-import type { SiteScopeFilter } from '../../shared/kernel/requester';
-import {
-  intersectScopes,
-  scopeFor,
-} from '../../shared/authorisation/site-scope';
-import type { Permission } from '../../shared/authorisation/permission.catalogue';
-import { type Principal } from '../../shared/authorisation/principal';
+import type { SiteScopeFilter } from '../kernel/requester';
+import { intersectScopes, scopeFor } from './site-scope';
+import type { Permission } from './permission.catalogue';
+import { type Principal } from './principal';
 
 export type SiteScope = SiteScopeFilter;
 

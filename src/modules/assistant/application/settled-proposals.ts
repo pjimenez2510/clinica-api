@@ -18,7 +18,7 @@ import {
   BACKGROUND_PRINCIPAL,
   type BackgroundPrincipals,
 } from '../../../shared/authorisation/background-principal.port';
-import { withDictation } from '../assistant-sites';
+import { withDictation } from '../../../shared/authorisation/assistant-sites';
 
 /**
  * AS-647 (retires AS-087). What is proposed from a conversation, once its

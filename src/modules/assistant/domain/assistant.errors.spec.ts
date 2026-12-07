@@ -17,7 +17,6 @@ import {
   AssistantPrescriptionLineNotReadyError,
   SuggestionPrescriptionMismatchError,
   SuggestionOrderMismatchError,
-  AssistantEncounterClosedError,
   AssistantNoteEmptyError,
   AssistantProposalNotKeptError,
   SuggestionChartMismatchError,
@@ -35,7 +34,6 @@ import {
   AssistantDraftFailedError,
   AssistantDraftRetryLimitError,
   DictationNotHeardError,
-  AssistantOtherInstanceError,
   DictationUnavailableError,
   TranscriptLineNotFoundError,
   TranscriptSignedError,
@@ -87,13 +85,6 @@ describe('assistant errors', () => {
   });
 
   it.each([
-    [
-      'AS-039',
-      () => new AssistantEncounterClosedError(),
-      'ASSISTANT_ENCOUNTER_CLOSED',
-      ConflictError,
-      /ya no admite/,
-    ],
     [
       'AS-028',
       () => new AssistantNoteEmptyError(),
@@ -225,16 +216,6 @@ describe('assistant errors', () => {
     expect(error).toBeInstanceOf(ExternalServiceError);
     expect(error.isRetryable).toBe(true);
     expect(error.userTitle).toMatch(/no está disponible en este momento/);
-    expect(DOMAIN_ERROR_CODES).toContain(error.code);
-  });
-
-  it('AS-619 answers ASSISTANT_OTHER_INSTANCE as a retryable 503 when another instance holds the lock', () => {
-    const error = new AssistantOtherInstanceError();
-
-    expect(error.code).toBe('ASSISTANT_OTHER_INSTANCE');
-    expect(error).toBeInstanceOf(ExternalServiceError);
-    expect(error.isRetryable).toBe(true);
-    expect(error.userTitle).toMatch(/Vuelva a intentarlo/);
     expect(DOMAIN_ERROR_CODES).toContain(error.code);
   });
 

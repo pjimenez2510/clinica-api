@@ -36,7 +36,7 @@ import {
   withAssistant,
   withDictation,
   type SiteScope,
-} from './assistant-sites';
+} from '../../shared/authorisation/assistant-sites';
 import { TranscriptLineNotFoundError } from './domain/assistant.errors';
 import { LineSpeakerDto } from './dto/listening.dto';
 

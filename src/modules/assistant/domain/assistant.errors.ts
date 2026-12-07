@@ -21,9 +21,13 @@ export {
 } from '../../../shared/domain/errors/language-model.errors';
 // The patient's sheet answers the same two (A11, second cut): in `shared`.
 export {
+  AssistantEncounterClosedError,
   AssistantEncounterNotFoundError,
   AssistantNotEncounterOwnerError,
 } from '../../../shared/domain/errors/encounter-access.errors';
+// The listening answers these too (A11, third cut): in `shared`.
+export { AssistantRecordingNotAuthorizedError } from '../../../shared/domain/errors/recording-authorization.errors';
+export { AssistantOtherInstanceError } from '../../../shared/domain/errors/assistant-instance.errors';
 
 /**
  * AS-020. A proposal whose sources are not a list of known places (a stretch
@@ -62,31 +66,6 @@ export class SuggestionAlreadyDecidedError extends ConflictError {
 
   constructor() {
     super('The suggestion was already decided');
-  }
-}
-
-/** AS-039. The attention no longer takes new clinical content. */
-export class AssistantEncounterClosedError extends ConflictError {
-  readonly code = 'ASSISTANT_ENCOUNTER_CLOSED';
-  override readonly userTitle =
-    'La atención ya no admite propuestas nuevas del asistente';
-
-  constructor() {
-    super('The encounter does not accept new clinical content');
-  }
-}
-
-/**
- * AS-165, AS-166 (D-221 §3). The patient has not authorized recording the
- * consultation for the assistant, or revoked it.
- */
-export class AssistantRecordingNotAuthorizedError extends ConflictError {
-  readonly code = 'ASSISTANT_RECORDING_NOT_AUTHORIZED';
-  override readonly userTitle =
-    'El paciente no ha autorizado grabar la consulta para el asistente';
-
-  constructor() {
-    super('The patient has not authorized recording for the assistant');
   }
 }
 
@@ -519,23 +498,6 @@ export class DictationUnavailableError extends ExternalServiceError {
   constructor(readonly reason: DictationUnavailableReason) {
     super(`clinica-ai cannot transcribe the dictation: ${reason}`, { reason });
     this.userTitle = DICTATION_UNAVAILABLE_TITLES[reason];
-  }
-}
-
-/**
- * AS-619. Another API instance holds the assistant's lock on this database,
- * or this one lost its connection to it: the assistant runs in one process
- * only (D-247 §5). Retryable — a restart or a reconnection hands it over.
- */
-export class AssistantOtherInstanceError extends ExternalServiceError {
-  readonly code = 'ASSISTANT_OTHER_INSTANCE';
-  readonly service = 'assistant';
-  readonly isRetryable = true;
-  override readonly userTitle =
-    'El asistente no está disponible en este momento. Vuelva a intentarlo en unos segundos';
-
-  constructor() {
-    super('another API instance runs the assistant on this database');
   }
 }
 

@@ -3,8 +3,8 @@ import express from 'express';
 import {
   ASSISTANT_INSTANCE_LOCK,
   type AssistantInstanceLock,
-} from './application/assistant-instance-lock.port';
-import { PgAssistantInstanceLock } from './infrastructure/pg-assistant-instance.lock';
+} from '../../shared/contracts/assistant-instance-lock.port';
+import { PgAssistantInstanceLock } from '../../shared/infrastructure/assistant-instance/pg-assistant-instance.lock';
 
 import {
   type DynamicModule,
@@ -80,7 +80,7 @@ import {
 } from './application/signing-review.service';
 import { SUGGESTION_REVIEW_STORE } from './application/suggestion-review.store';
 import { PrismaSuggestionReviewStore } from './infrastructure/prisma-suggestion-review.store';
-import { AssistantSwitchMiddleware } from './assistant-switch.middleware';
+import { AssistantSwitchMiddleware } from '../../shared/http/assistant-switch.middleware';
 import { AssistantTranscriptsController } from './assistant-transcripts.controller';
 import { TRANSCRIPT_ERASURE_STORE } from './application/transcript-erasure.port';
 import {

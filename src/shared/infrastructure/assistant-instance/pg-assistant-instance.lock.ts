@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { Client } from 'pg';
 
-import type { AssistantInstanceLock } from '../application/assistant-instance-lock.port';
+import type { AssistantInstanceLock } from '../../contracts/assistant-instance-lock.port';
 
 /** One name for every installation: the lock lives in ITS database. */
 export const ASSISTANT_LOCK_NAME = 'clinica:assistant:singleton';

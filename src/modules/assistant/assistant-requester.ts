@@ -6,7 +6,7 @@ import type { Permission } from '../../shared/authorisation/permission.catalogue
 import type { AssistantSiteSwitch } from '../../shared/clinical/assistant-site-switch.port';
 
 import type { ProposalRequester } from './application/diagnosis-proposal.service';
-import { withAssistant } from './assistant-sites';
+import { withAssistant } from '../../shared/authorisation/assistant-sites';
 
 /**
  * AS-026, AS-039, AS-076. Who asks, with the sites where they may use the

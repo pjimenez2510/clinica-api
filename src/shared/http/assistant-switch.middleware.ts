@@ -8,9 +8,9 @@ import {
 import {
   ASSISTANT_INSTANCE_LOCK,
   type AssistantInstanceLock,
-} from './application/assistant-instance-lock.port';
-import { ASSISTANT_ENABLED } from '../../shared/config/assistant-enabled';
-import { AssistantOtherInstanceError } from './domain/assistant.errors';
+} from '../contracts/assistant-instance-lock.port';
+import { ASSISTANT_ENABLED } from '../config/assistant-enabled';
+import { AssistantOtherInstanceError } from '../domain/errors/assistant-instance.errors';
 
 /**
  * AS-026. With `ASSISTANT_ENABLED` off, the assistant's routes answer the 404

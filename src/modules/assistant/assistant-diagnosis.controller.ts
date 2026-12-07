@@ -29,7 +29,7 @@ import {
   type DiagnosisOverview,
   type ProposalRequester,
 } from './application/diagnosis-proposal.service';
-import { withAssistant } from './assistant-sites';
+import { withAssistant } from '../../shared/authorisation/assistant-sites';
 import {
   AcceptDiagnosisProposalDto,
   DiagnosisOverviewDto,

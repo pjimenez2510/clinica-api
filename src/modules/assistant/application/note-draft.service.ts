@@ -1,7 +1,7 @@
 import {
   ASSISTANT_INSTANCE_LOCK,
   type AssistantInstanceLock,
-} from './assistant-instance-lock.port';
+} from '../../../shared/contracts/assistant-instance-lock.port';
 import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 
 import {
@@ -55,7 +55,7 @@ import {
   type BackgroundPrincipals,
 } from '../../../shared/authorisation/background-principal.port';
 import { sitesWithin } from '../../../shared/authorisation/site-scope';
-import { withAssistant } from '../assistant-sites';
+import { withAssistant } from '../../../shared/authorisation/assistant-sites';
 import { chartFacts, exportResourceOf } from '../domain/chart-context';
 import { transcriptVersion } from '../domain/citation';
 import {

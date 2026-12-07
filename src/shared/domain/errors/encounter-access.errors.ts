@@ -1,4 +1,4 @@
-import { ForbiddenError, NotFoundError } from './domain-error';
+import { ConflictError, ForbiddenError, NotFoundError } from './domain-error';
 
 /*
  * Moved from `modules/assistant/domain/assistant.errors.ts` (audit A11, second
@@ -30,5 +30,19 @@ export class AssistantNotEncounterOwnerError extends ForbiddenError {
 
   constructor() {
     super('The requester is not the practitioner of the encounter');
+  }
+}
+
+/**
+ * AS-039. The attention no longer takes new clinical content. Moved here in
+ * the third cut (A11): the listening answers it too.
+ */
+export class AssistantEncounterClosedError extends ConflictError {
+  readonly code = 'ASSISTANT_ENCOUNTER_CLOSED';
+  override readonly userTitle =
+    'La atención ya no admite propuestas nuevas del asistente';
+
+  constructor() {
+    super('The encounter does not accept new clinical content');
   }
 }

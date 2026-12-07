@@ -33,7 +33,7 @@ import {
   LISTENING_CONVERSATION,
 } from './application/conversation.service';
 import { ListeningService } from './application/listening.service';
-import { withAssistant } from './assistant-sites';
+import { withAssistant } from '../../shared/authorisation/assistant-sites';
 import {
   ListeningDto,
   ListeningTicketDto,

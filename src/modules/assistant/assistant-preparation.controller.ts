@@ -50,7 +50,10 @@ import {
   ChartOverviewDto,
 } from './dto/chart-proposal.dto';
 import { AnnouncesClinicalChange } from '../../shared/events/announces-clinical-change';
-import { withDictation, withRecordWrite } from './assistant-sites';
+import {
+  withDictation,
+  withRecordWrite,
+} from '../../shared/authorisation/assistant-sites';
 import { ListeningDto, ListeningTicketDto } from './dto/listening.dto';
 import { PreparationReadingDto } from './dto/preparation.dto';
 
