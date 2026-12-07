@@ -82,7 +82,6 @@ const prescriber: PractitionerIdentity = {
   mspCode: 'MSP-1',
   contactPhone: '0991234567',
   seal: null,
-  signature: null,
 };
 
 /** Every string the layout carries, flattened, so a field can be looked for. */

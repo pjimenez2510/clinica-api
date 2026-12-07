@@ -76,7 +76,7 @@ const NETWORK_TABLES: Record<string, string> = {
     'la cuenta es de la persona; quién la administra lo deciden las sedes de sus concesiones (AU-076, AU-077), que prueba site-administration.spec.ts',
   role: 'catálogo de roles de toda la clínica; cambiarlo exige user:manage en toda la clínica (AU-076, site-administration.spec.ts)',
   practitioner:
-    'la ficha del profesional es de toda la clínica (ST-053); cambiarla exige staff:manage en todas sus sedes, y su sello y firma en toda la clínica (ST-057, DOC-128, site-administration.spec.ts)',
+    'la ficha del profesional es de toda la clínica (ST-053); cambiarla exige staff:manage en todas sus sedes, y su sello en toda la clínica (ST-057, DOC-128, DOC-148 el propio, site-administration.spec.ts)',
   establishment: 'el establecimiento es uno para toda la clínica',
   specialty: 'catálogo de especialidades de toda la clínica',
   service: 'catálogo de prestaciones de toda la clínica (ADR-013)',
@@ -144,12 +144,9 @@ const NETWORK_ROUTES: readonly string[] = [
   'DocumentIdentityController.logo',
   'DocumentIdentityController.removeLogo',
   'DocumentIdentityController.removeSeal',
-  'DocumentIdentityController.removeSignature',
   'DocumentIdentityController.seal',
   'DocumentIdentityController.setLogo',
   'DocumentIdentityController.setSeal',
-  'DocumentIdentityController.setSignature',
-  'DocumentIdentityController.signature',
   'DocumentTemplatesController.preview',
   'DocumentTemplatesController.publish',
   'DocumentTemplatesController.publishAllKinds',
@@ -197,6 +194,9 @@ const NETWORK_ROUTES: readonly string[] = [
   'PatientsController.correct',
   'PatientsController.correctContact',
   'PatientsController.create',
+  // DOC-148. One's own seal: no object id, no site.
+  'DocumentIdentityController.removeOwnSeal',
+  'DocumentIdentityController.setOwnSeal',
   // The signing certificate of one's own account: no object id, no site.
   'PractitionerSigningController.retire',
   'PractitionerSigningController.upload',

@@ -73,7 +73,7 @@ export type SectionRow =
  * textual: «no se aceptarán rúbricas o trazos por firma». An empty labelled box
  * is a document missing a seal, which is honest; a drawn one is a lie.
  */
-export type SignatureImageSlot = 'seal' | 'signature' | null;
+export type SignatureImageSlot = 'seal' | null;
 
 /**
  * The box for the seal inside a section. `electronic` (DOC-138, DOC-141): the

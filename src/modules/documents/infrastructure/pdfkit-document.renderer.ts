@@ -1001,12 +1001,7 @@ export class PdfKitDocumentRenderer implements DocumentRenderer {
     height: number,
     captionSize: number = SIZE.label,
   ): void {
-    const chosen =
-      block.image === 'seal'
-        ? images.seal
-        : block.image === 'signature'
-          ? images.signature
-          : null;
+    const chosen = block.image === 'seal' ? images.seal : null;
 
     // DOC-138. The electronic signature takes the box; a seal, if there is
     // one, keeps the right part of it.

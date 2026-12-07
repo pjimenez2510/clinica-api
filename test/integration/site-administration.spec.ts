@@ -242,7 +242,7 @@ describe('D-375 la administración de una sede no obra sobre otra', () => {
       const id = practitioner.norte;
       const before = await practitionerRow(id);
 
-      for (const kind of ['seal', 'signature']) {
+      for (const kind of ['seal']) {
         const refused = await as(world.norteToken).upload(
           `/documents/identity/practitioners/${id}/${kind}`,
           png,
@@ -252,7 +252,7 @@ describe('D-375 la administración de una sede no obra sobre otra', () => {
       }
       expect(await practitionerRow(id)).toEqual(before);
 
-      for (const kind of ['seal', 'signature']) {
+      for (const kind of ['seal']) {
         const done = await as(world.clinicToken).upload(
           `/documents/identity/practitioners/${id}/${kind}`,
           png,
@@ -271,7 +271,7 @@ describe('D-375 la administración de una sede no obra sobre otra', () => {
         .png()
         .toBuffer();
       const id = practitioner.norte;
-      for (const kind of ['seal', 'signature']) {
+      for (const kind of ['seal']) {
         const put = await as(world.clinicToken).upload(
           `/documents/identity/practitioners/${id}/${kind}`,
           png,
@@ -281,11 +281,11 @@ describe('D-375 la administración de una sede no obra sobre otra', () => {
       const row = () =>
         prisma.practitioner.findUniqueOrThrow({
           where: { id },
-          select: { sealImageId: true, signatureImageId: true },
+          select: { sealImageId: true },
         });
       const before = await row();
 
-      for (const kind of ['seal', 'signature']) {
+      for (const kind of ['seal']) {
         const refused = await as(world.norteToken).delete(
           `/documents/identity/practitioners/${id}/${kind}`,
         );
@@ -294,16 +294,13 @@ describe('D-375 la administración de una sede no obra sobre otra', () => {
       }
       expect(await row()).toEqual(before);
 
-      for (const kind of ['seal', 'signature']) {
+      for (const kind of ['seal']) {
         const done = await as(world.clinicToken).delete(
           `/documents/identity/practitioners/${id}/${kind}`,
         );
         expect(done.status, done.text).toBe(204);
       }
-      expect(await row()).toEqual({
-        sealImageId: null,
-        signatureImageId: null,
-      });
+      expect(await row()).toEqual({ sealImageId: null });
     });
   });
 

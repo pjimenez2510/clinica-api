@@ -106,7 +106,7 @@ describe('DOC-052 el tope de bytes se aplica ANTES de decodificar', () => {
 
   it('DOC-052 acepta lo que cabe y devuelve el formato real', () => {
     expect(assertAcceptableUpload(png(), 'logo')).toBe('image/png');
-    expect(assertAcceptableUpload(jpeg(), 'signature')).toBe('image/jpeg');
+    expect(assertAcceptableUpload(jpeg(), 'seal')).toBe('image/jpeg');
   });
 });
 

@@ -224,11 +224,8 @@ export interface DocumentRepository {
   /** DOC-061. The establishment's current logo, bytes included. */
   findEstablishmentLogo(establishmentId: string): Promise<StoredImage | null>;
 
-  /** DOC-061. A practitioner's current seal or signature, bytes included. */
-  findPractitionerImage(
-    practitionerId: string,
-    slot: 'seal' | 'signature',
-  ): Promise<StoredImage | null>;
+  /** DOC-061. A practitioner's current seal, bytes included. */
+  findPractitionerSeal(practitionerId: string): Promise<StoredImage | null>;
 }
 
 export const DOCUMENT_REPOSITORY = Symbol('DOCUMENT_REPOSITORY');

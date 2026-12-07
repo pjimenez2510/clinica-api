@@ -81,6 +81,8 @@ const NOT_CALLABLE: Record<string, string> = {
     'sonda interna sin datos de ninguna sede (AU-067); con el cliente de prueba responde 503',
   'PublicTariffController.onTheWall':
     'tarifario público sin sede ni paciente: 404 mientras no haya publicación',
+  'DocumentIdentityController.ownSeal':
+    'DOC-148: el sello de la propia ficha, sin sede; 404 mientras no suba uno, 403 sin ficha profesional',
   'PractitionerSigningController.mine':
     'el certificado de firma de la propia cuenta, sin sede; 404 mientras la cuenta no suba uno',
   'MetricsController.scrape':
