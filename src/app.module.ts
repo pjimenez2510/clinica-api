@@ -141,7 +141,10 @@ const CLINICAL_RECORD = ClinicalRecordModule.withOwners({
     CLINICAL_RECORD,
     IdentityLookupModule,
     // Audit A1: the authorization to record is `privacy`'s.
-    AssistantModule.withPrivacy(PrivacyModule),
+    AssistantModule.withOwners({
+      privacy: PrivacyModule,
+      configuration: ConfigurationModule,
+    }),
     AgendaModule,
     CatalogsModule,
     BillingModule,

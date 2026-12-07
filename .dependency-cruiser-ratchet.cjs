@@ -25,12 +25,10 @@ const CONTROLLER_IMPORTS = [];
 const SHARED_CLINICAL_FILES = [
   'src/shared/infrastructure/clinical/prisma-active-allergy.reader.ts',
   'src/shared/infrastructure/clinical/prisma-arrival-referral.reader.ts',
-  'src/shared/infrastructure/clinical/prisma-assistant-site-switch.ts',
   'src/shared/infrastructure/clinical/prisma-chart-background.reader.ts',
   'src/shared/infrastructure/clinical/prisma-cie10.lookup.ts',
   'src/shared/infrastructure/clinical/prisma-clinical-change-sites.ts',
   'src/shared/infrastructure/clinical/prisma-coding-context.reader.ts',
-  'src/shared/infrastructure/clinical/prisma-history-summary-switch.ts',
   'src/shared/infrastructure/clinical/prisma-note-draft-context.reader.ts',
   'src/shared/infrastructure/clinical/prisma-ordering-context.reader.ts',
   'src/shared/infrastructure/clinical/prisma-prescribing-context.reader.ts',
@@ -49,10 +47,6 @@ const SHARED_CLINICAL_IMPORTS = [
   ],
   [
     'src/modules/assistant/assistant.module.ts',
-    'src/shared/infrastructure/clinical/prisma-assistant-site-switch.ts',
-  ],
-  [
-    'src/modules/assistant/assistant.module.ts',
     'src/shared/infrastructure/clinical/prisma-chart-background.reader.ts',
   ],
   [
@@ -62,10 +56,6 @@ const SHARED_CLINICAL_IMPORTS = [
   [
     'src/modules/assistant/assistant.module.ts',
     'src/shared/infrastructure/clinical/prisma-coding-context.reader.ts',
-  ],
-  [
-    'src/modules/assistant/assistant.module.ts',
-    'src/shared/infrastructure/clinical/prisma-history-summary-switch.ts',
   ],
   [
     'src/modules/assistant/assistant.module.ts',
@@ -82,10 +72,6 @@ const SHARED_CLINICAL_IMPORTS = [
   [
     'src/modules/assistant/assistant.module.ts',
     'src/shared/infrastructure/clinical/standing-allergy-absence.ts',
-  ],
-  [
-    'src/modules/configuration/configuration.module.ts',
-    'src/shared/infrastructure/clinical/prisma-assistant-site-switch.ts',
   ],
   [
     'src/modules/documents/infrastructure/prisma-document-source.reader.ts',

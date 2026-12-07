@@ -4,7 +4,7 @@ import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
 import { PrismaClinicalHistoryReader } from '../../src/modules/assistant/infrastructure/prisma-clinical-history.reader';
-import { PrismaHistorySummarySwitch } from '../../src/shared/infrastructure/clinical/prisma-history-summary-switch';
+import { PrismaHistorySummarySwitch } from '../../src/modules/configuration/infrastructure/prisma-history-summary-switch';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';

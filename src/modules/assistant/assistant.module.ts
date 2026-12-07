@@ -33,7 +33,6 @@ import {
   ASSISTANT_SITE_SWITCH,
   type AssistantSiteSwitch,
 } from '../../shared/clinical/assistant-site-switch.port';
-import { HISTORY_SUMMARY_SWITCH } from '../../shared/clinical/history-summary-switch.port';
 import {
   RECORDING_AUTHORIZATION,
   type RecordingAuthorization,
@@ -51,8 +50,6 @@ import { DomainError } from '../../shared/domain/errors/domain-error';
 import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/prisma-access-audit.recorder';
 import { PrismaCie10Lookup } from '../../shared/infrastructure/clinical/prisma-cie10.lookup';
 import { PrismaActiveAllergyReader } from '../../shared/infrastructure/clinical/prisma-active-allergy.reader';
-import { PrismaAssistantSiteSwitch } from '../../shared/infrastructure/clinical/prisma-assistant-site-switch';
-import { PrismaHistorySummarySwitch } from '../../shared/infrastructure/clinical/prisma-history-summary-switch';
 import { PrismaCodingContextReader } from '../../shared/infrastructure/clinical/prisma-coding-context.reader';
 import { PrismaArrivalReferralReader } from '../../shared/infrastructure/clinical/prisma-arrival-referral.reader';
 import { PrismaNoteDraftContextReader } from '../../shared/infrastructure/clinical/prisma-note-draft-context.reader';
@@ -468,11 +465,8 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
         config.get('ASSISTANT_FAKE_PROVIDER', { infer: true }) === true,
     },
     assistantEnabledProvider,
-    // AS-161 (A3). The sites with the assistant on, read on each request.
-    { provide: ASSISTANT_SITE_SWITCH, useClass: PrismaAssistantSiteSwitch },
     // AS-679. Who someone is now, for what proposes in their name in the background.
     { provide: BACKGROUND_PRINCIPAL, useClass: PrismaBackgroundPrincipals },
-    { provide: HISTORY_SUMMARY_SWITCH, useClass: PrismaHistorySummarySwitch },
     // AS-165 to AS-168. The patient's authorization to record (D-221 §3).
     DiagnosisProposalService,
     // AS-063 to AS-078 (D2). The receta: the cuadro and the receta of the
@@ -643,13 +637,22 @@ export class AssistantModule
   private abandonedTimer: NodeJS.Timeout | undefined;
 
   /**
-   * Audit A1 (ADR-011). The authorization to record (AS-164 to AS-168) is a
-   * row of `patient_authorization`, `privacy`'s: whoever composes the
-   * application hands in the module that provides `RECORDING_AUTHORIZATION`,
-   * as `EncounterModule.withOwners` does.
+   * Audit A1/A2 (ADR-011). What the assistant reads of other modules' rows is
+   * read by the module that owns them, and whoever composes the application
+   * hands that module in, as `EncounterModule.withOwners` does:
+   * - `privacy`: the authorization to record (AS-164 to AS-168),
+   *   `RECORDING_AUTHORIZATION` over `patient_authorization`;
+   * - `configuration`: the site switches (AS-161, AS-537),
+   *   `ASSISTANT_SITE_SWITCH` and `HISTORY_SUMMARY_SWITCH` over `site_parameter`.
    */
-  static withPrivacy(privacy: Type | DynamicModule): DynamicModule {
-    return { module: AssistantModule, imports: [privacy] };
+  static withOwners(owners: {
+    privacy: Type | DynamicModule;
+    configuration: Type | DynamicModule;
+  }): DynamicModule {
+    return {
+      module: AssistantModule,
+      imports: [owners.privacy, owners.configuration],
+    };
   }
 
   constructor(
