@@ -147,16 +147,13 @@ describe('AS-411 the proposal of the sheet', () => {
   });
 
   it('AS-415 a provider that fails answers its error and the saved sheet does not change', async () => {
-    // Since A11 (second cut) the proposal is handed only the sheet's READER
-    // (`PATIENT_SHEET_SOURCE`); a store that could write is given here anyway,
-    // and nothing writes through it.
-    const save = vi.fn();
-    const store = Object.assign(new Store(), { save });
+    // That the proposal cannot change the saved sheet is held by what it is
+    // handed: the sheet's reads only (`patient-instructions.module.spec.ts`).
+    const store = new Store();
     const failing = { generate: () => Promise.reject(new AssistantNotConfiguredError()) } as unknown as LlmClient; // prettier-ignore
     const service = new PatientInstructionsProposalService(context, store, pseudonymizer, failing, audit, clock); // prettier-ignore
 
     await expect(service.propose('enc-1', requester)).rejects.toBeInstanceOf(AssistantNotConfiguredError); // prettier-ignore
-    expect(save).not.toHaveBeenCalled();
   });
 
   it('AS-621 a trail that refuses the EXPORT row answers ASSISTANT_EXPORT_NOT_RECORDED and nothing reaches the pseudonymizer nor the model', async () => {

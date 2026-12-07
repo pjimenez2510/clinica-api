@@ -5,10 +5,14 @@ import { CurrentUserService } from '../../shared/authorisation/current-user.serv
 import {
   PATIENT_INSTRUCTIONS_CLOCK,
   PATIENT_SHEET_SOURCE,
+  type PatientSheetSource,
 } from '../../shared/clinical/patient-sheet.port';
 import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/prisma-access-audit.recorder';
 
-import { PATIENT_INSTRUCTIONS_STORE } from './application/patient-instructions.port';
+import {
+  PATIENT_INSTRUCTIONS_STORE,
+  type PatientInstructionsStore,
+} from './application/patient-instructions.port';
 import { PatientInstructionsService } from './application/patient-instructions.service';
 import { PatientInstructionsController } from './http/patient-instructions.controller';
 import { PrismaPatientInstructionsStore } from './infrastructure/prisma-patient-instructions.store';
@@ -26,7 +30,8 @@ import { PrismaPatientInstructionsStore } from './infrastructure/prisma-patient-
  * 23-11, rule 6): `PATIENT_SHEET_SOURCE`, the reads the assistant's proposal
  * makes of the attention (the signed Plan, the CNMB, the next control, the
  * receta) — the same adapter as the sheet's, so both read one thing, and
- * nothing that writes.
+ * lent as an object with those four reads only: `save` is not there to call,
+ * at run time as well as in the types.
  *
  * WHAT IT ASKS OF OTHERS: nothing by token. It reads the attention, its
  * receta, the agenda and the CNMB in SQL, as it did inside `assistant`, and
@@ -40,10 +45,25 @@ import { PrismaPatientInstructionsStore } from './infrastructure/prisma-patient-
     PatientInstructionsService,
     CurrentUserService,
     { provide: PATIENT_INSTRUCTIONS_STORE, useClass: PrismaPatientInstructionsStore }, // prettier-ignore
-    { provide: PATIENT_SHEET_SOURCE, useExisting: PATIENT_INSTRUCTIONS_STORE },
+    {
+      provide: PATIENT_SHEET_SOURCE,
+      inject: [PATIENT_INSTRUCTIONS_STORE],
+      useFactory: readerOf,
+    },
     { provide: PATIENT_INSTRUCTIONS_CLOCK, useValue: () => new Date() },
     { provide: ACCESS_AUDIT_RECORDER, useClass: PrismaAccessAuditRecorder },
   ],
   exports: [PATIENT_SHEET_SOURCE],
 })
 export class PatientInstructionsModule {}
+
+/** AS-411. The store's reads, and nothing else of it, for the proposal. */
+export function readerOf(store: PatientInstructionsStore): PatientSheetSource {
+  return {
+    source: (encounterId) => store.source(encounterId),
+    medicinesAmong: (words) => store.medicinesAmong(words),
+    nextControlAt: (encounterId, after) =>
+      store.nextControlAt(encounterId, after),
+    facts: (encounterId, sites) => store.facts(encounterId, sites),
+  };
+}
