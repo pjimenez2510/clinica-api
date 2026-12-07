@@ -4,6 +4,7 @@ import type {
   ProviderName,
 } from '../../../shared/language-model/llm-outcome';
 
+import type { AiExchangePurge } from '../../../shared/language-model/exchange-purge.port';
 import type { PseudonymizedText } from '../../../shared/language-model/llm-client.port';
 
 /**
@@ -44,13 +45,12 @@ export interface AiExchangeRecord {
   raw: string | null;
 }
 
-export interface AiRunStore {
+/** AS-015. Its `purgeExchanges` is what the module lends as `AI_EXCHANGE_PURGE`. */
+export interface AiRunStore extends AiExchangePurge {
   /** Answers the id of the row, which a proposal of the answer links to (AS-036). */
   record(run: AiRunRecord, exchange: AiExchangeRecord | null): Promise<string>;
   /** AS-017. What the attempts since `from` cost, each unknown cost at its worst case. */
   spentSince(from: Date): Promise<number>;
-  /** AS-015. Deletes the exchanges past their 45 days; answers how many. */
-  purgeExchanges(now: Date): Promise<number>;
 }
 
 export const AI_RUN_STORE = Symbol('AI_RUN_STORE');

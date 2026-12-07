@@ -1,12 +1,17 @@
 import 'reflect-metadata';
 
-import type { ConfigService } from '@nestjs/config';
+import { Module } from '@nestjs/common';
+import { ConfigModule, type ConfigService } from '@nestjs/config';
+import { Test } from '@nestjs/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import type { Env } from '../../shared/config/env.schema';
 import { AssistantNotConfiguredError } from '../../shared/domain/errors/language-model.errors';
-import type { DemoLlmScript } from '../../shared/language-model/demo-script.port';
+import {
+  DEMO_LLM_SCRIPT,
+  type DemoLlmScript,
+} from '../../shared/language-model/demo-script.port';
 import { DemoPseudonymizer } from '../../shared/language-model/demo.pseudonymizer';
 import { AI_EXCHANGE_PURGE } from '../../shared/language-model/exchange-purge.port';
 import {
@@ -29,7 +34,11 @@ import {
   buildLlmClient,
   buildPseudonymizer,
 } from './ai-gateway.module';
-import type { AiRunRecord, AiRunStore } from './application/ai-run.store';
+import {
+  AI_RUN_STORE,
+  type AiRunRecord,
+  type AiRunStore,
+} from './application/ai-run.store';
 import { FakeLlmProvider } from './infrastructure/fake-llm.provider';
 
 afterEach(() => {
@@ -134,6 +143,43 @@ describe('the demonstration mode wiring (AS-025, AS-029)', () => {
       buildLlmClient(config({}), store, demo.demo).generate(request),
     ).rejects.toBeInstanceOf(AssistantNotConfiguredError);
     expect(demo.made()).toBe(0);
+  });
+});
+
+describe('the demonstration script, through Nest (AS-029)', () => {
+  it('AS-029 the client the module lends asks the script its owner gives, once, and records it at no cost', async () => {
+    const demo = script();
+    @Module({
+      providers: [{ provide: DEMO_LLM_SCRIPT, useValue: demo.demo }],
+      exports: [DEMO_LLM_SCRIPT],
+    })
+    class OwnerScript {}
+    const runs: AiRunRecord[] = [];
+    const store: AiRunStore = {
+      record: (run) => {
+        runs.push(run);
+        return Promise.resolve('run-1');
+      },
+      spentSince: () => Promise.resolve(0),
+      purgeExchanges: () => Promise.resolve(0),
+    };
+    const env = { ASSISTANT_FAKE_PROVIDER: true, ASSISTANT_ALLOW_REMOTE: false, ASSISTANT_PROVIDER_TIMEOUT_MS: 60_000, ASSISTANT_EXCHANGE_LOG: false }; // prettier-ignore
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true, load: [() => env] }), // prettier-ignore
+        AiGatewayModule.withOwners({ demoScript: OwnerScript }),
+      ],
+    })
+      .overrideProvider(AI_RUN_STORE)
+      .useValue(store)
+      .compile();
+
+    const answer = await moduleRef.get<LlmClient>(LLM_CLIENT).generate(request);
+
+    expect(answer.value.summary).toBe('faringitis');
+    expect(demo.made()).toBe(2); // LLM_CLIENT and CONSULTATION_VITALS_LLM, one each
+    expect(runs).toMatchObject([{ provider: 'fake', model: DEMO_MODEL, costUsd: 0 }]); // prettier-ignore
+    await moduleRef.close();
   });
 });
 

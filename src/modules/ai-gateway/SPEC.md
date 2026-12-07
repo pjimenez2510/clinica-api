@@ -23,7 +23,7 @@ declarará aquí.
 
 Los que este módulo implementa (todo o en parte):
 
-| AG | De qué trata |
+| Requisito | De qué trata |
 |---|---|
 | AS-001, AS-002 | El puerto `LlmClient`: sólo texto seudonimizado como prompt; nivel, propósito y versión en cada petición |
 | AS-003 a AS-010 | Validar la respuesta, traducir cada fallo de proveedor, la cadena y el modelo por nivel, la cancelación |
