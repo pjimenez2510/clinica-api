@@ -25,14 +25,14 @@ export const CEILING = 8;
 
 /** Services past the ceiling on 23-11-2026 (A11), with their public methods. */
 export const BASELINE: Readonly<Record<string, number>> = {
-  'src/modules/assistant/application/listening-audio.service.ts': 9,
-  'src/modules/assistant/application/listening.service.ts': 12,
-  'src/modules/assistant/application/note-draft.service.ts': 12,
+  'src/modules/assistant/application/note-draft.service.ts': 11,
   'src/modules/billing/application/patient-account.service.ts': 10,
   'src/modules/billing/application/service-catalogue.service.ts': 9,
   'src/modules/documents/application/document.service.ts': 15,
   'src/modules/encounter/application/clinical-coding.service.ts': 14,
   'src/modules/encounter/application/encounter.service.ts': 11,
+  'src/modules/listening/application/listening-audio.service.ts': 9,
+  'src/modules/listening/application/listening.service.ts': 11,
   'src/modules/orders/application/diagnostic-report.service.ts': 13,
   'src/modules/orders/application/service-order.service.ts': 11,
   'src/modules/organization/application/organization.service.ts': 10,
