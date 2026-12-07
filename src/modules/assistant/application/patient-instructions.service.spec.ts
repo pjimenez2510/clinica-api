@@ -8,7 +8,7 @@ import { AssistantEncounterNotFoundError, AssistantNotEncounterOwnerError } from
 import {
   PatientInstructionsNotAvailableError,
   PatientInstructionsStaleError,
-} from '../domain/patient-instructions.errors';
+} from '../../../shared/domain/errors/patient-instructions.errors';
 
 import type {
   PatientInstructionsStore,

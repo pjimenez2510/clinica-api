@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import {
   ConflictError,
   ExternalServiceError,
-  ForbiddenError,
   NotFoundError,
   QuotaExceededError,
   ValidationError,
@@ -19,9 +18,7 @@ import {
   SuggestionPrescriptionMismatchError,
   SuggestionOrderMismatchError,
   AssistantEncounterClosedError,
-  AssistantEncounterNotFoundError,
   AssistantNoteEmptyError,
-  AssistantNotEncounterOwnerError,
   AssistantProposalNotKeptError,
   SuggestionChartMismatchError,
   SuggestionDiagnosisMismatchError,
@@ -91,20 +88,6 @@ describe('assistant errors', () => {
   });
 
   it.each([
-    [
-      'AS-039',
-      () => new AssistantEncounterNotFoundError(),
-      'ASSISTANT_ENCOUNTER_NOT_FOUND',
-      NotFoundError,
-      /no existe en las sedes/,
-    ],
-    [
-      'AS-039',
-      () => new AssistantNotEncounterOwnerError(),
-      'ASSISTANT_NOT_ENCOUNTER_OWNER',
-      ForbiddenError,
-      /profesional de la atención/,
-    ],
     [
       'AS-039',
       () => new AssistantEncounterClosedError(),

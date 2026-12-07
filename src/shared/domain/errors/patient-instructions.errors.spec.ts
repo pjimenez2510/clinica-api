@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { ConflictError } from '../../../shared/domain/errors/domain-error';
-import { DOMAIN_ERROR_CODES } from '../../../shared/domain/errors/error-catalogue';
+import { ConflictError } from './domain-error';
+import { DOMAIN_ERROR_CODES } from './error-catalogue';
 
 import {
   PatientInstructionsNotAvailableError,

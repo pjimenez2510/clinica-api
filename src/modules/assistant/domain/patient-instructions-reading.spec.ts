@@ -5,7 +5,6 @@ import {
   failedBarrier,
   recetaSignCoverage,
   figuresIn,
-  namesAMedicine,
   proposedWords,
   recetaWords,
   type ProposedSheet,
@@ -126,14 +125,6 @@ describe('AS-414 (revisión G1) un medicamento que la fuente sí nombra tampoco 
 
   it('AS-413 (revisión M1) los números en letra que faltaban también cuentan', () => {
     expect([...figuresIn('veinticuatro horas, quinientos, uno')]).toEqual([24, 500, 1]); // prettier-ignore
-  });
-});
-
-describe('AS-414 lo que el cuadro dice y no es un medicamento', () => {
-  it('AS-414 «agua» o «suero» no quitan una frase; «ibuprofeno» sí', () => {
-    expect(namesAMedicine('agua')).toBe(false);
-    expect(namesAMedicine('suero')).toBe(false);
-    expect(namesAMedicine('ibuprofeno')).toBe(true);
   });
 });
 

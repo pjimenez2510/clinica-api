@@ -7,7 +7,7 @@ import {
   AssistantNotEncounterOwnerError,
   AssistantNotConfiguredError,
 } from '../domain/assistant.errors';
-import { PatientInstructionsNotAvailableError } from '../domain/patient-instructions.errors';
+import { PatientInstructionsNotAvailableError } from '../../../shared/domain/errors/patient-instructions.errors';
 import { appointmentLine } from '../domain/sheet-control';
 import { clinicalDateOf } from '../../../shared/domain/clinic-time';
 

@@ -23,9 +23,9 @@ import {
   recetaWords,
   type BackedSheet,
 } from '../domain/patient-instructions-reading';
-import { initialText } from '../domain/patient-instructions';
+import { initialText } from '../../../shared/clinical/patient-sheet';
 import { controlLines } from '../domain/sheet-control';
-import { PatientInstructionsNotAvailableError } from '../domain/patient-instructions.errors';
+import { PatientInstructionsNotAvailableError } from '../../../shared/domain/errors/patient-instructions.errors';
 
 import type { ProposalRequester } from './diagnosis-proposal.service';
 import {

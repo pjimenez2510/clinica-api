@@ -12,8 +12,8 @@ import {
   AssistantEncounterNotFoundError,
   AssistantNotEncounterOwnerError,
 } from '../domain/assistant.errors';
+import { initialText } from '../../../shared/clinical/patient-sheet';
 import {
-  initialText,
   medicationOf,
   sheetSentences,
   type SheetMedication,
@@ -27,7 +27,7 @@ import { colloquialIn } from '../domain/patient-instructions-reading';
 import {
   PatientInstructionsNotAvailableError,
   PatientInstructionsStaleError,
-} from '../domain/patient-instructions.errors';
+} from '../../../shared/domain/errors/patient-instructions.errors';
 
 import {
   PATIENT_INSTRUCTIONS_RESOURCE_TYPE,
