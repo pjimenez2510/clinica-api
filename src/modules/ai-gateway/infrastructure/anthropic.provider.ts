@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 
-import { LlmCallFailed } from '../domain/assistant.errors';
+import { LlmCallFailed } from '../../../shared/domain/errors/language-model.errors';
 import type {
   LlmFailure,
   ModelTier,

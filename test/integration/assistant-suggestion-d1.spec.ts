@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { SuggestionService } from '../../src/modules/assistant/application/suggestion.service';
 import { AssistantEncounterClosedError } from '../../src/modules/assistant/domain/assistant.errors';
-import { GEMINI_MODELS } from '../../src/modules/assistant/infrastructure/model-routing';
+import { GEMINI_MODELS } from '../../src/modules/ai-gateway/infrastructure/model-routing';
 import { PrismaSuggestionStore } from '../../src/modules/assistant/infrastructure/prisma-suggestion.store';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 

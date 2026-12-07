@@ -6,7 +6,7 @@ import type {
   AiExchangeRecord,
   AiRunRecord,
   AiRunStore,
-} from '../src/modules/assistant/application/ai-run.store.ts';
+} from '../src/modules/ai-gateway/application/ai-run.store.ts';
 import type {
   LlmClient,
   LlmRequest,

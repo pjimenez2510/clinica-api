@@ -6,7 +6,7 @@ import {
   type PseudonymizedText,
 } from '../../../shared/language-model/llm-client.port';
 import { RoutingLlmClient } from '../application/routing-llm.client';
-import { AssistantNotConfiguredError } from '../domain/assistant.errors';
+import { AssistantNotConfiguredError } from '../../../shared/domain/errors/language-model.errors';
 
 import { LLM_PRICES } from './llm-pricing';
 import { CONSULTATION_VITALS_PROVIDERS } from './model-routing';

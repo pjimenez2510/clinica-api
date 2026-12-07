@@ -10,7 +10,7 @@ import {
 import {
   AssistantNotConfiguredError,
   PseudonymizerFailedError,
-} from '../domain/assistant.errors';
+} from '../../../shared/domain/errors/language-model.errors';
 
 import {
   ClinicaAiPseudonymizer,

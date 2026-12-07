@@ -16,7 +16,7 @@ import { configureApp } from '../../src/bootstrap';
 import {
   AI_RUN_STORE,
   type AiRunStore,
-} from '../../src/modules/assistant/application/ai-run.store';
+} from '../../src/modules/ai-gateway/application/ai-run.store';
 import { ASSISTANT_DEMO } from '../../src/modules/assistant/application/diagnosis-proposal.service';
 import { LLM_CLIENT } from '../../src/shared/language-model/llm-client.port';
 import { PREPARATION_ASSISTANT } from '../../src/modules/assistant/application/preparation-reading.service';
@@ -43,14 +43,15 @@ import {
 } from '../../src/modules/assistant/application/listening-audio.port';
 import type { FinalPassMissing } from '../../src/modules/assistant/domain/final-pass';
 import { ASSISTANT_ENABLED } from '../../src/shared/config/assistant-enabled';
-import { buildLlmClient } from '../../src/modules/assistant/assistant.module';
+import { buildLlmClient } from '../../src/modules/ai-gateway/ai-gateway.module';
+import { DemoLlmProvider } from '../../src/modules/assistant/infrastructure/demo/demo-llm.provider';
 import { PseudonymizerFailedError } from '../../src/modules/assistant/domain/assistant.errors';
 import { BYTES_PER_MS } from '../../src/modules/assistant/domain/listening';
 import {
   LISTENING_GATEWAY_OPTIONS,
   LISTENING_PATH,
 } from '../../src/modules/assistant/infrastructure/listening.gateway';
-import { DemoPseudonymizer } from '../../src/modules/assistant/infrastructure/demo/demo.pseudonymizer';
+import { DemoPseudonymizer } from '../../src/shared/language-model/demo.pseudonymizer';
 import { PASSWORD_HASHING } from '../../src/modules/auth/domain/password-hashing';
 import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/role-permission.registry';
 import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
@@ -195,7 +196,8 @@ describe('la escucha de la preparación (AS-240 a AS-244)', () => {
         .useValue(pseudonymizer)
         .overrideProvider(LLM_CLIENT)
         .useFactory({
-          factory: (store: AiRunStore) => buildLlmClient(demoConfig, store),
+          factory: (store: AiRunStore) =>
+            buildLlmClient(demoConfig, store, () => new DemoLlmProvider()),
           inject: [AI_RUN_STORE],
         })
         .compile();

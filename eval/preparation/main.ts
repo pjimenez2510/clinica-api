@@ -14,11 +14,9 @@ import {
   type PreparationProposal,
 } from '../../src/modules/assistant/domain/preparation-reading.ts';
 import { dictationTranscriberFor } from '../../src/modules/assistant/infrastructure/clinica-ai.dictation-transcriber.ts';
-import { PROVIDER_CHAIN } from '../../src/modules/assistant/infrastructure/model-routing.ts';
-import {
-  DEMO_PRICES,
-  DemoLlmProvider,
-} from '../../src/modules/assistant/infrastructure/demo/demo-llm.provider.ts';
+import { PROVIDER_CHAIN } from '../../src/modules/ai-gateway/infrastructure/model-routing.ts';
+import { DemoLlmProvider } from '../../src/modules/assistant/infrastructure/demo/demo-llm.provider.ts';
+import { DEMO_PRICES } from '../../src/modules/ai-gateway/infrastructure/llm-pricing.ts';
 import { caseText } from '../case-text.ts';
 import {
   EVAL_PROVIDER_CAP_USD,

@@ -7,7 +7,7 @@ import {
   AssistantNotConfiguredError,
   AssistantSpendingCeilingReachedError,
   LlmCallFailed,
-} from '../domain/assistant.errors';
+} from '../../../shared/domain/errors/language-model.errors';
 import type {
   ModelTier,
   ProviderName,

@@ -1,10 +1,10 @@
-import type { PseudonymizedText } from '../../../../shared/language-model/llm-client.port';
+import type { PseudonymizedText } from './llm-client.port';
 import type {
   Pseudonymized,
   PseudonymizeInput,
   Pseudonymizer,
   Replacement,
-} from '../../../../shared/language-model/pseudonymizer.port';
+} from './pseudonymizer.port';
 
 /**
  * AS-029, AS-559. The pseudonymizer of the demonstration mode: it replaces
@@ -14,7 +14,7 @@ import type {
  * ⚠️ IT IS NOT A PSEUDONYMIZER. It knows no recogniser, no dates, no places.
  * It is safe ONLY because the demonstration mode has no road to a provider:
  * `validateEnv` refuses it in production, beside `ASSISTANT_ALLOW_REMOTE` and
- * beside any provider key, and `AssistantModule` builds it only with the
+ * beside any provider key, and `AiGatewayModule` builds it only with the
  * demonstration provider. The one cast to `PseudonymizedText` outside the
  * port, allowed by name in the AS-001 scan for that reason.
  */

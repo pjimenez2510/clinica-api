@@ -12,7 +12,7 @@ import type {
 import {
   type FakeReply,
   FakeLlmProvider,
-} from '../src/modules/assistant/infrastructure/fake-llm.provider.ts';
+} from '../src/modules/ai-gateway/infrastructure/fake-llm.provider.ts';
 
 import type {
   ExamNoteCase,

@@ -25,31 +25,10 @@ import {
   DEMO_MODEL,
   type ModelTier,
 } from '../../../../shared/language-model/llm-outcome';
-import type { ModelPrice } from '../../domain/pricing';
 
 import { consultationVitalsOf } from './demo-consultation-vitals';
 import { preparationOf } from './demo-preparation';
 import script from './demo-script.json';
-
-/**
- * AS-029. The fake costs nothing, and says so in a price of its own that is
- * never written in `llm-pricing.json`: that table is what the real chain is
- * billed by.
- */
-export const DEMO_PRICES: readonly ModelPrice[] = [
-  {
-    model: DEMO_MODEL,
-    provider: 'fake',
-    validFrom: '2000-01-01',
-    inputPerMillion: 0,
-    outputPerMillion: 0,
-    cacheReadPerMillion: 0,
-    cacheWritePerMillion: 0,
-    currency: 'USD',
-    asOf: '2026-10-11',
-    source: 'AS-029: modo de demostración, sin proveedor',
-  },
-];
 
 const QUOTE_REACH = 60;
 

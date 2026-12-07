@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
-import { anthropicSchema } from '../../src/modules/assistant/infrastructure/anthropic.provider.ts';
-import { strictJsonSchema } from '../../src/modules/assistant/infrastructure/json-schema.ts';
+import { anthropicSchema } from '../../src/modules/ai-gateway/infrastructure/anthropic.provider.ts';
+import { strictJsonSchema } from '../../src/modules/ai-gateway/infrastructure/json-schema.ts';
 
 import { CASES_DIR, loadExamCatalogue } from '../cases.ts';
 import { loadCatalogues } from '../catalogue.ts';

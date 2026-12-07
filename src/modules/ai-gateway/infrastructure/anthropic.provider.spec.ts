@@ -2,7 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
-import { LlmCallFailed } from '../domain/assistant.errors';
+import { LlmCallFailed } from '../../../shared/domain/errors/language-model.errors';
 import {
   instruction,
   type PseudonymizedText,

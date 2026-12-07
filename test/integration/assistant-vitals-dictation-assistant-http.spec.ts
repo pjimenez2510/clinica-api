@@ -14,7 +14,7 @@ import { DICTATION_TRANSCRIBER } from '../../src/modules/assistant/application/d
 import { LLM_CLIENT } from '../../src/shared/language-model/llm-client.port';
 import { PSEUDONYMIZER } from '../../src/shared/language-model/pseudonymizer.port';
 import { ASSISTANT_ENABLED } from '../../src/shared/config/assistant-enabled';
-import { DemoPseudonymizer } from '../../src/modules/assistant/infrastructure/demo/demo.pseudonymizer';
+import { DemoPseudonymizer } from '../../src/shared/language-model/demo.pseudonymizer';
 import { PASSWORD_HASHING } from '../../src/modules/auth/domain/password-hashing';
 import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/role-permission.registry';
 import { enableBigIntSerialisation } from '../../src/shared/bigint-json';

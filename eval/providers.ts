@@ -4,19 +4,19 @@ import { join } from 'node:path';
 
 import type { z } from 'zod';
 
-import type { AiRunStore } from '../src/modules/assistant/application/ai-run.store.ts';
+import type { AiRunStore } from '../src/modules/ai-gateway/application/ai-run.store.ts';
 import type {
   LlmAnswer,
   LlmClient,
   LlmProvider,
   LlmRequest,
 } from '../src/shared/language-model/llm-client.port.ts';
-import { RoutingLlmClient } from '../src/modules/assistant/application/routing-llm.client.ts';
-import type { ModelPrice } from '../src/modules/assistant/domain/pricing.ts';
-import { LLM_PRICES } from '../src/modules/assistant/infrastructure/llm-pricing.ts';
-import { PROVIDER_CHAIN } from '../src/modules/assistant/infrastructure/model-routing.ts';
-import { buildProviderChain } from '../src/modules/assistant/infrastructure/provider-chain.ts';
-import { AnthropicProvider } from '../src/modules/assistant/infrastructure/anthropic.provider.ts';
+import { RoutingLlmClient } from '../src/modules/ai-gateway/application/routing-llm.client.ts';
+import type { ModelPrice } from '../src/modules/ai-gateway/domain/pricing.ts';
+import { LLM_PRICES } from '../src/modules/ai-gateway/infrastructure/llm-pricing.ts';
+import { PROVIDER_CHAIN } from '../src/modules/ai-gateway/infrastructure/model-routing.ts';
+import { buildProviderChain } from '../src/modules/ai-gateway/infrastructure/provider-chain.ts';
+import { AnthropicProvider } from '../src/modules/ai-gateway/infrastructure/anthropic.provider.ts';
 
 /** EV-4. D-241 §1: the author's ceiling, 100 USD a month per clinic. */
 export const EVAL_CEILING_CAP_USD = 100;

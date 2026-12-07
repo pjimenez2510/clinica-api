@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { AiRunStore } from './application/ai-run.store';
+import type { AiExchangePurge } from '../../shared/language-model/exchange-purge.port';
 import type { ListeningStore } from './application/listening.store';
 import type { ListeningService } from './application/listening.service';
 import type { SigningReviewService } from './application/signing-review.service';
@@ -10,41 +10,28 @@ import type { ConfigService } from '@nestjs/config';
 import { ASSISTANT_AT_SIGNING } from '../../shared/clinical/assistant-at-signing.port';
 import type { Env } from '../../shared/config/env.schema';
 
-import type { AiRunRecord } from './application/ai-run.store';
-import {
-  CONSULTATION_VITALS_LLM,
-  instruction,
-  LLM_CLIENT,
-  type LlmClient,
-  type PseudonymizedText,
-} from '../../shared/language-model/llm-client.port';
-import {
-  PROBLEMS_PURPOSE,
-  problemsAnswer,
-} from './application/problem-coding.prompts';
-import { MissingPseudonymizer } from '../../shared/language-model/pseudonymizer.port';
-import { AssistantNotConfiguredError } from './domain/assistant.errors';
 import {
   AssistantModule,
   buildFinalPassRecognizer,
   buildListeningAudio,
-  buildLlmClient,
-  buildPseudonymizer,
 } from './assistant.module';
+import { AssistantDemoScriptModule } from './assistant-demo-script.module';
+import { DemoLlmProvider } from './infrastructure/demo/demo-llm.provider';
+import {
+  DEMO_LLM_SCRIPT,
+  type DemoLlmScript,
+} from '../../shared/language-model/demo-script.port';
 import type { ListeningAudioService } from './application/listening-audio.service';
 import type { FinalPassService } from './application/final-pass.service';
 import { ClinicaAiFinalPass } from './infrastructure/clinica-ai.final-pass';
 import type { ListeningAudioStore } from './application/listening-audio.port';
 import type { RecordingAuthorization } from '../../shared/clinical/recording-authorization.port';
-import { DemoPseudonymizer } from './infrastructure/demo/demo.pseudonymizer';
 
 const DAY_MS = 86_400_000;
 
-function storeWith(purge: AiRunStore['purgeExchanges']) {
+function storeWith(purge: AiExchangePurge['purgeExchanges']) {
   const purgeExchanges = vi.fn(purge);
-  const store: AiRunStore = {
-    record: vi.fn(),
-    spentSince: vi.fn(),
+  const store: AiExchangePurge = {
     purgeExchanges,
   };
   return { store, purgeExchanges };
@@ -310,118 +297,6 @@ describe('the review of signed notes (AS-144)', () => {
   });
 });
 
-function config(values: Partial<Env>): ConfigService<Env, true> {
-  const env: Partial<Env> = {
-    ASSISTANT_ALLOW_REMOTE: false,
-    ASSISTANT_FAKE_PROVIDER: false,
-    ASSISTANT_PROVIDER_TIMEOUT_MS: 60_000,
-    ASSISTANT_EXCHANGE_LOG: false,
-    ...values,
-  };
-  return { get: (key: keyof Env) => env[key] } as unknown as ConfigService<Env, true>; // prettier-ignore
-}
-
-describe('the demonstration mode wiring (AS-025, AS-029)', () => {
-  const request = {
-    tier: 'quality' as const,
-    purpose: PROBLEMS_PURPOSE,
-    promptVersion: 'v1',
-    system: instruction`demo`,
-    prompt: 'Refiere odinofagia de tres días' as PseudonymizedText,
-    answer: problemsAnswer,
-  };
-
-  it('AS-025 without the demonstration mode there is no pseudonymizer until A5', () => {
-    expect(buildPseudonymizer(config({}))).toBeInstanceOf(MissingPseudonymizer);
-    expect(buildPseudonymizer(config({ ASSISTANT_FAKE_PROVIDER: true }))).toBeInstanceOf(DemoPseudonymizer); // prettier-ignore
-  });
-
-  it('AS-029 the demonstration answers from the script and ai_run names the provider fake, at no cost', async () => {
-    const runs: AiRunRecord[] = [];
-    const store: AiRunStore = {
-      record: (run) => {
-        runs.push(run);
-        return Promise.resolve('run-1');
-      },
-      spentSince: () => Promise.resolve(0),
-      purgeExchanges: () => Promise.resolve(0),
-    };
-
-    const answer = await buildLlmClient(config({ ASSISTANT_FAKE_PROVIDER: true }), store).generate(request); // prettier-ignore
-
-    expect(answer.value.problems[0]?.problem).toBe('FARINGITIS AGUDA');
-    expect(answer.runId).toBe('run-1');
-    expect(runs).toMatchObject([{ provider: 'fake', model: 'guion-de-demostracion', costUsd: 0 }]); // prettier-ignore
-  });
-
-  it('AS-006 AS-029 control: without the mode and without remote, there is no provider at all', async () => {
-    const store: AiRunStore = {
-      record: () => Promise.resolve('x'),
-      spentSince: () => Promise.resolve(0),
-      purgeExchanges: () => Promise.resolve(0),
-    };
-
-    await expect(
-      buildLlmClient(config({}), store).generate(request),
-    ).rejects.toBeInstanceOf(AssistantNotConfiguredError);
-  });
-});
-
-describe('AS-439 the consultation vitals client, as the module builds it', () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  const factoryOf = (token: unknown) => {
-    const providers = Reflect.getMetadata('providers', AssistantModule) as {
-      provide?: unknown;
-      useFactory?: (config: ConfigService<Env, true>, store: AiRunStore) => LlmClient; // prettier-ignore
-    }[];
-    const found = providers.find((provider) => provider.provide === token);
-    if (!found?.useFactory) throw new Error('no factory');
-    return found.useFactory;
-  };
-
-  const attempted = async (token: unknown) => {
-    // Every provider down: each attempt is recorded with its provider.
-    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response('{}', { status: 503 })))); // prettier-ignore
-    const providers: string[] = [];
-    const store: AiRunStore = {
-      record: (run) => {
-        providers.push(run.provider);
-        return Promise.resolve('run');
-      },
-      spentSince: () => Promise.resolve(0),
-      purgeExchanges: () => Promise.resolve(0),
-    };
-    const client = factoryOf(token)(
-      config({
-        ASSISTANT_ALLOW_REMOTE: true,
-        ASSISTANT_MONTHLY_SPEND_CEILING_USD: 100,
-        ASSISTANT_GEMINI_API_KEY: 'g',
-        ASSISTANT_ANTHROPIC_API_KEY: 'a',
-        ASSISTANT_OPENAI_API_KEY: 'o',
-      }),
-      store,
-    );
-    await client
-      .generate({
-        tier: 'fast',
-        purpose: PROBLEMS_PURPOSE,
-        promptVersion: 'v1',
-        system: instruction`s`,
-        prompt: 'p' as PseudonymizedText,
-        answer: problemsAnswer,
-      })
-      .catch(() => undefined);
-    return [...new Set(providers)];
-  };
-
-  it('AS-439 AS-010 with every provider down, the consultation vitals client tries only Gemini while the assistant walks the chain in order', async () => {
-    expect(await attempted(CONSULTATION_VITALS_LLM)).toEqual(['gemini']);
-    // Control: the assistant's own client falls back through the chain (AS-010, D-359).
-    expect(await attempted(LLM_CLIENT)).toEqual(['openai', 'gemini', 'anthropic']); // prettier-ignore
-  });
-});
-
 describe('the temporary audio of the listening (AS-053, AS-578, AS-580)', () => {
   const HOUR_MS = 3_600_000;
   const store = {} as ListeningAudioStore;
@@ -585,5 +460,22 @@ describe('the final pass driven by the API (AS-581, AS-585)', () => {
     await module.onModuleDestroy();
 
     expect(retryOwed).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('the demonstration script lent to the gateway (AS-029)', () => {
+  it('AS-029 is a factory that makes a new script each time it is asked, and nothing before', () => {
+    const providers = Reflect.getMetadata(
+      'providers',
+      AssistantDemoScriptModule,
+    ) as {
+      provide: unknown;
+      useValue: DemoLlmScript;
+    }[];
+    const script = providers.find((provider) => provider.provide === DEMO_LLM_SCRIPT)?.useValue; // prettier-ignore
+
+    expect(Reflect.getMetadata('exports', AssistantDemoScriptModule)).toEqual([DEMO_LLM_SCRIPT]); // prettier-ignore
+    expect(script?.()).toBeInstanceOf(DemoLlmProvider);
+    expect(script?.()).not.toBe(script?.());
   });
 });

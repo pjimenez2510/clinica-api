@@ -6,10 +6,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { instruction } from '../src/shared/language-model/llm-client.port.ts';
-import { RoutingLlmClient } from '../src/modules/assistant/application/routing-llm.client.ts';
+import { RoutingLlmClient } from '../src/modules/ai-gateway/application/routing-llm.client.ts';
 import { AssistantSpendingCeilingReachedError } from '../src/modules/assistant/domain/assistant.errors.ts';
-import { spendingMonthStart } from '../src/modules/assistant/domain/spending.ts';
-import { FakeLlmProvider } from '../src/modules/assistant/infrastructure/fake-llm.provider.ts';
+import { spendingMonthStart } from '../src/modules/ai-gateway/domain/spending.ts';
+import { FakeLlmProvider } from '../src/modules/ai-gateway/infrastructure/fake-llm.provider.ts';
 
 import { caseText } from './case-text.ts';
 import { FileAiRunStore, ProviderCapStore } from './ledger.ts';

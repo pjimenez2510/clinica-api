@@ -6,6 +6,8 @@ import { ClsModule } from 'nestjs-cls';
 import { LoggerModule } from 'nestjs-pino';
 
 import { AgendaModule } from './modules/agenda/agenda.module';
+import { AiGatewayModule } from './modules/ai-gateway/ai-gateway.module';
+import { AssistantDemoScriptModule } from './modules/assistant/assistant-demo-script.module';
 import { AssistantModule } from './modules/assistant/assistant.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BillingModule } from './modules/billing/billing.module';
@@ -69,6 +71,14 @@ const CLINICAL_RECORD = ClinicalRecordModule.withOwners({
  */
 const PRESCRIPTION = PrescriptionModule.withOwners({
   clinicalRecord: CLINICAL_RECORD,
+});
+
+/**
+ * Audit A11. The one door to a language model, for the assistant; the
+ * demonstration script it plays (AS-029) is written beside the readings.
+ */
+const AI_GATEWAY = AiGatewayModule.withOwners({
+  demoScript: AssistantDemoScriptModule,
 });
 
 /**
@@ -158,6 +168,7 @@ const PRESCRIPTION = PrescriptionModule.withOwners({
       prescriptions: PRESCRIPTION,
       clinicalRecord: CLINICAL_RECORD,
       encounterContext: EncounterContextModule,
+      aiGateway: AI_GATEWAY,
     }),
     AgendaModule,
     CatalogsModule,

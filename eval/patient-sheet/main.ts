@@ -16,11 +16,9 @@ import type { Pseudonymizer } from '../../src/shared/language-model/pseudonymize
 import { readPatientSheet } from '../../src/modules/assistant/application/read-patient-sheet.ts';
 import { AssistantSpendingCeilingReachedError } from '../../src/modules/assistant/domain/assistant.errors.ts';
 import type { ProposedSheet } from '../../src/modules/assistant/domain/patient-instructions-reading.ts';
-import {
-  DEMO_PRICES,
-  DemoLlmProvider,
-} from '../../src/modules/assistant/infrastructure/demo/demo-llm.provider.ts';
-import { PROVIDER_CHAIN } from '../../src/modules/assistant/infrastructure/model-routing.ts';
+import { DemoLlmProvider } from '../../src/modules/assistant/infrastructure/demo/demo-llm.provider.ts';
+import { DEMO_PRICES } from '../../src/modules/ai-gateway/infrastructure/llm-pricing.ts';
+import { PROVIDER_CHAIN } from '../../src/modules/ai-gateway/infrastructure/model-routing.ts';
 import { caseText } from '../case-text.ts';
 import { CASES_DIR } from '../cases.ts';
 import {

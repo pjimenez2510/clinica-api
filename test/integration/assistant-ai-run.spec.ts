@@ -8,16 +8,16 @@ import {
   instruction,
   type PseudonymizedText,
 } from '../../src/shared/language-model/llm-client.port';
-import { RoutingLlmClient } from '../../src/modules/assistant/application/routing-llm.client';
+import { RoutingLlmClient } from '../../src/modules/ai-gateway/application/routing-llm.client';
 import { AssistantSpendingCeilingReachedError } from '../../src/modules/assistant/domain/assistant.errors';
-import { spendingMonthStart } from '../../src/modules/assistant/domain/spending';
-import { FakeLlmProvider } from '../../src/modules/assistant/infrastructure/fake-llm.provider';
-import { LLM_PRICES } from '../../src/modules/assistant/infrastructure/llm-pricing';
+import { spendingMonthStart } from '../../src/modules/ai-gateway/domain/spending';
+import { FakeLlmProvider } from '../../src/modules/ai-gateway/infrastructure/fake-llm.provider';
+import { LLM_PRICES } from '../../src/modules/ai-gateway/infrastructure/llm-pricing';
 import {
   GEMINI_MODELS,
   ANTHROPIC_MODELS,
-} from '../../src/modules/assistant/infrastructure/model-routing';
-import { PrismaAiRunStore } from '../../src/modules/assistant/infrastructure/prisma-ai-run.store';
+} from '../../src/modules/ai-gateway/infrastructure/model-routing';
+import { PrismaAiRunStore } from '../../src/modules/ai-gateway/infrastructure/prisma-ai-run.store';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';

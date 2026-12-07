@@ -24,7 +24,7 @@ import {
 } from '../../application/patient-instructions.prompts';
 
 import { DemoLlmProvider } from './demo-llm.provider';
-import { DemoPseudonymizer } from './demo.pseudonymizer';
+import { DemoPseudonymizer } from '../../../../shared/language-model/demo.pseudonymizer';
 
 const ask = <
   S extends

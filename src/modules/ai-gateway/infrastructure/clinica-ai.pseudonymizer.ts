@@ -7,7 +7,7 @@ import {
   type PseudonymizeInput,
   type Pseudonymizer,
 } from '../../../shared/language-model/pseudonymizer.port';
-import { PseudonymizerFailedError } from '../domain/assistant.errors';
+import { PseudonymizerFailedError } from '../../../shared/domain/errors/language-model.errors';
 import { markupAsData } from '../../../shared/language-model/data-blocks';
 import { carriesAnIdentifier } from '../../../shared/language-model/identifiers';
 

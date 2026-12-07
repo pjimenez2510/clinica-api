@@ -5,7 +5,7 @@ import {
   GEMINI_THINKING_LEVEL,
   OPENAI_MODELS,
   OPENAI_REASONING_EFFORT,
-} from '../../src/modules/assistant/infrastructure/model-routing.ts';
+} from '../../src/modules/ai-gateway/infrastructure/model-routing.ts';
 import type { RunMetadata } from '../report.ts';
 import type { AnyTask } from '../runner.ts';
 import type { EvalCase } from '../task.ts';

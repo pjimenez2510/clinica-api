@@ -21,9 +21,9 @@ const PORT_FILE = 'src/shared/language-model/llm-client.port.ts';
  * clears never leaves the machine. Any other file is an offender.
  */
 const DEMO_PSEUDONYMIZER_FILE =
-  'src/modules/assistant/infrastructure/demo/demo.pseudonymizer.ts';
+  'src/shared/language-model/demo.pseudonymizer.ts';
 const PSEUDONYMIZER_FILE =
-  'src/modules/assistant/infrastructure/clinica-ai.pseudonymizer.ts';
+  'src/modules/ai-gateway/infrastructure/clinica-ai.pseudonymizer.ts';
 
 /** Every production `.ts` file under `src/`: specs mint test values freely. */
 function productionSources(directory = SOURCE_ROOT): string[] {

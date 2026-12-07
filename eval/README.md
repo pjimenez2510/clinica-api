@@ -62,7 +62,7 @@ no hay dato personal en juego, pero conviene usar la de pago.
 ## Qué mide
 
 Cada proveedor por separado, con su modelo del nivel `quality` de
-`src/modules/assistant/infrastructure/model-routing.ts`, por el mismo
+`src/modules/ai-gateway/infrastructure/model-routing.ts`, por el mismo
 `RoutingLlmClient` de la aplicación y **sin respaldo**: un 503 es error de ese
 proveedor. El orden de los proveedores rota con cada caso. Un proveedor no
 disponible se reintenta hasta `--intentos` veces; todos los intentos cuentan
