@@ -120,6 +120,7 @@ const OWNERS: Readonly<Record<string, readonly string[]>> = {
     'DocumentTemplate',
     'DocumentRender',
     'DocumentCounter',
+    'PractitionerSigningCertificate',
   ],
   // BA-3: the patient's background, cut out of `encounter`.
   'clinical-record': [
