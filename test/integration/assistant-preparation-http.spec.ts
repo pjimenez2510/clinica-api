@@ -269,9 +269,18 @@ describe('la escucha de la preparación (AS-240 a AS-244)', () => {
   async function channel() {
     const socket = new WebSocket(`${wsBase}${LISTENING_PATH}`, { origin: ORIGIN }); // prettier-ignore
     const inbox: Record<string, unknown>[] = [];
-    const waiters: { type: string; resolve: (m: Record<string, unknown>) => void }[] = []; // prettier-ignore
+    const waiters: { type: string; resolve: (m: Record<string, unknown>) => void; reject: (e: Error) => void }[] = []; // prettier-ignore
+    let closed: number | null = null;
+    // A message the channel will never send any more fails at once instead
+    // of waiting for the test's own timeout without saying why.
+    const closedWhileWaiting = (type: string, code: number) =>
+      new Error(`the channel closed with ${code} while waiting for '${type}'`);
     const closing = new Promise<number>((resolve) =>
-      socket.on('close', (code) => resolve(code)),
+      socket.on('close', (code) => {
+        closed = code;
+        for (const w of waiters.splice(0)) w.reject(closedWhileWaiting(w.type, code)); // prettier-ignore
+        resolve(code);
+      }),
     );
     socket.on('message', (data: Buffer) => {
       const message = JSON.parse(data.toString()) as Record<string, unknown>;
@@ -284,10 +293,11 @@ describe('la escucha de la preparación (AS-240 a AS-244)', () => {
       socket.once('error', reject);
     });
     const next = (type: string) =>
-      new Promise<Record<string, unknown>>((resolve) => {
+      new Promise<Record<string, unknown>>((resolve, reject) => {
         const index = inbox.findIndex((m) => m.type === type);
         if (index >= 0) resolve(inbox.splice(index, 1)[0]!);
-        else waiters.push({ type, resolve });
+        else if (closed !== null) reject(closedWhileWaiting(type, closed));
+        else waiters.push({ type, resolve, reject });
       });
     return {
       socket,
