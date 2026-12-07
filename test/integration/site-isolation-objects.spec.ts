@@ -197,6 +197,9 @@ const NETWORK_ROUTES: readonly string[] = [
   'PatientsController.correct',
   'PatientsController.correctContact',
   'PatientsController.create',
+  // The signing certificate of one's own account: no object id, no site.
+  'PractitionerSigningController.retire',
+  'PractitionerSigningController.upload',
   'PrivacyController.answer',
   'PrivacyController.answerProposal',
   'PrivacyController.authorizationsOf',
@@ -301,6 +304,8 @@ const PARAM_TABLES: Record<string, string> = {
   'SiteResourcesController.deleteRoom:id': 'site_room',
   'SiteResourcesController.updateRoom:id': 'site_room',
   'DocumentsController.history:subjectId': 'prescription',
+  // DOC-144. Like the history: the subject is looked up within the caller's sites.
+  'DocumentsController.signability:subjectId': 'prescription',
   'WaitlistController.convert:entryId': 'waitlist_entry',
   'WaitlistController.editLastContact:entryId': 'waitlist_entry',
   'WaitlistController.recordContact:entryId': 'waitlist_entry',
@@ -361,6 +366,7 @@ const PARAM_VALUES: Record<string, string> = {
   'CatalogsController.roots:system': 'CIE10',
   'CatalogsController.search:system': 'CIE10',
   'DocumentsController.history:kind': 'PRESCRIPTION',
+  'DocumentsController.signability:kind': 'PRESCRIPTION',
   'SriVouchersController.xml:kind': 'firmado',
   'BillingNumberingController.fix:documentType': '01',
 };
