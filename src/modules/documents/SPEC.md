@@ -1896,8 +1896,9 @@ nota, en entregas aparte; el B-LTA periódico, también.
   (DOC-144), el diálogo de «Volver a generar» DEBERÁ ofrecer «Firmar y
   emitir», que pide la clave del .p12, y «Emitir sin firma electrónica»; y
   CUANDO elija emitir sin firma —al volver a generar o al emitir por primera
-  vez— DEBERÁ pedirle una confirmación corta antes de archivar. Quien no
-  puede firmar ve el diálogo de siempre.
+  vez— DEBERÁ archivar el PDF sin pedir otra confirmación: elegir entre las
+  dos ya es la decisión (D-452 §2, enmendada por el autor el 06-12-2026).
+  Quien no puede firmar ve el diálogo de siempre.
 
 - **DOC-147** — El QR de la firma visible DEBERÁ llevar, en este orden, las
   líneas del de FirmaEC: `FIRMADO POR:` el titular en mayúsculas, `RAZON:` la
