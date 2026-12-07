@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { MOST_QUESTIONS } from '../domain/note-questions';
 
 import { instruction } from '../../../shared/language-model/llm-client.port';
-import { withPlaceholderRule } from './placeholder-rule.prompts';
+import { withPlaceholderRule } from '../../../shared/language-model/placeholder-rule.prompts';
 
 /**
  * AS-119, AS-120, AS-124. The one call of «Para completar la nota», adapted

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { conversationOf, type TranscriptLine } from './note-draft';
 import {
   askedInConversation,
   backedQuestions,
@@ -15,6 +14,10 @@ import {
 } from './note-questions';
 import { decisionOf, type SuggestionView } from './suggestion';
 import { SuggestionInvalidError } from './assistant.errors';
+import {
+  conversationOf,
+  type TranscriptLine,
+} from '../../../shared/listening/marked-lines';
 
 const LINES: TranscriptLine[] = [
   { startMs: 0, endMs: 12_000, text: 'Desde hace tres días me duele la garganta y tengo fiebre.' }, // prettier-ignore

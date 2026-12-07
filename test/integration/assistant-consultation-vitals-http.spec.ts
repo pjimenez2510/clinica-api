@@ -14,7 +14,6 @@ import {
   AI_RUN_STORE,
   type AiRunStore,
 } from '../../src/modules/ai-gateway/application/ai-run.store';
-import { ASSISTANT_DEMO } from '../../src/modules/assistant/application/diagnosis-proposal.service';
 import {
   CONSULTATION_VITALS_LLM,
   LLM_CLIENT,
@@ -23,7 +22,7 @@ import {
 import {
   CONSULTATION_VITALS_ASSISTANT,
   CONSULTATION_VITALS_ON,
-} from '../../src/modules/assistant/application/consultation-vitals-reading.service';
+} from '../../src/modules/vitals-capture/application/consultation-vitals-reading.service';
 import {
   PSEUDONYMIZER,
   type Pseudonymizer,
@@ -31,6 +30,7 @@ import {
 import { ASSISTANT_ENABLED } from '../../src/shared/config/assistant-enabled';
 import { buildLlmClient } from '../../src/modules/ai-gateway/ai-gateway.module';
 import { DemoLlmProvider } from '../../src/modules/assistant/infrastructure/demo/demo-llm.provider';
+import { VITALS_DEMO_ANSWERS } from '../../src/modules/vitals-capture/infrastructure/demo/vitals-demo-answers';
 import { DemoPseudonymizer } from '../../src/shared/language-model/demo.pseudonymizer';
 import { PASSWORD_HASHING } from '../../src/modules/auth/domain/password-hashing';
 import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/role-permission.registry';
@@ -48,6 +48,7 @@ import {
 } from './setup/fixtures';
 import { closeApp, listenForTests } from './setup/http-server';
 import { sayLines } from '../support/transcript-words';
+import { ASSISTANT_DEMO } from '../../src/shared/config/assistant-demo';
 
 /**
  * AS-427 to AS-433 (D-286) by HTTP, with real sessions, the seed's roles and
@@ -122,7 +123,7 @@ describe('la lectura de la consulta para Signos (AS-427 a AS-433)', () => {
             llm.demo = buildLlmClient(
               demoConfig,
               store,
-              () => new DemoLlmProvider(),
+              () => new DemoLlmProvider(VITALS_DEMO_ANSWERS),
             );
             return llm;
           },

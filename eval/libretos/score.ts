@@ -1,5 +1,5 @@
-import { saidIn } from '../../src/modules/assistant/domain/preparation-reading.ts';
-import type { DictatedVitalField } from '../../src/modules/assistant/domain/dictated-vitals.ts';
+import { saidIn } from '../../src/modules/vitals-capture/domain/preparation-reading.ts';
+import type { DictatedVitalField } from '../../src/modules/vitals-capture/domain/dictated-vitals.ts';
 import { fold } from '../catalogue.ts';
 import type { Scores } from '../task.ts';
 

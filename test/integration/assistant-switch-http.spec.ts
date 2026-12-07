@@ -110,4 +110,12 @@ describe('el asistente apagado (AS-026)', () => {
     // Control: the taking itself, outside the assistant, asks for a session.
     await request(server).get(`/api/v1/encounters/${ENCOUNTER}/vitals`).expect(401); // prettier-ignore
   });
+
+  it('AS-026 AS-245 AS-427 answers 404 to the preparation and the consultation read for Signos, served by vitals-capture since the fourth cut', async () => {
+    const server = app.getHttpServer();
+    await request(server).post(`/api/v1/encounters/${ENCOUNTER}/assistant/preparation-reading`).expect(404); // prettier-ignore
+    await request(server).post(`/api/v1/encounters/${ENCOUNTER}/assistant/consultation-vitals-reading`).expect(404); // prettier-ignore
+    // Control: the taking itself, outside the assistant, asks for a session.
+    await request(server).get(`/api/v1/encounters/${ENCOUNTER}/vitals`).expect(401); // prettier-ignore
+  });
 });

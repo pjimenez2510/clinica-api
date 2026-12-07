@@ -2,7 +2,7 @@ import { brokenDataMarks } from '../../../shared/language-model/data-blocks';
 import { z } from 'zod';
 
 import { instruction } from '../../../shared/language-model/llm-client.port';
-import { withPlaceholderRule } from './placeholder-rule.prompts';
+import { withPlaceholderRule } from '../../../shared/language-model/placeholder-rule.prompts';
 
 /**
  * AS-028, AS-035, AS-041. The two calls of «Proponer por problema», copied

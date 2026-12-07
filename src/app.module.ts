@@ -8,6 +8,8 @@ import { LoggerModule } from 'nestjs-pino';
 import { AgendaModule } from './modules/agenda/agenda.module';
 import { AiGatewayModule } from './modules/ai-gateway/ai-gateway.module';
 import { AssistantDemoScriptModule } from './modules/assistant/assistant-demo-script.module';
+import { VitalsCaptureDemoModule } from './modules/vitals-capture/vitals-capture-demo.module';
+import { VitalsCaptureModule } from './modules/vitals-capture/vitals-capture.module';
 import { AssistantModule } from './modules/assistant/assistant.module';
 import { ListeningModule } from './modules/listening/listening.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -80,7 +82,9 @@ const PRESCRIPTION = PrescriptionModule.withOwners({
  * demonstration script it plays (AS-029) is written beside the readings.
  */
 const AI_GATEWAY = AiGatewayModule.withOwners({
-  demoScript: AssistantDemoScriptModule,
+  demoScript: AssistantDemoScriptModule.withOwners({
+    answers: VitalsCaptureDemoModule,
+  }),
 });
 
 /**
@@ -93,6 +97,20 @@ const LISTENING = ListeningModule.withOwners({
   configuration: ConfigurationModule,
   encounterContext: EncounterContextModule,
   aiGateway: AI_GATEWAY,
+});
+
+/**
+ * Audit A11, fourth cut. The vital signs the assistant reads —dictated, the
+ * preparation and the consultation's—, cut out of the assistant: it reads the
+ * listening and the gateway through their ports, and lends the assistant the
+ * preparation's reading once its transcript settles.
+ */
+const VITALS_CAPTURE = VitalsCaptureModule.withOwners({
+  privacy: PrivacyModule,
+  configuration: ConfigurationModule,
+  encounterContext: EncounterContextModule,
+  aiGateway: AI_GATEWAY,
+  listening: LISTENING,
 });
 
 /**
@@ -186,6 +204,7 @@ const LISTENING = ListeningModule.withOwners({
       // Audit A11, second cut: the patient's sheet is not the assistant's.
       patientSheets: PatientInstructionsModule,
       listening: LISTENING,
+      vitalsCapture: VITALS_CAPTURE,
     }),
     AgendaModule,
     CatalogsModule,

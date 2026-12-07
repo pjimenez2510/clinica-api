@@ -2,14 +2,16 @@ import { describe, expect, it } from 'vitest';
 
 import { chartFacts, chartMarkers, EMPTY_CHART } from './chart-context';
 import {
-  conversationOf,
   unheardWithin,
   inventedSection,
-  preparationOf,
   readDraft,
   shownSections,
   type StoredDraftSection,
 } from './note-draft';
+import {
+  conversationOf,
+  preparationOf,
+} from '../../../shared/listening/marked-lines';
 
 /**
  * AS-087, AS-089, AS-090, AS-095. The draft of the note as the model answers

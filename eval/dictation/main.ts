@@ -4,8 +4,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { readDictatedVitals } from '../../src/modules/assistant/domain/dictated-vitals.ts';
-import { dictationTranscriberFor } from '../../src/modules/assistant/infrastructure/clinica-ai.dictation-transcriber.ts';
+import { readDictatedVitals } from '../../src/modules/vitals-capture/domain/dictated-vitals.ts';
+import { dictationTranscriberFor } from '../../src/modules/vitals-capture/infrastructure/clinica-ai.dictation-transcriber.ts';
 import { CASES_DIR } from '../cases.ts';
 
 import {

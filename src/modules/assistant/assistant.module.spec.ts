@@ -1,4 +1,6 @@
-import { Logger } from '@nestjs/common';
+import { Logger, Module } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { z } from 'zod';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AiExchangePurge } from '../../shared/language-model/exchange-purge.port';
@@ -21,9 +23,14 @@ import { AssistantModule } from './assistant.module';
 import { AssistantDemoScriptModule } from './assistant-demo-script.module';
 import { DemoLlmProvider } from './infrastructure/demo/demo-llm.provider';
 import {
+  DEMO_LLM_ANSWERS,
   DEMO_LLM_SCRIPT,
   type DemoLlmScript,
 } from '../../shared/language-model/demo-script.port';
+import {
+  instruction,
+  type PseudonymizedText,
+} from '../../shared/language-model/llm-client.port';
 
 const DAY_MS = 86_400_000;
 
@@ -228,6 +235,21 @@ describe('what went to the listening (audit A11, third cut)', () => {
   });
 });
 
+describe('what went to vitals-capture (audit A11, fourth cut)', () => {
+  const controllers = (Reflect.getMetadata('controllers', AssistantModule) as { name: string }[]).map((c) => c.name); // prettier-ignore
+  const provided = (Reflect.getMetadata('providers', AssistantModule) as { provide?: unknown; name?: string }[]).map((p) => p.provide ?? p.name); // prettier-ignore
+
+  it("AS-180 AS-245 AS-427 the dictated, the preparation read and the consultation read for Signos are vitals-capture's", () => {
+    expect(controllers).toContain('AssistantPreparationController'); // control: the walk sees them
+    for (const name of ['AssistantVitalsDictationController', 'AssistantConsultationVitalsController', 'AssistantPreparationReadingController']) expect(controllers).not.toContain(name); // prettier-ignore
+  });
+
+  it('AS-457 AS-654 keeps none of their services: it asks the preparation reading through its port', () => {
+    expect(provided).toContain(ASSISTANT_AT_SIGNING); // control: the walk sees the tokens
+    for (const name of ['PreparationReadingService', 'ConsultationVitalsReadingService', 'VitalsDictationService', 'DictationAssistant']) expect(provided).not.toContain(name); // prettier-ignore
+  });
+});
+
 describe('the review of signed notes (AS-144)', () => {
   it('AS-144 reviews what signatures left unreviewed at boot and once a day, even when a purge fails', async () => {
     vi.useFakeTimers();
@@ -270,18 +292,38 @@ describe('the review of signed notes (AS-144)', () => {
 });
 
 describe('the demonstration script lent to the gateway (AS-029)', () => {
-  it('AS-029 is a factory that makes a new script each time it is asked, and nothing before', () => {
-    const providers = Reflect.getMetadata(
-      'providers',
-      AssistantDemoScriptModule,
-    ) as {
-      provide: unknown;
-      useValue: DemoLlmScript;
-    }[];
-    const script = providers.find((provider) => provider.provide === DEMO_LLM_SCRIPT)?.useValue; // prettier-ignore
+  const answers = { 'lent-reading': () => ({ lent: true }) };
+  @Module({
+    providers: [{ provide: DEMO_LLM_ANSWERS, useValue: answers }],
+    exports: [DEMO_LLM_ANSWERS],
+  })
+  class LentAnswers {}
 
-    expect(Reflect.getMetadata('exports', AssistantDemoScriptModule)).toEqual([DEMO_LLM_SCRIPT]); // prettier-ignore
-    expect(script?.()).toBeInstanceOf(DemoLlmProvider);
-    expect(script?.()).not.toBe(script?.());
+  it('AS-029 is a factory that makes a new script each time it is asked, and nothing before', async () => {
+    const scriptModule = AssistantDemoScriptModule.withOwners({ answers: LentAnswers }); // prettier-ignore
+    const module = await Test.createTestingModule({ imports: [scriptModule] }).compile(); // prettier-ignore
+    const script = module.get<DemoLlmScript>(DEMO_LLM_SCRIPT);
+
+    expect(scriptModule.exports).toEqual([DEMO_LLM_SCRIPT]);
+    expect(script()).toBeInstanceOf(DemoLlmProvider);
+    expect(script()).not.toBe(script());
+  });
+
+  it('AS-029 AS-254 the script answers what the owners lend it (DEMO_LLM_ANSWERS)', async () => {
+    const module = await Test.createTestingModule({
+      imports: [AssistantDemoScriptModule.withOwners({ answers: LentAnswers })],
+    }).compile();
+    const answer = await module
+      .get<DemoLlmScript>(DEMO_LLM_SCRIPT)()
+      .generate({
+        tier: 'quality',
+        purpose: 'lent-reading',
+        promptVersion: 'v1',
+        system: instruction`demo`,
+        prompt: 'x' as PseudonymizedText,
+        answer: z.object({ lent: z.boolean() }),
+      });
+
+    expect(answer.value).toEqual({ lent: true });
   });
 });

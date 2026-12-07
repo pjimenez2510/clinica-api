@@ -16,11 +16,14 @@ import {
   type ChartHistoryEntry,
 } from '../../../shared/clinical/chart-background.port';
 
-import { citedLine } from './citation';
-import { lineOf, type TranscriptLine } from './note-draft';
+import { citedLine } from '../../../shared/listening/citation';
 import { type UnheardStretch } from '../../../shared/listening/transcript';
 import { spokenIn } from './order-reading';
 import { foldText } from './problem-coding';
+import {
+  lineOf,
+  type TranscriptLine,
+} from '../../../shared/listening/marked-lines';
 
 /** AS-262. The relatives a family entry may name: the chart's own words. */
 export const RELATIVES = [

@@ -115,25 +115,6 @@ export class AssistantProposalNotKeptError extends ExternalServiceError {
   }
 }
 
-/**
- * AS-621 (D-369 §4). The `EXPORT` row that has to precede sending the
- * attention's text to a provider could not be written, so nothing was sent.
- * For the physician it is the assistant being unavailable — the same words as
- * a provider that does not answer — and retrying may work; the code is its
- * own so the log and the screen's maps can tell it from a provider failure.
- */
-export class AssistantExportNotRecordedError extends ExternalServiceError {
-  readonly code = 'ASSISTANT_EXPORT_NOT_RECORDED';
-  readonly service = 'access_audit';
-  readonly isRetryable = true;
-  override readonly userTitle =
-    'El asistente no está disponible en este momento. Vuelva a pedirlo en unos minutos o siga escribiendo como siempre';
-
-  constructor() {
-    super('The EXPORT trail row was refused: nothing was sent to a provider');
-  }
-}
-
 /** AS-040. A reading of this attention is already out: one at a time. */
 export class AssistantReadingInProgressError extends ConflictError {
   readonly code = 'ASSISTANT_READING_IN_PROGRESS';
@@ -241,32 +222,6 @@ export class SuggestionOrderMismatchError extends ValidationError {
   }
 }
 
-/** AS-086. Nothing was transcribed yet: there is nothing to draft from. */
-/**
- * AS-648. The listening is open, or its last run's transcript may still
- * change (its closing pass or C6 is on the way): what reads the conversation
- * is proposed once it settles (AS-647), never by hand before.
- */
-export class AssistantTranscriptNotSettledError extends ConflictError {
-  readonly code = 'ASSISTANT_TRANSCRIPT_NOT_SETTLED';
-  override readonly userTitle =
-    'La transcripción todavía se está preparando. Se propondrá sola al terminar';
-
-  constructor() {
-    super('The listening is open or its transcript is not settled yet');
-  }
-}
-
-export class AssistantTranscriptEmptyError extends ValidationError {
-  readonly code = 'ASSISTANT_TRANSCRIPT_EMPTY';
-  override readonly userTitle =
-    'Todavía no hay nada transcrito. Use «Escuchar» y pida el borrador después';
-
-  constructor() {
-    super('The attention has no transcript to draft from');
-  }
-}
-
 /** AS-086, AS-094. The draft is written into the note, which is not open. */
 export class AssistantNoteNotOpenError extends ConflictError {
   readonly code = 'ASSISTANT_NOTE_NOT_OPEN';
@@ -348,77 +303,5 @@ export class AssistantDraftTranscriptChangedError extends ConflictError {
 
   constructor() {
     super('The transcript changed since the draft was asked for');
-  }
-}
-
-/** AS-186. Why a dictation gave no text, as the screen needs to say it. */
-export type DictationNotHeard =
-  | { kind: 'empty' }
-  | { kind: 'unreadable' }
-  | { kind: 'silent'; seconds: number };
-
-/** Below this, the button was released before anything was said (SigmAI). */
-const TOO_SHORT_S = 1.5;
-
-const SECONDS = new Intl.NumberFormat('es-EC', {
-  minimumFractionDigits: 1,
-  maximumFractionDigits: 1,
-});
-
-function notHeardTitle(heard: DictationNotHeard): string {
-  switch (heard.kind) {
-    case 'empty':
-      return 'No llegó ninguna grabación. Pulse «Dictar», diga los signos y pulse «Terminar»';
-    case 'unreadable':
-      return 'No se pudo leer la grabación. Vuelva a dictar o escriba los signos';
-    case 'silent': {
-      const seconds = SECONDS.format(heard.seconds);
-      return heard.seconds < TOO_SHORT_S
-        ? `Solo llegaron ${seconds} s de grabación. Pulse «Terminar» cuando haya dicho los signos`
-        : `Llegaron ${seconds} s de grabación pero no se oyó ninguna voz. Revise que el micrófono sea el correcto y no esté silenciado, o escriba los signos`;
-    }
-  }
-}
-
-/**
- * AS-186. A dictation with nothing to read: no recording, one `clinica-ai`
- * could not decode, or one where it heard no voice. Nothing is filled.
- */
-export class DictationNotHeardError extends ValidationError {
-  readonly code = 'ASSISTANT_DICTATION_NOT_HEARD';
-  override readonly userTitle: string;
-
-  constructor(readonly heard: DictationNotHeard) {
-    super(`The dictation was not heard: ${heard.kind}`);
-    this.userTitle = notHeardTitle(heard);
-  }
-}
-
-export type DictationUnavailableReason =
-  'no-recognizer' | 'unreachable' | 'busy';
-
-const DICTATION_UNAVAILABLE_TITLES: Record<DictationUnavailableReason, string> =
-  {
-    'no-recognizer':
-      'El reconocimiento de voz no está instalado en este equipo: escriba los signos',
-    unreachable:
-      'El reconocimiento de voz no responde. Vuelva a intentarlo en unos minutos o escriba los signos',
-    busy: 'El reconocimiento de voz está ocupado con otros dictados. Vuelva a intentarlo en unos segundos o escriba los signos',
-  };
-
-/**
- * AS-186. `clinica-ai` cannot transcribe: no recogniser, no secret, down, or
- * too slow; or this API already has as many dictations in flight as it lets
- * through (the recogniser is shared with the consultation's listening). Retryable either way: the taking goes on by hand meanwhile.
- */
-export class DictationUnavailableError extends ExternalServiceError {
-  readonly code = 'ASSISTANT_DICTATION_UNAVAILABLE';
-  readonly service = 'clinica-ai';
-  readonly isRetryable = true;
-  override readonly userTitle: string;
-
-  constructor(readonly reason: DictationUnavailableReason) {
-    super(`clinica-ai cannot transcribe the dictation: ${reason}`, { reason });
-    this.userTitle = DICTATION_UNAVAILABLE_TITLES[reason];
   }
 }

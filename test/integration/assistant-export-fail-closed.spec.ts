@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { recordExport } from '../../src/modules/assistant/application/export-trail';
+import { recordExport } from '../../src/shared/language-model/export-trail';
 import { PrismaAccessAuditRecorder } from '../../src/shared/infrastructure/audit/prisma-access-audit.recorder';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 

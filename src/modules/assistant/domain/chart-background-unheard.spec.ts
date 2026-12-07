@@ -5,7 +5,10 @@ import {
   type ChartAnswer,
   withUnheardDoubt,
 } from './chart-background';
-import { conversationOf, type TranscriptLine } from './note-draft';
+import {
+  conversationOf,
+  type TranscriptLine,
+} from '../../../shared/listening/marked-lines';
 
 /**
  * D-425: the question, a stretch the pass did not hear, then the answer.

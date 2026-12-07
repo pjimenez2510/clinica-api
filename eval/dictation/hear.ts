@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import type { DictationTranscriber } from '../../src/modules/assistant/application/dictation-transcriber.port.ts';
+import type { DictationTranscriber } from '../../src/modules/vitals-capture/application/dictation-transcriber.port.ts';
 
 import type { DictationCase, Heard } from './cases.ts';
 

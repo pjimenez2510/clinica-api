@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { ChartProposalService } from './chart-proposal.service';
 import type { NoteDraftService } from './note-draft.service';
-import type { PreparationReadingService } from './preparation-reading.service';
 import { SettledProposals } from './settled-proposals';
 import type { Permission } from '../../../shared/authorisation/permission.catalogue';
 import { Principal } from '../../../shared/authorisation/principal';
@@ -26,7 +25,7 @@ function setup(
 ) {
   const drafts = { transcriptSettled: vi.fn(() => Promise.resolve()) };
   const chart = { readPreparation: vi.fn(() => Promise.resolve(1)) };
-  const vitals = { read: vi.fn(() => Promise.resolve({})) };
+  const vitals = { read: vi.fn(() => Promise.resolve()) };
   const store = { starter: vi.fn(() => Promise.resolve(starter)) };
   const sites = { enabledSites: vi.fn(() => Promise.resolve(ON)) };
   const principals = { of: vi.fn(() => Promise.resolve(now)) };
@@ -34,7 +33,7 @@ function setup(
     drafts as unknown as NoteDraftService,
     chart as unknown as ChartProposalService,
     store,
-    vitals as unknown as PreparationReadingService,
+    vitals,
     sites,
     principals,
   );

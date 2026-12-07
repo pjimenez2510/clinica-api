@@ -17,7 +17,7 @@ import type {
   SheetSource,
 } from '../../../shared/clinical/patient-sheet.port';
 import type { Pseudonymizer } from '../../../shared/language-model/pseudonymizer.port';
-import { withStrictTrail } from './export-trail.fixtures';
+import { withStrictTrail } from '../../../shared/language-model/export-trail.fixtures';
 
 const DOCTOR = 'user-doctor';
 

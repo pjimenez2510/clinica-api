@@ -24,7 +24,6 @@ import {
   AI_RUN_STORE,
   type AiRunStore,
 } from '../../src/modules/ai-gateway/application/ai-run.store';
-import { ASSISTANT_DEMO } from '../../src/modules/assistant/application/diagnosis-proposal.service';
 import { ListeningService } from '../../src/modules/listening/application/listening.service';
 import { LLM_CLIENT } from '../../src/shared/language-model/llm-client.port';
 import { NoteDraftService } from '../../src/modules/assistant/application/note-draft.service';
@@ -40,6 +39,7 @@ import {
 import { ASSISTANT_ENABLED } from '../../src/shared/config/assistant-enabled';
 import { buildLlmClient } from '../../src/modules/ai-gateway/ai-gateway.module';
 import { DemoLlmProvider } from '../../src/modules/assistant/infrastructure/demo/demo-llm.provider';
+import { VITALS_DEMO_ANSWERS } from '../../src/modules/vitals-capture/infrastructure/demo/vitals-demo-answers';
 import { DemoPseudonymizer } from '../../src/shared/language-model/demo.pseudonymizer';
 import { PASSWORD_HASHING } from '../../src/modules/auth/domain/password-hashing';
 import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/role-permission.registry';
@@ -61,6 +61,7 @@ import {
 import { closeApp, listenForTests } from './setup/http-server';
 import { withReadRevision } from './setup/read-revision';
 import { sayLines } from '../support/transcript-words';
+import { ASSISTANT_DEMO } from '../../src/shared/config/assistant-demo';
 
 /**
  * EN-313. The note that discharges carries «primera vez o subsecuente» and
@@ -169,7 +170,11 @@ describe('la revisión al firmar por HTTP (AS-140 a AS-147)', () => {
         .overrideProvider(LLM_CLIENT)
         .useFactory({
           factory: (store: AiRunStore) =>
-            buildLlmClient(demoConfig, store, () => new DemoLlmProvider()),
+            buildLlmClient(
+              demoConfig,
+              store,
+              () => new DemoLlmProvider(VITALS_DEMO_ANSWERS),
+            ),
           inject: [AI_RUN_STORE],
         })
         .compile();

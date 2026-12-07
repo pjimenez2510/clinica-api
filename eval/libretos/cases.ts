@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { z } from 'zod';
 
-import { PREPARATION_FIELDS } from '../../src/modules/assistant/domain/preparation-reading.ts';
+import { PREPARATION_FIELDS } from '../../src/modules/vitals-capture/domain/preparation-reading.ts';
 import { RELATIVES } from '../../src/modules/assistant/domain/chart-background.ts';
 import type { OrderableExam } from '../../src/shared/clinical/ordering-context.port.ts';
 import {

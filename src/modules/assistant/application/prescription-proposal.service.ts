@@ -87,10 +87,7 @@ import {
 } from '../domain/problem-coding';
 import type { SuggestionStatus, SuggestionView } from '../domain/suggestion';
 
-import {
-  ASSISTANT_DEMO,
-  type ProposalRequester,
-} from './diagnosis-proposal.service';
+import { type ProposalRequester } from './diagnosis-proposal.service';
 import {
   LLM_CLIENT,
   withContext,
@@ -124,7 +121,8 @@ import {
   type SuggestionRequester,
   SuggestionService,
 } from './suggestion.service';
-import { recordExport } from './export-trail';
+import { recordExport } from '../../../shared/language-model/export-trail';
+import { ASSISTANT_DEMO } from '../../../shared/config/assistant-demo';
 
 /** AS-486. Candidates of the cuadro offered for a line heard wrong. */
 export const NEAR_CANDIDATES = 3;

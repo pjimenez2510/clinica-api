@@ -19,7 +19,10 @@ import {
 } from './note-draft.prompts';
 import { DRAFT_HISTORY_INSTRUCTIONS } from './history-summary.prompts';
 import { draftableSections, writeNoteDraft } from './note-writer';
-import { PLACEHOLDER_RULE, UNHEARD_RULE } from './placeholder-rule.prompts';
+import {
+  PLACEHOLDER_RULE,
+  UNHEARD_RULE,
+} from '../../../shared/language-model/placeholder-rule.prompts';
 import type {
   PseudonymizeInput,
   Pseudonymizer,

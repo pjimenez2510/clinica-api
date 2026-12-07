@@ -2,7 +2,7 @@ import { brokenDataMarks } from '../../../shared/language-model/data-blocks';
 import { z } from 'zod';
 
 import { instruction } from '../../../shared/language-model/llm-client.port';
-import { withPlaceholderRule } from './placeholder-rule.prompts';
+import { withPlaceholderRule } from '../../../shared/language-model/placeholder-rule.prompts';
 
 /**
  * AS-411 (E22, D-270 §6). «Redactar con el asistente» in the patient's sheet:

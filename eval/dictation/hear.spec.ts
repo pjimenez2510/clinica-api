@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { DictationUnavailableError } from '../../src/modules/assistant/domain/assistant.errors.ts';
-
 import { hearAll, RATES, VOICES } from './hear.ts';
+import { DictationUnavailableError } from '../../src/modules/vitals-capture/domain/vitals-capture.errors';
 
 const oneCase = [{ id: 'D01', text: 'Pulso ochenta.' }] as never;
 const say = () => ({ bytes: Buffer.alloc(0), mimeType: 'audio/wav' }) as never;

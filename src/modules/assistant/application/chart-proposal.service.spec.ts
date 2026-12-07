@@ -18,19 +18,16 @@ import type {
   CodingEncounter,
 } from '../../../shared/clinical/coding-context.port';
 import {
-  AssistantExportNotRecordedError,
   PseudonymizerFailedError,
   SuggestionChartMismatchError,
   SuggestionInvalidError,
   SuggestionNotFoundError,
-  AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
 import { AssistantRecordingNotAuthorizedError } from '../../../shared/domain/errors/recording-authorization.errors';
 import {
   AssistantEncounterClosedError,
   AssistantNotEncounterOwnerError,
 } from '../../../shared/domain/errors/encounter-access.errors';
-import type { TranscriptLine } from '../domain/note-draft';
 import type { SuggestionView } from '../domain/suggestion';
 
 import {
@@ -49,6 +46,9 @@ import type {
 import type { Pseudonymizer } from '../../../shared/language-model/pseudonymizer.port';
 import type { NewSuggestion } from './suggestion.store';
 import type { SuggestionService } from './suggestion.service';
+import { AssistantTranscriptNotSettledError } from '../../../shared/domain/errors/transcript-reading.errors';
+import { AssistantExportNotRecordedError } from '../../../shared/domain/errors/assistant-export.errors';
+import { type TranscriptLine } from '../../../shared/listening/marked-lines';
 
 const DOCTOR = 'user-doctor';
 const ENCOUNTER: CodingEncounter = {

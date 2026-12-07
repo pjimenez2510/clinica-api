@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { readDictatedVitals } from '../../src/modules/assistant/domain/dictated-vitals.ts';
+import { readDictatedVitals } from '../../src/modules/vitals-capture/domain/dictated-vitals.ts';
 
 import { DICTATION_CASES, loadDictationCases } from './cases.ts';
 

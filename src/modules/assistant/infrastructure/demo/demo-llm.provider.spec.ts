@@ -47,6 +47,19 @@ const ask = <
 });
 
 describe('the demonstration script (AS-029)', () => {
+  it('AS-029 AS-254 answers a lent purpose with what was lent, through the schema, and nothing without it', async () => {
+    const lent = { 'lent-reading': (prompt: string) => ({ problems: [{ problem: prompt, quote: prompt }] }) }; // prettier-ignore
+
+    const answer = await new DemoLlmProvider(lent).generate(ask('lent-reading', 'TOS', problemsAnswer)); // prettier-ignore
+
+    expect(answer.value.problems).toMatchObject([
+      { problem: 'TOS', quote: 'TOS' },
+    ]);
+    // Control: the same reading, nothing lent, is the empty answer of an
+    // unknown purpose, which the schema refuses.
+    await expect(new DemoLlmProvider().generate(ask('lent-reading', 'TOS', problemsAnswer))).rejects.toMatchObject({ outcome: 'invalid-answer' }); // prettier-ignore
+  });
+
   it('AS-029 AS-601 suggests the probable diagnosis of a note of symptoms, with its test and the verdict of its result', async () => {
     const note = '<nota>\n## Motivo de consulta\nMucho dolor de cabeza, fiebre y mucha tos.\n\n## Plan\nHisopado para influenza o COVID.\n</nota>'; // prettier-ignore
     const chart = '\n\n<ficha>\n[F1] Resultado de un examen pedido: Influenza A, antígeno Positivo (de esta atención)\n</ficha>'; // prettier-ignore

@@ -7,7 +7,7 @@ import { z } from 'zod';
 import {
   PREPARATION_FIELDS,
   SPEAKERS,
-} from '../../src/modules/assistant/domain/preparation-reading.ts';
+} from '../../src/modules/vitals-capture/domain/preparation-reading.ts';
 import { CASES_DIR } from '../cases.ts';
 import {
   DICTATION_SETS,

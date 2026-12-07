@@ -46,7 +46,7 @@ import {
   type Pseudonymizer,
 } from '../../../shared/language-model/pseudonymizer.port';
 import { readPatientSheet } from './read-patient-sheet';
-import { recordExport } from './export-trail';
+import { recordExport } from '../../../shared/language-model/export-trail';
 
 const READING_RESOURCE_TYPE = 'assistant_patient_instructions_reading';
 /** As the other readings: long enough for the quality tier, not for ever. */

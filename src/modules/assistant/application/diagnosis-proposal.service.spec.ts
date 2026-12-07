@@ -63,7 +63,7 @@ import {
 } from '../../../shared/language-model/pseudonymizer.port';
 import type { NewSuggestion } from './suggestion.store';
 import type { SuggestionService } from './suggestion.service';
-import { withStrictTrail } from './export-trail.fixtures';
+import { withStrictTrail } from '../../../shared/language-model/export-trail.fixtures';
 
 /** AS-558. Names out and every date moved `days` on, as `clinica-ai` does. */
 class ShiftingPseudonymizer implements Pseudonymizer {

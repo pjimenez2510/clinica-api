@@ -6,16 +6,13 @@ import { parseArgs } from 'node:util';
 
 import type { LlmClient } from '../../src/shared/language-model/llm-client.port.ts';
 import type { Pseudonymizer } from '../../src/shared/language-model/pseudonymizer.port.ts';
-import { readPreparation } from '../../src/modules/assistant/application/read-preparation.ts';
+import { readPreparation } from '../../src/modules/vitals-capture/application/read-preparation.ts';
 import { AssistantSpendingCeilingReachedError } from '../../src/modules/assistant/domain/assistant.errors.ts';
-import type { TranscriptLine } from '../../src/modules/assistant/domain/note-draft.ts';
-import {
-  sentencesOf,
-  type PreparationProposal,
-} from '../../src/modules/assistant/domain/preparation-reading.ts';
-import { dictationTranscriberFor } from '../../src/modules/assistant/infrastructure/clinica-ai.dictation-transcriber.ts';
+import { type PreparationProposal } from '../../src/modules/vitals-capture/domain/preparation-reading.ts';
+import { dictationTranscriberFor } from '../../src/modules/vitals-capture/infrastructure/clinica-ai.dictation-transcriber.ts';
 import { PROVIDER_CHAIN } from '../../src/modules/ai-gateway/infrastructure/model-routing.ts';
 import { DemoLlmProvider } from '../../src/modules/assistant/infrastructure/demo/demo-llm.provider.ts';
+import { VITALS_DEMO_ANSWERS } from '../../src/modules/vitals-capture/infrastructure/demo/vitals-demo-answers.ts';
 import { DEMO_PRICES } from '../../src/modules/ai-gateway/infrastructure/llm-pricing.ts';
 import { caseText } from '../case-text.ts';
 import {
@@ -45,6 +42,8 @@ import {
   verdict,
   type ScoredCase,
 } from './score.ts';
+import { type TranscriptLine } from '../../src/shared/listening/marked-lines';
+import { sentencesOf } from '../../src/shared/listening/marked-lines';
 
 export const USAGE = `La preparación escuchada (B3, AS-255): la lectura del producto sobre preparaciones inventadas
 
@@ -189,7 +188,7 @@ async function main(): Promise<void> {
   let provider: string;
   if (values.falso) {
     const ledger = new FileAiRunStore(mkdtempSync(join(tmpdir(), 'preparacion-falso-'))); // prettier-ignore
-    llm = clientFor(new DemoLlmProvider(), { store: ledger, ceilingUsd: 1, timeoutMs: 60_000, clock: () => new Date(), prices: DEMO_PRICES }); // prettier-ignore
+    llm = clientFor(new DemoLlmProvider(VITALS_DEMO_ANSWERS), { store: ledger, ceilingUsd: 1, timeoutMs: 60_000, clock: () => new Date(), prices: DEMO_PRICES }); // prettier-ignore
     provider = 'demostración';
   } else {
     const measured = realProviders(process.env).measured.find((each) => each.name === values.proveedor); // prettier-ignore
