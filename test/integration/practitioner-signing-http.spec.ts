@@ -80,7 +80,7 @@ interface Problem {
   code: string;
 }
 
-describe('DOC-135 a DOC-144 la firma electrónica del profesional por HTTP', () => {
+describe('DOC-135 a DOC-145 la firma electrónica del profesional por HTTP', () => {
   const db = useDatabase();
   const signing = new FakePdfSigning();
   let app: NestExpressApplication;
@@ -349,6 +349,60 @@ describe('DOC-135 a DOC-144 la firma electrónica del profesional por HTTP', () 
       subjectId: certificateId,
     }).expect(201);
     expect(await renders()).toBe(1);
+  });
+
+  const regenerate = (token: string, supersedesId: string, password?: string) =>
+    post('/documents/renders/supersede', token, {
+      kind: 'MEDICAL_CERTIFICATE',
+      subjectId: certificateId,
+      supersedesId,
+      ...(password === undefined ? {} : { electronicSignature: { password } }),
+    });
+
+  it('DOC-145 volver a generar firmado sustituye al original sin firma; la base lo admite y nadie más puede', async () => {
+    await upload(issuer.token).expect(201);
+    await upload(other.token).expect(201);
+    const original = await post('/documents/renders', issuer.token, {
+      kind: 'MEDICAL_CERTIFICATE',
+      subjectId: certificateId,
+    }).expect(201);
+    const originalId = (original.body as { id: string }).id;
+
+    // Not the issuer, even with a certificate of their own: 409, nothing filed.
+    const refused = await regenerate(other.token, originalId, SENTINEL).expect(409); // prettier-ignore
+    expect((refused.body as Problem).code).toBe(
+      'ELECTRONIC_SIGNATURE_NOT_AVAILABLE',
+    );
+    expect(await renders()).toBe(1);
+
+    const signed = await regenerate(issuer.token, originalId, SENTINEL).expect(201); // prettier-ignore
+    const signedId = (signed.body as { id: string }).id;
+    expect(signed.body).toMatchObject({
+      supersedesId: originalId,
+      supersedeReason: 'Firmado electrónicamente',
+      signature: { level: 'PAdES-B-T' },
+    });
+    // What the database holds, past the trigger that ties a signature to its issuer.
+    const row = await prisma.documentRender.findUniqueOrThrow({
+      where: { id: signedId },
+      select: {
+        supersedesId: true,
+        signatureCertificateId: true,
+        issuedById: true,
+      },
+    });
+    expect(row.supersedesId).toBe(originalId);
+    expect(row.signatureCertificateId).not.toBeNull();
+    expect(row.issuedById).toBe(issuer.userId);
+
+    // Positive control of the unsigned path: regenerating without a signature works as always.
+    const unsigned = await regenerate(issuer.token, signedId).expect(201);
+    expect(unsigned.body).toMatchObject({
+      signature: null,
+      supersedesId: signedId,
+    });
+    expect(await renders()).toBe(3);
+    expect(await rowsAsText('document_render')).not.toContain(SENTINEL);
   });
 
   it('DOC-137 quitarlo lo retira con su rastro en la misma transacción, y ya no se ofrece firmar', async () => {
