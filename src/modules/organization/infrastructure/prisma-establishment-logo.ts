@@ -26,7 +26,7 @@ export class PrismaEstablishmentLogo implements EstablishmentLogo {
   }
 
   /**
-   * DOC-134. As `PrismaPractitionerImages.detachImage`: NULL and the trail
+   * DOC-134. As `PrismaPractitionerImages.detachSeal`: NULL and the trail
    * row in one transaction, under the row's lock.
    */
   async detachLogo(

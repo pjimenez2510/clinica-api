@@ -35,7 +35,7 @@ import type { StoredImage } from './domain/document-image';
 
 /**
  * The clinic's visual identity: the establishment's logo and the
- * practitioner's seal and signature.
+ * practitioner's seal.
  *
  * ═══════════════════════════════════════════════════════════════════════════
  * THE BODY IS RAW BYTES, NOT JSON, AND THAT IS THE BYTE CAP WORKING
@@ -114,41 +114,10 @@ export class DocumentIdentityController {
     // DOC-128 (D-375 §1): printed on the recetas of every site they attend
     // at, so it is changed with `staff:manage` granted clinic-wide.
     assertClinicWideScope(this.currentUser.requirePrincipal(), 'staff:manage');
-    const stored = await this.identity.setPractitionerImage(
+    const stored = await this.identity.setPractitionerSeal(
       practitionerId,
-      'seal',
       rawBodyOf(req, () => new DocumentImageFormatNotAllowedError('seal')),
-      this.currentUser.requireUserId(),
-    );
-    return toImageResponse(stored);
-  }
-
-  /**
-   * DOC-057. The practitioner's handwritten signature, scanned.
-   *
-   * ⚠️ IT IS NOT AN ELECTRONIC SIGNATURE AND NEVER BECOMES ONE (DOC-100). It is
-   * an image on a page; art. 5.d.iii is textual — «no se aceptarán rúbricas o
-   * trazos por firma» — so this exists for the SEAL to sit beside, and nothing
-   * printed on any of these documents claims the file is signed.
-   */
-  @Put('practitioners/:practitionerId/signature')
-  @RequirePermission('staff:manage', 'global')
-  @ApiConsumes('image/png', 'image/jpeg')
-  @ApiBody({ schema: { type: 'string', format: 'binary' } })
-  @ApiOperation({ summary: 'Subir la firma escaneada del profesional (PNG o JPEG, máximo 512 KB)' }) // prettier-ignore
-  @ApiOkResponse({ type: DocumentImageDto })
-  async setSignature(
-    @Param('practitionerId', ParseUUIDPipe) practitionerId: string,
-    @Req() req: Request,
-  ): Promise<DocumentImageResponse> {
-    // DOC-128 (D-375 §1): printed on the recetas of every site they attend
-    // at, so it is changed with `staff:manage` granted clinic-wide.
-    assertClinicWideScope(this.currentUser.requirePrincipal(), 'staff:manage');
-    const stored = await this.identity.setPractitionerImage(
-      practitionerId,
-      'signature',
-      rawBodyOf(req, () => new DocumentImageFormatNotAllowedError('signature')),
-      this.currentUser.requireUserId(),
+      this.requester(req),
     );
     return toImageResponse(stored);
   }
@@ -187,27 +156,8 @@ export class DocumentIdentityController {
     @Req() req: Request,
   ): Promise<void> {
     assertClinicWideScope(this.currentUser.requirePrincipal(), 'staff:manage');
-    await this.identity.removePractitionerImage(
+    await this.identity.removePractitionerSeal(
       practitionerId,
-      'seal',
-      this.requester(req),
-    );
-  }
-
-  /** DOC-133. Removes the scanned signature, as the seal. */
-  @Delete('practitioners/:practitionerId/signature')
-  @RequirePermission('staff:manage', 'global')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Quitar la firma escaneada del profesional' })
-  @ApiNoContentResponse()
-  async removeSignature(
-    @Param('practitionerId', ParseUUIDPipe) practitionerId: string,
-    @Req() req: Request,
-  ): Promise<void> {
-    assertClinicWideScope(this.currentUser.requirePrincipal(), 'staff:manage');
-    await this.identity.removePractitionerImage(
-      practitionerId,
-      'signature',
       this.requester(req),
     );
   }
@@ -233,25 +183,52 @@ export class DocumentIdentityController {
     @Param('practitionerId', ParseUUIDPipe) practitionerId: string,
     @Res() res: Response,
   ): Promise<void> {
+    sendImage(res, await this.identity.practitionerSeal(practitionerId));
+  }
+
+  /**
+   * DOC-148. The caller's OWN seal, from «Mi cuenta». No identifier in the
+   * path: the practitioner is the session's, so nobody names another's.
+   *
+   * `record:write`, `global`, like the caller's own certificate (DOC-135): who
+   * signs in the chart is who has a seal, and the seal is the person's, not a
+   * site's. An account without an active profile gets
+   * `OWN_SEAL_PROFILE_REQUIRED`.
+   */
+  @Get('my-seal')
+  @RequirePermission('record:write', 'global')
+  @ApiOperation({ summary: 'Ver mi sello' })
+  @ApiProduces('image/png', 'image/jpeg')
+  async ownSeal(@Res() res: Response): Promise<void> {
     sendImage(
       res,
-      await this.identity.practitionerImage(practitionerId, 'seal'),
+      await this.identity.ownSeal(this.currentUser.requireUserId()),
     );
   }
 
-  /** DOC-061. A practitioner's current scanned signature. */
-  @Get('practitioners/:practitionerId/signature')
-  @RequirePermission('staff:read', 'global')
-  @ApiOperation({ summary: 'Ver la firma vigente del profesional' })
-  @ApiProduces('image/png', 'image/jpeg')
-  async signature(
-    @Param('practitionerId', ParseUUIDPipe) practitionerId: string,
-    @Res() res: Response,
-  ): Promise<void> {
-    sendImage(
-      res,
-      await this.identity.practitionerImage(practitionerId, 'signature'),
+  /** DOC-148. Replaces the caller's own seal; the old image row stays. */
+  @Put('my-seal')
+  @RequirePermission('record:write', 'global')
+  @ApiConsumes('image/png', 'image/jpeg')
+  @ApiBody({ schema: { type: 'string', format: 'binary' } })
+  @ApiOperation({ summary: 'Subir mi sello (PNG o JPEG, máximo 512 KB)' })
+  @ApiOkResponse({ type: DocumentImageDto })
+  async setOwnSeal(@Req() req: Request): Promise<DocumentImageResponse> {
+    const stored = await this.identity.setOwnSeal(
+      rawBodyOf(req, () => new DocumentImageFormatNotAllowedError('seal')),
+      this.requester(req),
     );
+    return toImageResponse(stored);
+  }
+
+  /** DOC-148. Removes the caller's own seal, as DOC-133. */
+  @Delete('my-seal')
+  @RequirePermission('record:write', 'global')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Quitar mi sello' })
+  @ApiNoContentResponse()
+  async removeOwnSeal(@Req() req: Request): Promise<void> {
+    await this.identity.removeOwnSeal(this.requester(req));
   }
 
   /** Who is asking, for the trail of a removal (DOC-133, DOC-134). */

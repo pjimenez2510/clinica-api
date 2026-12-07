@@ -4,9 +4,9 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import {
   ESTABLISHMENT_LOGO,
-  PRACTITIONER_IMAGES,
+  PRACTITIONER_SEAL,
   type EstablishmentLogo,
-  type PractitionerImages,
+  type PractitionerSeal,
 } from '../../../shared/contracts/identity-images.port';
 import type { Requester } from '../../../shared/kernel/requester';
 
@@ -21,6 +21,7 @@ import {
 import {
   DocumentImageNotFoundError,
   DocumentSubjectNotFoundError,
+  OwnSealProfileRequiredError,
 } from '../domain/document.errors';
 import type {
   ImageSlot,
@@ -30,7 +31,7 @@ import type {
 
 /**
  * DOC-050 to DOC-060. The clinic's visual identity: the establishment's logo
- * and the practitioner's seal and signature.
+ * and the practitioner's seal.
  *
  * ═══════════════════════════════════════════════════════════════════════════
  * A SERVICE OF ITS OWN, AND THAT IS ADR-008 §2 APPLIED RATHER THAN SYMMETRY
@@ -60,8 +61,8 @@ export class DocumentIdentityService {
     @Inject(ESTABLISHMENT_LOGO)
     private readonly establishments: EstablishmentLogo,
     /** Audit A1: the practitioner is `staff`'s. */
-    @Inject(PRACTITIONER_IMAGES)
-    private readonly practitioners: PractitionerImages,
+    @Inject(PRACTITIONER_SEAL)
+    private readonly practitioners: PractitionerSeal,
   ) {}
 
   /** DOC-057. The establishment's logo. */
@@ -84,26 +85,54 @@ export class DocumentIdentityService {
   }
 
   /**
-   * DOC-057. The practitioner's seal or signature.
+   * DOC-057, DOC-128. The practitioner's seal.
    *
    * PER PRACTITIONER, NEVER PER ESTABLISHMENT. Art. 5 of the Resolución
    * ACESS-2023-0030 asks for the prescriber's seal TWICE — `d.iii` and `e.iv` —
    * and a seal shared by a clinic would say who the clinic is, not who signed.
    */
-  async setPractitionerImage(
+  async setPractitionerSeal(
     practitionerId: string,
-    slot: 'seal' | 'signature',
     bytes: Buffer,
-    uploadedById: string,
+    requester: Requester,
   ): Promise<StoredImageSummary> {
-    const stored = await this.store(bytes, slot, uploadedById);
-    const attached = await this.practitioners.attachImage(
+    // Before storing: an image row cannot be deleted (DOC-058).
+    if (!(await this.practitioners.practitionerExists(practitionerId))) {
+      throw new DocumentSubjectNotFoundError();
+    }
+    const stored = await this.store(bytes, 'seal', requester.userId);
+    const attached = await this.practitioners.attachSeal(
       practitionerId,
-      slot,
       stored.id,
+      requester,
     );
     if (!attached) throw new DocumentSubjectNotFoundError();
     return stored;
+  }
+
+  /**
+   * DOC-148. The caller's OWN seal: the practitioner comes from the session,
+   * so there is nothing in the request with which to name somebody else's.
+   * Checked BEFORE the bytes are normalised, so an account without a profile
+   * stores nothing.
+   */
+  async setOwnSeal(
+    bytes: Buffer,
+    requester: Requester,
+  ): Promise<StoredImageSummary> {
+    const practitionerId = await this.ownPractitioner(requester.userId);
+    return this.setPractitionerSeal(practitionerId, bytes, requester);
+  }
+
+  /** DOC-148. Removes the caller's own seal, as DOC-133. */
+  async removeOwnSeal(requester: Requester): Promise<void> {
+    const practitionerId = await this.ownPractitioner(requester.userId);
+    await this.removePractitionerSeal(practitionerId, requester);
+  }
+
+  /** DOC-148. The caller's own seal, as DOC-061. */
+  async ownSeal(userId: string): Promise<StoredImage> {
+    return this.practitionerSeal(await this.ownPractitioner(userId));
   }
 
   /**
@@ -127,14 +156,12 @@ export class DocumentIdentityService {
    * (DOC-060). What was already emitted keeps its bytes: it is
    * `document_render.content`, and nothing here touches it.
    */
-  async removePractitionerImage(
+  async removePractitionerSeal(
     practitionerId: string,
-    slot: 'seal' | 'signature',
     requester: Requester,
   ): Promise<void> {
-    const outcome = await this.practitioners.detachImage(
+    const outcome = await this.practitioners.detachSeal(
       practitionerId,
-      slot,
       requester,
     );
     if (outcome === 'not-found') throw new DocumentSubjectNotFoundError();
@@ -147,17 +174,19 @@ export class DocumentIdentityService {
     return image;
   }
 
-  /** DOC-061. A practitioner's current seal or signature. */
-  async practitionerImage(
-    practitionerId: string,
-    slot: 'seal' | 'signature',
-  ): Promise<StoredImage> {
-    const image = await this.documents.findPractitionerImage(
-      practitionerId,
-      slot,
-    );
+  /** DOC-061. A practitioner's current seal. */
+  async practitionerSeal(practitionerId: string): Promise<StoredImage> {
+    const image = await this.documents.findPractitionerSeal(practitionerId);
     if (image === null) throw new DocumentImageNotFoundError();
     return image;
+  }
+
+  /** DOC-148. One refusal for «no profile» and «profile deactivated». */
+  private async ownPractitioner(userId: string): Promise<string> {
+    const practitionerId =
+      await this.practitioners.activePractitionerOf(userId);
+    if (practitionerId === null) throw new OwnSealProfileRequiredError();
+    return practitionerId;
   }
 
   private async store(

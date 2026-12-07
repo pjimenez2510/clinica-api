@@ -84,7 +84,7 @@ describe('DOC-078 el código de barras de la clave de acceso', () => {
     };
     const pdf = await new PdfKitDocumentRenderer().render(
       layout,
-      { logo: null, seal: null, signature: null },
+      { logo: null, seal: null },
       { title: 'FACTURA', author: 'Clínica Andina', createdAt: new Date() },
     );
 

@@ -292,7 +292,7 @@ export class DocumentService {
       );
       content = await this.renderer.render(
         layout,
-        { logo: context.establishment.logo, seal: null, signature: null },
+        { logo: context.establishment.logo, seal: null },
         {
           title: layout.frame.title,
           author: layout.frame.establishmentName,
@@ -761,7 +761,7 @@ export class DocumentService {
     };
     const content = await this.renderer.render(
       layout,
-      { logo: context.establishment.logo, seal: null, signature: null },
+      { logo: context.establishment.logo, seal: null },
       {
         title: layout.frame.title,
         author: layout.frame.establishmentName,
@@ -817,7 +817,6 @@ export class DocumentService {
     const images: LayoutImages = {
       logo: context.establishment.logo,
       seal: signerOf(subject)?.seal ?? null,
-      signature: signerOf(subject)?.signature ?? null,
     };
 
     return {

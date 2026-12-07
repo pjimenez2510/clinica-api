@@ -1,6 +1,7 @@
 import {
   ConflictError,
   ExternalServiceError,
+  ForbiddenError,
   NotFoundError,
   ValidationError,
   type DomainFieldError,
@@ -291,7 +292,7 @@ export class DocumentRenderFailedError extends ExternalServiceError {
 }
 
 /**
- * DOC-061. No logo, seal or signature is set. 404 and not an empty body: the
+ * DOC-061. No logo or seal is set. 404 and not an empty body: the
  * screen says «no hay logo» rather than drawing a broken image.
  */
 export class DocumentImageNotFoundError extends NotFoundError {
@@ -300,6 +301,25 @@ export class DocumentImageNotFoundError extends NotFoundError {
 
   constructor() {
     super('No stored image in that slot');
+  }
+}
+
+/**
+ * DOC-148. The caller asked for their OWN seal and has no active practitioner
+ * profile: the seal hangs off the profile, not off the account.
+ *
+ * ONE ANSWER for an account with no profile and one whose profile was
+ * deactivated, so the route does not become a directory of who practises
+ * here. Not `PRACTITIONER_PROFILE_REQUIRED` (encounter's): no module imports
+ * another, and a client branches on the code.
+ */
+export class OwnSealProfileRequiredError extends ForbiddenError {
+  readonly code = 'OWN_SEAL_PROFILE_REQUIRED';
+  override readonly userTitle =
+    'Su cuenta no tiene ficha profesional activa, y el sello va en la ficha. Pida a administración que se la cree';
+
+  constructor() {
+    super('Caller has no active practitioner profile for a seal');
   }
 }
 

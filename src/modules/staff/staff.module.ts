@@ -3,7 +3,7 @@ import { type DynamicModule, Module, type Type } from '@nestjs/common';
 
 import { ACCESS_AUDIT_RECORDER } from '../../shared/audit/access-audit.port';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
-import { PRACTITIONER_IMAGES } from '../../shared/contracts/identity-images.port';
+import { PRACTITIONER_SEAL } from '../../shared/contracts/identity-images.port';
 import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/prisma-access-audit.recorder';
 
 import { PractitionerAssignmentsService } from './application/practitioner-assignments.service';
@@ -56,10 +56,10 @@ import { StaffController } from './staff.controller';
     { provide: STAFF_REPOSITORY, useClass: PrismaStaffRepository },
     { provide: SCHEDULE_RULE_REPOSITORY, useClass: PrismaScheduleRuleRepository }, // prettier-ignore
     { provide: ACCESS_AUDIT_RECORDER, useClass: PrismaAccessAuditRecorder },
-    // Audit A1: `documents` points the practitioner at a seal or signature.
-    { provide: PRACTITIONER_IMAGES, useClass: PrismaPractitionerImages },
+    // Audit A1: `documents` points the practitioner at a seal.
+    { provide: PRACTITIONER_SEAL, useClass: PrismaPractitionerImages },
   ],
-  exports: [PRACTITIONER_IMAGES],
+  exports: [PRACTITIONER_SEAL],
 })
 export class StaffModule {
   /**
