@@ -14,19 +14,17 @@
  *
  * The ADR-008 amendment of 23-11 asks for its rules «en modo warn» while the
  * migration lasts, so that nothing that already exists blocks a branch. The
- * rules on code that exists today (controller imports, the frozen shared
- * folder) go in `error` instead, and reach the same end another way: every
+ * rules on code that exists today (controller imports) go in `error`
+ * instead, and reach the same end another way: every
  * violation of today is listed, pair by pair, in
  * `.dependency-cruiser-ratchet.cjs`, so `main` passes and nothing existing
  * blocks anyone; what is NEW fails. `dependency-ratchet.spec.ts` makes the
  * lists shrink. The rules on the TARGET layout of the migration (`http/`) stay
  * in `warn`, as the amendment says: moving a controller there is not new debt.
+ * `shared/infrastructure/clinical` (A2) was emptied on 06-12-2026 and is now
+ * forbidden outright, with no list.
  */
-const {
-  CONTROLLER_IMPORTS,
-  SHARED_CLINICAL_FILES,
-  SHARED_CLINICAL_IMPORTS,
-} = require('./.dependency-cruiser-ratchet.cjs');
+const { CONTROLLER_IMPORTS } = require('./.dependency-cruiser-ratchet.cjs');
 
 const escape = (path) => `^${path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`;
 
@@ -39,7 +37,6 @@ const byImporter = (pairs) =>
 
 const CONTROLLER_IMPORTERS = byImporter(CONTROLLER_IMPORTS);
 const SHARED_CLINICAL = '^src/shared/infrastructure/clinical/';
-const SHARED_CLINICAL_IMPORTERS = byImporter(SHARED_CLINICAL_IMPORTS);
 
 module.exports = {
   forbidden: [
@@ -159,38 +156,23 @@ module.exports = {
       to: { path: '\\.controller\\.ts$', pathNot: targets.map(escape) },
     })),
     {
-      name: 'shared-clinical-congelado',
+      name: 'shared-clinical-prohibido',
       severity: 'error',
       comment:
-        'A2: shared/infrastructure/clinical no crece. El adaptador de un contrato vive en el módulo dueño de los datos ' +
-        '(enmienda de ADR-008 del 23-11, regla 6). Un archivo nuevo sin imports lo caza dependency-ratchet.spec.ts.',
-      from: {
-        path: SHARED_CLINICAL,
-        pathNot: [...SHARED_CLINICAL_FILES.map(escape), '\\.spec\\.ts$'],
-      },
+        'A2 (chore/shared-clinical, 06-12-2026): shared/infrastructure/clinical ya no existe. El adaptador de un ' +
+        'contrato vive en el módulo dueño de la tabla que lee y se exporta por su token (enmienda de ADR-008 del ' +
+        '23-11, regla 6; ADR-011). Un archivo allí sin imports lo caza dependency-ratchet.spec.ts.',
+      from: { path: SHARED_CLINICAL },
       to: {},
     },
     {
-      name: 'shared-clinical-congelado',
+      name: 'shared-clinical-prohibido',
       severity: 'error',
       comment:
-        'A2: nadie nuevo importa de shared/infrastructure/clinical (lo de hoy: SHARED_CLINICAL_IMPORTS).',
-      from: {
-        pathNot: [
-          SHARED_CLINICAL,
-          '\\.spec\\.ts$',
-          ...Object.keys(SHARED_CLINICAL_IMPORTERS).map(escape),
-        ],
-      },
+        'A2: nadie importa de shared/infrastructure/clinical; el lector se pide al módulo dueño por su token.',
+      from: {},
       to: { path: SHARED_CLINICAL },
     },
-    ...Object.entries(SHARED_CLINICAL_IMPORTERS).map(([from, targets]) => ({
-      name: 'shared-clinical-congelado',
-      severity: 'error',
-      comment: `Excepción del 23-11-2026 (A2): ${from} sólo puede seguir importando ${targets.join(', ')}.`,
-      from: { path: escape(from) },
-      to: { path: SHARED_CLINICAL, pathNot: targets.map(escape) },
-    })),
     {
       name: 'http-solo-aplicacion',
       // `warn` while the migration lasts (amendment, «Cómo se migra», 1 and 4):

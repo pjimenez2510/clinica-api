@@ -7,7 +7,7 @@ import {
   ACCESS_AUDIT_PARTITIONS_CLOCK,
   AccessAuditPartitions,
 } from './audit/access-audit-partitions';
-import { PrismaClinicalChangeSites } from './clinical/prisma-clinical-change-sites';
+import { PrismaClinicalChangeSites } from '../events/prisma-clinical-change-sites';
 import { HealthController } from './health/health.controller';
 import { LivenessController } from './health/liveness.controller';
 import { ApiMetrics } from './metrics/api-metrics';

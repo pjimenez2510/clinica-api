@@ -17,24 +17,6 @@
  */
 const CONTROLLER_IMPORTS = [];
 
-/**
- * `shared/infrastructure/clinical` holds adapters of cross-module contracts
- * that belong to the module that owns the data (amendment rule 6; audit A2).
- * Frozen: no new file there, and no new [importer, file] pair.
- */
-const SHARED_CLINICAL_FILES = [
-  'src/shared/infrastructure/clinical/prisma-clinical-change-sites.ts',
-];
-
-const SHARED_CLINICAL_IMPORTS = [
-  [
-    'src/shared/infrastructure/shared-infrastructure.module.ts',
-    'src/shared/infrastructure/clinical/prisma-clinical-change-sites.ts',
-  ],
-];
-
 module.exports = {
   CONTROLLER_IMPORTS,
-  SHARED_CLINICAL_FILES,
-  SHARED_CLINICAL_IMPORTS,
 };
