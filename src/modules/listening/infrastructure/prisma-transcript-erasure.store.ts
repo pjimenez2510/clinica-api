@@ -1,7 +1,16 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
+import type { TransactionScope } from '../../../shared/contracts/transaction-scope';
 import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
+import {
+  inProgress,
+  onSite,
+} from '../../../shared/infrastructure/transcripts/transcript-erasure.sql';
+import {
+  TRANSCRIPT_EXCHANGE_ERASURE,
+  type TranscriptExchangeErasure,
+} from '../../../shared/language-model/exchange-erasure.port';
 import type {
   ErasureTrail,
   StoredTranscripts,
@@ -28,7 +37,13 @@ export const TRANSCRIPT_ERASURE_RESOURCE_TYPE = 'transcript_erasure';
  */
 @Injectable()
 export class PrismaTranscriptErasureStore implements TranscriptErasureStore {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    // Audit A11, third cut. `ai_exchange` is `ai-gateway`'s: it deletes the
+    // exchanges inside this transaction.
+    @Inject(TRANSCRIPT_EXCHANGE_ERASURE)
+    private readonly exchangeErasure: TranscriptExchangeErasure,
+  ) {}
 
   async stored(siteId: string | null): Promise<StoredTranscripts> {
     const [counts] = await this.prisma.$queryRaw<
@@ -94,13 +109,10 @@ export class PrismaTranscriptErasureStore implements TranscriptErasureStore {
           `SET LOCAL statement_timeout = ${TRANSCRIPT_ERASURE_LIMIT_MS}`,
         );
         type Deleted = { encounterId: string | null };
-        const exchanges = await tx.$queryRaw<Deleted[]>`
-        DELETE FROM "ai_exchange" AS x
-        USING "ai_run" AS r
-        LEFT JOIN "encounter" AS e ON e."id" = r."encounter_id"
-        WHERE r."id" = x."ai_run_id" AND ${onSite(siteId)}
-          AND NOT ${inProgress()}
-        RETURNING r."encounter_id" AS "encounterId"`;
+        const exchanges = await this.exchangeErasure.eraseExchanges(
+          tx as unknown as TransactionScope,
+          siteId,
+        );
         // AS-588, AS-644. The words of the final pass: the transcript.
         const words = await tx.$queryRaw<Deleted[]>`
         DELETE FROM "transcript_word" AS w
@@ -178,24 +190,4 @@ export class PrismaTranscriptErasureStore implements TranscriptErasureStore {
     });
     return last?.erasure.erasedAt ?? null;
   }
-}
-
-/**
- * `e` is the attention, aliased so in both deletions and in the count; with
- * no site asked, every row (AS-521).
- */
-function onSite(siteId: string | null): Prisma.Sql {
-  return siteId === null
-    ? Prisma.sql`TRUE`
-    : Prisma.sql`e."site_id" = ${siteId}::uuid`;
-}
-
-/**
- * AS-530 (clinical review G1). An attention that still admits content
- * (`OPEN`, `ON_HOLD`: `acceptsNewContent`) keeps what was heard: its pending
- * proposals, its questions and its next draft read it. The purge of AS-057
- * takes it later. An attempt without an attention is never in progress.
- */
-function inProgress(): Prisma.Sql {
-  return Prisma.sql`(e."id" IS NOT NULL AND e."status"::text IN ('OPEN', 'ON_HOLD'))`;
 }

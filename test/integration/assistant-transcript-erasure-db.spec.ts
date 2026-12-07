@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { GEMINI_MODELS } from '../../src/modules/ai-gateway/infrastructure/model-routing';
 import { PrismaTranscriptErasureStore } from '../../src/modules/listening/infrastructure/prisma-transcript-erasure.store';
+import { PrismaTranscriptExchangeErasure } from '../../src/modules/ai-gateway/infrastructure/prisma-transcript-exchange-erasure';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase, useOwnerDatabase } from './setup/database';
@@ -29,7 +30,10 @@ const db = useDatabase();
 const owner = useOwnerDatabase();
 
 const store = (prisma: PrismaClient) =>
-  new PrismaTranscriptErasureStore(prisma as unknown as PrismaService);
+  new PrismaTranscriptErasureStore(
+    prisma as unknown as PrismaService,
+    new PrismaTranscriptExchangeErasure(),
+  );
 
 /**
  * An attention at `siteId` with a signed note, a run, its exchange, a

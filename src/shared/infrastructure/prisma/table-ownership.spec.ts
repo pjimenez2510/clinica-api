@@ -231,14 +231,6 @@ interface ForeignWrite {
 const FROZEN = '2026-11-23'; // fecha-fija: see above
 
 const A1 = 'auditoría A1: escritura a la tabla de otro módulo';
-/**
- * Audit A11 (chore/assistant-gateway). `ai_exchange` is `ai-gateway`'s; the
- * erasure of the transcripts (AS-520 to AS-523) still deletes it in its own
- * transaction, with the trail. The listening cut gives it a port of the
- * gateway that takes the `TransactionScope`.
- */
-const A11_ERASURE =
-  'auditoría A11: el borrado de transcripciones borra ai_exchange (de ai-gateway) en su transacción; puerto con TransactionScope en el corte de listening';
 const M6 =
   'auditoría A1/M6: el registro de acceso se escribe a mano dentro de la transacción del módulo, no por AccessAuditRecorder';
 
@@ -264,13 +256,6 @@ const EXCEPTIONS: readonly ForeignWrite[] = [
     writes: 1,
     since: FROZEN,
     finding: M6,
-  },
-  {
-    file: 'src/modules/listening/infrastructure/prisma-transcript-erasure.store.ts',
-    model: 'AiExchange',
-    writes: 1,
-    since: '2026-12-06', // fecha-fija: the day the ai-gateway cut made this write foreign
-    finding: A11_ERASURE,
   },
   {
     file: 'src/modules/listening/infrastructure/prisma-transcript-erasure.store.ts',

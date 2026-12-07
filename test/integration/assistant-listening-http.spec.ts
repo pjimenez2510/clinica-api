@@ -41,6 +41,7 @@ import {
 } from '../../src/modules/listening/infrastructure/listening.gateway';
 import { PrismaListeningStore } from '../../src/modules/listening/infrastructure/prisma-listening.store';
 import { PrismaTranscriptErasureStore } from '../../src/modules/listening/infrastructure/prisma-transcript-erasure.store';
+import { PrismaTranscriptExchangeErasure } from '../../src/modules/ai-gateway/infrastructure/prisma-transcript-exchange-erasure';
 import { PASSWORD_HASHING } from '../../src/modules/auth/domain/password-hashing';
 import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/role-permission.registry';
 import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
@@ -572,7 +573,7 @@ describe('la escucha por HTTP y por su canal (AS-045 a AS-057)', () => {
       const { startedAt } = await prisma.encounter.findUniqueOrThrow({ where: { id: encounterId } }); // prettier-ignore
       await prisma.encounter.update({ where: { id: encounterId }, data: { status: 'DISCHARGED', endedAt: new Date(startedAt.getTime() + 3_600_000), dischargeCondition: 'ALIVE' } }); // prettier-ignore
       const at = new Date();
-      const erased = await new PrismaTranscriptErasureStore(prisma as unknown as PrismaService).erase(siteId, at, { userId: doctor.userId }); // prettier-ignore
+      const erased = await new PrismaTranscriptErasureStore(prisma as unknown as PrismaService, new PrismaTranscriptExchangeErasure()).erase(siteId, at, { userId: doctor.userId }); // prettier-ignore
       expect(erased).toMatchObject({ words: 4 });
 
       expect(await read()).toMatchObject({ erasedAt: at.toISOString(), final: { turns: [] } }); // prettier-ignore

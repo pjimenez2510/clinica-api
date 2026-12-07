@@ -9,6 +9,7 @@ import {
   type DemoLlmScript,
 } from '../../shared/language-model/demo-script.port';
 import { DemoPseudonymizer } from '../../shared/language-model/demo.pseudonymizer';
+import { TRANSCRIPT_EXCHANGE_ERASURE } from '../../shared/language-model/exchange-erasure.port';
 import { AI_EXCHANGE_PURGE } from '../../shared/language-model/exchange-purge.port';
 import {
   CONSULTATION_VITALS_LLM,
@@ -29,6 +30,7 @@ import { ClinicaAiStatusProbe } from './infrastructure/clinica-ai.status-probe';
 import { DEMO_PRICES, LLM_PRICES } from './infrastructure/llm-pricing';
 import { CONSULTATION_VITALS_PROVIDERS } from './infrastructure/model-routing';
 import { PrismaAiRunStore } from './infrastructure/prisma-ai-run.store';
+import { PrismaTranscriptExchangeErasure } from './infrastructure/prisma-transcript-exchange-erasure';
 import { buildProviderChain } from './infrastructure/provider-chain';
 
 type Config = ConfigService<Env, true>;
@@ -63,6 +65,12 @@ type Config = ConfigService<Env, true>;
     { provide: LLM_HEADROOM, useExisting: LLM_CLIENT },
     // AS-015. The text past its days, asked by the assistant's daily purge.
     { provide: AI_EXCHANGE_PURGE, useExisting: AI_RUN_STORE },
+    // AS-520 (audit A11, third cut). The erasure of `listening` deletes the
+    // exchanges here, in its own transaction.
+    {
+      provide: TRANSCRIPT_EXCHANGE_ERASURE,
+      useClass: PrismaTranscriptExchangeErasure,
+    },
     // AS-025, AS-029, AS-031. clinica-ai with its shared secret; without it,
     // MissingPseudonymizer: fails closed. The demonstration mode has its fake.
     {
@@ -87,6 +95,7 @@ type Config = ConfigService<Env, true>;
     CONSULTATION_VITALS_LLM,
     LLM_HEADROOM,
     AI_EXCHANGE_PURGE,
+    TRANSCRIPT_EXCHANGE_ERASURE,
     PSEUDONYMIZER,
     ASSISTANT_SERVICE_PROBE,
   ],
