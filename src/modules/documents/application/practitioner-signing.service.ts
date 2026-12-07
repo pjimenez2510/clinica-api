@@ -183,7 +183,8 @@ export class PractitionerSigningService {
     pdf: Buffer,
     box: SignatureBox,
     password: string,
-    verificationUrl: string | null,
+    /** DOC-147. Why and where, for the QR: the kind of document and the site's city. */
+    place: { reason: string; location: string | null },
     actor: Requester,
   ): Promise<SignedPdf> {
     const { certificate } = grant;
@@ -208,7 +209,11 @@ export class PractitionerSigningService {
         chainPem: certificate.chainPem,
         box,
         name: certificate.holderName,
-        qr: signatureQrText(certificate.holderName, verificationUrl),
+        qr: signatureQrText({
+          holderName: certificate.holderName,
+          ...place,
+          at,
+        }),
       });
       this.lockout.clear(actor.userId);
       outcome = 'SIGNATURE';

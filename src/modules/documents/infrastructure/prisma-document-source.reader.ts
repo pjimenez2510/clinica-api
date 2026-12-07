@@ -547,6 +547,7 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
         addressLine: true,
         phone: true,
         establishmentId: true,
+        parish: { select: { display: true, parentId: true } },
         establishment: {
           select: {
             legalName: true,
@@ -605,6 +606,7 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
     return {
       establishment,
       siteName: site.name,
+      city: await this.cantonOf(site.parish),
       siteLine:
         activeSites > 1 ? `${site.name} · Unicódigo ${site.mspUnicode}` : null,
       verificationBaseUrl: this.verificationBaseUrl,

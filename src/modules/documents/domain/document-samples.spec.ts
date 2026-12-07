@@ -8,6 +8,7 @@ import type { DocumentTemplate } from './document-template';
 
 const sampleContext: DocumentContext = {
   siteName: 'Sede de ejemplo',
+  city: null,
   siteLine: null,
   verificationBaseUrl: 'https://clinica.example/verificar',
   establishment: {

@@ -1,5 +1,10 @@
 import type { WriteAudit } from '../../../shared/audit/access-audit.port';
+import {
+  CLINIC_TIME_ZONE,
+  zoneOffsetMinutes,
+} from '../../../shared/domain/clinic-time';
 
+import { DOCUMENT_TITLE, type DocumentKind } from './document-kind';
 import type { SignatureBox } from './document-rendering.port';
 
 /**
@@ -158,16 +163,55 @@ export function isWithinValidity(
   );
 }
 
+/** DOC-147. Where an electronic signature made in Ecuador is checked. */
+export const SIGNATURE_VALIDATION_URL = 'https://www.firmadigital.gob.ec';
+
 /**
- * DOC-138. What the QR of the visible signature carries, in the manner of
- * FirmaEC's: who signed, when, and where the document is checked.
+ * DOC-147. The program that made the signature. NEVER «FirmaEC»: the
+ * signature is not made with FirmaEC, it is only checked with it.
  */
-export function signatureQrText(
-  holderName: string,
-  verificationUrl: string | null,
-): string {
+export const SIGNING_SOFTWARE = 'SigmAI';
+
+/** DOC-147. `2026-12-02T16:15:24.036-05:00`: the wall clock of Guayaquil, with its offset. */
+export function isoInClinicTime(instant: Date): string {
+  const offset = zoneOffsetMinutes(instant, CLINIC_TIME_ZONE);
+  const wall = new Date(instant.getTime() + offset * 60_000)
+    .toISOString()
+    .slice(0, -1);
+  const sign = offset < 0 ? '-' : '+';
+  const hours = String(Math.floor(Math.abs(offset) / 60)).padStart(2, '0');
+  const minutes = String(Math.abs(offset) % 60).padStart(2, '0');
+  return `${wall}${sign}${hours}:${minutes}`;
+}
+
+/** DOC-147. The RAZON: what is signed, «Certificado médico». */
+export function signatureReasonOf(kind: DocumentKind): string {
+  const title = DOCUMENT_TITLE[kind].toLowerCase();
+  return title.charAt(0).toUpperCase() + title.slice(1);
+}
+
+export interface SignatureQrFields {
+  holderName: string;
+  /** «Certificado médico». */
+  reason: string;
+  /** The canton of the issuing site; `null` when the site has none. */
+  location: string | null;
+  /** The instant the signature is asked for. */
+  at: Date;
+}
+
+/**
+ * DOC-147. What the QR of the visible signature carries: the fields of
+ * FirmaEC's, in its order and with its labels, so that whoever reads one
+ * recognises the other.
+ */
+export function signatureQrText(fields: SignatureQrFields): string {
   return [
-    `FIRMADO POR: ${holderName}`,
-    ...(verificationUrl === null ? [] : [`VALIDAR EN: ${verificationUrl}`]),
+    `FIRMADO POR: ${fields.holderName.toUpperCase()}`,
+    `RAZON: ${fields.reason}`,
+    `LOCALIZACION: ${fields.location ?? ''}`.trimEnd(),
+    `FECHA: ${isoInClinicTime(fields.at)}`,
+    `VALIDAR CON: ${SIGNATURE_VALIDATION_URL}`,
+    `Firmado digitalmente con ${SIGNING_SOFTWARE}`,
   ].join('\n');
 }

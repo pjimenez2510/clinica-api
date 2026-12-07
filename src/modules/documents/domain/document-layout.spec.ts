@@ -48,6 +48,7 @@ const template: DocumentTemplate = {
 
 const context: DocumentContext = {
   siteName: 'Sede Centro',
+  city: null,
   siteLine: null,
   verificationBaseUrl: 'https://clinica.example/verificar',
   establishment: {
@@ -2225,6 +2226,7 @@ describe('DOC-107 el pintado no cambia lo que dice el documento', () => {
 
   const context: DocumentContext = {
     siteName: 'Sede Centro',
+    city: null,
     siteLine: null,
     verificationBaseUrl: 'https://clinica.example/verificar',
     establishment: {

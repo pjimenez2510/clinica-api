@@ -263,6 +263,7 @@ describe('DOC-073 PR-038 una receta corriente: la receta en la hoja 1 y las indi
       sampleSubject('PRESCRIPTION', issuedAt),
       {
         siteName: 'Sede Centro',
+        city: null,
         siteLine: null,
         verificationBaseUrl: 'https://clinica.example/verificar',
         establishment: {
@@ -1584,6 +1585,7 @@ describe('DOC-126 los resultados de una orden en dos hojas', () => {
       many,
       {
         siteName: 'Sede Centro',
+        city: null,
         siteLine: null,
         verificationBaseUrl: 'https://clinica.example/verificar',
         establishment: {
@@ -1632,6 +1634,7 @@ describe('DOC-132 papelería: sin rellenos, sin curvas, sin punteados', () => {
   const issuedAt = new Date();
   const context = {
     siteName: 'Sede Centro',
+    city: null,
     siteLine: null,
     verificationBaseUrl: 'https://clinica.example/verificar',
     establishment: {

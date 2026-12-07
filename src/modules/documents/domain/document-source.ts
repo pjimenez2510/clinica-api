@@ -286,6 +286,8 @@ export interface CreditNotePrintData {
 export interface DocumentContext {
   establishment: EstablishmentIdentity;
   siteName: string;
+  /** DOC-147. The canton of the site's parish; `null` if the site has none. */
+  city: string | null;
   /**
    * DOC-081. «Sede Norte · Unicódigo 012345» when the establishment has MORE
    * THAN ONE active site, `null` when it has one (D-095.4).
