@@ -280,11 +280,17 @@ describe('la escucha por HTTP y por su canal (AS-045 a AS-057)', () => {
   async function channel(origin = ORIGIN) {
     const socket = new WebSocket(`${wsBase}${LISTENING_PATH}`, { origin });
     const inbox: Record<string, unknown>[] = [];
-    const waiters: { type: string; resolve: (m: Record<string, unknown>) => void }[] = []; // prettier-ignore
+    const waiters: { type: string; resolve: (m: Record<string, unknown>) => void; reject: (e: Error) => void }[] = []; // prettier-ignore
     let closed: number | null = null;
+    // A message the channel will never send any more fails at once: the
+    // server closed it (a ticket that came too late, a 4401), and waiting
+    // would only hit the test's own timeout without saying why.
+    const closedWhileWaiting = (type: string, code: number) =>
+      new Error(`the channel closed with ${code} while waiting for '${type}'`);
     const closing = new Promise<number>((resolve) =>
       socket.on('close', (code) => {
         closed = code;
+        for (const w of waiters.splice(0)) w.reject(closedWhileWaiting(w.type, code)); // prettier-ignore
         resolve(code);
       }),
     );
@@ -299,10 +305,11 @@ describe('la escucha por HTTP y por su canal (AS-045 a AS-057)', () => {
       socket.once('error', reject);
     });
     const next = (type: string) =>
-      new Promise<Record<string, unknown>>((resolve) => {
+      new Promise<Record<string, unknown>>((resolve, reject) => {
         const index = inbox.findIndex((m) => m.type === type);
         if (index >= 0) resolve(inbox.splice(index, 1)[0]!);
-        else waiters.push({ type, resolve: (m) => { inbox.splice(inbox.indexOf(m), 1); resolve(m); } }); // prettier-ignore
+        else if (closed !== null) reject(closedWhileWaiting(type, closed));
+        else waiters.push({ type, reject, resolve: (m) => { inbox.splice(inbox.indexOf(m), 1); resolve(m); } }); // prettier-ignore
       });
     return {
       socket,
@@ -323,8 +330,10 @@ describe('la escucha por HTTP y por su canal (AS-045 a AS-057)', () => {
   }
 
   async function listening(id = encounterId) {
+    // The ticket first: the channel closes with 4401 if it waits too long.
+    const issued = await ticket(id);
     const ch = await channel();
-    ch.send({ type: 'hello', ticket: await ticket(id) });
+    ch.send({ type: 'hello', ticket: issued });
     await ch.next('ready');
     ch.send({ type: 'start', device: 'computador' });
     const started = await ch.next('listening');
@@ -438,8 +447,9 @@ describe('la escucha por HTTP y por su canal (AS-045 a AS-057)', () => {
     });
 
     it('AS-045 asks again on start: an attention signed after the ticket is not listened to', async () => {
+      const issued = await ticket();
       const ch = await channel();
-      ch.send({ type: 'hello', ticket: await ticket() });
+      ch.send({ type: 'hello', ticket: issued });
       await ch.next('ready');
       await discharge(encounterId);
 
@@ -726,8 +736,10 @@ describe('la escucha por HTTP y por su canal (AS-045 a AS-057)', () => {
       await closeApp(app);
       await boot(null);
       try {
+        // The ticket first: the first one after a boot may outlast helloWaitMs.
+        const issued = await ticket();
         const ch = await channel();
-        ch.send({ type: 'hello', ticket: await ticket() });
+        ch.send({ type: 'hello', ticket: issued });
         await ch.next('ready');
         ch.send({ type: 'start', device: 'computador' });
 
