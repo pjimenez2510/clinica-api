@@ -19,9 +19,12 @@ import {
 import type { HeardLine } from '../domain/consultation-vitals';
 
 import { ConsultationVitalsReadingService } from './consultation-vitals-reading.service';
-import type { LlmClient, PseudonymizedText } from './llm-client.port';
+import type {
+  LlmClient,
+  PseudonymizedText,
+} from '../../../shared/language-model/llm-client.port';
 import type { ListeningConversation } from './conversation.service';
-import type { Pseudonymizer } from './pseudonymizer.port';
+import type { Pseudonymizer } from '../../../shared/language-model/pseudonymizer.port';
 import { withStrictTrail } from './export-trail.fixtures';
 
 const ENCOUNTER_ID = '01900000-0000-7000-8000-000000000002';

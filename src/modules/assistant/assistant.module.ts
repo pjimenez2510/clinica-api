@@ -50,19 +50,20 @@ import {
   DiagnosisProposalService,
 } from './application/diagnosis-proposal.service';
 import {
-  ASSISTANT_SERVICE_PROBE,
   ASSISTANT_STATUS_CLOCK,
   AssistantStatusService,
 } from './application/assistant-status.service';
+import { ASSISTANT_SERVICE_PROBE } from '../../shared/language-model/service-probe.port';
 import {
+  CONSULTATION_VITALS_LLM,
   LLM_CLIENT,
   LLM_HEADROOM,
   type LlmClient,
-} from './application/llm-client.port';
+} from '../../shared/language-model/llm-client.port';
 import {
   PSEUDONYMIZER,
   type Pseudonymizer,
-} from './application/pseudonymizer.port';
+} from '../../shared/language-model/pseudonymizer.port';
 import { RoutingLlmClient } from './application/routing-llm.client';
 import { AssistantDiagnosisController } from './assistant-diagnosis.controller';
 import { AssistantCertificateController } from './assistant-certificate.controller';
@@ -212,7 +213,6 @@ import {
 } from './application/preparation-reading.service';
 import {
   CONSULTATION_VITALS_ASSISTANT,
-  CONSULTATION_VITALS_LLM,
   CONSULTATION_VITALS_ON,
   ConsultationVitalsReadingService,
 } from './application/consultation-vitals-reading.service';

@@ -1,4 +1,7 @@
-import type { ModelTier, ProviderName } from '../domain/llm-outcome';
+import type {
+  ModelTier,
+  ProviderName,
+} from '../../../shared/language-model/llm-outcome';
 
 /**
  * AS-010 (D-239 §5, amended by D-356, D-358 and D-359). THE ONE PLACE where

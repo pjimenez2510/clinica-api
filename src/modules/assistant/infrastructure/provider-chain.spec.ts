@@ -4,7 +4,7 @@ import { z } from 'zod';
 import {
   instruction,
   type PseudonymizedText,
-} from '../application/llm-client.port';
+} from '../../../shared/language-model/llm-client.port';
 import { RoutingLlmClient } from '../application/routing-llm.client';
 import { AssistantNotConfiguredError } from '../domain/assistant.errors';
 

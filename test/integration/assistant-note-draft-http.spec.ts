@@ -28,7 +28,7 @@ import { ASSISTANT_DEMO } from '../../src/modules/assistant/application/diagnosi
 import {
   LLM_CLIENT,
   type LlmClient,
-} from '../../src/modules/assistant/application/llm-client.port';
+} from '../../src/shared/language-model/llm-client.port';
 import { NoteDraftService } from '../../src/modules/assistant/application/note-draft.service';
 import { SuggestionService } from '../../src/modules/assistant/application/suggestion.service';
 import {
@@ -39,7 +39,7 @@ import {
   MissingPseudonymizer,
   PSEUDONYMIZER,
   type Pseudonymizer,
-} from '../../src/modules/assistant/application/pseudonymizer.port';
+} from '../../src/shared/language-model/pseudonymizer.port';
 import { ASSISTANT_ENABLED } from '../../src/shared/config/assistant-enabled';
 import { buildLlmClient } from '../../src/modules/assistant/assistant.module';
 import { DemoPseudonymizer } from '../../src/modules/assistant/infrastructure/demo/demo.pseudonymizer';

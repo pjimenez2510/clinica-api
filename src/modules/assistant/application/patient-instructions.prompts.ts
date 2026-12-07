@@ -1,7 +1,7 @@
-import { brokenDataMarks } from '../domain/data-blocks';
+import { brokenDataMarks } from '../../../shared/language-model/data-blocks';
 import { z } from 'zod';
 
-import { instruction } from './llm-client.port';
+import { instruction } from '../../../shared/language-model/llm-client.port';
 import { withPlaceholderRule } from './placeholder-rule.prompts';
 
 /**

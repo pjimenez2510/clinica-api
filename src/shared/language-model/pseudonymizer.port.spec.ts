@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { AssistantNotConfiguredError } from '../domain/assistant.errors';
+import { AssistantNotConfiguredError } from '../domain/errors/language-model.errors';
 
 import type { PseudonymizedText } from './llm-client.port';
 import {

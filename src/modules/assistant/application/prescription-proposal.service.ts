@@ -94,7 +94,7 @@ import {
   withContext,
   type LlmClient,
   type PseudonymizedText,
-} from './llm-client.port';
+} from '../../../shared/language-model/llm-client.port';
 import {
   CANDIDATES,
   candidatesContext,
@@ -117,7 +117,7 @@ import {
   PSEUDONYMIZER,
   type Pseudonymizer,
   restoreOriginal,
-} from './pseudonymizer.port';
+} from '../../../shared/language-model/pseudonymizer.port';
 import {
   type SuggestionRequester,
   SuggestionService,

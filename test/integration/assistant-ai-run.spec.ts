@@ -7,7 +7,7 @@ import { z } from 'zod';
 import {
   instruction,
   type PseudonymizedText,
-} from '../../src/modules/assistant/application/llm-client.port';
+} from '../../src/shared/language-model/llm-client.port';
 import { RoutingLlmClient } from '../../src/modules/assistant/application/routing-llm.client';
 import { AssistantSpendingCeilingReachedError } from '../../src/modules/assistant/domain/assistant.errors';
 import { spendingMonthStart } from '../../src/modules/assistant/domain/spending';

@@ -17,12 +17,12 @@ import {
   type AiRunStore,
 } from '../../src/modules/assistant/application/ai-run.store';
 import { ASSISTANT_DEMO } from '../../src/modules/assistant/application/diagnosis-proposal.service';
-import { LLM_CLIENT } from '../../src/modules/assistant/application/llm-client.port';
+import { LLM_CLIENT } from '../../src/shared/language-model/llm-client.port';
 import {
   MissingPseudonymizer,
   PSEUDONYMIZER,
   type Pseudonymizer,
-} from '../../src/modules/assistant/application/pseudonymizer.port';
+} from '../../src/shared/language-model/pseudonymizer.port';
 import { ASSISTANT_ENABLED } from '../../src/shared/config/assistant-enabled';
 import { buildLlmClient } from '../../src/modules/assistant/assistant.module';
 import { DemoPseudonymizer } from '../../src/modules/assistant/infrastructure/demo/demo.pseudonymizer';

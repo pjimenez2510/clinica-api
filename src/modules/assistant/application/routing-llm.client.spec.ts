@@ -8,7 +8,10 @@ import {
   AssistantSpendingCeilingReachedError,
   LlmCallFailed,
 } from '../domain/assistant.errors';
-import type { ModelTier, ProviderName } from '../domain/llm-outcome';
+import type {
+  ModelTier,
+  ProviderName,
+} from '../../../shared/language-model/llm-outcome';
 import type { ModelPrice } from '../domain/pricing';
 
 import type { AiExchangeRecord, AiRunRecord, AiRunStore } from './ai-run.store';
@@ -18,7 +21,7 @@ import {
   type LlmRequest,
   type ProviderAnswer,
   type PseudonymizedText,
-} from './llm-client.port';
+} from '../../../shared/language-model/llm-client.port';
 import { RoutingLlmClient } from './routing-llm.client';
 
 const SYSTEM = instruction`Redacta la nota con estas secciones`;

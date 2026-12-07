@@ -1,4 +1,4 @@
-import type { LlmFailure } from '../domain/llm-outcome';
+import type { LlmFailure } from '../../../shared/language-model/llm-outcome';
 
 /**
  * AS-004. What an HTTP status means for the chain, the same for every

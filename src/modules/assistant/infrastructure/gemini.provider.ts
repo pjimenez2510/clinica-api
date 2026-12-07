@@ -1,13 +1,17 @@
 import { z } from 'zod';
 
 import { LlmCallFailed } from '../domain/assistant.errors';
-import type { LlmFailure, ModelTier, TokenUsage } from '../domain/llm-outcome';
+import type {
+  LlmFailure,
+  ModelTier,
+  TokenUsage,
+} from '../../../shared/language-model/llm-outcome';
 import {
   DEFAULT_MAX_TOKENS,
   type LlmProvider,
   type LlmRequest,
   type ProviderAnswer,
-} from '../application/llm-client.port';
+} from '../../../shared/language-model/llm-client.port';
 
 import { GEMINI_MODELS, GEMINI_THINKING_LEVEL } from './model-routing';
 import {

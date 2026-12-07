@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { instruction } from './llm-client.port';
+import { instruction } from '../../../shared/language-model/llm-client.port';
 import { withPlaceholderRule } from './placeholder-rule.prompts';
 
 /**

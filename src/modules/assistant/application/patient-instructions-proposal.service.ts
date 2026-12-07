@@ -28,7 +28,10 @@ import { controlLines } from '../domain/sheet-control';
 import { PatientInstructionsNotAvailableError } from '../domain/patient-instructions.errors';
 
 import type { ProposalRequester } from './diagnosis-proposal.service';
-import { LLM_CLIENT, type LlmClient } from './llm-client.port';
+import {
+  LLM_CLIENT,
+  type LlmClient,
+} from '../../../shared/language-model/llm-client.port';
 import { MOST_SENTENCES } from './patient-instructions.prompts';
 import {
   PATIENT_INSTRUCTIONS_STORE,
@@ -38,7 +41,10 @@ import {
   PATIENT_INSTRUCTIONS_CLOCK,
   type PatientInstructionsClock,
 } from './patient-instructions.service';
-import { PSEUDONYMIZER, type Pseudonymizer } from './pseudonymizer.port';
+import {
+  PSEUDONYMIZER,
+  type Pseudonymizer,
+} from '../../../shared/language-model/pseudonymizer.port';
 import { readPatientSheet } from './read-patient-sheet';
 import { recordExport } from './export-trail';
 

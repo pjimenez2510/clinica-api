@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { PseudonymizerFailedError } from '../domain/assistant.errors';
-import { unshiftDates } from '../domain/date-restore';
+import { unshiftDates } from '../../../shared/language-model/date-restore';
 import { failedBarrier } from '../domain/patient-instructions-reading';
 
-import type { LlmClient } from './llm-client.port';
+import type { LlmClient } from '../../../shared/language-model/llm-client.port';
 import type { SheetSource } from './patient-instructions.port';
-import type { Pseudonymizer } from './pseudonymizer.port';
+import type { Pseudonymizer } from '../../../shared/language-model/pseudonymizer.port';
 import { readPatientSheet } from './read-patient-sheet';
 
 const SOURCE: SheetSource = {

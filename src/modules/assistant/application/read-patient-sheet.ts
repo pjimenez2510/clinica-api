@@ -2,7 +2,7 @@ import { PseudonymizerFailedError } from '../domain/assistant.errors';
 import type { ProposedSheet } from '../domain/patient-instructions-reading';
 import { carriesAnIdentifier } from '../domain/problem-coding';
 
-import type { LlmClient } from './llm-client.port';
+import type { LlmClient } from '../../../shared/language-model/llm-client.port';
 import {
   PATIENT_INSTRUCTIONS_INSTRUCTIONS,
   PATIENT_INSTRUCTIONS_MAX_TOKENS,
@@ -12,7 +12,10 @@ import {
   sourceText,
 } from './patient-instructions.prompts';
 import type { SheetSource } from './patient-instructions.port';
-import { type Pseudonymizer, restoreOriginal } from './pseudonymizer.port';
+import {
+  type Pseudonymizer,
+  restoreOriginal,
+} from '../../../shared/language-model/pseudonymizer.port';
 
 export interface PatientSheetDependencies {
   pseudonymizer: Pseudonymizer;

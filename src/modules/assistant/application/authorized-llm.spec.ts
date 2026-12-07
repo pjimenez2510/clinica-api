@@ -11,7 +11,7 @@ import {
   type LlmClient,
   type LlmRequest,
   type PseudonymizedText,
-} from './llm-client.port';
+} from '../../../shared/language-model/llm-client.port';
 
 function model() {
   const sent: LlmRequest<z.ZodType>[] = [];

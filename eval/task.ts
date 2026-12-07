@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 
-import type { LlmRequest } from '../src/modules/assistant/application/llm-client.port.ts';
+import type { LlmRequest } from '../src/shared/language-model/llm-client.port.ts';
 
 /**
  * PLAN-ASISTENTE-IA §5. A: no catalogue, nothing checks what the model

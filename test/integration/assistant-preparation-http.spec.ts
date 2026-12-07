@@ -18,12 +18,12 @@ import {
   type AiRunStore,
 } from '../../src/modules/assistant/application/ai-run.store';
 import { ASSISTANT_DEMO } from '../../src/modules/assistant/application/diagnosis-proposal.service';
-import { LLM_CLIENT } from '../../src/modules/assistant/application/llm-client.port';
+import { LLM_CLIENT } from '../../src/shared/language-model/llm-client.port';
 import { PREPARATION_ASSISTANT } from '../../src/modules/assistant/application/preparation-reading.service';
 import {
   PSEUDONYMIZER,
   type Pseudonymizer,
-} from '../../src/modules/assistant/application/pseudonymizer.port';
+} from '../../src/shared/language-model/pseudonymizer.port';
 import {
   LISTENING_CONVERSATION,
   PREPARATION_LISTENING_CONVERSATION,

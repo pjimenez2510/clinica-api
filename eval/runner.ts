@@ -10,12 +10,12 @@ import type {
 import type {
   LlmClient,
   LlmRequest,
-} from '../src/modules/assistant/application/llm-client.port.ts';
+} from '../src/shared/language-model/llm-client.port.ts';
 import {
   AssistantSpendingCeilingReachedError,
   LlmCallFailed,
 } from '../src/modules/assistant/domain/assistant.errors.ts';
-import type { ProviderName } from '../src/modules/assistant/domain/llm-outcome.ts';
+import type { ProviderName } from '../src/shared/language-model/llm-outcome.ts';
 
 import type { Arm, Ask, EvalCase, EvalTask, Scores } from './task.ts';
 

@@ -5,7 +5,7 @@ import {
   type ConsultationVitalsProposal,
   type HeardLine,
 } from '../domain/consultation-vitals';
-import { unshiftDates } from '../domain/date-restore';
+import { unshiftDates } from '../../../shared/language-model/date-restore';
 import { conversationOf, type UnheardStretch } from '../domain/note-draft';
 import { carriesAnIdentifier } from '../domain/problem-coding';
 
@@ -20,8 +20,11 @@ import type {
   LlmClient,
   LlmRequest,
   PseudonymizedText,
-} from './llm-client.port';
-import { type Pseudonymizer, restorePlaceholders } from './pseudonymizer.port';
+} from '../../../shared/language-model/llm-client.port';
+import {
+  type Pseudonymizer,
+  restorePlaceholders,
+} from '../../../shared/language-model/pseudonymizer.port';
 import { withUnheard } from './placeholder-rule.prompts';
 
 export interface ConsultationVitalsDependencies {

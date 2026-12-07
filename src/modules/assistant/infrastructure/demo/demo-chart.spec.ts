@@ -4,8 +4,8 @@ import { readChart } from '../../application/chart-reader';
 import type {
   LlmClient,
   PseudonymizedText,
-} from '../../application/llm-client.port';
-import type { Pseudonymizer } from '../../application/pseudonymizer.port';
+} from '../../../../shared/language-model/llm-client.port';
+import type { Pseudonymizer } from '../../../../shared/language-model/pseudonymizer.port';
 
 import { DemoLlmProvider } from './demo-llm.provider';
 

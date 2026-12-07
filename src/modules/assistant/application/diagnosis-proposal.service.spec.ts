@@ -26,7 +26,7 @@ import {
   SuggestionDiagnosisMismatchError,
   SuggestionInvalidError,
 } from '../domain/assistant.errors';
-import { unshiftDates } from '../domain/date-restore';
+import { unshiftDates } from '../../../shared/language-model/date-restore';
 import type { HistorySummary } from '../domain/history-summary';
 import type { SuggestionView } from '../domain/suggestion';
 
@@ -43,7 +43,7 @@ import type {
   LlmClient,
   LlmRequest,
   PseudonymizedText,
-} from './llm-client.port';
+} from '../../../shared/language-model/llm-client.port';
 import {
   PROBLEMS_HISTORY_INSTRUCTIONS,
   PROBLEMS_HISTORY_PROMPT_VERSION,
@@ -55,7 +55,10 @@ import {
   PROBLEMS_PROMPT_VERSION,
   PROBLEMS_PURPOSE,
 } from './problem-coding.prompts';
-import { MissingPseudonymizer, type Pseudonymizer } from './pseudonymizer.port';
+import {
+  MissingPseudonymizer,
+  type Pseudonymizer,
+} from '../../../shared/language-model/pseudonymizer.port';
 import type { NewSuggestion } from './suggestion.store';
 import type { SuggestionService } from './suggestion.service';
 import { withStrictTrail } from './export-trail.fixtures';

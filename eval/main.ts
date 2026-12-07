@@ -12,7 +12,7 @@ import {
   worstCaseOf,
 } from '../src/modules/assistant/domain/pricing.ts';
 import { spendingMonthStart } from '../src/modules/assistant/domain/spending.ts';
-import { DEFAULT_MAX_TOKENS } from '../src/modules/assistant/application/llm-client.port.ts';
+import { DEFAULT_MAX_TOKENS } from '../src/shared/language-model/llm-client.port.ts';
 import { LLM_PRICES } from '../src/modules/assistant/infrastructure/llm-pricing.ts';
 
 import {
@@ -63,7 +63,7 @@ import {
   writeFullReview,
 } from './libretos/full-review.ts';
 import type { Libreto } from './libretos/cases.ts';
-import type { LlmClient } from '../src/modules/assistant/application/llm-client.port.ts';
+import type { LlmClient } from '../src/shared/language-model/llm-client.port.ts';
 import { prescriptionFromNoteTask } from './tasks/prescription-from-note.ts';
 import {
   chartTask,

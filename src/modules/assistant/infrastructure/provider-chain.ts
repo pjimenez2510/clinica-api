@@ -1,4 +1,4 @@
-import type { LlmProvider } from '../application/llm-client.port';
+import type { LlmProvider } from '../../../shared/language-model/llm-client.port';
 
 import { AnthropicProvider } from './anthropic.provider';
 import { GeminiProvider } from './gemini.provider';

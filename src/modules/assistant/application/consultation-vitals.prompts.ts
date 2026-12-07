@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { CONSULTATION_ROLES, VALUE_KINDS } from '../domain/consultation-vitals';
 import { PREPARATION_FIELDS, SAID_UNITS } from '../domain/preparation-reading';
 
-import { instruction } from './llm-client.port';
+import { instruction } from '../../../shared/language-model/llm-client.port';
 import { withPlaceholderRule } from './placeholder-rule.prompts';
 
 /**

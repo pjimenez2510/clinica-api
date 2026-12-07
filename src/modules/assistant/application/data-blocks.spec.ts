@@ -10,7 +10,7 @@ import {
   brokenDataMarks,
   DATA_BLOCKS,
   markupAsData,
-} from '../domain/data-blocks';
+} from '../../../shared/language-model/data-blocks';
 import { conversationOf, preparationOf } from '../domain/note-draft';
 import { noteBlock, questionsConversation } from '../domain/note-questions';
 

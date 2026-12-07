@@ -1,15 +1,15 @@
 import { z } from 'zod';
 
-import type { PseudonymizedText } from '../application/llm-client.port';
+import type { PseudonymizedText } from '../../../shared/language-model/llm-client.port';
 import {
   MissingPseudonymizer,
   type Pseudonymized,
   type PseudonymizeInput,
   type Pseudonymizer,
-} from '../application/pseudonymizer.port';
+} from '../../../shared/language-model/pseudonymizer.port';
 import { PseudonymizerFailedError } from '../domain/assistant.errors';
-import { markupAsData } from '../domain/data-blocks';
-import { carriesAnIdentifier } from '../domain/identifiers';
+import { markupAsData } from '../../../shared/language-model/data-blocks';
+import { carriesAnIdentifier } from '../../../shared/language-model/identifiers';
 
 /** AS-030. What `clinica-ai` answers (`contracts/openapi.json` there). */
 const answerSchema = z.object({

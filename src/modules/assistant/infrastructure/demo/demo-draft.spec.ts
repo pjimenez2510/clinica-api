@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import type {
   LlmClient,
   PseudonymizedText,
-} from '../../application/llm-client.port';
+} from '../../../../shared/language-model/llm-client.port';
 import { writeNoteDraft } from '../../application/note-writer';
-import type { Pseudonymizer } from '../../application/pseudonymizer.port';
+import type { Pseudonymizer } from '../../../../shared/language-model/pseudonymizer.port';
 import { buildLexicon } from '../../domain/lexicon';
 
 import { DemoLlmProvider } from './demo-llm.provider';

@@ -8,7 +8,7 @@ import type {
   LlmAnswer,
   LlmClient,
   LlmRequest,
-} from '../../src/modules/assistant/application/llm-client.port.ts';
+} from '../../src/shared/language-model/llm-client.port.ts';
 import { LlmCallFailed } from '../../src/modules/assistant/domain/assistant.errors.ts';
 import type { CallKey, RunOutcome } from '../runner.ts';
 

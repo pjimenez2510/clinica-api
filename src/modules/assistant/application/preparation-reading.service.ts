@@ -39,12 +39,18 @@ import {
 
 import { whileAuthorized } from './authorized-llm';
 import { ASSISTANT_DEMO } from './diagnosis-proposal.service';
-import { LLM_CLIENT, type LlmClient } from './llm-client.port';
+import {
+  LLM_CLIENT,
+  type LlmClient,
+} from '../../../shared/language-model/llm-client.port';
 import {
   PREPARATION_LISTENING_CONVERSATION,
   type ListeningConversation,
 } from './conversation.service';
-import { PSEUDONYMIZER, type Pseudonymizer } from './pseudonymizer.port';
+import {
+  PSEUDONYMIZER,
+  type Pseudonymizer,
+} from '../../../shared/language-model/pseudonymizer.port';
 import { readPreparation } from './read-preparation';
 import { recordExport } from './export-trail';
 

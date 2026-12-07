@@ -4,7 +4,7 @@ import type {
   LlmProvider,
   LlmRequest,
   ProviderAnswer,
-} from '../../application/llm-client.port';
+} from '../../../../shared/language-model/llm-client.port';
 import { CHART_PURPOSE } from '../../application/chart-background.prompts';
 import { DRAFT_PURPOSE } from '../../application/note-draft.prompts';
 import { QUESTIONS_PURPOSE } from '../../application/note-questions.prompts';
@@ -21,15 +21,15 @@ import {
   PROBLEMS_PURPOSE,
 } from '../../application/problem-coding.prompts';
 import { LlmCallFailed } from '../../domain/assistant.errors';
-import type { ModelTier } from '../../domain/llm-outcome';
+import {
+  DEMO_MODEL,
+  type ModelTier,
+} from '../../../../shared/language-model/llm-outcome';
 import type { ModelPrice } from '../../domain/pricing';
 
 import { consultationVitalsOf } from './demo-consultation-vitals';
 import { preparationOf } from './demo-preparation';
 import script from './demo-script.json';
-
-/** The model `ai_run` names for the demonstration: never a real one. */
-export const DEMO_MODEL = 'guion-de-demostracion';
 
 /**
  * AS-029. The fake costs nothing, and says so in a price of its own that is

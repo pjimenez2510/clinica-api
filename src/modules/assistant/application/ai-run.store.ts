@@ -2,9 +2,9 @@ import type {
   LlmOutcome,
   ModelTier,
   ProviderName,
-} from '../domain/llm-outcome';
+} from '../../../shared/language-model/llm-outcome';
 
-import type { PseudonymizedText } from './llm-client.port';
+import type { PseudonymizedText } from '../../../shared/language-model/llm-client.port';
 
 /**
  * AS-011. One attempt as `ai_run` keeps it. Numbers, names and codes only:

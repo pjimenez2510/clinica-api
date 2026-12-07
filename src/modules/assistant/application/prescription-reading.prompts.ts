@@ -11,7 +11,7 @@ import {
 } from '../../../shared/clinical/prescription-vocabulary';
 import type { CnmbMedicine } from '../../../shared/clinical/prescribing-context.port';
 
-import { instruction } from './llm-client.port';
+import { instruction } from '../../../shared/language-model/llm-client.port';
 import { withPlaceholderRule } from './placeholder-rule.prompts';
 
 /**

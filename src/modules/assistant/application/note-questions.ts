@@ -1,6 +1,6 @@
 import { PseudonymizerFailedError } from '../domain/assistant.errors';
 import { carriesSummary, type ChartFact } from '../domain/chart-context';
-import { unshiftDates } from '../domain/date-restore';
+import { unshiftDates } from '../../../shared/language-model/date-restore';
 import type { Lexicon } from '../domain/lexicon';
 import type { TranscriptLine, UnheardStretch } from '../domain/note-draft';
 import {
@@ -16,7 +16,7 @@ import {
   type LlmRequest,
   type PseudonymizedText,
   withContext,
-} from './llm-client.port';
+} from '../../../shared/language-model/llm-client.port';
 import { instructionsFor } from './history-summary.prompts';
 import { templateBlock } from './note-draft.prompts';
 import { withUnheard } from './placeholder-rule.prompts';
@@ -26,7 +26,10 @@ import {
   questionsAnswer,
 } from './note-questions.prompts';
 import { draftableSections, heardLines, withChart } from './note-writer';
-import { type Pseudonymizer, restorePlaceholders } from './pseudonymizer.port';
+import {
+  type Pseudonymizer,
+  restorePlaceholders,
+} from '../../../shared/language-model/pseudonymizer.port';
 
 export interface QuestionsDependencies {
   pseudonymizer: Pseudonymizer;

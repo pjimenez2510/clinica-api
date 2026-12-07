@@ -1,10 +1,10 @@
-import type { PseudonymizedText } from '../../application/llm-client.port';
+import type { PseudonymizedText } from '../../../../shared/language-model/llm-client.port';
 import type {
   Pseudonymized,
   PseudonymizeInput,
   Pseudonymizer,
   Replacement,
-} from '../../application/pseudonymizer.port';
+} from '../../../../shared/language-model/pseudonymizer.port';
 
 /**
  * AS-029, AS-559. The pseudonymizer of the demonstration mode: it replaces

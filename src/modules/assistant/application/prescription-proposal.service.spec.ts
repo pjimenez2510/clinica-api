@@ -22,7 +22,7 @@ import type {
   PrescribingContextReader,
 } from '../../../shared/clinical/prescribing-context.port';
 import { pruneToAllowlist } from '../../../shared/observability/log-privacy';
-import { unshiftDates } from '../domain/date-restore';
+import { unshiftDates } from '../../../shared/language-model/date-restore';
 import {
   AssistantAllergyCheckFailedError,
   AssistantAllergyContraindicationError,
@@ -43,7 +43,7 @@ import type {
   LlmClient,
   LlmRequest,
   PseudonymizedText,
-} from './llm-client.port';
+} from '../../../shared/language-model/llm-client.port';
 import {
   LINES_INSTRUCTIONS,
   LINES_PROMPT_VERSION,
@@ -51,7 +51,7 @@ import {
   MAPPING_PURPOSE,
 } from './prescription-reading.prompts';
 import { PrescriptionProposalService } from './prescription-proposal.service';
-import type { Pseudonymizer } from './pseudonymizer.port';
+import type { Pseudonymizer } from '../../../shared/language-model/pseudonymizer.port';
 import type { NewSuggestion } from './suggestion.store';
 import type { SuggestionService } from './suggestion.service';
 import { withStrictTrail } from './export-trail.fixtures';

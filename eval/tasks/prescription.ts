@@ -3,7 +3,7 @@ import { z } from 'zod';
 import {
   instruction,
   withContext,
-} from '../../src/modules/assistant/application/llm-client.port.ts';
+} from '../../src/shared/language-model/llm-client.port.ts';
 import type { CnmbMedicine } from '../../src/modules/catalogs/import/cnmb.ts';
 import { caseText } from '../case-text.ts';
 import type { Prescribed, PrescriptionCase } from '../cases.ts';

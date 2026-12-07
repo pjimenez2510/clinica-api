@@ -396,7 +396,7 @@ export function locateQuote(
 }
 
 /** AS-025, AS-565. One check for every function and the adapter. */
-export { carriesAnIdentifier } from './identifiers';
+export { carriesAnIdentifier } from '../../../shared/language-model/identifiers';
 
 /**
  * AS-558. A problem's name with a date, a month or weekday (also abbreviated),

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type {
   ServiceProbe,
   SpeechState,
-} from '../application/assistant-status.service';
+} from '../../../shared/language-model/service-probe.port';
 
 /** AS-048, CAI-010. What `/v1/status` says of speech (`core/health.py` there). */
 const statusSchema = z.object({

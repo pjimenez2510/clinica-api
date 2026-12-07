@@ -26,12 +26,12 @@ import {
 } from '../../src/modules/assistant/application/ai-run.store';
 import { ASSISTANT_DEMO } from '../../src/modules/assistant/application/diagnosis-proposal.service';
 import { ListeningService } from '../../src/modules/assistant/application/listening.service';
-import { LLM_CLIENT } from '../../src/modules/assistant/application/llm-client.port';
+import { LLM_CLIENT } from '../../src/shared/language-model/llm-client.port';
 import { NoteDraftService } from '../../src/modules/assistant/application/note-draft.service';
 import {
   PSEUDONYMIZER,
   type Pseudonymizer,
-} from '../../src/modules/assistant/application/pseudonymizer.port';
+} from '../../src/shared/language-model/pseudonymizer.port';
 import { SigningReviewService } from '../../src/modules/assistant/application/signing-review.service';
 import {
   SUGGESTION_REVIEW_STORE,

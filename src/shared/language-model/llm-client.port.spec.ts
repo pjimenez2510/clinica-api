@@ -13,7 +13,7 @@ import {
 } from './llm-client.port';
 
 const SOURCE_ROOT = join(process.cwd(), 'src');
-const PORT_FILE = 'src/modules/assistant/application/llm-client.port.ts';
+const PORT_FILE = 'src/shared/language-model/llm-client.port.ts';
 /**
  * AS-029. The demonstration mode's fake pseudonymizer mints the brand too,
  * and is allowed by name: the mode has no road to a provider (`validateEnv`

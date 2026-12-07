@@ -11,7 +11,7 @@ import {
   vocabularyContext,
   writtenLines,
 } from '../../src/modules/assistant/application/prescription-reading.prompts.ts';
-import { withContext } from '../../src/modules/assistant/application/llm-client.port.ts';
+import { withContext } from '../../src/shared/language-model/llm-client.port.ts';
 import { noteText } from '../../src/modules/assistant/application/problem-coding.prompts.ts';
 import {
   backedLines,

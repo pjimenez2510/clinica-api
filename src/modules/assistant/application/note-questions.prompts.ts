@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { MOST_QUESTIONS } from '../domain/note-questions';
 
-import { instruction } from './llm-client.port';
+import { instruction } from '../../../shared/language-model/llm-client.port';
 import { withPlaceholderRule } from './placeholder-rule.prompts';
 
 /**

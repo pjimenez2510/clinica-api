@@ -5,9 +5,9 @@ import { AssistantEncounterNotFoundError } from '../domain/assistant.errors';
 import {
   AssistantStatusService,
   STATUS_PROBE_TTL_MS,
-  type ServiceProbe,
 } from './assistant-status.service';
 
+import type { ServiceProbe } from '../../../shared/language-model/service-probe.port';
 const ENCOUNTER = {
   id: 'enc-1',
   patientId: 'pat-1',

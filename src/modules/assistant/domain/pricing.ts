@@ -1,4 +1,7 @@
-import type { ProviderName, TokenUsage } from './llm-outcome';
+import type {
+  ProviderName,
+  TokenUsage,
+} from '../../../shared/language-model/llm-outcome';
 
 /**
  * AS-016. What a model charges, from a given day on.

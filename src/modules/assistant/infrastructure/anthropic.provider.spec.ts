@@ -6,7 +6,7 @@ import { LlmCallFailed } from '../domain/assistant.errors';
 import {
   instruction,
   type PseudonymizedText,
-} from '../application/llm-client.port';
+} from '../../../shared/language-model/llm-client.port';
 
 import { AnthropicProvider, anthropicSchema } from './anthropic.provider';
 

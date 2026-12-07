@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { MODEL_TIERS } from '../domain/llm-outcome';
+import { MODEL_TIERS } from '../../../shared/language-model/llm-outcome';
 import { priceAt } from '../domain/pricing';
 
 import { LLM_PRICES, parseLlmPricing } from './llm-pricing';

@@ -1,4 +1,4 @@
-import { neutralisedData } from './data-blocks';
+import { neutralisedData } from '../../../shared/language-model/data-blocks';
 import {
   conversationOf,
   lineOf,

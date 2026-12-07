@@ -10,7 +10,7 @@ import type {
   LlmClient,
   LlmRequest,
   PseudonymizedText,
-} from './llm-client.port';
+} from '../../../shared/language-model/llm-client.port';
 import {
   DRAFT_INSTRUCTIONS,
   DRAFT_PROMPT_VERSION,
@@ -20,7 +20,10 @@ import {
 import { DRAFT_HISTORY_INSTRUCTIONS } from './history-summary.prompts';
 import { draftableSections, writeNoteDraft } from './note-writer';
 import { PLACEHOLDER_RULE, UNHEARD_RULE } from './placeholder-rule.prompts';
-import type { PseudonymizeInput, Pseudonymizer } from './pseudonymizer.port';
+import type {
+  PseudonymizeInput,
+  Pseudonymizer,
+} from '../../../shared/language-model/pseudonymizer.port';
 
 /**
  * AS-088, AS-089, AS-091, AS-092, AS-095, AS-099. The writer of the draft

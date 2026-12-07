@@ -1,10 +1,6 @@
 import type { z } from 'zod';
 
-import type {
-  ModelTier,
-  ProviderName,
-  TokenUsage,
-} from '../domain/llm-outcome';
+import type { ModelTier, ProviderName, TokenUsage } from './llm-outcome';
 
 /**
  * AS-001 (P4, D-239 §1). Text that has been through the pseudonymizer and may
@@ -160,3 +156,9 @@ export interface LlmHeadroom {
   headroom(): Promise<'ok' | 'ceiling' | 'not-configured'>;
 }
 export const LLM_HEADROOM = Symbol('LLM_HEADROOM');
+
+/**
+ * AS-439. The client of the consultation read for Signos: only the provider
+ * measured on the reserved set (D-286 §7), never the whole chain.
+ */
+export const CONSULTATION_VITALS_LLM = Symbol('CONSULTATION_VITALS_LLM');

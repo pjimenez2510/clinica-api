@@ -3,7 +3,7 @@ import { z } from 'zod';
 import {
   instruction,
   withContext,
-} from '../../src/modules/assistant/application/llm-client.port.ts';
+} from '../../src/shared/language-model/llm-client.port.ts';
 import { caseText } from '../case-text.ts';
 import type { Cie10Case, CodiEspRow } from '../cases.ts';
 import {

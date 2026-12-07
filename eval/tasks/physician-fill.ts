@@ -2,7 +2,7 @@ import type { z } from 'zod';
 
 import { chartRequest } from '../../src/modules/assistant/application/chart-reader.ts';
 import { CHART_PROMPT_VERSION } from '../../src/modules/assistant/application/chart-background.prompts.ts';
-import { withContext } from '../../src/modules/assistant/application/llm-client.port.ts';
+import { withContext } from '../../src/shared/language-model/llm-client.port.ts';
 import {
   candidatesContext,
   LINES_INSTRUCTIONS,

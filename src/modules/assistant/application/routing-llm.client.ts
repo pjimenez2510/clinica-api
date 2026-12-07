@@ -11,7 +11,7 @@ import {
   type LlmOutcome,
   type ProviderName,
   type TokenUsage,
-} from '../domain/llm-outcome';
+} from '../../../shared/language-model/llm-outcome';
 import {
   costOf,
   type ModelPrice,
@@ -28,7 +28,7 @@ import {
   type LlmProvider,
   type LlmRequest,
   type LlmHeadroom,
-} from './llm-client.port';
+} from '../../../shared/language-model/llm-client.port';
 
 export interface RoutingOptions {
   /** AS-006, AS-010. The chain, in order, already without unconfigured providers. */

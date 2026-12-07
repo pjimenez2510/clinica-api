@@ -10,8 +10,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
-import type { LlmClient } from '../../src/modules/assistant/application/llm-client.port.ts';
-import type { Pseudonymizer } from '../../src/modules/assistant/application/pseudonymizer.port.ts';
+import type { LlmClient } from '../../src/shared/language-model/llm-client.port.ts';
+import type { Pseudonymizer } from '../../src/shared/language-model/pseudonymizer.port.ts';
 import { readConsultationVitals } from '../../src/modules/assistant/application/read-consultation-vitals.ts';
 import { AssistantSpendingCeilingReachedError } from '../../src/modules/assistant/domain/assistant.errors.ts';
 import {

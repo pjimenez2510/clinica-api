@@ -10,7 +10,7 @@ import type {
   LlmClient,
   LlmProvider,
   LlmRequest,
-} from '../src/modules/assistant/application/llm-client.port.ts';
+} from '../src/shared/language-model/llm-client.port.ts';
 import { RoutingLlmClient } from '../src/modules/assistant/application/routing-llm.client.ts';
 import type { ModelPrice } from '../src/modules/assistant/domain/pricing.ts';
 import { LLM_PRICES } from '../src/modules/assistant/infrastructure/llm-pricing.ts';

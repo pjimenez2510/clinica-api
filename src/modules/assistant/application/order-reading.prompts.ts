@@ -1,10 +1,10 @@
-import { DATA_BLOCK_NAMES } from '../domain/data-blocks';
+import { DATA_BLOCK_NAMES } from '../../../shared/language-model/data-blocks';
 import { unheardLine, type UnheardStretch } from '../domain/note-draft';
 import { z } from 'zod';
 
 import type { OrderableExam } from '../../../shared/clinical/ordering-context.port';
 
-import { instruction } from './llm-client.port';
+import { instruction } from '../../../shared/language-model/llm-client.port';
 import { withPlaceholderRule } from './placeholder-rule.prompts';
 import { noteText } from './problem-coding.prompts';
 

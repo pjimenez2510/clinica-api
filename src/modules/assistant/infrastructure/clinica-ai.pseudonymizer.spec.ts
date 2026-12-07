@@ -2,11 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { ExternalServiceError } from '../../../shared/domain/errors/domain-error';
 import { DOMAIN_ERROR_CODES } from '../../../shared/domain/errors/error-catalogue';
-import type { PseudonymizedText } from '../application/llm-client.port';
+import type { PseudonymizedText } from '../../../shared/language-model/llm-client.port';
 import {
   MissingPseudonymizer,
   type PseudonymizeInput,
-} from '../application/pseudonymizer.port';
+} from '../../../shared/language-model/pseudonymizer.port';
 import {
   AssistantNotConfiguredError,
   PseudonymizerFailedError,

@@ -5,12 +5,12 @@ import type {
   ModelTier,
   ProviderName,
   TokenUsage,
-} from '../domain/llm-outcome';
+} from '../../../shared/language-model/llm-outcome';
 import type {
   LlmProvider,
   LlmRequest,
   ProviderAnswer,
-} from '../application/llm-client.port';
+} from '../../../shared/language-model/llm-client.port';
 
 import { abortOutcome, outcomeOfStatus, parseJson } from './provider-outcome';
 

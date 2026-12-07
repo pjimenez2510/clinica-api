@@ -5,7 +5,7 @@ import { LlmCallFailed } from '../domain/assistant.errors';
 import {
   instruction,
   type PseudonymizedText,
-} from '../application/llm-client.port';
+} from '../../../shared/language-model/llm-client.port';
 
 import { GeminiProvider, geminiSchema } from './gemini.provider';
 

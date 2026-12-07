@@ -1,5 +1,5 @@
-import { AssistantNotConfiguredError } from '../domain/assistant.errors';
-import { unshiftDates } from '../domain/date-restore';
+import { AssistantNotConfiguredError } from '../domain/errors/language-model.errors';
+import { unshiftDates } from './date-restore';
 
 import type { PseudonymizedText } from './llm-client.port';
 

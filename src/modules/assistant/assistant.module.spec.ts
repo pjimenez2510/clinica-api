@@ -11,18 +11,18 @@ import { ASSISTANT_AT_SIGNING } from '../../shared/clinical/assistant-at-signing
 import type { Env } from '../../shared/config/env.schema';
 
 import type { AiRunRecord } from './application/ai-run.store';
-import { CONSULTATION_VITALS_LLM } from './application/consultation-vitals-reading.service';
 import {
+  CONSULTATION_VITALS_LLM,
   instruction,
   LLM_CLIENT,
   type LlmClient,
   type PseudonymizedText,
-} from './application/llm-client.port';
+} from '../../shared/language-model/llm-client.port';
 import {
   PROBLEMS_PURPOSE,
   problemsAnswer,
 } from './application/problem-coding.prompts';
-import { MissingPseudonymizer } from './application/pseudonymizer.port';
+import { MissingPseudonymizer } from '../../shared/language-model/pseudonymizer.port';
 import { AssistantNotConfiguredError } from './domain/assistant.errors';
 import {
   AssistantModule,

@@ -5,7 +5,7 @@ import { CHART_PROMPT_VERSION } from '../../src/modules/assistant/application/ch
 import {
   type LlmRequest,
   withContext,
-} from '../../src/modules/assistant/application/llm-client.port.ts';
+} from '../../src/shared/language-model/llm-client.port.ts';
 import { DRAFT_PROMPT_VERSION } from '../../src/modules/assistant/application/note-draft.prompts.ts';
 import {
   questionsInput,

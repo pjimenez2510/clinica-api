@@ -4,7 +4,7 @@ import {
   type ChartProposal,
   withUnheardDoubt,
 } from '../domain/chart-background';
-import { unshiftDates } from '../domain/date-restore';
+import { unshiftDates } from '../../../shared/language-model/date-restore';
 import type { Lexicon } from '../domain/lexicon';
 import {
   conversationOf,
@@ -24,9 +24,12 @@ import type {
   LlmClient,
   LlmRequest,
   PseudonymizedText,
-} from './llm-client.port';
+} from '../../../shared/language-model/llm-client.port';
 import { heardLines } from './note-writer';
-import { type Pseudonymizer, restorePlaceholders } from './pseudonymizer.port';
+import {
+  type Pseudonymizer,
+  restorePlaceholders,
+} from '../../../shared/language-model/pseudonymizer.port';
 import { withUnheard } from './placeholder-rule.prompts';
 
 export interface ChartReaderDependencies {

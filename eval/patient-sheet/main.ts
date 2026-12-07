@@ -10,9 +10,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
-import type { LlmClient } from '../../src/modules/assistant/application/llm-client.port.ts';
+import type { LlmClient } from '../../src/shared/language-model/llm-client.port.ts';
 import { PATIENT_INSTRUCTIONS_PROMPT_VERSION } from '../../src/modules/assistant/application/patient-instructions.prompts.ts';
-import type { Pseudonymizer } from '../../src/modules/assistant/application/pseudonymizer.port.ts';
+import type { Pseudonymizer } from '../../src/shared/language-model/pseudonymizer.port.ts';
 import { readPatientSheet } from '../../src/modules/assistant/application/read-patient-sheet.ts';
 import { AssistantSpendingCeilingReachedError } from '../../src/modules/assistant/domain/assistant.errors.ts';
 import type { ProposedSheet } from '../../src/modules/assistant/domain/patient-instructions-reading.ts';

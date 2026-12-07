@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { PROVIDER_NAMES } from '../domain/llm-outcome';
+import { PROVIDER_NAMES } from '../../../shared/language-model/llm-outcome';
 import type { ModelPrice } from '../domain/pricing';
 
 import pricingTable from './llm-pricing.json';

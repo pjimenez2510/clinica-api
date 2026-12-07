@@ -75,3 +75,6 @@ export interface TokenUsage {
   /** The share of `outputTokens` spent reasoning, never added on top. */
   reasoningTokens?: number;
 }
+
+/** The model `ai_run` names for the demonstration: never a real one. */
+export const DEMO_MODEL = 'guion-de-demostracion';
