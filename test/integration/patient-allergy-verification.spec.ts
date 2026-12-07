@@ -8,8 +8,8 @@ import {
 import { AllergyInquiryAlreadyRecordedError } from '../../src/modules/encounter/domain/encounter.errors';
 import { PrismaAllergyInquiryRepository } from '../../src/modules/encounter/infrastructure/prisma-allergy-inquiry.repository';
 import { PrismaPatientAllergyRepository } from '../../src/modules/clinical-record/infrastructure/prisma-patient-allergy.repository';
-import { PrismaActiveAllergyReader } from '../../src/shared/infrastructure/clinical/prisma-active-allergy.reader';
-import { findStandingAllergyAbsence } from '../../src/shared/infrastructure/clinical/standing-allergy-absence';
+import { PrismaActiveAllergyReader } from '../../src/modules/clinical-record/infrastructure/prisma-active-allergy.reader';
+import { findStandingAllergyAbsence } from '../../src/modules/clinical-record/infrastructure/standing-allergy-absence';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';

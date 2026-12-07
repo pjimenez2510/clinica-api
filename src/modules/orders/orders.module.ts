@@ -7,6 +7,7 @@ import {
   ACCESS_AUDIT_RECORDER,
 } from '../../shared/audit/access-audit.port';
 import { ORDER_ANNULMENT_DRAFTS } from '../../shared/contracts/annulment-drafts.port';
+import { ORDERING_CONTEXT_READER } from '../../shared/clinical/ordering-context.port';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/prisma-access-audit.recorder';
 
@@ -26,6 +27,7 @@ import { SERVICE_ORDER_REPOSITORY } from './domain/service-order.repository';
 import { PrismaDiagnosticReportRepository } from './infrastructure/prisma-diagnostic-report.repository';
 import { PrismaExamAdministrationRepository } from './infrastructure/prisma-exam-administration.repository';
 import { PrismaExamCatalogueRepository } from './infrastructure/prisma-exam-catalogue.repository';
+import { PrismaOrderingContextReader } from './infrastructure/prisma-ordering-context.reader';
 import { PrismaServiceOrderRepository } from './infrastructure/prisma-service-order.repository';
 
 /**
@@ -96,7 +98,10 @@ import { PrismaServiceOrderRepository } from './infrastructure/prisma-service-or
     },
     // Audit A1, EN-218: the annulment of an attention discards drafts here.
     { provide: ORDER_ANNULMENT_DRAFTS, useClass: PrismaOrderAnnulmentDrafts },
+    // AS-103 to AS-113 (audit A2). The orderable catalogue and the attention's
+    // orders, read for the assistant's exam proposals.
+    { provide: ORDERING_CONTEXT_READER, useClass: PrismaOrderingContextReader }, // prettier-ignore
   ],
-  exports: [ORDER_ANNULMENT_DRAFTS],
+  exports: [ORDER_ANNULMENT_DRAFTS, ORDERING_CONTEXT_READER],
 })
 export class OrdersModule {}

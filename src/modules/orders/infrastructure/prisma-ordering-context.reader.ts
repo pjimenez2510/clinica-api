@@ -4,8 +4,8 @@ import type {
   OrderableCategory,
   OrderableExam,
   OrderingContextReader,
-} from '../../clinical/ordering-context.port';
-import { PrismaService } from '../prisma/prisma.service';
+} from '../../../shared/clinical/ordering-context.port';
+import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 
 /** AS-104. The kinds the assistant offers, and the order each goes on. */
 const CATEGORY_OF: Readonly<Record<string, OrderableCategory>> = {

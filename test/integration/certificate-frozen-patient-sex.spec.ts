@@ -3,6 +3,7 @@ import type { PinoLogger } from 'nestjs-pino';
 import { describe, expect, it, vi } from 'vitest';
 
 import { PrismaDocumentSourceReader } from '../../src/modules/documents/infrastructure/prisma-document-source.reader';
+import { PrismaAllergyAbsenceReader } from '../../src/modules/clinical-record/infrastructure/standing-allergy-absence';
 import { PatientMergeService } from '../../src/modules/patients/application/patient-merge.service';
 import { PrismaPatientRepository } from '../../src/modules/patients/infrastructure/prisma-patient.repository';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
@@ -82,6 +83,7 @@ async function printedSexOf(prisma: PrismaClient, id: string) {
   const subject = await new PrismaDocumentSourceReader(
     client(prisma),
     'http://localhost/verificar',
+    new PrismaAllergyAbsenceReader(client(prisma)),
   ).findSubject({ kind: 'MEDICAL_CERTIFICATE', subjectId: id, sites: 'all' });
   if (subject?.kind !== 'MEDICAL_CERTIFICATE') throw new Error('no 117');
   return subject.data.form.patient.sex;
@@ -190,6 +192,7 @@ describe('CER-058 el certificado congela el sexo de la ficha al emitirse', () =>
       const subject = await new PrismaDocumentSourceReader(
         client(prisma),
         'http://localhost/verificar',
+        new PrismaAllergyAbsenceReader(client(prisma)),
       ).findSubject({
         kind: 'MEDICAL_CERTIFICATE',
         subjectId: during,

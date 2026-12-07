@@ -1,7 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
-import { PrismaOrderingContextReader } from '../../src/shared/infrastructure/clinical/prisma-ordering-context.reader';
+import { PrismaOrderingContextReader } from '../../src/modules/orders/infrastructure/prisma-ordering-context.reader';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';

@@ -6,9 +6,9 @@ import {
   type ChartHistoryEntry,
   type ChartRecord,
   type ChartRecordKind,
-} from '../../clinical/chart-background.port';
-import { chartScope } from '../prisma/patient-chart-scope';
-import { PrismaService } from '../prisma/prisma.service';
+} from '../../../shared/clinical/chart-background.port';
+import { chartScope } from '../../../shared/infrastructure/prisma/patient-chart-scope';
+import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 
 /** AS-263, AS-265 over PostgreSQL. Reads the chart; writes nothing. */
 @Injectable()

@@ -8,6 +8,7 @@ import '../../src/modules/billing/infrastructure/billing.constraints';
 import { Quantity } from '../../src/modules/billing/domain/money';
 import { PrismaBillingAccountRepository } from '../../src/modules/billing/infrastructure/prisma-billing-account.repository';
 import { PrismaDocumentSourceReader } from '../../src/modules/documents/infrastructure/prisma-document-source.reader';
+import { PrismaAllergyAbsenceReader } from '../../src/modules/clinical-record/infrastructure/standing-allergy-absence';
 import { PatientMergeService } from '../../src/modules/patients/application/patient-merge.service';
 import { PrismaPatientRepository } from '../../src/modules/patients/infrastructure/prisma-patient.repository';
 import { clinicalDateOf } from '../../src/shared/domain/clinic-time';
@@ -164,6 +165,7 @@ async function printed(invoiceId: string) {
   const subject = await new PrismaDocumentSourceReader(
     client(scene.prisma),
     'http://localhost/verificar',
+    new PrismaAllergyAbsenceReader(client(scene.prisma)),
   ).findSubject({ kind: 'INVOICE_RIDE', subjectId: invoiceId, sites: 'all' });
   if (subject?.kind !== 'INVOICE_RIDE') throw new Error('no RIDE');
   return {

@@ -3,8 +3,8 @@ import { Injectable } from '@nestjs/common';
 import type {
   ArrivalReferralReader,
   EncounterArrivalReferral,
-} from '../../clinical/arrival-referral.port';
-import { PrismaService } from '../prisma/prisma.service';
+} from '../../../shared/clinical/arrival-referral.port';
+import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 
 /**
  * AS-536 over PostgreSQL: the attention → its appointment → the referral

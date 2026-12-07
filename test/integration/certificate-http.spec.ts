@@ -12,6 +12,7 @@ import { configureApp } from '../../src/bootstrap';
 import { PASSWORD_HASHING } from '../../src/modules/auth/domain/password-hashing';
 import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/role-permission.registry';
 import { PrismaDocumentSourceReader } from '../../src/modules/documents/infrastructure/prisma-document-source.reader';
+import { PrismaAllergyAbsenceReader } from '../../src/modules/clinical-record/infrastructure/standing-allergy-absence';
 import { PatientMergeService } from '../../src/modules/patients/application/patient-merge.service';
 import {
   lateIssueDayOf,
@@ -1255,6 +1256,7 @@ describe('el certificado medico por HTTP', () => {
       const pdf = await new PrismaDocumentSourceReader(
         prisma as unknown as PrismaService,
         'http://localhost/verificar',
+        new PrismaAllergyAbsenceReader(prisma as unknown as PrismaService),
       ).findSubject({
         kind: 'MEDICAL_CERTIFICATE',
         subjectId: certificateId,

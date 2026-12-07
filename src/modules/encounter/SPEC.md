@@ -144,10 +144,10 @@ dentro de él:
   origina (EN-085) y que las alergias tienen que poder consultarse desde ella.
   **Cómo se consultan ya está construido y no se negocia por módulo**: el puerto
   compartido `ACTIVE_ALLERGY_READER` (`shared/clinical/patient-allergy.port.ts`),
-  con un único adaptador en `shared/infrastructure/clinical`. `prescription` lo
-  cablea igual que este módulo y **no escribe su propia consulta**: dos
-  enunciados del mismo predicado acaban discrepando, y en lo que discreparían es
-  en el alcance de ficha (EN-084).
+  con un único adaptador en `clinical-record`, que lo exporta por su token.
+  `prescription` lo recibe igual que este módulo y **no escribe su propia
+  consulta**: dos enunciados del mismo predicado acaban discrepando, y en lo que
+  discreparían es en el alcance de ficha (EN-084).
 - **Las órdenes y sus resultados** (`service_order`, `diagnostic_report`,
   `observation_result`) son del módulo `orders`. Aquí sólo se cita
   `trg_service_order_item_pending` porque la atención es su padre.

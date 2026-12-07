@@ -961,7 +961,8 @@ Hay tres niveles de comprobación y **sólo el primero se construye**:
   > del sistema que responde «¿a qué es alérgica esta persona?». La consulta del
   > médico y la comprobación de la receta se contestan con la misma consulta,
   > así que no pueden discrepar y ninguna de las dos puede olvidar el alcance
-  > por su cuenta. `PrescriptionModule` cablea la misma clase que
+  > por su cuenta. La provee `clinical-record`, dueño de `patient_allergy`, y
+  > `PrescriptionModule` la recibe de allí por su token, igual que
   > `EncounterModule`.
   >
   > **Una sola excepción, y está escrita en el código:** la lectura de dentro de
@@ -1856,8 +1857,9 @@ Ninguna es una migración correctiva: la base está en fase `development`
   lleva `MEDICO` en `default-roles.ts`. No hay que crearlo.
 - **`ActiveAllergyReader` ya existe** en `shared/clinical/patient-allergy.port.ts`
   con su adaptador `PrismaActiveAllergyReader`, resuelto con `chartScope` y
-  ordenado por criticidad. Este módulo cablea **ese mismo adaptador** bajo su
-  propio puerto, `SurvivingChartAllergyReader` (`activeForSurvivorOf`, con
+  ordenado por criticidad. Este módulo usa **ese mismo adaptador**, que provee
+  `clinical-record` (dueño de la tabla), bajo el puerto
+  `SurvivingChartAllergyReader` (`activeForSurvivorOf`, con
   `chartScopeOfSurvivor`, PR-118), y no lo reescribe: dos
   redacciones del mismo predicado son dos oportunidades de olvidar el enlace de
   la fusión.

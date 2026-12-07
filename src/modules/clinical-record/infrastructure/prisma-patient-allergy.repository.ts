@@ -10,7 +10,7 @@ import {
   asserterNameOf,
   findStandingAllergyAbsence,
   type StandingAbsenceRow,
-} from '../../../shared/infrastructure/clinical/standing-allergy-absence';
+} from './standing-allergy-absence';
 import {
   recordInTransaction,
   recordManyInTransaction,
@@ -624,9 +624,9 @@ export class PrismaPatientAllergyRepository implements PatientAllergyRepository 
    *
    * The rule — retracted, superseded by an allergy recorded after it or
    * active now, on this chart or one it absorbed — is
-   * `findStandingAllergyAbsence`'s, in `shared/infrastructure/clinical`,
-   * because the receta prints it too (D-157.2) and the band and the paper
-   * have to give the same answer.
+   * `findStandingAllergyAbsence`'s (`standing-allergy-absence.ts`, beside
+   * this file), one function because the receta prints it too (D-157.2)
+   * and the band and the paper have to give the same answer.
    */
   async standingAbsenceFor(
     chartId: string,

@@ -4,8 +4,8 @@ import { Module } from '@nestjs/common';
 import { ACCESS_AUDIT_RECORDER } from '../../shared/audit/access-audit.port';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import { ASSISTANT_SITE_SWITCH } from '../../shared/clinical/assistant-site-switch.port';
+import { HISTORY_SUMMARY_SWITCH } from '../../shared/clinical/history-summary-switch.port';
 import { assistantEnabledProvider } from '../../shared/config/assistant-enabled';
-import { PrismaAssistantSiteSwitch } from '../../shared/infrastructure/clinical/prisma-assistant-site-switch';
 import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/prisma-access-audit.recorder';
 
 import { ConfigurationAuditTrail } from './application/configuration-audit.trail';
@@ -13,6 +13,8 @@ import { HolidaysService } from './application/holidays.service';
 import { SiteParametersService } from './application/site-parameters.service';
 import { HOLIDAY_REPOSITORY } from './domain/holiday.repository';
 import { SITE_PARAMETER_REPOSITORY } from './domain/site-parameter.repository';
+import { PrismaAssistantSiteSwitch } from './infrastructure/prisma-assistant-site-switch';
+import { PrismaHistorySummarySwitch } from './infrastructure/prisma-history-summary-switch';
 import { PrismaHolidayRepository } from './infrastructure/prisma-holiday.repository';
 import { PrismaSiteParameterRepository } from './infrastructure/prisma-site-parameter.repository';
 import { ConfigurationController } from './configuration.controller';
@@ -58,6 +60,10 @@ import { ConfigurationController } from './configuration.controller';
     // where it is on.
     assistantEnabledProvider,
     { provide: ASSISTANT_SITE_SWITCH, useClass: PrismaAssistantSiteSwitch },
+    // AS-537. Whether a site has the history summary on (`assistant` reads it).
+    { provide: HISTORY_SUMMARY_SWITCH, useClass: PrismaHistorySummarySwitch },
   ],
+  // Audit A2: `site_parameter` is this module's; the assistant asks it here.
+  exports: [ASSISTANT_SITE_SWITCH, HISTORY_SUMMARY_SWITCH],
 })
 export class ConfigurationModule {}

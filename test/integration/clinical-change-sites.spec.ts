@@ -5,7 +5,7 @@ import {
   clinicalDateOf,
   clinicalDayBounds,
 } from '../../src/shared/domain/clinic-time';
-import { PrismaClinicalChangeSites } from '../../src/shared/infrastructure/clinical/prisma-clinical-change-sites';
+import { PrismaClinicalChangeSites } from '../../src/shared/events/prisma-clinical-change-sites';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';

@@ -25,41 +25,20 @@ import { ConfigService } from '@nestjs/config';
 
 import { ACCESS_AUDIT_RECORDER } from '../../shared/audit/access-audit.port';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
-import { CIE10_LOOKUP } from '../../shared/clinical/cie10-lookup.port';
-import { ALLERGY_ABSENCE_READER } from '../../shared/clinical/allergy-absence.port';
-import { CHART_BACKGROUND_READER } from '../../shared/clinical/chart-background.port';
 import { ASSISTANT_AT_SIGNING } from '../../shared/clinical/assistant-at-signing.port';
 import {
   ASSISTANT_SITE_SWITCH,
   type AssistantSiteSwitch,
 } from '../../shared/clinical/assistant-site-switch.port';
-import { HISTORY_SUMMARY_SWITCH } from '../../shared/clinical/history-summary-switch.port';
 import {
   RECORDING_AUTHORIZATION,
   type RecordingAuthorization,
 } from '../../shared/clinical/recording-authorization.port';
 import { assistantEnabledProvider } from '../../shared/config/assistant-enabled';
-import { CODING_CONTEXT_READER } from '../../shared/clinical/coding-context.port';
-import { ARRIVAL_REFERRAL_READER } from '../../shared/clinical/arrival-referral.port';
-import { NOTE_DRAFT_CONTEXT_READER } from '../../shared/clinical/note-draft-context.port';
-import { SURVIVING_CHART_ALLERGY_READER } from '../../shared/clinical/patient-allergy.port';
-import { ORDERING_CONTEXT_READER } from '../../shared/clinical/ordering-context.port';
-import { PRESCRIBING_CONTEXT_READER } from '../../shared/clinical/prescribing-context.port';
 import type { Env } from '../../shared/config/env.schema';
 import { LiveEventBus } from '../../shared/events/live-event-bus';
 import { DomainError } from '../../shared/domain/errors/domain-error';
 import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/prisma-access-audit.recorder';
-import { PrismaCie10Lookup } from '../../shared/infrastructure/clinical/prisma-cie10.lookup';
-import { PrismaActiveAllergyReader } from '../../shared/infrastructure/clinical/prisma-active-allergy.reader';
-import { PrismaAssistantSiteSwitch } from '../../shared/infrastructure/clinical/prisma-assistant-site-switch';
-import { PrismaHistorySummarySwitch } from '../../shared/infrastructure/clinical/prisma-history-summary-switch';
-import { PrismaCodingContextReader } from '../../shared/infrastructure/clinical/prisma-coding-context.reader';
-import { PrismaArrivalReferralReader } from '../../shared/infrastructure/clinical/prisma-arrival-referral.reader';
-import { PrismaNoteDraftContextReader } from '../../shared/infrastructure/clinical/prisma-note-draft-context.reader';
-import { PrismaOrderingContextReader } from '../../shared/infrastructure/clinical/prisma-ordering-context.reader';
-import { PrismaPrescribingContextReader } from '../../shared/infrastructure/clinical/prisma-prescribing-context.reader';
-import { PrismaAllergyAbsenceReader } from '../../shared/infrastructure/clinical/standing-allergy-absence';
-import { PrismaChartBackgroundReader } from '../../shared/infrastructure/clinical/prisma-chart-background.reader';
 
 import { AI_RUN_STORE, type AiRunStore } from './application/ai-run.store';
 import { ChartContextService } from './application/chart-context.service';
@@ -442,8 +421,6 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
       inject: [ConfigService],
       useFactory: buildPseudonymizer,
     },
-    // AS-027, AS-028, AS-035. What the assistant reads, through `shared/`.
-    { provide: CODING_CONTEXT_READER, useClass: PrismaCodingContextReader },
     // AS-548. The band of the attention: clinica-ai's status, the month's room.
     {
       provide: ASSISTANT_SERVICE_PROBE,
@@ -458,7 +435,6 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     { provide: LLM_HEADROOM, useExisting: LLM_CLIENT },
     { provide: ASSISTANT_STATUS_CLOCK, useValue: () => new Date() },
     AssistantStatusService,
-    { provide: CIE10_LOOKUP, useClass: PrismaCie10Lookup },
     { provide: ACCESS_AUDIT_RECORDER, useClass: PrismaAccessAuditRecorder },
     { provide: DIAGNOSIS_PROPOSAL_CLOCK, useValue: () => new Date() },
     {
@@ -468,23 +444,16 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
         config.get('ASSISTANT_FAKE_PROVIDER', { infer: true }) === true,
     },
     assistantEnabledProvider,
-    // AS-161 (A3). The sites with the assistant on, read on each request.
-    { provide: ASSISTANT_SITE_SWITCH, useClass: PrismaAssistantSiteSwitch },
     // AS-679. Who someone is now, for what proposes in their name in the background.
     { provide: BACKGROUND_PRINCIPAL, useClass: PrismaBackgroundPrincipals },
-    { provide: HISTORY_SUMMARY_SWITCH, useClass: PrismaHistorySummarySwitch },
     // AS-165 to AS-168. The patient's authorization to record (D-221 §3).
     DiagnosisProposalService,
     // AS-063 to AS-078 (D2). The receta: the cuadro and the receta of the
     // attention, and the allergies through the SAME reader the receta checks
     // with (PR-062, PR-118), so the two cannot disagree.
-    { provide: PRESCRIBING_CONTEXT_READER, useClass: PrismaPrescribingContextReader }, // prettier-ignore
-    { provide: SURVIVING_CHART_ALLERGY_READER, useClass: PrismaActiveAllergyReader }, // prettier-ignore
-    { provide: ALLERGY_ABSENCE_READER, useClass: PrismaAllergyAbsenceReader },
     PrescriptionProposalService,
     // AS-103 to AS-113 (D3). The exams: the clinic's orderable catalogue and
     // the orders of the attention, read; the order is written by `orders`.
-    { provide: ORDERING_CONTEXT_READER, useClass: PrismaOrderingContextReader }, // prettier-ignore
     OrderProposalService,
     CurrentUserService,
     // AS-045 to AS-058. The listening (C1).
@@ -557,15 +526,9 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     ConsultationVitalsReadingService,
     // AS-086 to AS-097. The draft of the note (C2), told by the listening.
     { provide: NOTE_DRAFT_STORE, useClass: PrismaNoteDraftStore },
-    { provide: NOTE_DRAFT_CONTEXT_READER, useClass: PrismaNoteDraftContextReader }, // prettier-ignore
     { provide: NOTE_DRAFT_CLOCK, useValue: () => new Date() },
     NoteDraftService,
     SettledProposals,
-    // AS-260 to AS-265. What the conversation says of the chart, as records.
-    { provide: CHART_BACKGROUND_READER, useClass: PrismaChartBackgroundReader }, // prettier-ignore
-    // AS-536. The referral of the arrival, for the chart context: origin and
-    // reason, never the sheet.
-    { provide: ARRIVAL_REFERRAL_READER, useClass: PrismaArrivalReferralReader }, // prettier-ignore
     ChartProposalService,
     // AS-470. What the chart records, for the draft, the questions and the problems.
     ChartContextService,
@@ -643,13 +606,50 @@ export class AssistantModule
   private abandonedTimer: NodeJS.Timeout | undefined;
 
   /**
-   * Audit A1 (ADR-011). The authorization to record (AS-164 to AS-168) is a
-   * row of `patient_authorization`, `privacy`'s: whoever composes the
-   * application hands in the module that provides `RECORDING_AUTHORIZATION`,
-   * as `EncounterModule.withOwners` does.
+   * Audit A1/A2 (ADR-011). What the assistant reads of other modules' rows is
+   * read by the module that owns them, and whoever composes the application
+   * hands that module in, as `EncounterModule.withOwners` does:
+   * - `privacy`: the authorization to record (AS-164 to AS-168),
+   *   `RECORDING_AUTHORIZATION` over `patient_authorization`;
+   * - `configuration`: the site switches (AS-161, AS-537),
+   *   `ASSISTANT_SITE_SWITCH` and `HISTORY_SUMMARY_SWITCH` over `site_parameter`;
+   * - `catalogs`: the CIE-10 codes a proposal may carry, `CIE10_LOOKUP`;
+   * - `orders`: the orderable exams and the attention's orders,
+   *   `ORDERING_CONTEXT_READER`;
+   * - `prescriptions`: the CNMB and the attention's receta,
+   *   `PRESCRIBING_CONTEXT_READER`;
+   * - `clinicalRecord`: the allergies from the surviving chart and the
+   *   standing «sin alergias conocidas», through the SAME readers the receta
+   *   checks with (PR-062, PR-117, PR-118), and what the conversation says of
+   *   the chart, as records (AS-260 to AS-265): `SURVIVING_CHART_ALLERGY_READER`,
+   *   `ALLERGY_ABSENCE_READER` and `CHART_BACKGROUND_READER`;
+   * - `encounterContext`: the attention, its diagnoses and its note
+   *   (AS-027, AS-028, AS-035), the note's draft (AS-086 to AS-097) and the
+   *   referral of the arrival —origin and reason, never the sheet— (AS-536):
+   *   `CODING_CONTEXT_READER`, `NOTE_DRAFT_CONTEXT_READER` and
+   *   `ARRIVAL_REFERRAL_READER`.
    */
-  static withPrivacy(privacy: Type | DynamicModule): DynamicModule {
-    return { module: AssistantModule, imports: [privacy] };
+  static withOwners(owners: {
+    privacy: Type | DynamicModule;
+    configuration: Type | DynamicModule;
+    catalogs: Type | DynamicModule;
+    orders: Type | DynamicModule;
+    prescriptions: Type | DynamicModule;
+    clinicalRecord: Type | DynamicModule;
+    encounterContext: Type | DynamicModule;
+  }): DynamicModule {
+    return {
+      module: AssistantModule,
+      imports: [
+        owners.privacy,
+        owners.configuration,
+        owners.catalogs,
+        owners.orders,
+        owners.prescriptions,
+        owners.clinicalRecord,
+        owners.encounterContext,
+      ],
+    };
   }
 
   constructor(

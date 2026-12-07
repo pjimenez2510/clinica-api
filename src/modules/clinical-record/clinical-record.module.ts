@@ -2,13 +2,14 @@ import { type DynamicModule, Module, type Type } from '@nestjs/common';
 
 import { ACCESS_AUDIT_RECORDER } from '../../shared/audit/access-audit.port';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
+import { ALLERGY_ABSENCE_READER } from '../../shared/clinical/allergy-absence.port';
+import { CHART_BACKGROUND_READER } from '../../shared/clinical/chart-background.port';
 import {
   ACTIVE_ALLERGY_READER,
   SURVIVING_CHART_ALLERGY_READER,
 } from '../../shared/clinical/patient-allergy.port';
 import { PATIENT_BACKGROUND_READER } from '../../shared/contracts/patient-background.port';
 import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/prisma-access-audit.recorder';
-import { PrismaActiveAllergyReader } from '../../shared/infrastructure/clinical/prisma-active-allergy.reader';
 
 import { NoKnownAllergiesService } from './application/no-known-allergies.service';
 import { PatientAllergyService } from './application/patient-allergy.service';
@@ -19,8 +20,11 @@ import { PATIENT_HISTORY_REPOSITORY } from './domain/patient-history.repository'
 import { NoKnownAllergiesController } from './http/no-known-allergies.controller';
 import { PatientAllergyController } from './http/patient-allergy.controller';
 import { PatientHistoryController } from './http/patient-history.controller';
+import { PrismaActiveAllergyReader } from './infrastructure/prisma-active-allergy.reader';
+import { PrismaChartBackgroundReader } from './infrastructure/prisma-chart-background.reader';
 import { PrismaPatientAllergyRepository } from './infrastructure/prisma-patient-allergy.repository';
 import { PrismaPatientHistoryRepository } from './infrastructure/prisma-patient-history.repository';
+import { PrismaAllergyAbsenceReader } from './infrastructure/standing-allergy-absence';
 
 /**
  * The patient's background: allergies, «sin alergias conocidas» and the
@@ -38,7 +42,14 @@ import { PrismaPatientHistoryRepository } from './infrastructure/prisma-patient-
  *  - `PATIENT_BACKGROUND_READER` — «sin alergias conocidas» and the active
  *    history, for the chart summary and the snapshot a signed note freezes;
  *  - `SURVIVING_CHART_ALLERGY_READER` — the active allergies from the
- *    surviving chart (EN-237), the band of the attention.
+ *    surviving chart (EN-237), the band of the attention, the receta's check
+ *    (`prescription`) and the assistant;
+ *  - `ALLERGY_ABSENCE_READER` — the standing «sin alergias conocidas»
+ *    (EN-087), for the receta's screen (`prescription`), its paper
+ *    (`documents`) and the assistant: one statement, never one per module
+ *    (D-157.2);
+ *  - `CHART_BACKGROUND_READER` — the chart's background as the assistant
+ *    compares it with the conversation (AS-260 to AS-265).
  *
  * WHAT IT ASKS OF OTHERS: `PATIENT_CHART_LOOKUP`, from `patients`, the owner
  * of the chart — handed in by whoever composes the application, so this file
@@ -74,11 +85,12 @@ import { PrismaPatientHistoryRepository } from './infrastructure/prisma-patient-
       useExisting: PatientBackgroundService,
     },
     /**
-     * EN-084. The SHARED reader, wired — identically — by `prescription` and
-     * `assistant`: «las alergias activas de una ficha» is one statement, so
-     * the one that forgets `chartScope` and hides the penicillin allergy of
-     * an absorbed chart cannot exist. Moved here from `encounter`, which now
-     * receives it from this module.
+     * EN-084. THE reader of the active allergies, for `encounter`,
+     * `prescription` and `assistant`: «las alergias activas de una ficha» is
+     * one statement, so the one that forgets `chartScope` and hides the
+     * penicillin allergy of an absorbed chart cannot exist. Moved here from
+     * `encounter` and then from `shared/` (audit A2); the others receive it
+     * from this module.
      */
     { provide: ACTIVE_ALLERGY_READER, useClass: PrismaActiveAllergyReader },
     /**
@@ -90,9 +102,18 @@ import { PrismaPatientHistoryRepository } from './infrastructure/prisma-patient-
       provide: SURVIVING_CHART_ALLERGY_READER,
       useExisting: ACTIVE_ALLERGY_READER,
     },
+    // EN-087, PR-117, DOC-116. The standing «sin alergias conocidas».
+    { provide: ALLERGY_ABSENCE_READER, useClass: PrismaAllergyAbsenceReader },
+    // AS-260 to AS-265. The chart's background, for the assistant.
+    { provide: CHART_BACKGROUND_READER, useClass: PrismaChartBackgroundReader }, // prettier-ignore
     { provide: ACCESS_AUDIT_RECORDER, useClass: PrismaAccessAuditRecorder },
   ],
-  exports: [PATIENT_BACKGROUND_READER, SURVIVING_CHART_ALLERGY_READER],
+  exports: [
+    PATIENT_BACKGROUND_READER,
+    SURVIVING_CHART_ALLERGY_READER,
+    ALLERGY_ABSENCE_READER,
+    CHART_BACKGROUND_READER,
+  ],
 })
 export class ClinicalRecordModule {
   /**

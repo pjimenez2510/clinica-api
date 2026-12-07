@@ -17,6 +17,7 @@ import { IdentityLookupModule } from './modules/identity-lookup/identity-lookup.
 import { PrivacyModule } from './modules/privacy/privacy.module';
 import { NoticesModule } from './modules/notices/notices.module';
 import { ClinicalRecordModule } from './modules/clinical-record/clinical-record.module';
+import { EncounterContextModule } from './modules/encounter/encounter-context.module';
 import { EncounterModule } from './modules/encounter/encounter.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { OrganizationModule } from './modules/organization/organization.module';
@@ -60,6 +61,14 @@ const STAFF = StaffModule.withOwners({
  */
 const CLINICAL_RECORD = ClinicalRecordModule.withOwners({
   charts: PatientsModule,
+});
+
+/**
+ * Audit A2. The receta checks the allergies `clinical-record` reads. One
+ * value, imported by `EncounterModule` and `AssistantModule` too.
+ */
+const PRESCRIPTION = PrescriptionModule.withOwners({
+  clinicalRecord: CLINICAL_RECORD,
 });
 
 /**
@@ -141,7 +150,15 @@ const CLINICAL_RECORD = ClinicalRecordModule.withOwners({
     CLINICAL_RECORD,
     IdentityLookupModule,
     // Audit A1: the authorization to record is `privacy`'s.
-    AssistantModule.withPrivacy(PrivacyModule),
+    AssistantModule.withOwners({
+      privacy: PrivacyModule,
+      configuration: ConfigurationModule,
+      catalogs: CatalogsModule,
+      orders: OrdersModule,
+      prescriptions: PRESCRIPTION,
+      clinicalRecord: CLINICAL_RECORD,
+      encounterContext: EncounterContextModule,
+    }),
     AgendaModule,
     CatalogsModule,
     BillingModule,
@@ -150,12 +167,12 @@ const CLINICAL_RECORD = ClinicalRecordModule.withOwners({
     // audit A1: an annulment discards drafts through their owners.
     EncounterModule.withOwners({
       appointments: AgendaModule,
-      prescriptions: PrescriptionModule,
+      prescriptions: PRESCRIPTION,
       orders: OrdersModule,
       clinicalRecord: CLINICAL_RECORD,
     }),
     OrdersModule,
-    PrescriptionModule,
+    PRESCRIPTION,
     CertificatesModule,
     SpecialtiesModule,
     OrganizationModule,
@@ -165,6 +182,7 @@ const CLINICAL_RECORD = ClinicalRecordModule.withOwners({
     DocumentsModule.withOwners({
       establishments: OrganizationModule,
       practitioners: STAFF,
+      clinicalRecord: CLINICAL_RECORD,
     }),
     PrivacyModule,
     NoticesModule,

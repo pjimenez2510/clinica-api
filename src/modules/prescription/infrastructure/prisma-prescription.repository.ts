@@ -25,7 +25,7 @@ import {
 } from '../domain/prescription.errors';
 import type { SubstanceKeys } from '../domain/allergy-check';
 import { clinicalDateOf } from '../../../shared/domain/clinic-time';
-import { substanceKeysIn } from '../../../shared/infrastructure/clinical/substance-keys';
+import { substanceKeysIn } from './substance-keys';
 import {
   allergyRecordFromJson,
   allergyRecordToJson,

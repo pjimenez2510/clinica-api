@@ -3,14 +3,15 @@
  *
  * `arch:check` fails on a NEW forbidden import, but a rule cannot see two
  * things: an exception that no longer happens (fix the import, keep the line,
- * and the import can come back), and a file in a frozen folder that imports
- * nothing (a rule fires on a dependency, and there is none). Both are checked
+ * and the import can come back), and a file in a forbidden folder that imports
+ * nothing (a rule fires on a dependency, and there is none) — today the one
+ * forbidden folder, `shared/infrastructure/clinical`. Both are checked
  * here, against the same engine — dependency-cruiser's own `cruise()` — so the
  * lists in `.dependency-cruiser-ratchet.cjs` are EXACTLY what the code does:
  * every list only shrinks.
  */
 
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { cruise, type IModule } from 'dependency-cruiser';
@@ -62,20 +63,11 @@ describe('el trinquete de dependency-cruiser: cada lista es exactamente lo de ho
     ).toEqual(listed(ratchet.CONTROLLER_IMPORTS));
   });
 
-  it('SHARED_CLINICAL_IMPORTS: quién importa de shared/infrastructure/clinical desde fuera', () => {
+  it('shared/infrastructure/clinical no existe: ni un archivo, aunque no importe nada (A2)', () => {
+    // An empty folder a checkout left behind is not a file: git does not keep it.
+    const folder = join(REPO_ROOT, SHARED_CLINICAL);
     expect(
-      edges(
-        (from, to) =>
-          to.startsWith(SHARED_CLINICAL) && !from.startsWith(SHARED_CLINICAL),
-      ),
-    ).toEqual(listed(ratchet.SHARED_CLINICAL_IMPORTS));
-  });
-
-  it('SHARED_CLINICAL_FILES: ni un archivo más en la carpeta, aunque no importe nada', () => {
-    const files = readdirSync(join(REPO_ROOT, SHARED_CLINICAL))
-      .filter((f) => !f.endsWith('.spec.ts'))
-      .map((f) => `${SHARED_CLINICAL}${f}`)
-      .sort();
-    expect(files).toEqual([...ratchet.SHARED_CLINICAL_FILES].sort());
+      existsSync(folder) ? readdirSync(folder, { recursive: true }) : [],
+    ).toEqual([]);
   });
 });

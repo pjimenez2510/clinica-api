@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { VERIFICATION_SELECT } from '../../clinical/allergy-verification';
+import { VERIFICATION_SELECT } from '../../../shared/clinical/allergy-verification';
 import { Prisma } from '@prisma/client';
 
-import type { AllergyAbsenceReader } from '../../clinical/allergy-absence.port';
-import type { StandingAllergyAbsence } from '../../clinical/allergy-history';
-import { chartScope } from '../prisma/patient-chart-scope';
-import { PrismaService } from '../prisma/prisma.service';
+import type { AllergyAbsenceReader } from '../../../shared/clinical/allergy-absence.port';
+import type { StandingAllergyAbsence } from '../../../shared/clinical/allergy-history';
+import { chartScope } from '../../../shared/infrastructure/prisma/patient-chart-scope';
+import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 
 /**
  * EN-087. THE statement that answers «¿sigue en pie un "sin alergias

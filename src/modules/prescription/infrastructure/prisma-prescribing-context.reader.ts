@@ -1,14 +1,14 @@
 import { Injectable } from '@nestjs/common';
 
-import type { SubstanceKeys } from '../../clinical/allergy-match';
+import type { SubstanceKeys } from '../../../shared/clinical/allergy-match';
 import type {
   CnmbMedicine,
   CnmbPresentation,
   PrescribedLine,
   PrescribingContextReader,
-} from '../../clinical/prescribing-context.port';
-import { nearNames } from '../../clinical/near-names';
-import { PrismaService } from '../prisma/prisma.service';
+} from '../../../shared/clinical/prescribing-context.port';
+import { nearNames } from '../../../shared/clinical/near-names';
+import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 
 import { substanceKeysIn } from './substance-keys';
 

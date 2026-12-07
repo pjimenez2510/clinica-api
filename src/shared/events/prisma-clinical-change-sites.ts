@@ -4,14 +4,14 @@ import {
   type ClinicalChangePlace,
   ClinicalChangeSites,
   type ClinicalSubject,
-} from '../../events/announces-clinical-change';
-import { clinicalDateOf, clinicalDayBounds } from '../../domain/clinic-time';
+} from './announces-clinical-change';
+import { clinicalDateOf, clinicalDayBounds } from '../domain/clinic-time';
 import {
   chartScopeOfSurvivor,
   personCharts,
-} from '../prisma/patient-chart-scope';
-import { PrismaService } from '../prisma/prisma.service';
-import { asEverySite } from '../../authorisation/database-site-scope';
+} from '../infrastructure/prisma/patient-chart-scope';
+import { PrismaService } from '../infrastructure/prisma/prisma.service';
+import { asEverySite } from '../authorisation/database-site-scope';
 
 /**
  * EN-285, EN-286. Where a clinical change is shown today, read after the

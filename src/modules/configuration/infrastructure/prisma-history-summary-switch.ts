@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
-import type { HistorySummarySwitch } from '../../clinical/history-summary-switch.port';
-import { PrismaService } from '../prisma/prisma.service';
+import type { HistorySummarySwitch } from '../../../shared/clinical/history-summary-switch.port';
+import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 
 /** AS-537. `site_parameter.assistant_history_summary_enabled`, as it stands now. */
 @Injectable()

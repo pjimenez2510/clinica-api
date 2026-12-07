@@ -185,9 +185,10 @@ export class ChartSummaryService {
      * reads, through the contract `clinical-record` answers (BA-3).
      *
      * The receta asks the absence question since D-157.2 (PR-117, DOC-116) and
-     * both are answered by ONE statement, `findStandingAllergyAbsence` in
-     * `shared/infrastructure/clinical`, so the band and the paper cannot
-     * disagree about whether «sin alergias conocidas» still stands.
+     * both are answered by ONE statement, `findStandingAllergyAbsence`
+     * (`clinical-record/infrastructure/standing-allergy-absence.ts`), so the
+     * band and the paper cannot disagree about whether «sin alergias
+     * conocidas» still stands.
      *
      * ⚠️ THIS SERVICE WRITES NO BACKGROUND. It is a read model: it composes,
      * owns no invariant and writes no clinical content. Recording an allergy

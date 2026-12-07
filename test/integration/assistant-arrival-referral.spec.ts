@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { PrismaArrivalReferralReader } from '../../src/shared/infrastructure/clinical/prisma-arrival-referral.reader';
+import { PrismaArrivalReferralReader } from '../../src/modules/encounter/infrastructure/prisma-arrival-referral.reader';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';

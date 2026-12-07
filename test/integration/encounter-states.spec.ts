@@ -35,7 +35,7 @@ import { BackgroundSnapshotReader } from '../../src/modules/encounter/applicatio
 import { PatientBackgroundService } from '../../src/modules/clinical-record/application/patient-background.service';
 import { PrismaPatientAllergyRepository } from '../../src/modules/clinical-record/infrastructure/prisma-patient-allergy.repository';
 import { PrismaPatientHistoryRepository } from '../../src/modules/clinical-record/infrastructure/prisma-patient-history.repository';
-import { PrismaActiveAllergyReader } from '../../src/shared/infrastructure/clinical/prisma-active-allergy.reader';
+import { PrismaActiveAllergyReader } from '../../src/modules/clinical-record/infrastructure/prisma-active-allergy.reader';
 import { InProcessLiveEventBus } from '../../src/shared/events/live-event-bus';
 import type { AssistantAtSigning } from '../../src/shared/clinical/assistant-at-signing.port';
 
