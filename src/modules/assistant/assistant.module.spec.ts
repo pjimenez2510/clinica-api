@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AiExchangePurge } from '../../shared/language-model/exchange-purge.port';
 import type { TranscriptPurge } from '../../shared/listening/listening.port';
+import type { SettledProposals } from './application/settled-proposals';
 import type { SigningReviewService } from './application/signing-review.service';
+import { ASSISTANT_INSTANCE_LOCK } from '../../shared/contracts/assistant-instance-lock.port';
 
 import { ASSISTANT_AT_SIGNING } from '../../shared/clinical/assistant-at-signing.port';
 import {
@@ -202,6 +204,27 @@ describe('what went to the listening (audit A11, third cut)', () => {
   it("AS-045 AS-310 AS-520 the listening, the voiceprint and the erasure are listening's; the preparation's screen stays", () => {
     expect(controllers).toContain('AssistantPreparationController'); // control: the walk sees them
     for (const name of ['AssistantListeningController', 'AssistantVoiceprintController', 'AssistantTranscriptSpeakerController', 'AssistantTranscriptsController']) expect(controllers).not.toContain(name); // prettier-ignore
+  });
+
+  it('AS-619 takes the instance lock listening lends: never a second one in the process', () => {
+    const provided = (Reflect.getMetadata('providers', AssistantModule) as { provide?: unknown }[]).map((p) => p.provide); // prettier-ignore
+    expect(provided).toContain(ASSISTANT_AT_SIGNING); // control: the walk sees the tokens
+    expect(provided).not.toContain(ASSISTANT_INSTANCE_LOCK);
+  });
+
+  it('AS-647 AS-678 tells the final pass what proposes at init, before the listening starts its retries at bootstrap', () => {
+    const onSettled = vi.fn();
+    const proposals = { propose: vi.fn() } as unknown as SettledProposals;
+    const lock = heldLock(false);
+    const module = new AssistantModule(storeWith(() => Promise.resolve(0)).store, transcripts().store, signing().service, lock, { settle: vi.fn(), onSettled }, proposals); // prettier-ignore
+
+    module.onModuleInit();
+
+    expect(onSettled).toHaveBeenCalledTimes(1);
+    expect(AssistantModule.prototype).not.toHaveProperty(
+      'onApplicationBootstrap',
+    );
+    module.onModuleDestroy();
   });
 });
 

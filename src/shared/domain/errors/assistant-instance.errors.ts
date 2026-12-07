@@ -3,7 +3,7 @@ import { ExternalServiceError } from './domain-error';
 /*
  * Moved from `modules/assistant/domain/assistant.errors.ts` (audit A11, third
  * cut): the switch of every assistant module answers it. Same code, status
- * and text; `assistant.errors.ts` re-exports it.
+ * and text; each module imports it from here.
  */
 
 /**

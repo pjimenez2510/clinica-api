@@ -2,8 +2,8 @@
  * The contract of the listening (audit A11, third cut): what a reader of a
  * conversation and the listening itself say alike — who spoke, the words with
  * their voice, the lines a reader reads and the stretches nobody heard.
- * Types and constants only; moved without touching them, and re-exported
- * where they were.
+ * Types and constants only; moved without touching them. Each reader
+ * imports them from here.
  */
 
 /**

@@ -9,6 +9,20 @@ import type { FinalPassService } from './application/final-pass.service';
 import type { ListeningAudioStore } from './application/listening-audio.port';
 import type { ListeningAudioService } from './application/listening-audio.service';
 import type { ListeningService } from './application/listening.service';
+import { ASSISTANT_INSTANCE_LOCK } from '../../shared/contracts/assistant-instance-lock.port';
+import {
+  LISTENING_CONVERSATION,
+  PREPARATION_LISTENING_CONVERSATION,
+} from '../../shared/listening/conversation.port';
+import {
+  LISTENING_CAPTURE,
+  LISTENING_SESSIONS,
+  LISTENING_STARTERS,
+  PREPARATION_LISTENING_CAPTURE,
+  PREPARATION_LISTENING_SCREEN,
+  TRANSCRIPT_PURGE,
+  TRANSCRIPT_SETTLING,
+} from '../../shared/listening/listening.port';
 import { ClinicaAiFinalPass } from './infrastructure/clinica-ai.final-pass';
 import {
   ListeningModule,
@@ -263,5 +277,26 @@ describe('what the listening serves and lends (audit A11, third cut)', () => {
   it('AS-045 AS-310 AS-520 serves the listening, the voiceprint and the erasure', () => {
     const controllers = (Reflect.getMetadata('controllers', ListeningModule) as { name: string }[]).map((c) => c.name); // prettier-ignore
     expect(controllers.sort()).toEqual(['AssistantListeningController', 'AssistantTranscriptSpeakerController', 'AssistantTranscriptsController', 'AssistantVoiceprintController']); // prettier-ignore
+  });
+
+  it('AS-140 AS-596 AS-619 lends only its ports and the one instance lock, and is not global', () => {
+    expect(Reflect.getMetadata('exports', ListeningModule)).toEqual([
+      LISTENING_CONVERSATION,
+      PREPARATION_LISTENING_CONVERSATION,
+      LISTENING_CAPTURE,
+      PREPARATION_LISTENING_CAPTURE,
+      TRANSCRIPT_SETTLING,
+      LISTENING_STARTERS,
+      LISTENING_SESSIONS,
+      TRANSCRIPT_PURGE,
+      PREPARATION_LISTENING_SCREEN,
+      ASSISTANT_INSTANCE_LOCK,
+    ]);
+    expect(Reflect.getMetadata('__module:global__', ListeningModule)).toBeUndefined(); // prettier-ignore
+  });
+
+  it('AS-619 AS-678 starts its sweeps at bootstrap, never at init: after assistant queued its purge and told the final pass what proposes', () => {
+    expect(ListeningModule.prototype).toHaveProperty('onApplicationBootstrap');
+    expect(ListeningModule.prototype).not.toHaveProperty('onModuleInit');
   });
 });

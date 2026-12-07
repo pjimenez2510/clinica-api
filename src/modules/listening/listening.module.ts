@@ -92,6 +92,7 @@ import {
   PREPARATION_LISTENING_STORE,
   type ListeningStore,
 } from './application/listening.store';
+import { PreparationListeningScreenService } from './application/preparation-listening-screen.service';
 import { TRANSCRIPT_ERASURE_STORE } from './application/transcript-erasure.port';
 import {
   TRANSCRIPT_ERASURE_CLOCK,
@@ -130,7 +131,6 @@ import { PrismaListeningStore } from './infrastructure/prisma-listening.store';
 import { PrismaTranscriptErasureStore } from './infrastructure/prisma-transcript-erasure.store';
 import { PrismaVoiceprintStore } from './infrastructure/prisma-voiceprint.store';
 import { S3ListeningAudioVault } from './infrastructure/s3-listening-audio.vault';
-import { PreparationListeningScreenService } from './preparation-listening.screen';
 
 /** AS-578. The temporary audio is swept every hour. */
 const AUDIO_SWEEP_EVERY_MS = 3_600_000;

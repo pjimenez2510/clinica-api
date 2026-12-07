@@ -3,7 +3,7 @@ import { ConflictError } from './domain-error';
 /*
  * Moved from `modules/assistant/domain/assistant.errors.ts` (audit A11, third
  * cut): the listening and the proposals answer it. Same code, status and
- * text; `assistant.errors.ts` re-exports it.
+ * text; each module imports it from here.
  */
 
 /**

@@ -34,6 +34,7 @@ Los que este módulo implementa (todo o en parte):
 | AS-029 | El modo de demostración: el guion (que escribe `assistant`) y el seudonimizador falso |
 | AS-439 | El cliente de los signos de la consulta, sólo con el proveedor medido |
 | AS-548 | La sonda de `/v1/status` y el margen del mes para la banda del asistente |
+| AS-520, AS-521, AS-530 | El borrado de los intercambios de una sede, en la transacción del borrado de transcripciones (desde el corte de `listening`) |
 
 ## 2. Lo que expone
 
@@ -47,6 +48,9 @@ lleva tipos de zod y funciones puras), cableado con
 - `ASSISTANT_SERVICE_PROBE`;
 - `AI_EXCHANGE_PURGE` (la purga diaria la sigue lanzando `assistant`, bajo su
   cerrojo de instancia, AS-619).
+- `TRANSCRIPT_EXCHANGE_ERASURE` (AS-520, AS-521, AS-530): el borrado de
+  transcripciones de `listening` borra aquí los intercambios de la sede,
+  dentro de la transacción del que llama (`TransactionScope`), con la bitácora.
 
 Recibe `DEMO_LLM_SCRIPT` (AS-029) de quien lo compone.
 
@@ -54,6 +58,3 @@ Recibe `DEMO_LLM_SCRIPT` (AS-029) de quien lo compone.
 
 - La banda de estado (`AssistantStatusService` y su ruta) sigue en `assistant`
   hasta que sus errores comunes bajen a `shared/`.
-- El borrado de transcripciones (AS-520 a AS-523) aún borra `ai_exchange` en su
-  propia transacción; pasará a un puerto de este módulo con `TransactionScope`
-  en el corte de `listening`.

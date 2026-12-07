@@ -4,7 +4,8 @@ import { ConflictError, ForbiddenError, NotFoundError } from './domain-error';
  * Moved from `modules/assistant/domain/assistant.errors.ts` (audit A11, second
  * cut): the patient's sheet (`patient-instructions`) answers them too, and an
  * error of two modules lives in `shared` (lesson 5 of `chore/clinical-record`).
- * Same code, status and text; `assistant.errors.ts` re-exports them.
+ * Same code, status and text; since the third cut each module imports them
+ * from here.
  */
 
 /**
