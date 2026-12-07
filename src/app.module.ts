@@ -144,6 +144,8 @@ const CLINICAL_RECORD = ClinicalRecordModule.withOwners({
     AssistantModule.withOwners({
       privacy: PrivacyModule,
       configuration: ConfigurationModule,
+      catalogs: CatalogsModule,
+      orders: OrdersModule,
     }),
     AgendaModule,
     CatalogsModule,

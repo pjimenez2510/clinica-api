@@ -5,8 +5,8 @@ import {
   candidateCodes,
   type Cie10Entry,
   type Cie10Lookup,
-} from '../../clinical/cie10-lookup.port';
-import { PrismaService } from '../prisma/prisma.service';
+} from '../../../shared/clinical/cie10-lookup.port';
+import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 
 /** The WHO four-character codes are level 3 of the imported tree. */
 const SELECTABLE_LEVEL = 3;

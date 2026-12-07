@@ -25,7 +25,6 @@ import { ConfigService } from '@nestjs/config';
 
 import { ACCESS_AUDIT_RECORDER } from '../../shared/audit/access-audit.port';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
-import { CIE10_LOOKUP } from '../../shared/clinical/cie10-lookup.port';
 import { ALLERGY_ABSENCE_READER } from '../../shared/clinical/allergy-absence.port';
 import { CHART_BACKGROUND_READER } from '../../shared/clinical/chart-background.port';
 import { ASSISTANT_AT_SIGNING } from '../../shared/clinical/assistant-at-signing.port';
@@ -42,18 +41,15 @@ import { CODING_CONTEXT_READER } from '../../shared/clinical/coding-context.port
 import { ARRIVAL_REFERRAL_READER } from '../../shared/clinical/arrival-referral.port';
 import { NOTE_DRAFT_CONTEXT_READER } from '../../shared/clinical/note-draft-context.port';
 import { SURVIVING_CHART_ALLERGY_READER } from '../../shared/clinical/patient-allergy.port';
-import { ORDERING_CONTEXT_READER } from '../../shared/clinical/ordering-context.port';
 import { PRESCRIBING_CONTEXT_READER } from '../../shared/clinical/prescribing-context.port';
 import type { Env } from '../../shared/config/env.schema';
 import { LiveEventBus } from '../../shared/events/live-event-bus';
 import { DomainError } from '../../shared/domain/errors/domain-error';
 import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/prisma-access-audit.recorder';
-import { PrismaCie10Lookup } from '../../shared/infrastructure/clinical/prisma-cie10.lookup';
 import { PrismaActiveAllergyReader } from '../../shared/infrastructure/clinical/prisma-active-allergy.reader';
 import { PrismaCodingContextReader } from '../../shared/infrastructure/clinical/prisma-coding-context.reader';
 import { PrismaArrivalReferralReader } from '../../shared/infrastructure/clinical/prisma-arrival-referral.reader';
 import { PrismaNoteDraftContextReader } from '../../shared/infrastructure/clinical/prisma-note-draft-context.reader';
-import { PrismaOrderingContextReader } from '../../shared/infrastructure/clinical/prisma-ordering-context.reader';
 import { PrismaPrescribingContextReader } from '../../shared/infrastructure/clinical/prisma-prescribing-context.reader';
 import { PrismaAllergyAbsenceReader } from '../../shared/infrastructure/clinical/standing-allergy-absence';
 import { PrismaChartBackgroundReader } from '../../shared/infrastructure/clinical/prisma-chart-background.reader';
@@ -455,7 +451,6 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     { provide: LLM_HEADROOM, useExisting: LLM_CLIENT },
     { provide: ASSISTANT_STATUS_CLOCK, useValue: () => new Date() },
     AssistantStatusService,
-    { provide: CIE10_LOOKUP, useClass: PrismaCie10Lookup },
     { provide: ACCESS_AUDIT_RECORDER, useClass: PrismaAccessAuditRecorder },
     { provide: DIAGNOSIS_PROPOSAL_CLOCK, useValue: () => new Date() },
     {
@@ -478,7 +473,6 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     PrescriptionProposalService,
     // AS-103 to AS-113 (D3). The exams: the clinic's orderable catalogue and
     // the orders of the attention, read; the order is written by `orders`.
-    { provide: ORDERING_CONTEXT_READER, useClass: PrismaOrderingContextReader }, // prettier-ignore
     OrderProposalService,
     CurrentUserService,
     // AS-045 to AS-058. The listening (C1).
@@ -643,15 +637,25 @@ export class AssistantModule
    * - `privacy`: the authorization to record (AS-164 to AS-168),
    *   `RECORDING_AUTHORIZATION` over `patient_authorization`;
    * - `configuration`: the site switches (AS-161, AS-537),
-   *   `ASSISTANT_SITE_SWITCH` and `HISTORY_SUMMARY_SWITCH` over `site_parameter`.
+   *   `ASSISTANT_SITE_SWITCH` and `HISTORY_SUMMARY_SWITCH` over `site_parameter`;
+   * - `catalogs`: the CIE-10 codes a proposal may carry, `CIE10_LOOKUP`;
+   * - `orders`: the orderable exams and the attention's orders,
+   *   `ORDERING_CONTEXT_READER`.
    */
   static withOwners(owners: {
     privacy: Type | DynamicModule;
     configuration: Type | DynamicModule;
+    catalogs: Type | DynamicModule;
+    orders: Type | DynamicModule;
   }): DynamicModule {
     return {
       module: AssistantModule,
-      imports: [owners.privacy, owners.configuration],
+      imports: [
+        owners.privacy,
+        owners.configuration,
+        owners.catalogs,
+        owners.orders,
+      ],
     };
   }
 

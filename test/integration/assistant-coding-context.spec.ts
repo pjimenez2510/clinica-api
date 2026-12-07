@@ -4,7 +4,7 @@ import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
 import { addDays, clinicalDateOf } from '../../src/shared/domain/clinic-time';
-import { PrismaCie10Lookup } from '../../src/shared/infrastructure/clinical/prisma-cie10.lookup';
+import { PrismaCie10Lookup } from '../../src/modules/catalogs/infrastructure/prisma-cie10.lookup';
 import { PrismaCodingContextReader } from '../../src/shared/infrastructure/clinical/prisma-coding-context.reader';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
