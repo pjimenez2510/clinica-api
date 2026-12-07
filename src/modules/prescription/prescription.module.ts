@@ -9,12 +9,14 @@ import { SURVIVING_CHART_ALLERGY_READER } from '../../shared/clinical/patient-al
 import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/prisma-access-audit.recorder';
 import { PrismaActiveAllergyReader } from '../../shared/infrastructure/clinical/prisma-active-allergy.reader';
 import { ALLERGY_ABSENCE_READER } from '../../shared/clinical/allergy-absence.port';
+import { PRESCRIBING_CONTEXT_READER } from '../../shared/clinical/prescribing-context.port';
 import { PrismaAllergyAbsenceReader } from '../../shared/infrastructure/clinical/standing-allergy-absence';
 
 import { EncounterPrescriptionsController } from './encounter-prescriptions.controller';
 import { PrescriptionController } from './prescription.controller';
 import { PrescriptionService } from './application/prescription.service';
 import { PRESCRIPTION_REPOSITORY } from './domain/prescription.repository';
+import { PrismaPrescribingContextReader } from './infrastructure/prisma-prescribing-context.reader';
 import { PrismaPrescriptionRepository } from './infrastructure/prisma-prescription.repository';
 
 /**
@@ -77,7 +79,13 @@ import { PrismaPrescriptionRepository } from './infrastructure/prisma-prescripti
       provide: PRESCRIPTION_ANNULMENT_DRAFTS,
       useClass: PrismaPrescriptionAnnulmentDrafts,
     },
+    // AS-063 to AS-078 (audit A2). The CNMB and the attention's receta, read
+    // for the assistant's prescription proposal.
+    {
+      provide: PRESCRIBING_CONTEXT_READER,
+      useClass: PrismaPrescribingContextReader,
+    },
   ],
-  exports: [PRESCRIPTION_ANNULMENT_DRAFTS],
+  exports: [PRESCRIPTION_ANNULMENT_DRAFTS, PRESCRIBING_CONTEXT_READER],
 })
 export class PrescriptionModule {}

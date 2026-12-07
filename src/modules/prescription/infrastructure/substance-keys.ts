@@ -4,7 +4,7 @@ import {
   substanceKeysOf,
   withComponents,
   type SubstanceKeys,
-} from '../../clinical/allergy-match';
+} from '../../../shared/clinical/allergy-match';
 
 /** The catalogue system of the cuadro (`catalog_system.code`). */
 const CNMB = 'CNMB';

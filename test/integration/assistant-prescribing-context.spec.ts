@@ -2,7 +2,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
 import { addDays, clinicalDateOf } from '../../src/shared/domain/clinic-time';
-import { PrismaPrescribingContextReader } from '../../src/shared/infrastructure/clinical/prisma-prescribing-context.reader';
+import { PrismaPrescribingContextReader } from '../../src/modules/prescription/infrastructure/prisma-prescribing-context.reader';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';

@@ -41,7 +41,6 @@ import { CODING_CONTEXT_READER } from '../../shared/clinical/coding-context.port
 import { ARRIVAL_REFERRAL_READER } from '../../shared/clinical/arrival-referral.port';
 import { NOTE_DRAFT_CONTEXT_READER } from '../../shared/clinical/note-draft-context.port';
 import { SURVIVING_CHART_ALLERGY_READER } from '../../shared/clinical/patient-allergy.port';
-import { PRESCRIBING_CONTEXT_READER } from '../../shared/clinical/prescribing-context.port';
 import type { Env } from '../../shared/config/env.schema';
 import { LiveEventBus } from '../../shared/events/live-event-bus';
 import { DomainError } from '../../shared/domain/errors/domain-error';
@@ -50,7 +49,6 @@ import { PrismaActiveAllergyReader } from '../../shared/infrastructure/clinical/
 import { PrismaCodingContextReader } from '../../shared/infrastructure/clinical/prisma-coding-context.reader';
 import { PrismaArrivalReferralReader } from '../../shared/infrastructure/clinical/prisma-arrival-referral.reader';
 import { PrismaNoteDraftContextReader } from '../../shared/infrastructure/clinical/prisma-note-draft-context.reader';
-import { PrismaPrescribingContextReader } from '../../shared/infrastructure/clinical/prisma-prescribing-context.reader';
 import { PrismaAllergyAbsenceReader } from '../../shared/infrastructure/clinical/standing-allergy-absence';
 import { PrismaChartBackgroundReader } from '../../shared/infrastructure/clinical/prisma-chart-background.reader';
 
@@ -467,7 +465,6 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     // AS-063 to AS-078 (D2). The receta: the cuadro and the receta of the
     // attention, and the allergies through the SAME reader the receta checks
     // with (PR-062, PR-118), so the two cannot disagree.
-    { provide: PRESCRIBING_CONTEXT_READER, useClass: PrismaPrescribingContextReader }, // prettier-ignore
     { provide: SURVIVING_CHART_ALLERGY_READER, useClass: PrismaActiveAllergyReader }, // prettier-ignore
     { provide: ALLERGY_ABSENCE_READER, useClass: PrismaAllergyAbsenceReader },
     PrescriptionProposalService,
@@ -640,13 +637,16 @@ export class AssistantModule
    *   `ASSISTANT_SITE_SWITCH` and `HISTORY_SUMMARY_SWITCH` over `site_parameter`;
    * - `catalogs`: the CIE-10 codes a proposal may carry, `CIE10_LOOKUP`;
    * - `orders`: the orderable exams and the attention's orders,
-   *   `ORDERING_CONTEXT_READER`.
+   *   `ORDERING_CONTEXT_READER`;
+   * - `prescriptions`: the CNMB and the attention's receta,
+   *   `PRESCRIBING_CONTEXT_READER`.
    */
   static withOwners(owners: {
     privacy: Type | DynamicModule;
     configuration: Type | DynamicModule;
     catalogs: Type | DynamicModule;
     orders: Type | DynamicModule;
+    prescriptions: Type | DynamicModule;
   }): DynamicModule {
     return {
       module: AssistantModule,
@@ -655,6 +655,7 @@ export class AssistantModule
         owners.configuration,
         owners.catalogs,
         owners.orders,
+        owners.prescriptions,
       ],
     };
   }
