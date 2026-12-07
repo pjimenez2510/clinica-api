@@ -63,6 +63,14 @@ const CLINICAL_RECORD = ClinicalRecordModule.withOwners({
 });
 
 /**
+ * Audit A2. The receta checks the allergies `clinical-record` reads. One
+ * value, imported by `EncounterModule` and `AssistantModule` too.
+ */
+const PRESCRIPTION = PrescriptionModule.withOwners({
+  clinicalRecord: CLINICAL_RECORD,
+});
+
+/**
  * The root composition: validated configuration, PHI-redacting logging,
  * per-request context, rate limiting, every business module, and the global
  * problem-details filter, throttler guard and timeout interceptor.
@@ -146,7 +154,8 @@ const CLINICAL_RECORD = ClinicalRecordModule.withOwners({
       configuration: ConfigurationModule,
       catalogs: CatalogsModule,
       orders: OrdersModule,
-      prescriptions: PrescriptionModule,
+      prescriptions: PRESCRIPTION,
+      clinicalRecord: CLINICAL_RECORD,
     }),
     AgendaModule,
     CatalogsModule,
@@ -156,12 +165,12 @@ const CLINICAL_RECORD = ClinicalRecordModule.withOwners({
     // audit A1: an annulment discards drafts through their owners.
     EncounterModule.withOwners({
       appointments: AgendaModule,
-      prescriptions: PrescriptionModule,
+      prescriptions: PRESCRIPTION,
       orders: OrdersModule,
       clinicalRecord: CLINICAL_RECORD,
     }),
     OrdersModule,
-    PrescriptionModule,
+    PRESCRIPTION,
     CertificatesModule,
     SpecialtiesModule,
     OrganizationModule,
@@ -171,6 +180,7 @@ const CLINICAL_RECORD = ClinicalRecordModule.withOwners({
     DocumentsModule.withOwners({
       establishments: OrganizationModule,
       practitioners: STAFF,
+      clinicalRecord: CLINICAL_RECORD,
     }),
     PrivacyModule,
     NoticesModule,

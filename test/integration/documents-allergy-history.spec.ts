@@ -2,6 +2,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
 import { PrismaDocumentSourceReader } from '../../src/modules/documents/infrastructure/prisma-document-source.reader';
+import { PrismaAllergyAbsenceReader } from '../../src/modules/clinical-record/infrastructure/standing-allergy-absence';
 import { allergyHistoryOf } from '../../src/shared/clinical/allergy-history';
 import { clinicalDateOf } from '../../src/shared/domain/clinic-time';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
@@ -31,6 +32,7 @@ const reader = (prisma: PrismaClient) =>
   new PrismaDocumentSourceReader(
     prisma as unknown as PrismaService,
     'http://localhost/verificar',
+    new PrismaAllergyAbsenceReader(prisma as unknown as PrismaService),
   );
 
 /**

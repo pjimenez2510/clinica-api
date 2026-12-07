@@ -1,16 +1,12 @@
 import { PrismaPrescriptionAnnulmentDrafts } from './infrastructure/prisma-prescription-annulment-drafts';
 import './infrastructure/prescription.constraints';
-import { Module } from '@nestjs/common';
+import { type DynamicModule, Module, type Type } from '@nestjs/common';
 
 import { PRESCRIPTION_ANNULMENT_DRAFTS } from '../../shared/contracts/annulment-drafts.port';
 import { ACCESS_AUDIT_RECORDER } from '../../shared/audit/access-audit.port';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
-import { SURVIVING_CHART_ALLERGY_READER } from '../../shared/clinical/patient-allergy.port';
 import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/prisma-access-audit.recorder';
-import { PrismaActiveAllergyReader } from '../../shared/infrastructure/clinical/prisma-active-allergy.reader';
-import { ALLERGY_ABSENCE_READER } from '../../shared/clinical/allergy-absence.port';
 import { PRESCRIBING_CONTEXT_READER } from '../../shared/clinical/prescribing-context.port';
-import { PrismaAllergyAbsenceReader } from '../../shared/infrastructure/clinical/standing-allergy-absence';
 
 import { EncounterPrescriptionsController } from './encounter-prescriptions.controller';
 import { PrescriptionController } from './prescription.controller';
@@ -57,22 +53,6 @@ import { PrismaPrescriptionRepository } from './infrastructure/prisma-prescripti
       provide: PRESCRIPTION_REPOSITORY,
       useClass: PrismaPrescriptionRepository,
     },
-    /**
-     * PR-027, PR-062. THE SAME CLASS `EncounterModule` WIRES, and that is the
-     * point of it living in `shared/`: «las alergias activas de una ficha» is
-     * one statement for the whole system, so the doctor's screen and the
-     * prescriber's check cannot disagree — and neither of them can forget
-     * `chartScope` on its own.
-     *
-     * PR-118. Wired under the prescription's own question, «from the
-     * surviving chart», which the same class answers.
-     */
-    {
-      provide: SURVIVING_CHART_ALLERGY_READER,
-      useClass: PrismaActiveAllergyReader,
-    },
-    // PR-117. The standing «sin alergias conocidas» the receta prints.
-    { provide: ALLERGY_ABSENCE_READER, useClass: PrismaAllergyAbsenceReader },
     { provide: ACCESS_AUDIT_RECORDER, useClass: PrismaAccessAuditRecorder },
     // Audit A1, EN-218: the annulment of an attention discards drafts here.
     {
@@ -88,4 +68,20 @@ import { PrismaPrescriptionRepository } from './infrastructure/prisma-prescripti
   ],
   exports: [PRESCRIPTION_ANNULMENT_DRAFTS, PRESCRIBING_CONTEXT_READER],
 })
-export class PrescriptionModule {}
+export class PrescriptionModule {
+  /**
+   * PR-027, PR-062, PR-117, PR-118 (audit A2). «Las alergias activas de una
+   * ficha», from the surviving chart, and the standing «sin alergias
+   * conocidas» the receta prints are ONE statement for the whole system, so
+   * the doctor's screen and the prescriber's check cannot disagree: they are
+   * read by `clinical-record`, the owner of `patient_allergy` and
+   * `patient_allergy_absence`, which provides `SURVIVING_CHART_ALLERGY_READER`
+   * and `ALLERGY_ABSENCE_READER`. Whoever composes the application hands that
+   * module in, so this file never names it and no `@Global` appears (M7).
+   */
+  static withOwners(owners: {
+    clinicalRecord: Type | DynamicModule;
+  }): DynamicModule {
+    return { module: PrescriptionModule, imports: [owners.clinicalRecord] };
+  }
+}

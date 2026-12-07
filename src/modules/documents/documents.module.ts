@@ -186,15 +186,22 @@ export class DocumentsModule implements NestModule {
    * stores, but the rows it points from are not this module's: whoever
    * composes the application hands in their owners —`organization` provides
    * `ESTABLISHMENT_LOGO`, `staff` provides `PRACTITIONER_IMAGES`—, as
-   * `EncounterModule.withOwners` does.
+   * `EncounterModule.withOwners` does. Audit A2: the receta's paper prints the
+   * standing «sin alergias conocidas» `clinical-record` reads
+   * (`ALLERGY_ABSENCE_READER`, PR-117, DOC-116).
    */
   static withOwners(owners: {
     establishments: Type | DynamicModule;
     practitioners: Type | DynamicModule;
+    clinicalRecord: Type | DynamicModule;
   }): DynamicModule {
     return {
       module: DocumentsModule,
-      imports: [owners.establishments, owners.practitioners],
+      imports: [
+        owners.establishments,
+        owners.practitioners,
+        owners.clinicalRecord,
+      ],
     };
   }
 

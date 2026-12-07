@@ -2,6 +2,7 @@ import type { PrismaClient } from '@prisma/client';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { PrismaDocumentSourceReader } from '../../src/modules/documents/infrastructure/prisma-document-source.reader';
+import { PrismaAllergyAbsenceReader } from '../../src/modules/clinical-record/infrastructure/standing-allergy-absence';
 import { DiagnosticReportService } from '../../src/modules/orders/application/diagnostic-report.service';
 import { PrismaDiagnosticReportRepository } from '../../src/modules/orders/infrastructure/prisma-diagnostic-report.repository';
 import { PrismaExamCatalogueRepository } from '../../src/modules/orders/infrastructure/prisma-exam-catalogue.repository';
@@ -67,6 +68,7 @@ function adapters(prisma: PrismaClient) {
     documents: new PrismaDocumentSourceReader(
       client,
       'http://localhost/verificar',
+      new PrismaAllergyAbsenceReader(client),
     ),
   };
 }

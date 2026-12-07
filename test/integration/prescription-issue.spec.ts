@@ -7,8 +7,8 @@ import { PrismaPatientRepository } from '../../src/modules/patients/infrastructu
 import { PrescriptionService } from '../../src/modules/prescription/application/prescription.service';
 import { PrismaPrescriptionRepository } from '../../src/modules/prescription/infrastructure/prisma-prescription.repository';
 import { writeItem } from '../../src/modules/prescription/domain/written-item';
-import { PrismaActiveAllergyReader } from '../../src/shared/infrastructure/clinical/prisma-active-allergy.reader';
-import { PrismaAllergyAbsenceReader } from '../../src/shared/infrastructure/clinical/standing-allergy-absence';
+import { PrismaActiveAllergyReader } from '../../src/modules/clinical-record/infrastructure/prisma-active-allergy.reader';
+import { PrismaAllergyAbsenceReader } from '../../src/modules/clinical-record/infrastructure/standing-allergy-absence';
 import '../../src/modules/prescription/infrastructure/prescription.constraints';
 import {
   WallClockTime,

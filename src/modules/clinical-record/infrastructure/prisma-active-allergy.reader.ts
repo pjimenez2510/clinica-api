@@ -3,20 +3,20 @@ import {
   authorOf,
   VERIFICATION_SELECT,
   verificationOf,
-} from '../../clinical/allergy-verification';
+} from '../../../shared/clinical/allergy-verification';
 import { Prisma } from '@prisma/client';
 
 import type {
   ActiveAllergy,
   ActiveAllergyReader,
   SurvivingChartAllergyReader,
-} from '../../clinical/patient-allergy.port';
+} from '../../../shared/clinical/patient-allergy.port';
 import {
   chartScope,
   chartScopeOfSurvivor,
   personCharts,
-} from '../prisma/patient-chart-scope';
-import { PrismaService } from '../prisma/prisma.service';
+} from '../../../shared/infrastructure/prisma/patient-chart-scope';
+import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.service';
 
 /**
  * EN-081, EN-084. THE statement that answers «¿a qué es alérgica esta persona?»

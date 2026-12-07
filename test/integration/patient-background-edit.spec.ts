@@ -13,7 +13,7 @@ import {
 } from '../../src/modules/clinical-record/domain/clinical-record.errors';
 import { PrismaPatientAllergyRepository } from '../../src/modules/clinical-record/infrastructure/prisma-patient-allergy.repository';
 import { PrismaPatientHistoryRepository } from '../../src/modules/clinical-record/infrastructure/prisma-patient-history.repository';
-import { PrismaActiveAllergyReader } from '../../src/shared/infrastructure/clinical/prisma-active-allergy.reader';
+import { PrismaActiveAllergyReader } from '../../src/modules/clinical-record/infrastructure/prisma-active-allergy.reader';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase, useOwnerDatabase } from './setup/database';

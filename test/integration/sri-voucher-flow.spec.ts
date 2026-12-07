@@ -22,6 +22,7 @@ import { DocumentService } from '../../src/modules/documents/application/documen
 import { PdfKitDocumentRenderer } from '../../src/modules/documents/infrastructure/pdfkit-document.renderer';
 import { PrismaDocumentRepository } from '../../src/modules/documents/infrastructure/prisma-document.repository';
 import { PrismaDocumentSourceReader } from '../../src/modules/documents/infrastructure/prisma-document-source.reader';
+import { PrismaAllergyAbsenceReader } from '../../src/modules/clinical-record/infrastructure/standing-allergy-absence';
 import { PrismaBillingAccountRepository } from '../../src/modules/billing/infrastructure/prisma-billing-account.repository';
 import { SigningCertificateService } from '../../src/modules/sri/application/signing-certificate.service';
 import { VoucherDispatchService } from '../../src/modules/sri/application/voucher-dispatch.service';
@@ -814,6 +815,7 @@ describe('DOC-076 lo que el RIDE lee de la base', () => {
     const reader = new PrismaDocumentSourceReader(
       prisma as unknown as PrismaService,
       'https://clinica.example/verificar',
+      new PrismaAllergyAbsenceReader(prisma as unknown as PrismaService),
     );
     const subject = await reader.findSubject({
       kind: 'INVOICE_RIDE',
@@ -1202,6 +1204,7 @@ describe('SRI-085, SRI-087 la nota de crédito por el camino de la factura', () 
     const reader = new PrismaDocumentSourceReader(
       service,
       'https://clinica.example/verificar',
+      new PrismaAllergyAbsenceReader(service),
     );
     const subject = await reader.findSubject({
       kind: 'CREDIT_NOTE_RIDE',
@@ -1699,6 +1702,7 @@ describe('SRI-108 a SRI-114 renumerar lo devuelto con «secuencial registrado»'
     const reader = new PrismaDocumentSourceReader(
       prisma as unknown as PrismaService,
       'https://clinica.example/verificar',
+      new PrismaAllergyAbsenceReader(prisma as unknown as PrismaService),
     );
     const subject = await reader.findSubject({
       kind: 'INVOICE_RIDE',

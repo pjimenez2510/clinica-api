@@ -8,8 +8,8 @@ import { DOSAGE_FORMS } from '../../src/modules/prescription/domain/prescription
 import { PrismaPrescriptionRepository } from '../../src/modules/prescription/infrastructure/prisma-prescription.repository';
 import '../../src/modules/prescription/infrastructure/prescription.constraints';
 import type { AccessAuditRecorder } from '../../src/shared/audit/access-audit.port';
-import { PrismaActiveAllergyReader } from '../../src/shared/infrastructure/clinical/prisma-active-allergy.reader';
-import { PrismaAllergyAbsenceReader } from '../../src/shared/infrastructure/clinical/standing-allergy-absence';
+import { PrismaActiveAllergyReader } from '../../src/modules/clinical-record/infrastructure/prisma-active-allergy.reader';
+import { PrismaAllergyAbsenceReader } from '../../src/modules/clinical-record/infrastructure/standing-allergy-absence';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';

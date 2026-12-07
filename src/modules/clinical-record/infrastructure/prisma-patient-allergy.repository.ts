@@ -10,7 +10,7 @@ import {
   asserterNameOf,
   findStandingAllergyAbsence,
   type StandingAbsenceRow,
-} from '../../../shared/infrastructure/clinical/standing-allergy-absence';
+} from './standing-allergy-absence';
 import {
   recordInTransaction,
   recordManyInTransaction,

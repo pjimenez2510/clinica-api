@@ -3,6 +3,7 @@ import type { PinoLogger } from 'nestjs-pino';
 import { describe, expect, it, vi } from 'vitest';
 
 import { PrismaDocumentSourceReader } from '../../src/modules/documents/infrastructure/prisma-document-source.reader';
+import { PrismaAllergyAbsenceReader } from '../../src/modules/clinical-record/infrastructure/standing-allergy-absence';
 import { PrismaServiceOrderRepository } from '../../src/modules/orders/infrastructure/prisma-service-order.repository';
 import { PatientMergeService } from '../../src/modules/patients/application/patient-merge.service';
 import { PrismaPatientRepository } from '../../src/modules/patients/infrastructure/prisma-patient.repository';
@@ -47,7 +48,11 @@ const mergesOf = (prisma: PrismaClient) =>
   );
 
 const readerOf = (prisma: PrismaClient) =>
-  new PrismaDocumentSourceReader(client(prisma), 'http://localhost/verificar');
+  new PrismaDocumentSourceReader(
+    client(prisma),
+    'http://localhost/verificar',
+    new PrismaAllergyAbsenceReader(client(prisma)),
+  );
 
 /**
  * A duplicate chart WITHOUT a document, registered in a hurry, with its

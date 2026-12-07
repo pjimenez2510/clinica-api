@@ -28,9 +28,9 @@ import {
   type AllergyRecordAtIssue,
 } from '../../../shared/clinical/allergy-history';
 import {
-  findStandingAllergyAbsence,
-  toStandingAllergyAbsence,
-} from '../../../shared/infrastructure/clinical/standing-allergy-absence';
+  ALLERGY_ABSENCE_READER,
+  type AllergyAbsenceReader,
+} from '../../../shared/clinical/allergy-absence.port';
 import { backgroundLines } from '../domain/background-lines';
 import type { SiteScopeFilter } from '../domain/document-kind';
 import {
@@ -500,6 +500,10 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
     private readonly prisma: PrismaService,
     @Inject(DOCUMENT_VERIFICATION_BASE_URL)
     private readonly verificationBaseUrl: string,
+    // PR-117, DOC-116, D-157.2. The standing «sin alergias conocidas», from
+    // `clinical-record`: the same statement the band and the receta's screen read.
+    @Inject(ALLERGY_ABSENCE_READER)
+    private readonly allergyAbsence: AllergyAbsenceReader,
   ) {}
 
   /**
@@ -1218,14 +1222,11 @@ export class PrismaDocumentSourceReader implements DocumentSourceReader {
     // answers `null` there (PR-118, D-169.2): «no registradas», never the
     // survivor's assertion printed over the duplicate's attention.
     if (allergies.length > 0) return { allergies, noKnownAllergies: null };
-    const standing = await findStandingAllergyAbsence(
-      this.prisma,
-      encounter.patientId,
-    );
     return {
       allergies,
-      noKnownAllergies:
-        standing === null ? null : toStandingAllergyAbsence(standing),
+      noKnownAllergies: await this.allergyAbsence.standingAbsenceFor(
+        encounter.patientId,
+      ),
     };
   }
 

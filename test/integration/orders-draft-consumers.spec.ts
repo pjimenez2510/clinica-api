@@ -7,6 +7,7 @@ import { PrismaExamCatalogueRepository } from '../../src/modules/orders/infrastr
 import { PrismaServiceOrderRepository } from '../../src/modules/orders/infrastructure/prisma-service-order.repository';
 import { PrismaClinicalActsRepository } from '../../src/modules/billing/infrastructure/prisma-clinical-acts.repository';
 import { PrismaDocumentSourceReader } from '../../src/modules/documents/infrastructure/prisma-document-source.reader';
+import { PrismaAllergyAbsenceReader } from '../../src/modules/clinical-record/infrastructure/standing-allergy-absence';
 import type { AccessAuditRecorder } from '../../src/shared/audit/access-audit.port';
 import { hasClinicalAct } from '../../src/shared/infrastructure/prisma/clinical-acts';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
@@ -70,6 +71,7 @@ function adapters(prisma: PrismaClient) {
     documents: new PrismaDocumentSourceReader(
       client,
       'http://localhost/verificar',
+      new PrismaAllergyAbsenceReader(client),
     ),
   };
 }

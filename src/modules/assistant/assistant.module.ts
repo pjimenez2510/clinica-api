@@ -25,8 +25,6 @@ import { ConfigService } from '@nestjs/config';
 
 import { ACCESS_AUDIT_RECORDER } from '../../shared/audit/access-audit.port';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
-import { ALLERGY_ABSENCE_READER } from '../../shared/clinical/allergy-absence.port';
-import { CHART_BACKGROUND_READER } from '../../shared/clinical/chart-background.port';
 import { ASSISTANT_AT_SIGNING } from '../../shared/clinical/assistant-at-signing.port';
 import {
   ASSISTANT_SITE_SWITCH,
@@ -40,17 +38,13 @@ import { assistantEnabledProvider } from '../../shared/config/assistant-enabled'
 import { CODING_CONTEXT_READER } from '../../shared/clinical/coding-context.port';
 import { ARRIVAL_REFERRAL_READER } from '../../shared/clinical/arrival-referral.port';
 import { NOTE_DRAFT_CONTEXT_READER } from '../../shared/clinical/note-draft-context.port';
-import { SURVIVING_CHART_ALLERGY_READER } from '../../shared/clinical/patient-allergy.port';
 import type { Env } from '../../shared/config/env.schema';
 import { LiveEventBus } from '../../shared/events/live-event-bus';
 import { DomainError } from '../../shared/domain/errors/domain-error';
 import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/prisma-access-audit.recorder';
-import { PrismaActiveAllergyReader } from '../../shared/infrastructure/clinical/prisma-active-allergy.reader';
 import { PrismaCodingContextReader } from '../../shared/infrastructure/clinical/prisma-coding-context.reader';
 import { PrismaArrivalReferralReader } from '../../shared/infrastructure/clinical/prisma-arrival-referral.reader';
 import { PrismaNoteDraftContextReader } from '../../shared/infrastructure/clinical/prisma-note-draft-context.reader';
-import { PrismaAllergyAbsenceReader } from '../../shared/infrastructure/clinical/standing-allergy-absence';
-import { PrismaChartBackgroundReader } from '../../shared/infrastructure/clinical/prisma-chart-background.reader';
 
 import { AI_RUN_STORE, type AiRunStore } from './application/ai-run.store';
 import { ChartContextService } from './application/chart-context.service';
@@ -465,8 +459,6 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     // AS-063 to AS-078 (D2). The receta: the cuadro and the receta of the
     // attention, and the allergies through the SAME reader the receta checks
     // with (PR-062, PR-118), so the two cannot disagree.
-    { provide: SURVIVING_CHART_ALLERGY_READER, useClass: PrismaActiveAllergyReader }, // prettier-ignore
-    { provide: ALLERGY_ABSENCE_READER, useClass: PrismaAllergyAbsenceReader },
     PrescriptionProposalService,
     // AS-103 to AS-113 (D3). The exams: the clinic's orderable catalogue and
     // the orders of the attention, read; the order is written by `orders`.
@@ -546,8 +538,6 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     { provide: NOTE_DRAFT_CLOCK, useValue: () => new Date() },
     NoteDraftService,
     SettledProposals,
-    // AS-260 to AS-265. What the conversation says of the chart, as records.
-    { provide: CHART_BACKGROUND_READER, useClass: PrismaChartBackgroundReader }, // prettier-ignore
     // AS-536. The referral of the arrival, for the chart context: origin and
     // reason, never the sheet.
     { provide: ARRIVAL_REFERRAL_READER, useClass: PrismaArrivalReferralReader }, // prettier-ignore
@@ -639,7 +629,12 @@ export class AssistantModule
    * - `orders`: the orderable exams and the attention's orders,
    *   `ORDERING_CONTEXT_READER`;
    * - `prescriptions`: the CNMB and the attention's receta,
-   *   `PRESCRIBING_CONTEXT_READER`.
+   *   `PRESCRIBING_CONTEXT_READER`;
+   * - `clinicalRecord`: the allergies from the surviving chart and the
+   *   standing «sin alergias conocidas», through the SAME readers the receta
+   *   checks with (PR-062, PR-117, PR-118), and what the conversation says of
+   *   the chart, as records (AS-260 to AS-265): `SURVIVING_CHART_ALLERGY_READER`,
+   *   `ALLERGY_ABSENCE_READER` and `CHART_BACKGROUND_READER`.
    */
   static withOwners(owners: {
     privacy: Type | DynamicModule;
@@ -647,6 +642,7 @@ export class AssistantModule
     catalogs: Type | DynamicModule;
     orders: Type | DynamicModule;
     prescriptions: Type | DynamicModule;
+    clinicalRecord: Type | DynamicModule;
   }): DynamicModule {
     return {
       module: AssistantModule,
@@ -656,6 +652,7 @@ export class AssistantModule
         owners.catalogs,
         owners.orders,
         owners.prescriptions,
+        owners.clinicalRecord,
       ],
     };
   }

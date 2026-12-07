@@ -20,6 +20,7 @@ import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
 import { contentHashOf } from '../../src/modules/encounter/domain/clinical-note';
 import { extractDatabaseProblem } from '../../src/shared/http/database-problem';
 import { PrismaDocumentSourceReader } from '../../src/modules/documents/infrastructure/prisma-document-source.reader';
+import { PrismaAllergyAbsenceReader } from '../../src/modules/clinical-record/infrastructure/standing-allergy-absence';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase, useOwnerDatabase } from './setup/database';
@@ -1783,6 +1784,7 @@ describe('la atención por HTTP', () => {
       const subject = await new PrismaDocumentSourceReader(
         prisma as unknown as PrismaService,
         'http://localhost/verificar',
+        new PrismaAllergyAbsenceReader(prisma as unknown as PrismaService),
       ).findSubject({ kind: 'ENCOUNTER_SUMMARY', subjectId: encounterId, sites: 'all' }); // prettier-ignore
       if (subject?.kind !== 'ENCOUNTER_SUMMARY') throw new Error('sin resumen');
       return (

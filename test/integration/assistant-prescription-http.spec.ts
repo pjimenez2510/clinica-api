@@ -30,7 +30,7 @@ import {
   type SurvivingChartAllergyReader,
 } from '../../src/shared/clinical/patient-allergy.port';
 import type { Env } from '../../src/shared/config/env.schema';
-import { PrismaActiveAllergyReader } from '../../src/shared/infrastructure/clinical/prisma-active-allergy.reader';
+import { PrismaActiveAllergyReader } from '../../src/modules/clinical-record/infrastructure/prisma-active-allergy.reader';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';
