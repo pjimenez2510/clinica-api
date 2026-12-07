@@ -4,11 +4,11 @@ import type {
   AccessAuditEntry,
   AccessAuditRecorder,
 } from '../../../shared/audit/access-audit.port';
-import { AssistantEncounterNotFoundError, AssistantNotEncounterOwnerError } from '../domain/assistant.errors'; // prettier-ignore
+import { AssistantEncounterNotFoundError, AssistantNotEncounterOwnerError } from '../../../shared/domain/errors/encounter-access.errors'; // prettier-ignore
 import {
   PatientInstructionsNotAvailableError,
   PatientInstructionsStaleError,
-} from '../domain/patient-instructions.errors';
+} from '../../../shared/domain/errors/patient-instructions.errors';
 
 import type {
   PatientInstructionsStore,
@@ -195,6 +195,22 @@ describe('AS-406 AS-407 the medicines of the receta and the first draft', () => 
         instructions: null,
       },
     ]);
+  });
+
+  it("AS-406 AS-411 a dose written by hand in a section, as a model proposed it, does not reach the medicines: they stay the receta's", async () => {
+    // Moved from the proposal's spec (A11, second cut): that test let the
+    // proposal write the text first; here the physician keeps the model's
+    // sentence by hand, which is what reaches this service either way.
+    const { service, store } = setUp();
+    const text = { ...TEXT, avoid: `${TEXT.avoid}\nTome amoxicilina 2 cápsulas cada 6 horas.` }; // prettier-ignore
+
+    await service.save('enc-1', text, 0, requester());
+    const delivered = await service.deliver('enc-1', 1, requester());
+
+    expect(delivered.sections.medications).toEqual([
+      expect.objectContaining({ drug: 'Amoxicilina 500 mg (cápsula)', dose: '1 cápsula', frequency: 'Cada 8 horas', days: 'Durante 7 días' }), // prettier-ignore
+    ]);
+    expect(store.row?.delivered?.medications[0]).toMatchObject({ dose: '1 cápsula', frequency: 'Cada 8 horas' }); // prettier-ignore
   });
 
   it('AS-407 never saved: the warning signs of the receta, the advice (none here), the rest empty', async () => {

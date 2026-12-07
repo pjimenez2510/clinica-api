@@ -124,13 +124,7 @@ import { WholePass } from './application/whole-pass.service';
 import { ClinicaAiFinalPass } from './infrastructure/clinica-ai.final-pass';
 import { ClinicaAiWholePass } from './infrastructure/clinica-ai.whole-pass';
 import { PrismaFinalPassStore } from './infrastructure/prisma-final-pass.store';
-import { AssistantHistoryController } from './assistant-history.controller';
-import {
-  CLINICAL_HISTORY_CLOCK,
-  CLINICAL_HISTORY_READER,
-} from './application/clinical-history.reader';
-import { ClinicalHistoryService } from './application/clinical-history.service';
-import { PrismaClinicalHistoryReader } from './infrastructure/prisma-clinical-history.reader';
+import { CLINICAL_HISTORY_CLOCK } from '../../shared/clinical/clinical-history.port';
 import { PrismaEncounterVitalsReader } from './infrastructure/prisma-encounter-vitals.reader';
 import { ASSISTANT_QUALITY_READER } from './application/assistant-quality.reader';
 import { AssistantQualityService } from './application/assistant-quality.service';
@@ -165,13 +159,7 @@ import {
   MissingVoiceprintEnroller,
 } from './infrastructure/clinica-ai.voiceprint-enroller';
 import { PrismaVoiceprintStore } from './infrastructure/prisma-voiceprint.store';
-import { PATIENT_INSTRUCTIONS_STORE } from './application/patient-instructions.port';
-import {
-  PATIENT_INSTRUCTIONS_CLOCK,
-  PatientInstructionsService,
-} from './application/patient-instructions.service';
-import { PrismaPatientInstructionsStore } from './infrastructure/prisma-patient-instructions.store';
-import { PatientInstructionsController } from './patient-instructions.controller';
+import { PATIENT_INSTRUCTIONS_CLOCK } from '../../shared/clinical/patient-sheet.port';
 import { PatientInstructionsProposalService } from './application/patient-instructions-proposal.service';
 import { PatientInstructionsProposalController } from './patient-instructions-proposal.controller';
 import { dictationTranscriberFor } from './infrastructure/clinica-ai.dictation-transcriber';
@@ -257,8 +245,6 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     AssistantPrescriptionController,
     AssistantOrdersController,
     AssistantCertificateController,
-    // AS-200 (D-256 §1). Outside the switch: no model, nothing leaves.
-    AssistantHistoryController,
     AssistantVitalsDictationController,
     AssistantPreparationController,
     AssistantConsultationVitalsController,
@@ -266,8 +252,6 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     AssistantTranscriptSpeakerController,
     // AS-345 (E19). Outside the switch too: it reads what was registered.
     AssistantQualityController,
-    // AS-405 to AS-410 (E22). Outside the switch: the sheet works without it.
-    PatientInstructionsController,
     PatientInstructionsProposalController,
     // AS-520 to AS-524 (E33). Outside the switch: what was kept is erased
     // even when the assistant is no longer used (AS-522).
@@ -486,15 +470,14 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     { provide: SIGNING_REVIEW_CLOCK, useValue: () => new Date() },
     SigningReviewService,
     { provide: ASSISTANT_AT_SIGNING, useExisting: SigningReviewService },
-    // AS-200 to AS-207 (B1). The history without a model.
-    { provide: CLINICAL_HISTORY_READER, useClass: PrismaClinicalHistoryReader },
     {
       provide: ASSISTANT_QUALITY_READER,
       useClass: PrismaAssistantQualityReader,
     },
     AssistantQualityService,
+    // AS-539. The chart context reads the history `clinical-record` gives
+    // (`CLINICAL_HISTORY_READER`), on this module's clock.
     { provide: CLINICAL_HISTORY_CLOCK, useValue: () => new Date() },
-    ClinicalHistoryService,
     // AS-180 to AS-186 (B2). The dictated vital signs: clinica-ai transcribes,
     // the assistant reads (E27) and the rules when it cannot; nothing kept.
     {
@@ -522,9 +505,9 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     },
     { provide: VOICEPRINT_STORE, useClass: PrismaVoiceprintStore },
     { provide: VOICEPRINT_CLOCK, useValue: () => new Date() },
-    { provide: PATIENT_INSTRUCTIONS_STORE, useClass: PrismaPatientInstructionsStore }, // prettier-ignore
+    // AS-411, AS-574. The proposal reads the sheet `patient-instructions`
+    // lends (`PATIENT_SHEET_SOURCE`), on this module's clock.
     { provide: PATIENT_INSTRUCTIONS_CLOCK, useValue: () => new Date() },
-    PatientInstructionsService,
     PatientInstructionsProposalService,
     VoiceprintService,
     { provide: LISTENING_VOICEPRINTS, useExisting: VoiceprintService },
@@ -566,9 +549,11 @@ export class AssistantModule
    *   `PRESCRIBING_CONTEXT_READER`;
    * - `clinicalRecord`: the allergies from the surviving chart and the
    *   standing «sin alergias conocidas», through the SAME readers the receta
-   *   checks with (PR-062, PR-117, PR-118), and what the conversation says of
-   *   the chart, as records (AS-260 to AS-265): `SURVIVING_CHART_ALLERGY_READER`,
-   *   `ALLERGY_ABSENCE_READER` and `CHART_BACKGROUND_READER`;
+   *   checks with (PR-062, PR-117, PR-118), what the conversation says of
+   *   the chart, as records (AS-260 to AS-265), and the patient's history for
+   *   the chart context (AS-538 to AS-545): `SURVIVING_CHART_ALLERGY_READER`,
+   *   `ALLERGY_ABSENCE_READER`, `CHART_BACKGROUND_READER` and
+   *   `CLINICAL_HISTORY_READER`;
    * - `encounterContext`: the attention, its diagnoses and its note
    *   (AS-027, AS-028, AS-035), the note's draft (AS-086 to AS-097) and the
    *   referral of the arrival —origin and reason, never the sheet— (AS-536):
@@ -577,7 +562,10 @@ export class AssistantModule
    * - `aiGateway`: the one door to a model (audit A11): `LLM_CLIENT`,
    *   `CONSULTATION_VITALS_LLM`, `LLM_HEADROOM`, `PSEUDONYMIZER`, the probe of
    *   `clinica-ai` and the purge of `ai_exchange` (AS-006, AS-015, AS-025,
-   *   AS-439, AS-548).
+   *   AS-439, AS-548);
+   * - `patientSheets`: what the proposal of the patient's sheet reads of the
+   *   attention (AS-411, AS-414, AS-574), `PATIENT_SHEET_SOURCE` — the sheet
+   *   itself is `patient-instructions`' (audit A11, second cut).
    */
   static withOwners(owners: {
     privacy: Type | DynamicModule;
@@ -588,6 +576,7 @@ export class AssistantModule
     clinicalRecord: Type | DynamicModule;
     encounterContext: Type | DynamicModule;
     aiGateway: Type | DynamicModule;
+    patientSheets: Type | DynamicModule;
   }): DynamicModule {
     return {
       module: AssistantModule,
@@ -600,6 +589,7 @@ export class AssistantModule
         owners.clinicalRecord,
         owners.encounterContext,
         owners.aiGateway,
+        owners.patientSheets,
       ],
     };
   }

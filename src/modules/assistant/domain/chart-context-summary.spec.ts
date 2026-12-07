@@ -13,7 +13,7 @@ import {
   type HistorySummary,
   type SummaryResult,
   type SummaryVisit,
-} from './history-summary';
+} from '../../../shared/clinical/history-summary';
 
 /**
  * AS-538 to AS-544 (D-313). The history summary, worded into the chart the

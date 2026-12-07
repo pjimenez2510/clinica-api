@@ -3,7 +3,7 @@ import {
   clinicalDateOf,
   clinicalDaySpan,
   type ClinicalDate,
-} from '../../../shared/domain/clinic-time';
+} from '../domain/clinic-time';
 
 import {
   medicationsOf,

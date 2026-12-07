@@ -7,20 +7,17 @@ import {
   AssistantNotEncounterOwnerError,
   AssistantNotConfiguredError,
 } from '../domain/assistant.errors';
-import { PatientInstructionsNotAvailableError } from '../domain/patient-instructions.errors';
+import { PatientInstructionsNotAvailableError } from '../../../shared/domain/errors/patient-instructions.errors';
 import { appointmentLine } from '../domain/sheet-control';
 import { clinicalDateOf } from '../../../shared/domain/clinic-time';
 
 import type { LlmClient } from '../../../shared/language-model/llm-client.port';
 import { PatientInstructionsProposalService } from './patient-instructions-proposal.service';
 import type {
-  PatientInstructionsStore,
+  PatientSheetSource,
   SheetFacts,
   SheetSource,
-  SheetWrite,
-  StoredSheet,
-} from './patient-instructions.port';
-import { PatientInstructionsService } from './patient-instructions.service';
+} from '../../../shared/clinical/patient-sheet.port';
 import type { Pseudonymizer } from '../../../shared/language-model/pseudonymizer.port';
 import { withStrictTrail } from './export-trail.fixtures';
 
@@ -71,8 +68,7 @@ const ANSWER = {
   returnWhen: [{ text: 'Vuelva en una semana.', quote: 'Control en una semana' }], // prettier-ignore
 };
 
-class Store implements PatientInstructionsStore {
-  row: StoredSheet | null = null;
+class Store implements PatientSheetSource {
   /** AS-574. The booked control appointment, and the instant it was asked from. */
   control: Date | null = null;
   controlAsked: Date[] = [];
@@ -89,13 +85,6 @@ class Store implements PatientInstructionsStore {
   }
   medicinesAmong(words: readonly string[]) {
     return Promise.resolve(new Set(words.filter((w) => w === 'ibuprofeno')));
-  }
-  stored() {
-    return Promise.resolve(this.row);
-  }
-  save(write: SheetWrite) {
-    this.row = { text: write.text, revision: write.revision + 1, delivered: write.delivered, deliveredAt: write.delivered ? write.at : null }; // prettier-ignore
-    return Promise.resolve(this.row);
   }
   constructor(private readonly signed = true) {}
 }
@@ -149,26 +138,6 @@ describe('AS-411 the proposal of the sheet', () => {
     });
   });
 
-  it('AS-406 AS-411 even saved and delivered after a model said another dose, the sheet says the dose of the receta', async () => {
-    const store = new Store();
-    const proposal = await new PatientInstructionsProposalService(context, store, pseudonymizer, llmAnswering(ANSWER), audit, clock).propose('enc-1', requester); // prettier-ignore
-    const sheets = new PatientInstructionsService(
-      store,
-      audit,
-      () => new Date(),
-    );
-
-    // The physician keeps the model's sentence anyway, by hand.
-    const text = { ...proposal.text, avoid: `${proposal.text.avoid}\nTome amoxicilina 2 cápsulas cada 6 horas.` }; // prettier-ignore
-    await sheets.save('enc-1', text, 0, requester);
-    const delivered = await sheets.deliver('enc-1', 1, requester);
-
-    expect(delivered.sections.medications).toEqual([
-      expect.objectContaining({ drug: 'Amoxicilina 500 mg (cápsula)', dose: '1 cápsula', frequency: 'Cada 8 horas', days: 'Durante 7 días' }), // prettier-ignore
-    ]);
-    expect(store.row?.delivered?.medications[0]).toMatchObject({ dose: '1 cápsula', frequency: 'Cada 8 horas' }); // prettier-ignore
-  });
-
   it('AS-411 only for the professional of the attention, and only once the note is signed', async () => {
     const other = new PatientInstructionsProposalService(context, new Store(), pseudonymizer, llmAnswering(ANSWER), audit, clock); // prettier-ignore
     await expect(other.propose('enc-1', { ...requester, userId: 'someone' })).rejects.toBeInstanceOf(AssistantNotEncounterOwnerError); // prettier-ignore
@@ -178,13 +147,13 @@ describe('AS-411 the proposal of the sheet', () => {
   });
 
   it('AS-415 a provider that fails answers its error and the saved sheet does not change', async () => {
+    // That the proposal cannot change the saved sheet is held by what it is
+    // handed: the sheet's reads only (`patient-instructions.module.spec.ts`).
     const store = new Store();
-    store.row = { text: { condition: 'Lo escrito.', avoid: '', warningSigns: '', returnWhen: '' }, revision: 1, delivered: null, deliveredAt: null }; // prettier-ignore
     const failing = { generate: () => Promise.reject(new AssistantNotConfiguredError()) } as unknown as LlmClient; // prettier-ignore
     const service = new PatientInstructionsProposalService(context, store, pseudonymizer, failing, audit, clock); // prettier-ignore
 
     await expect(service.propose('enc-1', requester)).rejects.toBeInstanceOf(AssistantNotConfiguredError); // prettier-ignore
-    expect(store.row.text.condition).toBe('Lo escrito.');
   });
 
   it('AS-621 a trail that refuses the EXPORT row answers ASSISTANT_EXPORT_NOT_RECORDED and nothing reaches the pseudonymizer nor the model', async () => {

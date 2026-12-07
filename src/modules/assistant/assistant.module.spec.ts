@@ -8,6 +8,14 @@ import type { SigningReviewService } from './application/signing-review.service'
 import type { ConfigService } from '@nestjs/config';
 
 import { ASSISTANT_AT_SIGNING } from '../../shared/clinical/assistant-at-signing.port';
+import {
+  CLINICAL_HISTORY_CLOCK,
+  CLINICAL_HISTORY_READER,
+} from '../../shared/clinical/clinical-history.port';
+import {
+  PATIENT_INSTRUCTIONS_CLOCK,
+  PATIENT_SHEET_SOURCE,
+} from '../../shared/clinical/patient-sheet.port';
 import type { Env } from '../../shared/config/env.schema';
 
 import {
@@ -253,6 +261,26 @@ describe('what the module lends to the rest (AS-140)', () => {
     expect(Reflect.getMetadata('exports', AssistantModule)).toEqual([
       ASSISTANT_AT_SIGNING,
     ]);
+  });
+});
+
+describe('what went back to its owners (audit A11, second cut)', () => {
+  const controllers = (Reflect.getMetadata('controllers', AssistantModule) as { name: string }[]).map((c) => c.name); // prettier-ignore
+  const provided = (Reflect.getMetadata('providers', AssistantModule) as { provide?: unknown }[]).map((p) => p.provide); // prettier-ignore
+
+  it('AS-200 AS-539 the history is read from clinical-record: no controller nor reader of its own', () => {
+    expect(controllers).toContain('AssistantDiagnosisController'); // control: the walk sees them
+    expect(controllers).not.toContain('AssistantHistoryController');
+    expect(provided).not.toContain(CLINICAL_HISTORY_READER);
+    expect(provided).toContain(CLINICAL_HISTORY_CLOCK); // control: the walk sees the tokens
+  });
+
+  it("AS-405 AS-411 the sheet is patient-instructions': the proposal stays, the sheet and its store do not", () => {
+    expect(controllers).toContain('PatientInstructionsProposalController'); // control
+    expect(controllers).not.toContain('PatientInstructionsController');
+    expect(provided).not.toContain(PATIENT_SHEET_SOURCE);
+    expect(provided).toContain(PATIENT_INSTRUCTIONS_CLOCK); // control
+    expect((Reflect.getMetadata('providers', AssistantModule) as { name?: string }[]).map((p) => p.name)).not.toContain('PatientInstructionsService'); // prettier-ignore
   });
 });
 

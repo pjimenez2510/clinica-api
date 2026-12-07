@@ -8,7 +8,7 @@ import {
   chartScopeOfSurvivor,
   personCharts,
 } from '../../../shared/infrastructure/prisma/patient-chart-scope';
-import { namesAMedicine } from '../domain/patient-instructions-reading';
+import { namesAMedicine } from '../../../shared/clinical/patient-sheet';
 import type {
   DeliveredSheet,
   PatientInstructionsStore,

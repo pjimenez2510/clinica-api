@@ -10,16 +10,16 @@ import { PrismaService } from '../../../shared/infrastructure/prisma/prisma.serv
 import type {
   ClinicalHistoryQuery,
   ClinicalHistoryReader,
-} from '../application/clinical-history.reader';
+} from '../../../shared/clinical/clinical-history.port';
 import type {
   HistoryResult,
   HistoryVisit,
   PrescribedLine,
-} from '../domain/clinical-history';
+} from '../../../shared/clinical/clinical-history';
 import {
   DIAGNOSES_PER_ATTENTION,
   type SummaryAttention,
-} from '../domain/history-summary';
+} from '../../../shared/clinical/history-summary';
 
 /**
  * AS-200 to AS-207 over PostgreSQL.

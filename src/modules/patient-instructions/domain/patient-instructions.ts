@@ -12,22 +12,15 @@
  * (AS-411); this file is the only author of «Sus medicamentos».
  */
 
-import { foldText } from './problem-coding';
+import {
+  asWritten,
+  type IssuedLine,
+  type SheetText,
+} from '../../../shared/clinical/patient-sheet';
 
-/** One line of an issued receta (`ACTIVE` or `COMPLETED`), as it is stored. */
-export interface IssuedLine {
-  genericName: string;
-  concentration: string | null;
-  presentation: string | null;
-  doseText: string;
-  frequencyText: string;
-  routeCode: string | null;
-  durationDays: number | null;
-  /** AS-507, PR-125. «Uso continuo» instead of days; absent is days. */
-  continuousUse?: boolean;
-  quantity: number | null;
-  instructions: string | null;
-}
+// The sections and what the physician wrote are said as the proposal says
+// them (A11, second cut): `shared/clinical/patient-sheet.ts`.
+export type { IssuedLine, SheetText };
 
 /** One medicine of the sheet: each part a line of the receta, or `null`. */
 export interface SheetMedication {
@@ -38,14 +31,6 @@ export interface SheetMedication {
   days: string | null;
   total: string | null;
   instructions: string | null;
-}
-
-/** The four sections the physician writes, or the model proposes. */
-export interface SheetText {
-  condition: string;
-  avoid: string;
-  warningSigns: string;
-  returnWhen: string;
 }
 
 /**
@@ -121,15 +106,6 @@ export function amountOf(amount: number): string {
   return Number.isInteger(amount) ? String(amount) : String(amount).replace('.', ','); // prettier-ignore
 }
 
-/** What was typed all in capitals reads in sentence case; the rest, as written. */
-function asWritten(text: string | null): string | null {
-  const trimmed = text?.trim().replace(/[ \t]+/gu, ' ') ?? '';
-  if (trimmed === '') return null;
-  if (trimmed !== trimmed.toUpperCase()) return trimmed;
-  const lower = trimmed.toLowerCase();
-  return lower.charAt(0).toUpperCase() + lower.slice(1);
-}
-
 /** AS-406. One issued line, part by part, as the receta says it. */
 export function medicationOf(line: IssuedLine): SheetMedication {
   // AS-507. A chronic treatment says so, never a number of days.
@@ -164,56 +140,6 @@ export function medicationOf(line: IssuedLine): SheetMedication {
     total,
     instructions: asWritten(line.instructions),
   };
-}
-
-/**
- * AS-412, AS-448. What a text says, word by word: without case, accents or
- * punctuation, but with its figures whole and the signs that change their
- * meaning — «1,5 litros» is not «15 litros», «2-3 veces» is not «23 veces»,
- * «> 250» is not «< 250» and «½ vaso» is not «vaso» (clinical review).
- */
-export function sayingOf(text: string): string {
-  return (foldText(text).match(/\d+(?:[.,]\d+)?|\p{N}|[%<>≤≥+]|\p{L}+/gu) ?? []) // prettier-ignore
-    .map((token) => token.replace(',', '.'))
-    .join(' ');
-}
-
-/**
- * AS-407, AS-448. The sheet before anyone saved it: the warning signs
- * the physician already wrote in the issued recetas (PR-038) and, in «Qué
- * hacer en casa», their non-pharmacological advice (D-310 §7: the patient who
- * goes home with only page 1 of the receta still has them, on a sheet whose
- * handover is recorded). One per line and as written, a line said twice only
- * once; the other two sections empty for the physician or the model. A line
- * is never reworded: «Acuda a emergencias si…» says where to go (clinical
- * review, D-290 §7).
- */
-export function initialText(
-  warningSigns: readonly (string | null)[],
-  advice: readonly (string | null)[] = [],
-): SheetText {
-  return {
-    condition: '',
-    avoid: linesOnce(advice),
-    warningSigns: linesOnce(warningSigns),
-    returnWhen: '',
-  };
-}
-
-/** Each written line once, in its order and as written. */
-function linesOnce(texts: readonly (string | null)[]): string {
-  const said = new Set<string>();
-  const lines: string[] = [];
-  for (const written of texts.map(asWritten)) {
-    for (const line of written?.split('\n') ?? []) {
-      const sign = line.trim();
-      const saying = sayingOf(sign);
-      if (saying === '' || said.has(saying)) continue;
-      said.add(saying);
-      lines.push(sign);
-    }
-  }
-  return lines.join('\n');
 }
 
 /**

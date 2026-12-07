@@ -10,12 +10,15 @@ import type { ArrivalReferralReader, EncounterArrivalReferral } from '../../../s
 import { addDays, atWallClock, clinicalDateOf, WallClockTime } from '../../../shared/domain/clinic-time'; // prettier-ignore
 import type { HistorySummarySwitch } from '../../../shared/clinical/history-summary-switch.port'; // prettier-ignore
 import { EMPTY_CHART, type SavedVitals } from '../domain/chart-context';
-import type { HistoryResult, PrescribedLine } from '../domain/clinical-history';
-import type { SummaryAttention } from '../domain/history-summary';
+import type {
+  HistoryResult,
+  PrescribedLine,
+} from '../../../shared/clinical/clinical-history';
+import type { SummaryAttention } from '../../../shared/clinical/history-summary';
 
 import { ChartContextService, HISTORY_SENT } from './chart-context.service';
 import { EARLIER_DIAGNOSES } from './earlier-diagnoses';
-import type { ClinicalHistoryQuery, ClinicalHistoryReader } from './clinical-history.reader'; // prettier-ignore
+import type { ClinicalHistoryQuery, ClinicalHistoryReader } from '../../../shared/clinical/clinical-history.port'; // prettier-ignore
 import type { EncounterVitalsReader } from './encounter-vitals.reader';
 
 /**

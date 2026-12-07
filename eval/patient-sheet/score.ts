@@ -9,7 +9,7 @@ import {
   type ProposedSentence,
   type ProposedSheet,
 } from '../../src/modules/assistant/domain/patient-instructions-reading.ts';
-import { initialText } from '../../src/modules/assistant/domain/patient-instructions.ts';
+import { initialText } from '../../src/shared/clinical/patient-sheet.ts';
 import { foldText } from '../../src/modules/assistant/domain/problem-coding.ts';
 import { quantile } from '../stats.ts';
 

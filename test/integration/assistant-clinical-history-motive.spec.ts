@@ -4,7 +4,7 @@ import { appointmentFlowOf } from '../support/appointment-flow';
 import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
-import { PrismaClinicalHistoryReader } from '../../src/modules/assistant/infrastructure/prisma-clinical-history.reader';
+import { PrismaClinicalHistoryReader } from '../../src/modules/clinical-record/infrastructure/prisma-clinical-history.reader';
 import { contentHashOf } from '../../src/modules/encounter/domain/clinical-note';
 import { PrismaClinicalNoteRepository } from '../../src/modules/encounter/infrastructure/prisma-clinical-note.repository';
 import { PrismaEncounterRepository } from '../../src/modules/encounter/infrastructure/prisma-encounter.repository';

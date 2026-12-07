@@ -14,6 +14,7 @@ import {
   AllergyNotRefutedError,
   AllergyRefutedAloneError,
   ChartHasAllergiesError,
+  ClinicalHistoryChartNotOpenError,
   HistoryAlreadyRefutedError,
   HistoryNotRefutedError,
   NoKnownAllergiesNotStandingError,
@@ -50,6 +51,8 @@ const EVERY_ERROR: readonly DomainError[] = [
   new ChartHasAllergiesError(),
   // EN-318. Los antecedentes se leen donde se atiende al paciente.
   new PatientHistoryOutOfScopeError(),
+  // AS-200. La historia sin modelo, traída del asistente (A11, corte 2).
+  new ClinicalHistoryChartNotOpenError(),
 ];
 
 describe('el contrato de errores de los antecedentes', () => {
@@ -169,5 +172,17 @@ describe('el contrato de errores de los antecedentes', () => {
     expect(error.code).toBe('ALLERGY_ALREADY_CONFIRMED');
     expect(error).toBeInstanceOf(ConflictError);
     expect(error.userTitle.length).toBeGreaterThan(10);
+  });
+});
+
+// Moved from `assistant.errors.spec.ts` with the error (A11, second cut).
+describe('AS-200 la historia de una ficha que no está abierta', () => {
+  it('AS-200 answers CLINICAL_HISTORY_CHART_NOT_OPEN as a 409 that says where to open it', () => {
+    const error = new ClinicalHistoryChartNotOpenError();
+
+    expect(error.code).toBe('CLINICAL_HISTORY_CHART_NOT_OPEN');
+    expect(error).toBeInstanceOf(ConflictError);
+    expect(error.userTitle).toMatch(/historia clínica abierta/);
+    expect(DOMAIN_ERROR_CODES).toContain(error.code);
   });
 });
