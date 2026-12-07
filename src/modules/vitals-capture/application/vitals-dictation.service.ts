@@ -7,10 +7,6 @@ import {
   type CodingEncounter,
 } from '../../../shared/clinical/coding-context.port';
 import {
-  DictationNotHeardError,
-  DictationUnavailableError,
-} from '../domain/assistant.errors';
-import {
   AssistantEncounterClosedError,
   AssistantEncounterNotFoundError,
 } from '../../../shared/domain/errors/encounter-access.errors';
@@ -19,7 +15,7 @@ import {
   type DictatedVitals,
 } from '../domain/dictated-vitals';
 import { mergeDictation } from '../domain/dictation-merge';
-import { measuredText, sentencesOf } from '../domain/preparation-reading';
+import { measuredText } from '../domain/preparation-reading';
 
 import {
   DictationAssistant,
@@ -30,6 +26,11 @@ import {
   type DictationHeard,
   type DictationTranscriber,
 } from './dictation-transcriber.port';
+import { sentencesOf } from '../../../shared/listening/marked-lines';
+import {
+  DictationNotHeardError,
+  DictationUnavailableError,
+} from '../domain/vitals-capture.errors';
 
 /** AS-196. Two minutes of speech: the longest dictation the screen records (SigmAI). */
 export const MAX_DICTATION_SECONDS = 120;

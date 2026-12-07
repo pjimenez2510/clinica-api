@@ -9,7 +9,10 @@ import {
   type ListeningStarters,
 } from '../../../shared/listening/listening.port';
 import { NoteDraftService } from './note-draft.service';
-import { PreparationReadingService } from './preparation-reading.service';
+import {
+  PREPARATION_VITALS_READING,
+  type PreparationVitalsReading,
+} from '../../../shared/contracts/preparation-vitals-reading.port';
 import {
   ASSISTANT_SITE_SWITCH,
   type AssistantSiteSwitch,
@@ -35,7 +38,9 @@ export class SettledProposals {
     private readonly drafts: NoteDraftService,
     private readonly chart: ChartProposalService,
     @Inject(LISTENING_STARTERS) private readonly store: ListeningStarters,
-    private readonly vitals: PreparationReadingService,
+    // AS-654, AS-682. The preparation's vital signs are `vitals-capture`'s.
+    @Inject(PREPARATION_VITALS_READING)
+    private readonly vitals: PreparationVitalsReading,
     @Inject(ASSISTANT_SITE_SWITCH)
     private readonly sites: AssistantSiteSwitch,
     // AS-679. Who opened the listening, as the base holds them now.

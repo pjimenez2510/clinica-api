@@ -8,7 +8,6 @@ import {
   READER_JOIN_GAP_MS,
   TURN_GAP_MS,
 } from '../../../shared/listening/conversation';
-import { foldText } from './problem-coding';
 import { nowOf, referredBetween, referredStretches } from './referred-reading';
 import {
   HEIGHT_LEAST_TENS,
@@ -23,6 +22,7 @@ import {
   lineOf,
   type TranscriptLine,
 } from '../../../shared/listening/marked-lines';
+import { foldText } from '../../../shared/domain/folded-text';
 
 /**
  * B3 (AS-245 to AS-251). The preparation listened to, read into a proposal for
@@ -1054,42 +1054,3 @@ function joins(last: TranscriptLine, line: TranscriptLine): boolean {
 }
 
 const SENTENCE_END = /[.?!…]["»”)]*\s*$/u;
-
-/**
- * AS-250. The recogniser cuts by silences, not by turns: one line of the
- * listening can hold the nurse's question and the patient's answer. What is
- * read is each sentence — after a full stop, a question or an exclamation,
- * and before an opening «¿» or «¡» — with a start estimated by where it falls
- * in its line, so every sentence has its own minute and its own speaker. A
- * point between figures («22.5») is not the end of a sentence.
- */
-export function sentencesOf(
-  lines: readonly TranscriptLine[],
-): TranscriptLine[] {
-  return lines.flatMap((line) => {
-    const pieces = line.text
-      .split(/(?<=[.?!…])\s+|\s+(?=[¿¡])/u)
-      .map((piece) => piece.trim())
-      .filter((piece) => piece !== '');
-    if (pieces.length <= 1) return [line];
-    const span = line.endMs - line.startMs;
-    let from = 0;
-    const starts = pieces.map((piece) => {
-      const at = line.text.indexOf(piece, from);
-      from = at + piece.length;
-      return line.startMs + Math.floor((span * at) / line.text.length);
-    });
-    // Strictly increasing, however the letters fall (revisión M3): a line too
-    // short for its sentences spills past its end rather than repeat a start.
-    for (let at = 1; at < starts.length; at++) {
-      starts[at] = Math.max(starts[at]!, starts[at - 1]! + 1);
-    }
-    // AS-596. Each sentence keeps what its line says of who and of its turn.
-    return pieces.map((text, at) => ({
-      ...line,
-      startMs: starts[at]!,
-      endMs: starts[at + 1] ?? Math.max(line.endMs, starts[at]! + 1),
-      text,
-    }));
-  });
-}

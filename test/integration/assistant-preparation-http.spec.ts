@@ -18,7 +18,7 @@ import {
   type AiRunStore,
 } from '../../src/modules/ai-gateway/application/ai-run.store';
 import { LLM_CLIENT } from '../../src/shared/language-model/llm-client.port';
-import { PREPARATION_ASSISTANT } from '../../src/modules/assistant/application/preparation-reading.service';
+import { PREPARATION_ASSISTANT } from '../../src/modules/vitals-capture/application/preparation-reading.service';
 import {
   PSEUDONYMIZER,
   type Pseudonymizer,
@@ -44,7 +44,7 @@ import type { FinalPassMissing } from '../../src/modules/listening/domain/final-
 import { ASSISTANT_ENABLED } from '../../src/shared/config/assistant-enabled';
 import { buildLlmClient } from '../../src/modules/ai-gateway/ai-gateway.module';
 import { DemoLlmProvider } from '../../src/modules/assistant/infrastructure/demo/demo-llm.provider';
-import { VITALS_DEMO_ANSWERS } from '../../src/modules/assistant/infrastructure/demo/vitals-demo-answers';
+import { VITALS_DEMO_ANSWERS } from '../../src/modules/vitals-capture/infrastructure/demo/vitals-demo-answers';
 import { PseudonymizerFailedError } from '../../src/modules/assistant/domain/assistant.errors';
 import { BYTES_PER_MS } from '../../src/modules/listening/domain/listening';
 import {

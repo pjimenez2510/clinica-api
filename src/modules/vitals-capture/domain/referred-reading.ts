@@ -1,5 +1,5 @@
-import { foldText } from './problem-coding';
 import { spokenNumberRuns } from './vitals-dictation';
+import { foldText } from '../../../shared/domain/folded-text';
 
 /** The sentences of a transcript, as `sentencesOf` cuts them. */
 export const SENTENCE_END = /(?<=[.?!…])\s+|\s+(?=[¿¡])/u;

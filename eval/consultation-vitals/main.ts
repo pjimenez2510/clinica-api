@@ -12,7 +12,7 @@ import { parseArgs } from 'node:util';
 
 import type { LlmClient } from '../../src/shared/language-model/llm-client.port.ts';
 import type { Pseudonymizer } from '../../src/shared/language-model/pseudonymizer.port.ts';
-import { readConsultationVitals } from '../../src/modules/assistant/application/read-consultation-vitals.ts';
+import { readConsultationVitals } from '../../src/modules/vitals-capture/application/read-consultation-vitals.ts';
 import { AssistantSpendingCeilingReachedError } from '../../src/modules/assistant/domain/assistant.errors.ts';
 import {
   heardSentencesOf,
@@ -20,9 +20,9 @@ import {
   readConsultationByRules,
   type AnsweredConsultation,
   type ConsultationVitalsProposal,
-} from '../../src/modules/assistant/domain/consultation-vitals.ts';
+} from '../../src/modules/vitals-capture/domain/consultation-vitals.ts';
 import { DemoLlmProvider } from '../../src/modules/assistant/infrastructure/demo/demo-llm.provider.ts';
-import { VITALS_DEMO_ANSWERS } from '../../src/modules/assistant/infrastructure/demo/vitals-demo-answers.ts';
+import { VITALS_DEMO_ANSWERS } from '../../src/modules/vitals-capture/infrastructure/demo/vitals-demo-answers.ts';
 import { DEMO_PRICES } from '../../src/modules/ai-gateway/infrastructure/llm-pricing.ts';
 import { caseText } from '../case-text.ts';
 import { CASES_DIR } from '../cases.ts';

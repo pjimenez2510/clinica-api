@@ -12,14 +12,12 @@ import {
   readPreparationAnswer,
   readPreparationByRules,
   saidIn,
-  sentencesOf,
   type AnsweredPreparation,
   type PreparationProposal,
   type Provenanced,
   type SaidUnit,
 } from './preparation-reading';
 import { referredBetween, referredStretches } from './referred-reading';
-import { foldText } from './problem-coding';
 import {
   ownersOf,
   spokenNumberRuns,
@@ -29,6 +27,8 @@ import {
   lineOf,
   type TranscriptLine,
 } from '../../../shared/listening/marked-lines';
+import { sentencesOf } from '../../../shared/listening/marked-lines';
+import { foldText } from '../../../shared/domain/folded-text';
 
 /**
  * D-286 (AS-427 to AS-434). The consultation listened to, read for the Signos

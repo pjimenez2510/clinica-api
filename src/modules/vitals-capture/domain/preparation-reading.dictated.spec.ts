@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { readPreparationAnswer, sentencesOf } from './preparation-reading';
+import { readPreparationAnswer } from './preparation-reading';
 import { conversationOf } from '../../../shared/listening/marked-lines';
+import { sentencesOf } from '../../../shared/listening/marked-lines';
 
 /** AS-457. A dictation read with the preparation's barrier, in dictation mode. */
 function read(

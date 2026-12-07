@@ -26,7 +26,6 @@ import { type UnheardStretch } from '../../../shared/listening/transcript';
 import {
   readingLinesOf,
   readPreparationByRules,
-  sentencesOf,
   type PreparationProposal,
   type Speaker,
 } from '../domain/preparation-reading';
@@ -55,6 +54,7 @@ import {
   type TranscriptLine,
 } from '../../../shared/listening/marked-lines';
 import { ASSISTANT_DEMO } from '../../../shared/config/assistant-demo';
+import { sentencesOf } from '../../../shared/listening/marked-lines';
 
 /** AS-251. How long the person preparing waits for the assistant before the rules read. */
 export const PREPARATION_READING_LIMIT_MS = 20_000;

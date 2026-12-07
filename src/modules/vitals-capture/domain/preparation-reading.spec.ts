@@ -4,13 +4,13 @@ import {
   readPreparationAnswer,
   readPreparationByRules,
   saidIn,
-  sentencesOf,
   type AnsweredPreparation,
 } from './preparation-reading';
 import {
   conversationOf,
   type TranscriptLine,
 } from '../../../shared/listening/marked-lines';
+import { sentencesOf } from '../../../shared/listening/marked-lines';
 
 /** An invented preparation: the nurse asks, the patient answers. */
 const LINES: TranscriptLine[] = [

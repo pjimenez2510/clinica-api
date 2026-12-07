@@ -4,8 +4,8 @@ import {
   CONSULTATION_ROLES,
   type ConsultationVitalsProposal,
   type HeardLine,
-} from '../../src/modules/assistant/domain/consultation-vitals.ts';
-import { PREPARATION_FIELDS } from '../../src/modules/assistant/domain/preparation-reading.ts';
+} from '../../src/modules/vitals-capture/domain/consultation-vitals.ts';
+import { PREPARATION_FIELDS } from '../../src/modules/vitals-capture/domain/preparation-reading.ts';
 import { wilson, type Interval } from '../stats.ts';
 
 /**

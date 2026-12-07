@@ -1,16 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import { CHART_INSTRUCTIONS } from './chart-background.prompts';
-import { CONSULTATION_VITALS_INSTRUCTIONS } from './consultation-vitals.prompts';
 import { DRAFT_INSTRUCTIONS } from './note-draft.prompts';
 import { QUESTIONS_INSTRUCTIONS } from './note-questions.prompts';
 import { EXAMS_INSTRUCTIONS } from './order-reading.prompts';
 import { PATIENT_INSTRUCTIONS_INSTRUCTIONS } from './patient-instructions.prompts';
 import { PLACEHOLDER_RULE } from '../../../shared/language-model/placeholder-rule.prompts';
-import {
-  DICTATION_INSTRUCTIONS,
-  PREPARATION_INSTRUCTIONS,
-} from './preparation-reading.prompts';
 import { LINES_INSTRUCTIONS } from './prescription-reading.prompts';
 import { PROBLEMS_INSTRUCTIONS } from './problem-coding.prompts';
 
@@ -21,9 +16,6 @@ const READINGS = {
   prescription: LINES_INSTRUCTIONS,
   exams: EXAMS_INSTRUCTIONS,
   chart: CHART_INSTRUCTIONS,
-  preparation: PREPARATION_INSTRUCTIONS,
-  dictation: DICTATION_INSTRUCTIONS,
-  vitals: CONSULTATION_VITALS_INSTRUCTIONS,
   sheet: PATIENT_INSTRUCTIONS_INSTRUCTIONS,
 };
 

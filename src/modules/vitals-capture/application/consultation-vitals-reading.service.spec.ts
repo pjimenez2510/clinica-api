@@ -7,7 +7,6 @@ import type {
   CodingEncounterStatus,
 } from '../../../shared/clinical/coding-context.port';
 import type { RecordingAuthorization } from '../../../shared/clinical/recording-authorization.port';
-import { LlmCallFailed } from '../domain/assistant.errors';
 import { AssistantRecordingNotAuthorizedError } from '../../../shared/domain/errors/recording-authorization.errors';
 import {
   AssistantEncounterClosedError,
@@ -28,6 +27,7 @@ import {
   AssistantTranscriptEmptyError,
   AssistantTranscriptNotSettledError,
 } from '../../../shared/domain/errors/transcript-reading.errors';
+import { LlmCallFailed } from '../../../shared/domain/errors/language-model.errors';
 
 const ENCOUNTER_ID = '01900000-0000-7000-8000-000000000002';
 const DOCTOR = 'a-doctor';

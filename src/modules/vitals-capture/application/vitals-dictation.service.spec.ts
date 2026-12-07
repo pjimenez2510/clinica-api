@@ -6,10 +6,6 @@ import type {
   CodingEncounterStatus,
 } from '../../../shared/clinical/coding-context.port';
 import {
-  DictationNotHeardError,
-  DictationUnavailableError,
-} from '../domain/assistant.errors';
-import {
   AssistantEncounterClosedError,
   AssistantEncounterNotFoundError,
 } from '../../../shared/domain/errors/encounter-access.errors';
@@ -20,6 +16,10 @@ import {
   MAX_DICTATION_SECONDS,
   VitalsDictationService,
 } from './vitals-dictation.service';
+import {
+  DictationNotHeardError,
+  DictationUnavailableError,
+} from '../domain/vitals-capture.errors';
 
 const ENCOUNTER_ID = '01900000-0000-7000-8000-000000000001';
 const RECORDING = Buffer.from('a recording');

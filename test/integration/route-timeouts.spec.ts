@@ -11,11 +11,11 @@ import { READING_LIMIT_MS } from '../../src/modules/assistant/application/diagno
 import { QUESTIONS_LIMIT_MS } from '../../src/modules/assistant/application/note-question.service';
 import { ORDER_READING_LIMIT_MS } from '../../src/modules/assistant/application/order-proposal.service';
 import { PATIENT_INSTRUCTIONS_READING_LIMIT_MS } from '../../src/modules/assistant/application/patient-instructions-proposal.service';
-import { PREPARATION_READING_LIMIT_MS } from '../../src/modules/assistant/application/preparation-reading.service';
+import { PREPARATION_READING_LIMIT_MS } from '../../src/modules/vitals-capture/application/preparation-reading.service';
 import { PRESCRIPTION_READING_LIMIT_MS } from '../../src/modules/assistant/application/prescription-proposal.service';
 import { SIGN_WAITS_FOR_TRANSCRIPT_MS } from '../../src/modules/assistant/application/signing-review.service';
 import { PREPARATION_CHART_LIMIT_MS } from '../../src/modules/assistant/application/chart-proposal.service';
-import { DICTATION_ROUTE_BUDGET_MS } from '../../src/modules/assistant/application/vitals-dictation.service';
+import { DICTATION_ROUTE_BUDGET_MS } from '../../src/modules/vitals-capture/application/vitals-dictation.service';
 import { ISSUANCE_TRANSACTION_BUDGET } from '../../src/modules/billing/domain/issuance-budget';
 import {
   TRANSCRIPT_ERASURE_LIMIT_MS,
@@ -43,7 +43,7 @@ const LONG_WORK: { route: string; limitMs: number; limitName: string }[] = [
   { route: 'AssistantOrdersController.read', limitMs: ORDER_READING_LIMIT_MS, limitName: 'ORDER_READING_LIMIT_MS' }, // prettier-ignore
   { route: 'AssistantNoteQuestionsController.check', limitMs: QUESTIONS_LIMIT_MS, limitName: 'QUESTIONS_LIMIT_MS' }, // prettier-ignore
   { route: 'PatientInstructionsProposalController.propose', limitMs: PATIENT_INSTRUCTIONS_READING_LIMIT_MS, limitName: 'PATIENT_INSTRUCTIONS_READING_LIMIT_MS' }, // prettier-ignore
-  { route: 'AssistantPreparationController.readPreparation', limitMs: PREPARATION_READING_LIMIT_MS, limitName: 'PREPARATION_READING_LIMIT_MS' }, // prettier-ignore
+  { route: 'AssistantPreparationReadingController.readPreparation', limitMs: PREPARATION_READING_LIMIT_MS, limitName: 'PREPARATION_READING_LIMIT_MS' }, // prettier-ignore
   { route: 'AssistantPreparationController.readChart', limitMs: PREPARATION_CHART_LIMIT_MS, limitName: 'PREPARATION_CHART_LIMIT_MS' }, // prettier-ignore
   { route: 'AssistantVitalsDictationController.dictate', limitMs: DICTATION_ROUTE_BUDGET_MS, limitName: 'DICTATION_ROUTE_BUDGET_MS' }, // prettier-ignore
   { route: 'ClinicalNoteController.sign', limitMs: SIGN_WAITS_FOR_TRANSCRIPT_MS, limitName: 'SIGN_WAITS_FOR_TRANSCRIPT_MS' }, // prettier-ignore

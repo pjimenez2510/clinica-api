@@ -10,13 +10,13 @@ import {
   readingLinesOf,
   readPreparationAnswer,
   readPreparationByRules,
-  sentencesOf,
   type AnsweredPreparation,
 } from './preparation-reading';
 import {
   type TranscriptLine,
   conversationOf,
 } from '../../../shared/listening/marked-lines';
+import { sentencesOf } from '../../../shared/listening/marked-lines';
 
 /** The service's way: turns, as the readers join them, into lines (AS-596). */
 const linesOf = (words = AUTHOR_PREPARATION_WORDS) =>

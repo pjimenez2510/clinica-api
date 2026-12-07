@@ -1,5 +1,4 @@
 import './infrastructure/assistant.constraints';
-import express from 'express';
 import {
   ASSISTANT_INSTANCE_LOCK,
   type AssistantInstanceLock,
@@ -24,7 +23,6 @@ import {
   Optional,
   type Type,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 
 import {
   AI_EXCHANGE_PURGE,
@@ -35,7 +33,6 @@ import { CurrentUserService } from '../../shared/authorisation/current-user.serv
 import { ASSISTANT_AT_SIGNING } from '../../shared/clinical/assistant-at-signing.port';
 import { assistantDemoProvider } from '../../shared/config/assistant-demo';
 import { assistantEnabledProvider } from '../../shared/config/assistant-enabled';
-import type { Env } from '../../shared/config/env.schema';
 import { DomainError } from '../../shared/domain/errors/domain-error';
 import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/prisma-access-audit.recorder';
 
@@ -84,40 +81,17 @@ import { ASSISTANT_QUALITY_READER } from './application/assistant-quality.reader
 import { AssistantQualityService } from './application/assistant-quality.service';
 import { AssistantQualityController } from './assistant-quality.controller';
 import { PrismaAssistantQualityReader } from './infrastructure/prisma-assistant-quality.reader';
-import { AssistantVitalsDictationController } from './assistant-vitals-dictation.controller';
-import { MAX_DICTATION_BYTES } from './http/limits';
-import {
-  DICTATION_TRANSCRIBER,
-  type DictationTranscriber,
-} from './application/dictation-transcriber.port';
-import { VitalsDictationService } from './application/vitals-dictation.service';
-import {
-  DICTATION_ASSISTANT_ON,
-  DictationAssistant,
-} from './application/dictation-assistant';
 import { PATIENT_INSTRUCTIONS_CLOCK } from '../../shared/clinical/patient-sheet.port';
 import { PatientInstructionsProposalService } from './application/patient-instructions-proposal.service';
 import { PatientInstructionsProposalController } from './patient-instructions-proposal.controller';
-import { dictationTranscriberFor } from './infrastructure/clinica-ai.dictation-transcriber';
-import { AssistantConsultationVitalsController } from './assistant-consultation-vitals.controller';
 import { AssistantPreparationController } from './assistant-preparation.controller';
 import { AssistantStatusController } from './assistant-status.controller';
-import {
-  PREPARATION_ASSISTANT,
-  PreparationReadingService,
-} from './application/preparation-reading.service';
-import {
-  CONSULTATION_VITALS_ASSISTANT,
-  CONSULTATION_VITALS_ON,
-  ConsultationVitalsReadingService,
-} from './application/consultation-vitals-reading.service';
 import {
   SUGGESTION_CLOCK,
   SuggestionService,
 } from './application/suggestion.service';
 import { SUGGESTION_STORE } from './application/suggestion.store';
 import { PrismaSuggestionStore } from './infrastructure/prisma-suggestion.store';
-import { consultationVitalsSwitches } from './consultation-vitals-switches';
 import { asEverySite } from '../../shared/authorisation/database-site-scope';
 
 /**
@@ -131,14 +105,6 @@ import { asEverySite } from '../../shared/authorisation/database-site-scope';
  */
 /** AS-015. Once a day: the retention is counted in days. */
 const PURGE_EVERY_MS = 86_400_000;
-
-const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
-  consultationVitalsSwitches({
-    ASSISTANT_CONSULTATION_VITALS: config.get('ASSISTANT_CONSULTATION_VITALS', { infer: true }) === true, // prettier-ignore
-    ASSISTANT_CONSULTATION_VITALS_REMOTE: config.get('ASSISTANT_CONSULTATION_VITALS_REMOTE', { infer: true }) === true, // prettier-ignore
-    ASSISTANT_ALLOW_REMOTE: config.get('ASSISTANT_ALLOW_REMOTE', { infer: true }) === true, // prettier-ignore
-    ASSISTANT_FAKE_PROVIDER: config.get('ASSISTANT_FAKE_PROVIDER', { infer: true }) === true, // prettier-ignore
-  });
 
 /**
  * `@Global` FOR ONE TOKEN, `ASSISTANT_AT_SIGNING` (E1): `encounter` asks it
@@ -155,9 +121,7 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     AssistantPrescriptionController,
     AssistantOrdersController,
     AssistantCertificateController,
-    AssistantVitalsDictationController,
     AssistantPreparationController,
-    AssistantConsultationVitalsController,
     // AS-345 (E19). Outside the switch too: it reads what was registered.
     AssistantQualityController,
     PatientInstructionsProposalController,
@@ -187,31 +151,6 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     // the orders of the attention, read; the order is written by `orders`.
     OrderProposalService,
     CurrentUserService,
-    // AS-245 to AS-252 (B3). The preparation read into a proposal.
-    {
-      provide: PREPARATION_ASSISTANT,
-      inject: [ConfigService],
-      useFactory: (config: ConfigService<Env, true>): boolean =>
-        config.get('ASSISTANT_FAKE_PROVIDER', { infer: true }) === true ||
-        (config.get('ASSISTANT_ALLOW_REMOTE', { infer: true }) === true &&
-          config.get('ASSISTANT_PREPARATION_REMOTE', { infer: true }) === true),
-    },
-    PreparationReadingService,
-    // AS-427 to AS-435 (D-286). The consultation read for Signos.
-    // AS-439. On only where the assistant reads: never the rules alone.
-    {
-      provide: CONSULTATION_VITALS_ON,
-      inject: [ConfigService],
-      useFactory: (config: ConfigService<Env, true>): boolean =>
-        consultationVitalsSwitchesOf(config).on,
-    },
-    {
-      provide: CONSULTATION_VITALS_ASSISTANT,
-      inject: [ConfigService],
-      useFactory: (config: ConfigService<Env, true>): boolean =>
-        consultationVitalsSwitchesOf(config).byAssistant,
-    },
-    ConsultationVitalsReadingService,
     // AS-086 to AS-097. The draft of the note (C2), told by the listening.
     { provide: NOTE_DRAFT_STORE, useClass: PrismaNoteDraftStore },
     { provide: NOTE_DRAFT_CLOCK, useValue: () => new Date() },
@@ -236,24 +175,6 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     // AS-539. The chart context reads the history `clinical-record` gives
     // (`CLINICAL_HISTORY_READER`), on this module's clock.
     { provide: CLINICAL_HISTORY_CLOCK, useValue: () => new Date() },
-    // AS-180 to AS-186 (B2). The dictated vital signs: clinica-ai transcribes,
-    // the assistant reads (E27) and the rules when it cannot; nothing kept.
-    {
-      provide: DICTATION_TRANSCRIBER,
-      inject: [ConfigService],
-      useFactory: buildDictationTranscriber,
-    },
-    // AS-457, AS-458 (E27). The assistant reads the dictation first.
-    {
-      provide: DICTATION_ASSISTANT_ON,
-      inject: [ConfigService],
-      useFactory: (config: ConfigService<Env, true>): boolean =>
-        config.get('ASSISTANT_FAKE_PROVIDER', { infer: true }) === true ||
-        (config.get('ASSISTANT_ALLOW_REMOTE', { infer: true }) === true &&
-          config.get('ASSISTANT_DICTATION_REMOTE', { infer: true }) === true),
-    },
-    DictationAssistant,
-    VitalsDictationService,
     // AS-411, AS-574. The proposal reads the sheet `patient-instructions`
     // lends (`PATIENT_SHEET_SOURCE`), on this module's clock.
     { provide: PATIENT_INSTRUCTIONS_CLOCK, useValue: () => new Date() },
@@ -300,7 +221,12 @@ export class AssistantModule
    *   AS-439, AS-548);
    * - `patientSheets`: what the proposal of the patient's sheet reads of the
    *   attention (AS-411, AS-414, AS-574), `PATIENT_SHEET_SOURCE` — the sheet
-   *   itself is `patient-instructions`' (audit A11, second cut).
+   *   itself is `patient-instructions`' (audit A11, second cut);
+   * - `listening`: the conversations, the capture at a signature, the settled
+   *   transcripts and the instance lock (audit A11, third cut);
+   * - `vitalsCapture`: the preparation's vital signs, read once its
+   *   transcript settles (AS-654, AS-682), `PREPARATION_VITALS_READING` —
+   *   the readings of the vital signs are `vitals-capture`'s (fourth cut).
    */
   static withOwners(owners: {
     privacy: Type | DynamicModule;
@@ -313,6 +239,7 @@ export class AssistantModule
     aiGateway: Type | DynamicModule;
     patientSheets: Type | DynamicModule;
     listening: Type | DynamicModule;
+    vitalsCapture: Type | DynamicModule;
   }): DynamicModule {
     return {
       module: AssistantModule,
@@ -327,6 +254,7 @@ export class AssistantModule
         owners.aiGateway,
         owners.patientSheets,
         owners.listening,
+        owners.vitalsCapture,
       ],
     };
   }
@@ -360,18 +288,9 @@ export class AssistantModule
         AssistantPrescriptionController,
         AssistantOrdersController,
         AssistantCertificateController,
-        AssistantVitalsDictationController,
         AssistantPreparationController,
-        AssistantConsultationVitalsController,
         PatientInstructionsProposalController,
       );
-    // AS-186. The recording as raw bytes, whatever its type, capped at the
-    // socket: a larger one is the parser's 413 before it reaches clinica-ai
-    // (as DOC-052). Mounted after the switch, so an assistant that is off
-    // still answers 404 first.
-    consumer
-      .apply(express.raw({ type: () => true, limit: MAX_DICTATION_BYTES }))
-      .forRoutes(AssistantVitalsDictationController);
   }
 
   /**
@@ -461,24 +380,4 @@ export class AssistantModule
       );
     }
   }
-}
-
-type Config = ConfigService<Env, true>;
-
-/** AS-186. Long enough for two minutes of speech on this machine's recogniser. */
-const DICTATION_TIMEOUT_MS = 60_000;
-
-/**
- * AS-186. `clinica-ai`'s short dictation with the shared secret; without the
- * secret nothing is sent and «Dictar» says the recogniser is not available.
- */
-export function buildDictationTranscriber(
-  config: Config,
-): DictationTranscriber {
-  return dictationTranscriberFor({
-    url: config.get('ASSISTANT_AI_SERVICE_URL', { infer: true }),
-    secret:
-      config.get('ASSISTANT_AI_SERVICE_SECRET', { infer: true }) || undefined,
-    timeoutMs: DICTATION_TIMEOUT_MS,
-  });
 }

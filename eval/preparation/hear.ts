@@ -1,5 +1,5 @@
-import type { DictationTranscriber } from '../../src/modules/assistant/application/dictation-transcriber.port.ts';
-import type { Speaker } from '../../src/modules/assistant/domain/preparation-reading.ts';
+import type { DictationTranscriber } from '../../src/modules/vitals-capture/application/dictation-transcriber.port.ts';
+import type { Speaker } from '../../src/modules/vitals-capture/domain/preparation-reading.ts';
 import { speak } from '../dictation/hear.ts';
 
 import type { PreparationCase } from './cases.ts';

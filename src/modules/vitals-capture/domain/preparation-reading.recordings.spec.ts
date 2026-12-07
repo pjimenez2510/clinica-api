@@ -11,9 +11,9 @@ import {
   readingLinesOf,
   readPreparationByRules,
   saidIn,
-  sentencesOf,
   type PreparationProposal,
 } from './preparation-reading';
+import { sentencesOf } from '../../../shared/listening/marked-lines';
 
 /**
  * E53. The preparations of the ten recordings of 03-11-2026 (invented

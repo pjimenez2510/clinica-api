@@ -7,7 +7,7 @@ import type {
 import {
   DictationNotHeardError,
   DictationUnavailableError,
-} from '../domain/assistant.errors';
+} from '../domain/vitals-capture.errors';
 
 /** AS-180. What `clinica-ai` answers (`contracts/openapi.json`, `Transcription`). */
 const answerSchema = z.object({

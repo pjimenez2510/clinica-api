@@ -1,13 +1,10 @@
-import { PseudonymizerFailedError } from '../domain/assistant.errors';
 import { unshiftDates } from '../../../shared/language-model/date-restore';
 import { type UnheardStretch } from '../../../shared/listening/transcript';
 import {
   readingLinesOf,
   readPreparationAnswer,
-  sentencesOf,
   type PreparationProposal,
 } from '../domain/preparation-reading';
-import { carriesAnIdentifier } from '../domain/problem-coding';
 
 import type {
   LlmClient,
@@ -32,6 +29,9 @@ import {
   type TranscriptLine,
 } from '../../../shared/listening/marked-lines';
 import { PREPARATION_PURPOSE } from '../../../shared/language-model/preparation-purpose';
+import { sentencesOf } from '../../../shared/listening/marked-lines';
+import { carriesAnIdentifier } from '../../../shared/language-model/identifiers';
+import { PseudonymizerFailedError } from '../../../shared/domain/errors/language-model.errors';
 
 export interface PreparationReadingDependencies {
   pseudonymizer: Pseudonymizer;

@@ -1,4 +1,3 @@
-import { PseudonymizerFailedError } from '../domain/assistant.errors';
 import {
   heardSentencesOf,
   readConsultationAnswer,
@@ -7,7 +6,6 @@ import {
 } from '../domain/consultation-vitals';
 import { unshiftDates } from '../../../shared/language-model/date-restore';
 import { type UnheardStretch } from '../../../shared/listening/transcript';
-import { carriesAnIdentifier } from '../domain/problem-coding';
 
 import {
   CONSULTATION_VITALS_INSTRUCTIONS,
@@ -27,6 +25,8 @@ import {
 } from '../../../shared/language-model/pseudonymizer.port';
 import { withUnheard } from '../../../shared/language-model/placeholder-rule.prompts';
 import { conversationOf } from '../../../shared/listening/marked-lines';
+import { carriesAnIdentifier } from '../../../shared/language-model/identifiers';
+import { PseudonymizerFailedError } from '../../../shared/domain/errors/language-model.errors';
 
 export interface ConsultationVitalsDependencies {
   pseudonymizer: Pseudonymizer;

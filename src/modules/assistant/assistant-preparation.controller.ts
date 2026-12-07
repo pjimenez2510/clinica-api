@@ -31,7 +31,6 @@ import {
   type ListeningRequester,
   type PreparationListeningScreen,
 } from '../../shared/listening/listening.port';
-import { PreparationReadingService } from './application/preparation-reading.service';
 import {
   ChartProposalService,
   type ChartRequester,
@@ -50,7 +49,6 @@ import {
   ListeningDto,
   ListeningTicketDto,
 } from '../../shared/http/listening/listening.dto';
-import { PreparationReadingDto } from './dto/preparation.dto';
 
 /** AS-623. The chart's reading is awaited: the service's limit, and a margin. */
 const PREPARATION_CHART_ROUTE_MS = 95_000;
@@ -73,7 +71,6 @@ export class AssistantPreparationController {
     // answers these two routes, which keep their operationId here (A11).
     @Inject(PREPARATION_LISTENING_SCREEN)
     private readonly screen: PreparationListeningScreen,
-    private readonly reading: PreparationReadingService,
     private readonly currentUser: CurrentUserService,
     @Inject(ASSISTANT_SITE_SWITCH)
     private readonly siteSwitch: AssistantSiteSwitch,
@@ -107,34 +104,6 @@ export class AssistantPreparationController {
     @Req() req: Request,
   ): Promise<ListeningDto> {
     return this.screen.read(encounterId, await this.requester(req));
-  }
-
-  /**
-   * AS-245. The preparation read into a proposal for the taking's form; it
-   * writes nothing (P1) and keeps nothing (AS-252).
-   */
-  @Post('preparation-reading')
-  // AS-252. What was said is the patient's readings: no cache keeps it.
-  @Header('Cache-Control', 'no-store')
-  @RequirePermission('assistant:dictate-vitals', 'query')
-  @Throttle({ long: { ttl: 60_000, limit: 30 } })
-  // AS-251. Above the 20 s the assistant is waited for, so the rules answer
-  // and not the global 15 s of every other route.
-  @Timeout(30_000)
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Leer la preparación escuchada como propuesta para la toma; no guarda nada' }) // prettier-ignore
-  @ApiOkResponse({ type: PreparationReadingDto })
-  async readPreparation(
-    @Param('encounterId', ParseUUIDPipe) encounterId: string,
-    @Req() req: Request,
-  ): Promise<PreparationReadingDto> {
-    const requester = await this.requester(req);
-    return this.reading.read(encounterId, {
-      userId: requester.userId,
-      sites: requester.writeSites,
-      ip: requester.ip,
-      userAgent: requester.userAgent,
-    });
   }
 
   /**

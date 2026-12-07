@@ -17,7 +17,7 @@ import { readPatientSheet } from '../../src/modules/assistant/application/read-p
 import { AssistantSpendingCeilingReachedError } from '../../src/modules/assistant/domain/assistant.errors.ts';
 import type { ProposedSheet } from '../../src/modules/assistant/domain/patient-instructions-reading.ts';
 import { DemoLlmProvider } from '../../src/modules/assistant/infrastructure/demo/demo-llm.provider.ts';
-import { VITALS_DEMO_ANSWERS } from '../../src/modules/assistant/infrastructure/demo/vitals-demo-answers.ts';
+import { VITALS_DEMO_ANSWERS } from '../../src/modules/vitals-capture/infrastructure/demo/vitals-demo-answers.ts';
 import { DEMO_PRICES } from '../../src/modules/ai-gateway/infrastructure/llm-pricing.ts';
 import { PROVIDER_CHAIN } from '../../src/modules/ai-gateway/infrastructure/model-routing.ts';
 import { caseText } from '../case-text.ts';

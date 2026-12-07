@@ -27,7 +27,7 @@ import {
   examsAnswer,
   MOST_EXAMS,
 } from '../../src/modules/assistant/application/order-reading.prompts.ts';
-import { PREPARATION_PROMPT_VERSION } from '../../src/modules/assistant/application/preparation-reading.prompts.ts';
+import { PREPARATION_PROMPT_VERSION } from '../../src/modules/vitals-capture/application/preparation-reading.prompts.ts';
 import {
   candidatesContext,
   LINES_INSTRUCTIONS,
@@ -58,7 +58,7 @@ import {
   problemLine,
   problemsAnswer,
 } from '../../src/modules/assistant/application/problem-coding.prompts.ts';
-import { preparationRequest } from '../../src/modules/assistant/application/read-preparation.ts';
+import { preparationRequest } from '../../src/modules/vitals-capture/application/read-preparation.ts';
 import { readCertificate } from '../../src/modules/assistant/domain/certificate-reading.ts';
 import { backedChart } from '../../src/modules/assistant/domain/chart-background.ts';
 import {
@@ -77,8 +77,7 @@ import {
 import {
   PREPARATION_FIELDS,
   readPreparationAnswer,
-  sentencesOf,
-} from '../../src/modules/assistant/domain/preparation-reading.ts';
+} from '../../src/modules/vitals-capture/domain/preparation-reading.ts';
 import {
   backedAdvice,
   backedLines,
@@ -124,6 +123,7 @@ import {
   preparationOf as heardInSignos,
   type TranscriptLine,
 } from '../../src/shared/listening/marked-lines';
+import { sentencesOf } from '../../src/shared/listening/marked-lines';
 import { type Reading, scoreReading, scoredFact, substanceNames, type ShownChart, type ShownLine, type Verdict } from './score.ts'; // prettier-ignore
 
 /** One second per line on the listening's clock, as in `examenes-nota`. */

@@ -2,10 +2,10 @@ import { neutralisedData } from '../language-model/data-blocks';
 import type { Speaker, SpeakerSource, UnheardStretch } from './transcript';
 
 /*
- * Moved from `modules/assistant/domain/note-draft.ts` (audit A11, fourth cut):
- * how a reader puts the conversation to a model —each line behind the marker
+ * Moved from `modules/assistant/domain/note-draft.ts` (audit A11, fourth cut), and
+ * `sentencesOf` from `vitals-capture`'s preparation reading: how a reader puts the conversation to a model —each line behind the marker
  * it cites, the stretches not heard in their place— and how a cited marker
- * is read back. The draft, the preparation and the consultation's vital
+ * is read back, and a line cut into its sentences. The draft, the preparation and the consultation's vital
  * signs read it the same way.
  */
 
@@ -126,4 +126,43 @@ export function lineOf(
     .replace(/^\[|\]$/g, '')
     .toUpperCase();
   return markers.get(marker) ?? null;
+}
+
+/**
+ * AS-250. The recogniser cuts by silences, not by turns: one line of the
+ * listening can hold the nurse's question and the patient's answer. What is
+ * read is each sentence — after a full stop, a question or an exclamation,
+ * and before an opening «¿» or «¡» — with a start estimated by where it falls
+ * in its line, so every sentence has its own minute and its own speaker. A
+ * point between figures («22.5») is not the end of a sentence.
+ */
+export function sentencesOf(
+  lines: readonly TranscriptLine[],
+): TranscriptLine[] {
+  return lines.flatMap((line) => {
+    const pieces = line.text
+      .split(/(?<=[.?!…])\s+|\s+(?=[¿¡])/u)
+      .map((piece) => piece.trim())
+      .filter((piece) => piece !== '');
+    if (pieces.length <= 1) return [line];
+    const span = line.endMs - line.startMs;
+    let from = 0;
+    const starts = pieces.map((piece) => {
+      const at = line.text.indexOf(piece, from);
+      from = at + piece.length;
+      return line.startMs + Math.floor((span * at) / line.text.length);
+    });
+    // Strictly increasing, however the letters fall (revisión M3): a line too
+    // short for its sentences spills past its end rather than repeat a start.
+    for (let at = 1; at < starts.length; at++) {
+      starts[at] = Math.max(starts[at]!, starts[at - 1]! + 1);
+    }
+    // AS-596. Each sentence keeps what its line says of who and of its turn.
+    return pieces.map((text, at) => ({
+      ...line,
+      startMs: starts[at]!,
+      endMs: starts[at + 1] ?? Math.max(line.endMs, starts[at]! + 1),
+      text,
+    }));
+  });
 }

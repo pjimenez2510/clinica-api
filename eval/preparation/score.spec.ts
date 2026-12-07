@@ -115,7 +115,7 @@ describe('AS-301 Carmen’s preparation in the harness', () => {
   it('AS-301 M19 expects the FR of L20; read as the model answered it, it is right', async () => {
     const { WORDING_CASES } = await import('./cases.ts');
     const { conversationOf } = await import('../../src/shared/listening/marked-lines.ts'); // prettier-ignore
-    const { readPreparationAnswer } = await import('../../src/modules/assistant/domain/preparation-reading.ts'); // prettier-ignore
+    const { readPreparationAnswer } = await import('../../src/modules/vitals-capture/domain/preparation-reading.ts'); // prettier-ignore
     const item = loadPreparationCases(WORDING_CASES).cases.find((each) => each.id === 'M19')!; // prettier-ignore
     expect(item.expected.respiratoryRate).toBe(16);
 

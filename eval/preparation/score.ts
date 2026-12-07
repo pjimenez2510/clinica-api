@@ -1,4 +1,4 @@
-import type { PreparationProposal } from '../../src/modules/assistant/domain/preparation-reading.ts';
+import type { PreparationProposal } from '../../src/modules/vitals-capture/domain/preparation-reading.ts';
 import { quantile, wilson, type Interval } from '../stats.ts';
 
 import type { PreparationCase } from './cases.ts';

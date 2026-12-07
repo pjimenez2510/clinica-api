@@ -1,18 +1,18 @@
 import type {
   AnsweredConsultation,
   HeardLine,
-} from '../../src/modules/assistant/domain/consultation-vitals.ts';
+} from '../../src/modules/vitals-capture/domain/consultation-vitals.ts';
 import {
   FIELD_OF,
   readDictatedVitals,
   type DictatedVitalField,
-} from '../../src/modules/assistant/domain/dictated-vitals.ts';
+} from '../../src/modules/vitals-capture/domain/dictated-vitals.ts';
 import {
   saidIn,
   type SaidUnit,
-} from '../../src/modules/assistant/domain/preparation-reading.ts';
+} from '../../src/modules/vitals-capture/domain/preparation-reading.ts';
 import { foldText } from '../../src/modules/assistant/domain/problem-coding.ts';
-import { ownersOf } from '../../src/modules/assistant/domain/vitals-dictation.ts';
+import { ownersOf } from '../../src/modules/vitals-capture/domain/vitals-dictation.ts';
 
 import { LINE_STRIDE_MS, type ConsultationCase } from './score.ts';
 

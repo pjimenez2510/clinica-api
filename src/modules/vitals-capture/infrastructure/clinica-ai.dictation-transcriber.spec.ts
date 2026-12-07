@@ -1,14 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
-  DictationNotHeardError,
-  DictationUnavailableError,
-} from '../domain/assistant.errors';
-
-import {
   ClinicaAiDictationTranscriber,
   dictationTranscriberFor,
 } from './clinica-ai.dictation-transcriber';
+import {
+  DictationNotHeardError,
+  DictationUnavailableError,
+} from '../domain/vitals-capture.errors';
 
 const URL_ = 'http://127.0.0.1:8100';
 const SECRET = 's'.repeat(64);

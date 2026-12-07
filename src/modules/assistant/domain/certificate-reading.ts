@@ -1,5 +1,5 @@
-import { sentencesOf } from './preparation-reading';
 import { type TranscriptLine } from '../../../shared/listening/marked-lines';
+import { sentencesOf } from '../../../shared/listening/marked-lines';
 
 /**
  * AS-299 (D-265 §4). The certificate the physician says aloud, read by rules
