@@ -9,7 +9,7 @@ import { afterEach, describe, expect, inject, it, vi } from 'vitest';
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/bootstrap';
 import { ASSISTANT_ENABLED } from '../../src/shared/config/assistant-enabled';
-import { PgAssistantInstanceLock } from '../../src/modules/assistant/infrastructure/pg-assistant-instance.lock';
+import { PgAssistantInstanceLock } from '../../src/shared/infrastructure/assistant-instance/pg-assistant-instance.lock';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';

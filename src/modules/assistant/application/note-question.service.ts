@@ -23,17 +23,19 @@ import {
 } from '../../../shared/clinical/note-draft-context.port';
 import { DomainError } from '../../../shared/domain/errors/domain-error';
 import {
-  AssistantEncounterClosedError,
-  AssistantEncounterNotFoundError,
   AssistantNoteNotOpenError,
-  AssistantNotEncounterOwnerError,
   AssistantProposalNotKeptError,
   AssistantReadingInProgressError,
   AssistantTranscriptEmptyError,
   SuggestionNotFoundError,
-  AssistantRecordingNotAuthorizedError,
   AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
+import { AssistantRecordingNotAuthorizedError } from '../../../shared/domain/errors/recording-authorization.errors';
+import {
+  AssistantEncounterClosedError,
+  AssistantEncounterNotFoundError,
+  AssistantNotEncounterOwnerError,
+} from '../../../shared/domain/errors/encounter-access.errors';
 import {
   carriesSummary,
   chartBlock,
@@ -56,7 +58,7 @@ import { LexiconCache } from './lexicon-cache';
 import {
   LISTENING_CONVERSATION,
   type ListeningConversation,
-} from './conversation.service';
+} from '../../../shared/listening/conversation.port';
 import {
   LLM_CLIENT,
   type LlmClient,

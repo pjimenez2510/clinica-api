@@ -15,17 +15,19 @@ import type {
 } from '../../../shared/clinical/note-draft-context.port';
 import { pruneToAllowlist } from '../../../shared/observability/log-privacy';
 import {
-  AssistantEncounterClosedError,
-  AssistantEncounterNotFoundError,
   AssistantNoteNotOpenError,
-  AssistantNotEncounterOwnerError,
   AssistantReadingInProgressError,
-  AssistantRecordingNotAuthorizedError,
   AssistantTranscriptEmptyError,
   LlmCallFailed,
   SuggestionNotFoundError,
   AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
+import { AssistantRecordingNotAuthorizedError } from '../../../shared/domain/errors/recording-authorization.errors';
+import {
+  AssistantEncounterClosedError,
+  AssistantEncounterNotFoundError,
+  AssistantNotEncounterOwnerError,
+} from '../../../shared/domain/errors/encounter-access.errors';
 import { type ChartContext, EMPTY_CHART } from '../domain/chart-context';
 import type { TranscriptLine } from '../domain/note-draft';
 import { noteDigestInput } from '../domain/note-questions';
@@ -36,7 +38,7 @@ import {
 } from '../domain/suggestion';
 
 import type { ChartContextService } from './chart-context.service';
-import type { ListeningConversation } from './conversation.service';
+import type { ListeningConversation } from '../../../shared/listening/conversation.port';
 import type {
   LlmAnswer,
   LlmClient,

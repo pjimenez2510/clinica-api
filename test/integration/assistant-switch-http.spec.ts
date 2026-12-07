@@ -9,7 +9,7 @@ import { WebSocket } from 'ws';
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/bootstrap';
 import { ASSISTANT_ENABLED } from '../../src/shared/config/assistant-enabled';
-import { LISTENING_PATH } from '../../src/modules/assistant/infrastructure/listening.gateway';
+import { LISTENING_PATH } from '../../src/modules/listening/infrastructure/listening.gateway';
 import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
@@ -63,6 +63,18 @@ describe('el asistente apagado (AS-026)', () => {
     await request(server).post(`/api/v1/encounters/${ENCOUNTER}/assistant/note-draft/sections/${ENCOUNTER}/accept`).send({}).expect(404); // prettier-ignore
     // Control: a route of the same API, outside the assistant, still asks for a session.
     await request(server).get(`/api/v1/encounters/${ENCOUNTER}/diagnoses`).expect(401); // prettier-ignore
+  });
+
+  it('AS-026 AS-310 AS-594 answers 404 to «Mi voz» and to the speaker of a line, served by listening since the third cut', async () => {
+    const server = app.getHttpServer();
+    await request(server).get('/api/v1/me/voiceprint').expect(404);
+    await request(server).put('/api/v1/me/voiceprint').set('Content-Type', 'audio/webm').send(Buffer.from([1, 2, 3])).expect(404); // prettier-ignore
+    await request(server).put('/api/v1/me/voiceprint/attribution').send({}).expect(404); // prettier-ignore
+    await request(server).delete('/api/v1/me/voiceprint').expect(404);
+    await request(server).put(`/api/v1/encounters/${ENCOUNTER}/assistant/listening/lines/1000/speaker`).send({}).expect(404); // prettier-ignore
+    await request(server).put(`/api/v1/encounters/${ENCOUNTER}/assistant/preparation-listening/lines/1000/speaker`).send({}).expect(404); // prettier-ignore
+    // Control: the erasure of the transcripts stays outside the switch (AS-522) and asks for a session.
+    await request(server).get('/api/v1/assistant/transcripts').expect(401); // prettier-ignore
   });
 
   it('AS-046 answers 404 to opening the audio channel', async () => {

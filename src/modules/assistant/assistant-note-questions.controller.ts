@@ -29,7 +29,7 @@ import {
   type QuestionsOverview,
 } from './application/note-question.service';
 import { ASSISTANT_ENABLED } from '../../shared/config/assistant-enabled';
-import { withAssistant } from './assistant-sites';
+import { withAssistant } from '../../shared/authorisation/assistant-sites';
 import { NoteQuestionsOverviewDto } from './dto/note-questions.dto';
 
 /**

@@ -14,11 +14,8 @@ import type {
   CodingEncounter,
 } from '../../../shared/clinical/coding-context.port';
 import {
-  AssistantEncounterClosedError,
-  AssistantEncounterNotFoundError,
   AssistantNoteEmptyError,
   AssistantNotConfiguredError,
-  AssistantNotEncounterOwnerError,
   AssistantProposalNotKeptError,
   AssistantReadingInProgressError,
   LlmCallFailed,
@@ -26,6 +23,11 @@ import {
   SuggestionDiagnosisMismatchError,
   SuggestionInvalidError,
 } from '../domain/assistant.errors';
+import {
+  AssistantEncounterClosedError,
+  AssistantEncounterNotFoundError,
+  AssistantNotEncounterOwnerError,
+} from '../../../shared/domain/errors/encounter-access.errors';
 import { unshiftDates } from '../../../shared/language-model/date-restore';
 import type { HistorySummary } from '../../../shared/clinical/history-summary';
 import type { SuggestionView } from '../domain/suggestion';

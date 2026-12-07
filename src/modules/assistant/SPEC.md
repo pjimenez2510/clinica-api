@@ -25,6 +25,15 @@ que aquí se toma.
 > renumerar. La propuesta de la hoja (AS-411 a AS-415) y el contexto de la
 > ficha que lee la historia (AS-538 a AS-545, §76) siguen en este módulo, y leen por
 > `PATIENT_SHEET_SOURCE` y `CLINICAL_HISTORY_READER`.
+>
+> **Y desde el corte 3 (07-12-2026)**, la escucha —el ticket y el socket, el
+> audio temporal, la pasada definitiva y la entera, la conversación por
+> turnos, «Mi voz» y el borrado de transcripciones (§16, §42, §51, §63, §70,
+> §75, §84 a §86, §91, §94, §99 a §101, §103, §104)— es el módulo `listening`;
+> sus AS siguen declarados aquí, sin renumerar, y `listening/SPEC.md` dice
+> cuáles implementa. Lo que lee la escucha (el borrador, las propuestas, la
+> firma, la preparación leída) sigue en este módulo, por los puertos de
+> `src/shared/listening/`.
 
 > **Cómo se lee.** `CUANDO` = disparador · `MIENTRAS` = estado que dura ·
 > `SI … ENTONCES` = comportamiento no deseado · `DONDE` = opcional · sin palabra

@@ -1,6 +1,6 @@
 import type { ChartProposalView, ChartScope } from '../domain/chart-background';
-import type { Speaker } from '../domain/listening';
-import type { UnheardStretch } from '../domain/note-draft';
+import type { Speaker } from '../../../shared/listening/transcript';
+import type { UnheardStretch } from '../../../shared/listening/transcript';
 
 /** AS-624, AS-626. A proposal on screen: which listening heard it, and who said its line. */
 export type ChartProposalOnScreen = ChartProposalView & {

@@ -1,5 +1,6 @@
 import { DATA_BLOCK_NAMES } from '../../../shared/language-model/data-blocks';
-import { unheardLine, type UnheardStretch } from '../domain/note-draft';
+import { unheardLine } from '../domain/note-draft';
+import { type UnheardStretch } from '../../../shared/listening/transcript';
 import { z } from 'zod';
 
 import type { OrderableExam } from '../../../shared/clinical/ordering-context.port';

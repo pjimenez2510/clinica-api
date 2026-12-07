@@ -6,7 +6,8 @@ import {
   type HeardLine,
 } from '../domain/consultation-vitals';
 import { unshiftDates } from '../../../shared/language-model/date-restore';
-import { conversationOf, type UnheardStretch } from '../domain/note-draft';
+import { conversationOf } from '../domain/note-draft';
+import { type UnheardStretch } from '../../../shared/listening/transcript';
 import { carriesAnIdentifier } from '../domain/problem-coding';
 
 import {

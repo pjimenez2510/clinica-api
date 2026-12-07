@@ -24,39 +24,40 @@ import {
   PSEUDONYMIZER,
   type Pseudonymizer,
 } from '../../src/shared/language-model/pseudonymizer.port';
+import { ConversationService } from '../../src/modules/listening/application/conversation.service';
 import {
   LISTENING_CONVERSATION,
   PREPARATION_LISTENING_CONVERSATION,
-  ConversationService,
-} from '../../src/modules/assistant/application/conversation.service';
+} from '../../src/shared/listening/conversation.port';
 import {
   FINAL_PASS_STORE,
   LISTENING_FINAL_PASS,
   PREPARATION_LISTENING_FINAL_PASS,
   type FinalPassStore,
   type ListeningFinalPass,
-} from '../../src/modules/assistant/application/final-pass.port';
+} from '../../src/modules/listening/application/final-pass.port';
 import {
   LISTENING_AUDIO,
   PREPARATION_LISTENING_AUDIO,
   type ListeningAudio,
-} from '../../src/modules/assistant/application/listening-audio.port';
-import type { FinalPassMissing } from '../../src/modules/assistant/domain/final-pass';
+} from '../../src/modules/listening/application/listening-audio.port';
+import type { FinalPassMissing } from '../../src/modules/listening/domain/final-pass';
 import { ASSISTANT_ENABLED } from '../../src/shared/config/assistant-enabled';
 import { buildLlmClient } from '../../src/modules/ai-gateway/ai-gateway.module';
 import { DemoLlmProvider } from '../../src/modules/assistant/infrastructure/demo/demo-llm.provider';
 import { PseudonymizerFailedError } from '../../src/modules/assistant/domain/assistant.errors';
-import { BYTES_PER_MS } from '../../src/modules/assistant/domain/listening';
+import { BYTES_PER_MS } from '../../src/modules/listening/domain/listening';
 import {
   LISTENING_GATEWAY_OPTIONS,
   LISTENING_PATH,
-} from '../../src/modules/assistant/infrastructure/listening.gateway';
+} from '../../src/modules/listening/infrastructure/listening.gateway';
 import { DemoPseudonymizer } from '../../src/shared/language-model/demo.pseudonymizer';
 import { PASSWORD_HASHING } from '../../src/modules/auth/domain/password-hashing';
 import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/role-permission.registry';
 import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
 import type { Env } from '../../src/shared/config/env.schema';
-import { PrismaTranscriptErasureStore } from '../../src/modules/assistant/infrastructure/prisma-transcript-erasure.store';
+import { PrismaTranscriptErasureStore } from '../../src/modules/listening/infrastructure/prisma-transcript-erasure.store';
+import { PrismaTranscriptExchangeErasure } from '../../src/modules/ai-gateway/infrastructure/prisma-transcript-exchange-erasure';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 import { sayLines, type SaidLine } from '../support/transcript-words';
 
@@ -438,7 +439,7 @@ describe('la escucha de la preparación (AS-240 a AS-244)', () => {
       const { startedAt } = await prisma.encounter.findUniqueOrThrow({ where: { id: encounterId } }); // prettier-ignore
       await prisma.encounter.update({ where: { id: encounterId }, data: { status: 'DISCHARGED', endedAt: new Date(startedAt.getTime() + 3_600_000), dischargeCondition: 'ALIVE' } }); // prettier-ignore
       const at = new Date();
-      await new PrismaTranscriptErasureStore(prisma as unknown as PrismaService).erase(siteId, at, { userId: doctor.userId }); // prettier-ignore
+      await new PrismaTranscriptErasureStore(prisma as unknown as PrismaService, new PrismaTranscriptExchangeErasure()).erase(siteId, at, { userId: doctor.userId }); // prettier-ignore
 
       // Closed, only its professional reads it (AS-243).
       const after = await readAs(encounterId, doctor.token).expect(200);

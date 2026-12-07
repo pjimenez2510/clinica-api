@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { linesOfTurn, readerTurnsOf, turnsOf } from './conversation';
+import {
+  linesOfTurn,
+  readerTurnsOf,
+  turnsOf,
+} from '../../../shared/listening/conversation';
 import type { TranscriptLine } from './note-draft';
 import { conversationOf } from './note-draft';
 import { AUTHOR_PREPARATION_WORDS } from './preparation-reading.author.fixtures';

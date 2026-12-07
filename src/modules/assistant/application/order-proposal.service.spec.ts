@@ -14,21 +14,23 @@ import type {
 } from '../../../shared/clinical/ordering-context.port';
 import { unshiftDates } from '../../../shared/language-model/date-restore';
 import {
-  AssistantEncounterClosedError,
   AssistantNoteEmptyError,
-  AssistantNotEncounterOwnerError,
   AssistantReadingInProgressError,
-  AssistantRecordingNotAuthorizedError,
   SuggestionInvalidError,
   SuggestionOrderMismatchError,
   AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
+import { AssistantRecordingNotAuthorizedError } from '../../../shared/domain/errors/recording-authorization.errors';
+import {
+  AssistantEncounterClosedError,
+  AssistantNotEncounterOwnerError,
+} from '../../../shared/domain/errors/encounter-access.errors';
 import type { OrderProposal } from '../domain/order-reading';
 import type { SuggestionView } from '../domain/suggestion';
 
 import type { ProposalRequester } from './diagnosis-proposal.service';
-import type { ListeningConversation } from './conversation.service';
-import type { TranscriptLine } from './listening.store';
+import type { ListeningConversation } from '../../../shared/listening/conversation.port';
+import type { TranscriptLine } from '../../../shared/listening/transcript';
 import type {
   LlmAnswer,
   LlmClient,

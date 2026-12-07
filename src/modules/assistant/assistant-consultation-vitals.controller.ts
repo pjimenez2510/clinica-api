@@ -26,7 +26,7 @@ import {
   CONSULTATION_VITALS_ON,
   ConsultationVitalsReadingService,
 } from './application/consultation-vitals-reading.service';
-import { withAssistant } from './assistant-sites';
+import { withAssistant } from '../../shared/authorisation/assistant-sites';
 import { ConsultationVitalsReadingDto } from './dto/consultation-vitals.dto';
 
 /**

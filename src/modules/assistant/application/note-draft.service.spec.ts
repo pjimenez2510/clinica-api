@@ -16,21 +16,23 @@ import type { LiveEvent } from '../../../shared/events/live-event';
 import type { LiveEventBus } from '../../../shared/events/live-event-bus';
 import { type ChartContext, EMPTY_CHART } from '../domain/chart-context';
 import {
-  AssistantEncounterClosedError,
-  AssistantEncounterNotFoundError,
   AssistantNoteNotOpenError,
-  AssistantNotEncounterOwnerError,
   AssistantDraftRetryLimitError,
   AssistantTranscriptEmptyError,
   LlmCallFailed,
   SuggestionInvalidError,
   SuggestionNotFoundError,
-  AssistantRecordingNotAuthorizedError,
   AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
+import { AssistantRecordingNotAuthorizedError } from '../../../shared/domain/errors/recording-authorization.errors';
+import {
+  AssistantEncounterClosedError,
+  AssistantEncounterNotFoundError,
+  AssistantNotEncounterOwnerError,
+} from '../../../shared/domain/errors/encounter-access.errors';
 import { transcriptVersion } from '../domain/citation';
 import type { TranscriptLine } from '../domain/note-draft';
-import type { SettledSource } from '../domain/whole-pass';
+import type { SettledSource } from '../../../shared/listening/transcript';
 import {
   decisionOf,
   type SuggestionVerdict,
@@ -38,8 +40,8 @@ import {
 } from '../domain/suggestion';
 
 import type { ChartContextService } from './chart-context.service';
-import type { ListeningConversation } from './conversation.service';
-import type { ListeningStore } from './listening.store';
+import type { ListeningConversation } from '../../../shared/listening/conversation.port';
+import type { ListeningSessions } from '../../../shared/listening/listening.port';
 import type {
   LlmAnswer,
   LlmClient,
@@ -162,7 +164,7 @@ class World {
     settling: () => Promise.resolve(this.settling),
     unheard: () => Promise.resolve(this.unheard),
     find: () => Promise.resolve({ startedBy: this.listenedBy }),
-  } as unknown as ListeningConversation & Pick<ListeningStore, 'find'>;
+  } as unknown as ListeningConversation & ListeningSessions;
 
   /** AS-480. What the preparation's listening heard (Signos). */
   heardInSignos: { startMs: number; endMs: number; text: string }[] = [];

@@ -32,8 +32,8 @@ import {
 import {
   conversationOf,
   type TranscriptLine,
-  type UnheardStretch,
 } from '../../src/modules/assistant/domain/note-draft.ts';
+import type { UnheardStretch } from '../../src/shared/listening/transcript.ts';
 import {
   backedLines,
   choosePresentation,

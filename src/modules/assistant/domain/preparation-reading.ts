@@ -4,7 +4,10 @@ import {
   type DictatedVitalField,
   GRAMS_AFTER,
 } from './dictated-vitals';
-import { READER_JOIN_GAP_MS, TURN_GAP_MS } from './conversation';
+import {
+  READER_JOIN_GAP_MS,
+  TURN_GAP_MS,
+} from '../../../shared/listening/conversation';
 import { lineOf, type TranscriptLine } from './note-draft';
 import { foldText } from './problem-coding';
 import { nowOf, referredBetween, referredStretches } from './referred-reading';

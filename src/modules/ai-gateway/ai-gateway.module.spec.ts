@@ -13,6 +13,7 @@ import {
   type DemoLlmScript,
 } from '../../shared/language-model/demo-script.port';
 import { DemoPseudonymizer } from '../../shared/language-model/demo.pseudonymizer';
+import { TRANSCRIPT_EXCHANGE_ERASURE } from '../../shared/language-model/exchange-erasure.port';
 import { AI_EXCHANGE_PURGE } from '../../shared/language-model/exchange-purge.port';
 import {
   CONSULTATION_VITALS_LLM,
@@ -84,12 +85,13 @@ function script(): { demo: DemoLlmScript; made: () => number } {
 }
 
 describe('what the gateway lends to the rest (audit A11, M7)', () => {
-  it('AS-006 AS-025 exports the model client, its headroom, the pseudonymizer, the probe and the exchange purge, and is not global', () => {
+  it("AS-006 AS-025 AS-520 exports the model client, its headroom, the pseudonymizer, the probe, the exchange purge and the transcripts' erasure, and is not global", () => {
     expect(Reflect.getMetadata('exports', AiGatewayModule)).toEqual([
       LLM_CLIENT,
       CONSULTATION_VITALS_LLM,
       LLM_HEADROOM,
       AI_EXCHANGE_PURGE,
+      TRANSCRIPT_EXCHANGE_ERASURE,
       PSEUDONYMIZER,
       ASSISTANT_SERVICE_PROBE,
     ]);

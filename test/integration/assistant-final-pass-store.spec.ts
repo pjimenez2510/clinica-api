@@ -1,8 +1,8 @@
 import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
-import type { ListeningRef } from '../../src/modules/assistant/application/final-pass.port';
-import { PrismaFinalPassStore } from '../../src/modules/assistant/infrastructure/prisma-final-pass.store';
+import type { ListeningRef } from '../../src/shared/listening/listening.port';
+import { PrismaFinalPassStore } from '../../src/modules/listening/infrastructure/prisma-final-pass.store';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';

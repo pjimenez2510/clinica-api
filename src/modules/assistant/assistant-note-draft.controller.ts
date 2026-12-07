@@ -35,7 +35,7 @@ import {
   NoteDraftService,
 } from './application/note-draft.service';
 import { ASSISTANT_ENABLED } from '../../shared/config/assistant-enabled';
-import { withAssistant } from './assistant-sites';
+import { withAssistant } from '../../shared/authorisation/assistant-sites';
 import {
   AcceptDraftSectionDto,
   AcceptDraftSectionsDto,

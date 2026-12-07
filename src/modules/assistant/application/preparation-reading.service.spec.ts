@@ -8,21 +8,23 @@ import type {
 } from '../../../shared/clinical/coding-context.port';
 import type { RecordingAuthorization } from '../../../shared/clinical/recording-authorization.port';
 import {
-  AssistantEncounterClosedError,
-  AssistantEncounterNotFoundError,
-  AssistantRecordingNotAuthorizedError,
   AssistantTranscriptEmptyError,
   LlmCallFailed,
   PseudonymizerFailedError,
   AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
+import { AssistantRecordingNotAuthorizedError } from '../../../shared/domain/errors/recording-authorization.errors';
+import {
+  AssistantEncounterClosedError,
+  AssistantEncounterNotFoundError,
+} from '../../../shared/domain/errors/encounter-access.errors';
 import type { TranscriptLine } from '../domain/note-draft';
 
 import type {
   LlmClient,
   PseudonymizedText,
 } from '../../../shared/language-model/llm-client.port';
-import type { ListeningConversation } from './conversation.service';
+import type { ListeningConversation } from '../../../shared/listening/conversation.port';
 import { PreparationReadingService } from './preparation-reading.service';
 import type { Pseudonymizer } from '../../../shared/language-model/pseudonymizer.port';
 import { withStrictTrail } from './export-trail.fixtures';

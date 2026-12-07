@@ -4,10 +4,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SectionReview, SignedNote } from '../domain/signing-review';
 import type { SuggestionView } from '../domain/suggestion';
 
-import type { ListeningService } from './listening.service';
+import type {
+  ListeningCapture,
+  TranscriptSettling,
+} from '../../../shared/listening/listening.port';
 import type { NoteDraftService } from './note-draft.service';
 import type { NoteDraftStore } from './note-draft.store';
-import type { FinalPassService } from './final-pass.service';
 import {
   SIGN_WAITS_FOR_TRANSCRIPT_MS,
   SigningReviewService,
@@ -65,7 +67,7 @@ class World {
       this.calls.push(`close:${id}`);
       return this.closeFails ? Promise.reject(this.closeFails) : Promise.resolve({ offsetMs: 0 }); // prettier-ignore
     },
-  } as unknown as ListeningService;
+  } as unknown as ListeningCapture;
 
   drafts = {
     drafting: () => Promise.resolve(this.drafting),
@@ -182,7 +184,7 @@ describe('SigningReviewService (E1)', () => {
 describe('AS-597 SigningReviewService.awaitTranscript', () => {
   it("AS-597 waits for the consultation's closing pass with the declared cap, and without the final pass at once", async () => {
     const settle = vi.fn(() => Promise.resolve());
-    const finalPass = { settle } as unknown as FinalPassService;
+    const finalPass = { settle } as unknown as TranscriptSettling;
     const signing = new SigningReviewService(
       {} as never,
       {} as never,
@@ -202,7 +204,7 @@ describe('AS-597 SigningReviewService.awaitTranscript', () => {
   });
 
   it('AS-597 never throws: the signature goes on', async () => {
-    const finalPass = { settle: () => Promise.reject(new Error('x')) } as unknown as FinalPassService; // prettier-ignore
+    const finalPass = { settle: () => Promise.reject(new Error('x')) } as unknown as TranscriptSettling; // prettier-ignore
     const signing = new SigningReviewService({} as never, {} as never, {} as never, {} as never, {} as never, () => new Date(), undefined, finalPass); // prettier-ignore
     await expect(signing.awaitTranscript('e1')).resolves.toBeUndefined();
   });

@@ -17,18 +17,17 @@ import {
 } from '../../../shared/clinical/recording-authorization.port';
 import { DomainError } from '../../../shared/domain/errors/domain-error';
 import {
-  AssistantEncounterClosedError,
-  AssistantEncounterNotFoundError,
-  AssistantRecordingNotAuthorizedError,
   AssistantTranscriptEmptyError,
   AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
-import { transcriptVersion } from '../domain/citation';
+import { AssistantRecordingNotAuthorizedError } from '../../../shared/domain/errors/recording-authorization.errors';
 import {
-  unheardVersion,
-  type TranscriptLine,
-  type UnheardStretch,
-} from '../domain/note-draft';
+  AssistantEncounterClosedError,
+  AssistantEncounterNotFoundError,
+} from '../../../shared/domain/errors/encounter-access.errors';
+import { transcriptVersion } from '../domain/citation';
+import { unheardVersion, type TranscriptLine } from '../domain/note-draft';
+import { type UnheardStretch } from '../../../shared/listening/transcript';
 import {
   readingLinesOf,
   readPreparationByRules,
@@ -46,7 +45,7 @@ import {
 import {
   PREPARATION_LISTENING_CONVERSATION,
   type ListeningConversation,
-} from './conversation.service';
+} from '../../../shared/listening/conversation.port';
 import {
   PSEUDONYMIZER,
   type Pseudonymizer,

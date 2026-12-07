@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
 
-import { ForbiddenError, NotFoundError } from './domain-error';
+import { ConflictError, ForbiddenError, NotFoundError } from './domain-error';
 import {
+  AssistantEncounterClosedError,
   AssistantEncounterNotFoundError,
   AssistantNotEncounterOwnerError,
 } from './encounter-access.errors';
 import { DOMAIN_ERROR_CODES } from './error-catalogue';
 
-/** Moved from `assistant.errors.spec.ts` with the two errors (A11, second cut). */
+/**
+ * Moved from `assistant.errors.spec.ts` with the errors (A11, second cut;
+ * `ASSISTANT_ENCOUNTER_CLOSED` in the third).
+ */
 describe('the errors of reaching an attention, for the assistant and the patient sheet', () => {
   it.each([
     [
@@ -23,6 +27,13 @@ describe('the errors of reaching an attention, for the assistant and the patient
       'ASSISTANT_NOT_ENCOUNTER_OWNER',
       ForbiddenError,
       /profesional de la atención/,
+    ],
+    [
+      'AS-039',
+      () => new AssistantEncounterClosedError(),
+      'ASSISTANT_ENCOUNTER_CLOSED',
+      ConflictError,
+      /ya no admite/,
     ],
   ])('%s answers %s', (_ag, build, code, category, title) => {
     const error = build();

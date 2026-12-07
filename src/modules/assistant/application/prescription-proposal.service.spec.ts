@@ -26,14 +26,16 @@ import { unshiftDates } from '../../../shared/language-model/date-restore';
 import {
   AssistantAllergyCheckFailedError,
   AssistantAllergyContraindicationError,
-  AssistantEncounterClosedError,
   AssistantNoteEmptyError,
-  AssistantNotEncounterOwnerError,
   AssistantPrescriptionLineNotReadyError,
   AssistantReadingInProgressError,
   SuggestionInvalidError,
   SuggestionPrescriptionMismatchError,
 } from '../domain/assistant.errors';
+import {
+  AssistantEncounterClosedError,
+  AssistantNotEncounterOwnerError,
+} from '../../../shared/domain/errors/encounter-access.errors';
 import type { PrescriptionProposal } from '../domain/prescription-reading';
 import type { SuggestionView } from '../domain/suggestion';
 

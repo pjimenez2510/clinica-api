@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 
 import type { RecordingAuthorization } from '../../../shared/clinical/recording-authorization.port';
-import { AssistantRecordingNotAuthorizedError } from '../domain/assistant.errors';
+import { AssistantRecordingNotAuthorizedError } from '../../../shared/domain/errors/recording-authorization.errors';
 
 import { whileAuthorized } from './authorized-llm';
 import {

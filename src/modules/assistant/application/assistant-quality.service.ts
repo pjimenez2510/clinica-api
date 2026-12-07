@@ -12,7 +12,7 @@ import {
   weekOf,
   withRates,
 } from '../domain/assistant-quality';
-import { AssistantEncounterNotFoundError } from '../domain/assistant.errors';
+import { AssistantEncounterNotFoundError } from '../../../shared/domain/errors/encounter-access.errors';
 
 import {
   ASSISTANT_QUALITY_READER,

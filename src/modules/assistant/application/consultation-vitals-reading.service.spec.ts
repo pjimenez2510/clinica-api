@@ -8,14 +8,16 @@ import type {
 } from '../../../shared/clinical/coding-context.port';
 import type { RecordingAuthorization } from '../../../shared/clinical/recording-authorization.port';
 import {
-  AssistantEncounterClosedError,
-  AssistantEncounterNotFoundError,
-  AssistantNotEncounterOwnerError,
-  AssistantRecordingNotAuthorizedError,
   AssistantTranscriptEmptyError,
   LlmCallFailed,
   AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
+import { AssistantRecordingNotAuthorizedError } from '../../../shared/domain/errors/recording-authorization.errors';
+import {
+  AssistantEncounterClosedError,
+  AssistantEncounterNotFoundError,
+  AssistantNotEncounterOwnerError,
+} from '../../../shared/domain/errors/encounter-access.errors';
 import type { HeardLine } from '../domain/consultation-vitals';
 
 import { ConsultationVitalsReadingService } from './consultation-vitals-reading.service';
@@ -23,7 +25,7 @@ import type {
   LlmClient,
   PseudonymizedText,
 } from '../../../shared/language-model/llm-client.port';
-import type { ListeningConversation } from './conversation.service';
+import type { ListeningConversation } from '../../../shared/listening/conversation.port';
 import type { Pseudonymizer } from '../../../shared/language-model/pseudonymizer.port';
 import { withStrictTrail } from './export-trail.fixtures';
 

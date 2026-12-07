@@ -34,7 +34,7 @@ import {
   type DictationRequester,
 } from './application/vitals-dictation.service';
 import { ASSISTANT_ENABLED } from '../../shared/config/assistant-enabled';
-import { withDictation } from './assistant-sites';
+import { withDictation } from '../../shared/authorisation/assistant-sites';
 import {
   VitalsDictationDto,
   VitalsDictationLimitsDto,

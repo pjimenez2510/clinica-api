@@ -17,7 +17,8 @@ import {
 } from '../../../shared/clinical/chart-background.port';
 
 import { citedLine } from './citation';
-import { lineOf, type TranscriptLine, type UnheardStretch } from './note-draft';
+import { lineOf, type TranscriptLine } from './note-draft';
+import { type UnheardStretch } from '../../../shared/listening/transcript';
 import { spokenIn } from './order-reading';
 import { foldText } from './problem-coding';
 

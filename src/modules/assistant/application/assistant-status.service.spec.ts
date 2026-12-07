@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { AssistantEncounterNotFoundError } from '../domain/assistant.errors';
+import { AssistantEncounterNotFoundError } from '../../../shared/domain/errors/encounter-access.errors';
 
 import {
   AssistantStatusService,

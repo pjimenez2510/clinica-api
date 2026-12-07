@@ -1,10 +1,7 @@
 import { PseudonymizerFailedError } from '../domain/assistant.errors';
 import { unshiftDates } from '../../../shared/language-model/date-restore';
-import {
-  conversationOf,
-  type TranscriptLine,
-  type UnheardStretch,
-} from '../domain/note-draft';
+import { conversationOf, type TranscriptLine } from '../domain/note-draft';
+import { type UnheardStretch } from '../../../shared/listening/transcript';
 import {
   readingLinesOf,
   readPreparationAnswer,

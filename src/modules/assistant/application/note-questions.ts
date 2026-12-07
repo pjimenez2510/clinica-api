@@ -2,7 +2,8 @@ import { PseudonymizerFailedError } from '../domain/assistant.errors';
 import { carriesSummary, type ChartFact } from '../domain/chart-context';
 import { unshiftDates } from '../../../shared/language-model/date-restore';
 import type { Lexicon } from '../domain/lexicon';
-import type { TranscriptLine, UnheardStretch } from '../domain/note-draft';
+import type { TranscriptLine } from '../domain/note-draft';
+import type { UnheardStretch } from '../../../shared/listening/transcript';
 import {
   type BackedQuestion,
   backedQuestions,

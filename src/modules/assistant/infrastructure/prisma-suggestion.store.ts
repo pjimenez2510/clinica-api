@@ -13,10 +13,8 @@ import {
   acceptsNewContent,
   type CodingEncounterStatus,
 } from '../../../shared/clinical/coding-context.port';
-import {
-  AssistantEncounterClosedError,
-  SuggestionNotFoundError,
-} from '../domain/assistant.errors';
+import { SuggestionNotFoundError } from '../domain/assistant.errors';
+import { AssistantEncounterClosedError } from '../../../shared/domain/errors/encounter-access.errors';
 import type {
   SiteScopeFilter,
   SuggestionDecision,

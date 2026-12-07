@@ -1,4 +1,7 @@
-import type { Speaker, SpeakerSource } from './listening';
+import type {
+  Speaker,
+  SpeakerSource,
+} from '../../../shared/listening/transcript';
 import { type ChartFact, chartNotSaid } from './chart-context';
 import { neutralisedData } from '../../../shared/language-model/data-blocks';
 import { datesNotSaid } from '../../../shared/language-model/date-restore';
@@ -8,6 +11,7 @@ import type {
   SuggestionStatus,
   SuggestionView,
 } from './suggestion';
+import type { UnheardStretch } from '../../../shared/listening/transcript';
 
 /**
  * AS-087 to AS-090, AS-095. The draft of the consultation note, without any
@@ -136,12 +140,6 @@ export interface DraftSection {
 export interface AnsweredSection {
   section: string;
   segments: { text: string; source: string | null }[];
-}
-
-/** AS-593, AS-661. A stretch the pass jumped without hearing it. */
-export interface UnheardStretch {
-  startMs: number;
-  endMs: number;
 }
 
 /** AS-661. «0:41», «12:05»: minutes and seconds of the conversation. */

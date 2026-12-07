@@ -18,16 +18,18 @@ import type {
   CodingEncounter,
 } from '../../../shared/clinical/coding-context.port';
 import {
-  AssistantEncounterClosedError,
   AssistantExportNotRecordedError,
-  AssistantNotEncounterOwnerError,
-  AssistantRecordingNotAuthorizedError,
   PseudonymizerFailedError,
   SuggestionChartMismatchError,
   SuggestionInvalidError,
   SuggestionNotFoundError,
   AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
+import { AssistantRecordingNotAuthorizedError } from '../../../shared/domain/errors/recording-authorization.errors';
+import {
+  AssistantEncounterClosedError,
+  AssistantNotEncounterOwnerError,
+} from '../../../shared/domain/errors/encounter-access.errors';
 import type { TranscriptLine } from '../domain/note-draft';
 import type { SuggestionView } from '../domain/suggestion';
 
@@ -37,7 +39,7 @@ import {
   CHART_PURPOSE,
 } from './chart-background.prompts';
 import { ChartProposalService } from './chart-proposal.service';
-import type { ListeningConversation } from './conversation.service';
+import type { ListeningConversation } from '../../../shared/listening/conversation.port';
 import type {
   LlmAnswer,
   LlmClient,

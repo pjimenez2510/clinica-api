@@ -9,6 +9,7 @@ import { AgendaModule } from './modules/agenda/agenda.module';
 import { AiGatewayModule } from './modules/ai-gateway/ai-gateway.module';
 import { AssistantDemoScriptModule } from './modules/assistant/assistant-demo-script.module';
 import { AssistantModule } from './modules/assistant/assistant.module';
+import { ListeningModule } from './modules/listening/listening.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BillingModule } from './modules/billing/billing.module';
 import { CatalogsModule } from './modules/catalogs/catalogs.module';
@@ -80,6 +81,18 @@ const PRESCRIPTION = PrescriptionModule.withOwners({
  */
 const AI_GATEWAY = AiGatewayModule.withOwners({
   demoScript: AssistantDemoScriptModule,
+});
+
+/**
+ * Audit A11, third cut. The listening, cut out of the assistant: the
+ * assistant reads it through the ports of `shared/listening/` and runs under
+ * the instance lock it lends.
+ */
+const LISTENING = ListeningModule.withOwners({
+  privacy: PrivacyModule,
+  configuration: ConfigurationModule,
+  encounterContext: EncounterContextModule,
+  aiGateway: AI_GATEWAY,
 });
 
 /**
@@ -172,6 +185,7 @@ const AI_GATEWAY = AiGatewayModule.withOwners({
       aiGateway: AI_GATEWAY,
       // Audit A11, second cut: the patient's sheet is not the assistant's.
       patientSheets: PatientInstructionsModule,
+      listening: LISTENING,
     }),
     AgendaModule,
     CatalogsModule,

@@ -3,8 +3,9 @@ import { randomUUID } from 'node:crypto';
 import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
-import { PrismaListeningStore } from '../../src/modules/assistant/infrastructure/prisma-listening.store';
-import { PrismaTranscriptErasureStore } from '../../src/modules/assistant/infrastructure/prisma-transcript-erasure.store';
+import { PrismaListeningStore } from '../../src/modules/listening/infrastructure/prisma-listening.store';
+import { PrismaTranscriptErasureStore } from '../../src/modules/listening/infrastructure/prisma-transcript-erasure.store';
+import { PrismaTranscriptExchangeErasure } from '../../src/modules/ai-gateway/infrastructure/prisma-transcript-exchange-erasure';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';
@@ -134,11 +135,12 @@ describe('the words of the final pass, purged and erased like the lines (AS-588)
 
     // AS-598. The preview counts them, and the attention with only words.
     expect(
-      await new PrismaTranscriptErasureStore(prisma as PrismaService).stored(north.id), // prettier-ignore
+      await new PrismaTranscriptErasureStore(prisma as PrismaService, new PrismaTranscriptExchangeErasure()).stored(north.id), // prettier-ignore
     ).toMatchObject({ encounters: 1, words: 2, inProgress: 1 });
 
     const erasure = await new PrismaTranscriptErasureStore(
       prisma as PrismaService,
+      new PrismaTranscriptExchangeErasure(),
     ).erase(north.id, at, { userId: admin.id });
 
     const count = (a: { encounter: { id: string } }) =>

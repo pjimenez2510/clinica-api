@@ -8,7 +8,7 @@ import {
   CODING_CONTEXT_READER,
   type CodingContextReader,
 } from '../../../shared/clinical/coding-context.port';
-import { AssistantEncounterNotFoundError } from '../domain/assistant.errors';
+import { AssistantEncounterNotFoundError } from '../../../shared/domain/errors/encounter-access.errors';
 
 import { ASSISTANT_DEMO } from './diagnosis-proposal.service';
 import {

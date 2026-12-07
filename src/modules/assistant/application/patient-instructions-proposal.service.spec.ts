@@ -3,10 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AccessAuditRecorder } from '../../../shared/audit/access-audit.port';
 import type { CodingContextReader } from '../../../shared/clinical/coding-context.port';
-import {
-  AssistantNotEncounterOwnerError,
-  AssistantNotConfiguredError,
-} from '../domain/assistant.errors';
+import { AssistantNotConfiguredError } from '../domain/assistant.errors';
+import { AssistantNotEncounterOwnerError } from '../../../shared/domain/errors/encounter-access.errors';
 import { PatientInstructionsNotAvailableError } from '../../../shared/domain/errors/patient-instructions.errors';
 import { appointmentLine } from '../domain/sheet-control';
 import { clinicalDateOf } from '../../../shared/domain/clinic-time';

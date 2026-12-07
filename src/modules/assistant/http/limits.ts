@@ -6,6 +6,3 @@
 
 /** AS-186. Two minutes of speech in any format the browser records. */
 export const MAX_DICTATION_BYTES = 8 * 1024 * 1024;
-
-/** AS-310. The reading is about a minute; two at most, in any browser format. */
-export const MAX_VOICEPRINT_BYTES = 8 * 1024 * 1024;

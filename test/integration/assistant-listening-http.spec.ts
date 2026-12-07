@@ -13,34 +13,35 @@ import { WebSocket } from 'ws';
 import { syncAuthorisation } from '../../prisma/seed-authorisation.mts';
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/bootstrap';
+import { ConversationService } from '../../src/modules/listening/application/conversation.service';
 import {
   LISTENING_CONVERSATION,
   PREPARATION_LISTENING_CONVERSATION,
-  ConversationService,
-} from '../../src/modules/assistant/application/conversation.service';
+} from '../../src/shared/listening/conversation.port';
 import {
   FINAL_PASS_STORE,
   LISTENING_FINAL_PASS,
   PREPARATION_LISTENING_FINAL_PASS,
   type FinalPassStore,
   type ListeningFinalPass,
-} from '../../src/modules/assistant/application/final-pass.port';
-import { ListeningAccess } from '../../src/modules/assistant/application/listening-access';
+} from '../../src/modules/listening/application/final-pass.port';
+import { ListeningAccess } from '../../src/modules/listening/application/listening-access';
 import {
   LISTENING_AUDIO,
   PREPARATION_LISTENING_AUDIO,
   type ListeningAudio,
-} from '../../src/modules/assistant/application/listening-audio.port';
-import type { FinalPassMissing } from '../../src/modules/assistant/domain/final-pass';
-import type { AudioChunk } from '../../src/modules/assistant/domain/listening-audio';
+} from '../../src/modules/listening/application/listening-audio.port';
+import type { FinalPassMissing } from '../../src/modules/listening/domain/final-pass';
+import type { AudioChunk } from '../../src/modules/listening/domain/listening-audio';
 import { ASSISTANT_ENABLED } from '../../src/shared/config/assistant-enabled';
-import { BYTES_PER_MS } from '../../src/modules/assistant/domain/listening';
+import { BYTES_PER_MS } from '../../src/modules/listening/domain/listening';
 import {
   LISTENING_GATEWAY_OPTIONS,
   LISTENING_PATH,
-} from '../../src/modules/assistant/infrastructure/listening.gateway';
-import { PrismaListeningStore } from '../../src/modules/assistant/infrastructure/prisma-listening.store';
-import { PrismaTranscriptErasureStore } from '../../src/modules/assistant/infrastructure/prisma-transcript-erasure.store';
+} from '../../src/modules/listening/infrastructure/listening.gateway';
+import { PrismaListeningStore } from '../../src/modules/listening/infrastructure/prisma-listening.store';
+import { PrismaTranscriptErasureStore } from '../../src/modules/listening/infrastructure/prisma-transcript-erasure.store';
+import { PrismaTranscriptExchangeErasure } from '../../src/modules/ai-gateway/infrastructure/prisma-transcript-exchange-erasure';
 import { PASSWORD_HASHING } from '../../src/modules/auth/domain/password-hashing';
 import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/role-permission.registry';
 import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
@@ -572,7 +573,7 @@ describe('la escucha por HTTP y por su canal (AS-045 a AS-057)', () => {
       const { startedAt } = await prisma.encounter.findUniqueOrThrow({ where: { id: encounterId } }); // prettier-ignore
       await prisma.encounter.update({ where: { id: encounterId }, data: { status: 'DISCHARGED', endedAt: new Date(startedAt.getTime() + 3_600_000), dischargeCondition: 'ALIVE' } }); // prettier-ignore
       const at = new Date();
-      const erased = await new PrismaTranscriptErasureStore(prisma as unknown as PrismaService).erase(siteId, at, { userId: doctor.userId }); // prettier-ignore
+      const erased = await new PrismaTranscriptErasureStore(prisma as unknown as PrismaService, new PrismaTranscriptExchangeErasure()).erase(siteId, at, { userId: doctor.userId }); // prettier-ignore
       expect(erased).toMatchObject({ words: 4 });
 
       expect(await read()).toMatchObject({ erasedAt: at.toISOString(), final: { turns: [] } }); // prettier-ignore

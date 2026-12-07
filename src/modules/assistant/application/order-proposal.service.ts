@@ -21,10 +21,7 @@ import {
   type RecordingAuthorization,
 } from '../../../shared/clinical/recording-authorization.port';
 import {
-  AssistantEncounterClosedError,
-  AssistantEncounterNotFoundError,
   AssistantNoteEmptyError,
-  AssistantNotEncounterOwnerError,
   AssistantProposalNotKeptError,
   AssistantReadingInProgressError,
   PseudonymizerFailedError,
@@ -34,6 +31,11 @@ import {
   SuggestionOrderMismatchError,
   AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
+import {
+  AssistantEncounterClosedError,
+  AssistantEncounterNotFoundError,
+  AssistantNotEncounterOwnerError,
+} from '../../../shared/domain/errors/encounter-access.errors';
 import {
   readCertificate,
   type SaidCertificate,
@@ -70,7 +72,7 @@ import { whileAuthorized } from './authorized-llm';
 import {
   LISTENING_CONVERSATION,
   type ListeningConversation,
-} from './conversation.service';
+} from '../../../shared/listening/conversation.port';
 import {
   LLM_CLIENT,
   withContext,

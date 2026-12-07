@@ -25,7 +25,7 @@ import {
   type AiRunStore,
 } from '../../src/modules/ai-gateway/application/ai-run.store';
 import { ASSISTANT_DEMO } from '../../src/modules/assistant/application/diagnosis-proposal.service';
-import { ListeningService } from '../../src/modules/assistant/application/listening.service';
+import { ListeningService } from '../../src/modules/listening/application/listening.service';
 import { LLM_CLIENT } from '../../src/shared/language-model/llm-client.port';
 import { NoteDraftService } from '../../src/modules/assistant/application/note-draft.service';
 import {
