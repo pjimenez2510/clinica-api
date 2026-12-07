@@ -44,6 +44,7 @@ import type { FinalPassMissing } from '../../src/modules/listening/domain/final-
 import { ASSISTANT_ENABLED } from '../../src/shared/config/assistant-enabled';
 import { buildLlmClient } from '../../src/modules/ai-gateway/ai-gateway.module';
 import { DemoLlmProvider } from '../../src/modules/assistant/infrastructure/demo/demo-llm.provider';
+import { VITALS_DEMO_ANSWERS } from '../../src/modules/assistant/infrastructure/demo/vitals-demo-answers';
 import { PseudonymizerFailedError } from '../../src/modules/assistant/domain/assistant.errors';
 import { BYTES_PER_MS } from '../../src/modules/listening/domain/listening';
 import {
@@ -198,7 +199,11 @@ describe('la escucha de la preparación (AS-240 a AS-244)', () => {
         .overrideProvider(LLM_CLIENT)
         .useFactory({
           factory: (store: AiRunStore) =>
-            buildLlmClient(demoConfig, store, () => new DemoLlmProvider()),
+            buildLlmClient(
+              demoConfig,
+              store,
+              () => new DemoLlmProvider(VITALS_DEMO_ANSWERS),
+            ),
           inject: [AI_RUN_STORE],
         })
         .compile();

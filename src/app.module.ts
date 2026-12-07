@@ -8,6 +8,7 @@ import { LoggerModule } from 'nestjs-pino';
 import { AgendaModule } from './modules/agenda/agenda.module';
 import { AiGatewayModule } from './modules/ai-gateway/ai-gateway.module';
 import { AssistantDemoScriptModule } from './modules/assistant/assistant-demo-script.module';
+import { VitalsCaptureDemoModule } from './modules/assistant/vitals-capture-demo.module';
 import { AssistantModule } from './modules/assistant/assistant.module';
 import { ListeningModule } from './modules/listening/listening.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -80,7 +81,9 @@ const PRESCRIPTION = PrescriptionModule.withOwners({
  * demonstration script it plays (AS-029) is written beside the readings.
  */
 const AI_GATEWAY = AiGatewayModule.withOwners({
-  demoScript: AssistantDemoScriptModule,
+  demoScript: AssistantDemoScriptModule.withOwners({
+    answers: VitalsCaptureDemoModule,
+  }),
 });
 
 /**

@@ -22,6 +22,7 @@ import {
   type ConsultationVitalsProposal,
 } from '../../src/modules/assistant/domain/consultation-vitals.ts';
 import { DemoLlmProvider } from '../../src/modules/assistant/infrastructure/demo/demo-llm.provider.ts';
+import { VITALS_DEMO_ANSWERS } from '../../src/modules/assistant/infrastructure/demo/vitals-demo-answers.ts';
 import { DEMO_PRICES } from '../../src/modules/ai-gateway/infrastructure/llm-pricing.ts';
 import { caseText } from '../case-text.ts';
 import { CASES_DIR } from '../cases.ts';
@@ -143,7 +144,7 @@ async function main(): Promise<void> {
   else if (byReplay) provider = 'repetición';
   else if (!byRules && values.falso) {
     const ledger = new FileAiRunStore(mkdtempSync(join(tmpdir(), 'signos-consulta-falso-'))); // prettier-ignore
-    llm = clientFor(new DemoLlmProvider(), { store: ledger, ceilingUsd: 1, timeoutMs: 60_000, clock: () => new Date(), prices: DEMO_PRICES }); // prettier-ignore
+    llm = clientFor(new DemoLlmProvider(VITALS_DEMO_ANSWERS), { store: ledger, ceilingUsd: 1, timeoutMs: 60_000, clock: () => new Date(), prices: DEMO_PRICES }); // prettier-ignore
     provider = 'demostración';
   } else if (!byRules) {
     const budget = Number(values['gasto-maximo']);

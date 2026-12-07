@@ -9,7 +9,6 @@ import { CHART_PURPOSE } from '../../application/chart-background.prompts';
 import { DRAFT_PURPOSE } from '../../application/note-draft.prompts';
 import { QUESTIONS_PURPOSE } from '../../application/note-questions.prompts';
 import { PATIENT_INSTRUCTIONS_PURPOSE } from '../../application/patient-instructions.prompts';
-import { CONSULTATION_VITALS_PURPOSE } from '../../application/consultation-vitals.prompts';
 import { EXAMS_PURPOSE } from '../../application/order-reading.prompts';
 import {
   LINES_PURPOSE,
@@ -25,10 +24,8 @@ import {
   type ModelTier,
 } from '../../../../shared/language-model/llm-outcome';
 
-import { consultationVitalsOf } from './demo-consultation-vitals';
-import { preparationOf } from './demo-preparation';
 import script from './demo-script.json';
-import { PREPARATION_PURPOSE } from '../../../../shared/language-model/preparation-purpose';
+import type { DemoAnswers } from '../../../../shared/language-model/demo-script.port';
 
 const QUOTE_REACH = 60;
 
@@ -44,6 +41,9 @@ const QUOTE_REACH = 60;
  */
 export class DemoLlmProvider implements LlmProvider {
   readonly name = 'fake' as const;
+
+  /** AS-029. What readings outside the assistant answer, by their `purpose`. */
+  constructor(private readonly lent: DemoAnswers = {}) {}
 
   modelFor(tier: ModelTier): string {
     void tier;
@@ -93,10 +93,8 @@ export class DemoLlmProvider implements LlmProvider {
     if (purpose === EXAMS_PURPOSE) return { exams: examsIn(prompt) };
     if (purpose === QUESTIONS_PURPOSE) return { questions: questionsOf(prompt) }; // prettier-ignore
     if (purpose === CHART_PURPOSE) return chartOf(prompt);
-    if (purpose === PREPARATION_PURPOSE) return preparationOf(prompt);
-    if (purpose === CONSULTATION_VITALS_PURPOSE) {
-      return consultationVitalsOf(prompt);
-    }
+    // AS-254, AS-432. The vital signs' answers, lent by `vitals-capture`.
+    if (Object.hasOwn(this.lent, purpose)) return this.lent[purpose]!(prompt);
     if (purpose === PATIENT_INSTRUCTIONS_PURPOSE) return sheetOf(prompt);
     return {};
   }

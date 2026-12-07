@@ -25,6 +25,7 @@ import {
 import { ASSISTANT_ENABLED } from '../../src/shared/config/assistant-enabled';
 import { buildLlmClient } from '../../src/modules/ai-gateway/ai-gateway.module';
 import { DemoLlmProvider } from '../../src/modules/assistant/infrastructure/demo/demo-llm.provider';
+import { VITALS_DEMO_ANSWERS } from '../../src/modules/assistant/infrastructure/demo/vitals-demo-answers';
 import { DemoPseudonymizer } from '../../src/shared/language-model/demo.pseudonymizer';
 import { PASSWORD_HASHING } from '../../src/modules/auth/domain/password-hashing';
 import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/role-permission.registry';
@@ -125,7 +126,11 @@ describe('lo dicho en la preparación, por HTTP (AS-623 a AS-626)', () => {
         .overrideProvider(LLM_CLIENT)
         .useFactory({
           factory: (store: AiRunStore) =>
-            buildLlmClient(demoConfig, store, () => new DemoLlmProvider()),
+            buildLlmClient(
+              demoConfig,
+              store,
+              () => new DemoLlmProvider(VITALS_DEMO_ANSWERS),
+            ),
           inject: [AI_RUN_STORE],
         })
         .compile();

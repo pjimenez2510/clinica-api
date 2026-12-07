@@ -1,4 +1,6 @@
-import { Logger } from '@nestjs/common';
+import { Logger, Module } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { z } from 'zod';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AiExchangePurge } from '../../shared/language-model/exchange-purge.port';
@@ -21,9 +23,14 @@ import { AssistantModule } from './assistant.module';
 import { AssistantDemoScriptModule } from './assistant-demo-script.module';
 import { DemoLlmProvider } from './infrastructure/demo/demo-llm.provider';
 import {
+  DEMO_LLM_ANSWERS,
   DEMO_LLM_SCRIPT,
   type DemoLlmScript,
 } from '../../shared/language-model/demo-script.port';
+import {
+  instruction,
+  type PseudonymizedText,
+} from '../../shared/language-model/llm-client.port';
 
 const DAY_MS = 86_400_000;
 
@@ -270,18 +277,38 @@ describe('the review of signed notes (AS-144)', () => {
 });
 
 describe('the demonstration script lent to the gateway (AS-029)', () => {
-  it('AS-029 is a factory that makes a new script each time it is asked, and nothing before', () => {
-    const providers = Reflect.getMetadata(
-      'providers',
-      AssistantDemoScriptModule,
-    ) as {
-      provide: unknown;
-      useValue: DemoLlmScript;
-    }[];
-    const script = providers.find((provider) => provider.provide === DEMO_LLM_SCRIPT)?.useValue; // prettier-ignore
+  const answers = { 'lent-reading': () => ({ lent: true }) };
+  @Module({
+    providers: [{ provide: DEMO_LLM_ANSWERS, useValue: answers }],
+    exports: [DEMO_LLM_ANSWERS],
+  })
+  class LentAnswers {}
 
-    expect(Reflect.getMetadata('exports', AssistantDemoScriptModule)).toEqual([DEMO_LLM_SCRIPT]); // prettier-ignore
-    expect(script?.()).toBeInstanceOf(DemoLlmProvider);
-    expect(script?.()).not.toBe(script?.());
+  it('AS-029 is a factory that makes a new script each time it is asked, and nothing before', async () => {
+    const scriptModule = AssistantDemoScriptModule.withOwners({ answers: LentAnswers }); // prettier-ignore
+    const module = await Test.createTestingModule({ imports: [scriptModule] }).compile(); // prettier-ignore
+    const script = module.get<DemoLlmScript>(DEMO_LLM_SCRIPT);
+
+    expect(scriptModule.exports).toEqual([DEMO_LLM_SCRIPT]);
+    expect(script()).toBeInstanceOf(DemoLlmProvider);
+    expect(script()).not.toBe(script());
+  });
+
+  it('AS-029 AS-254 the script answers what the owners lend it (DEMO_LLM_ANSWERS)', async () => {
+    const module = await Test.createTestingModule({
+      imports: [AssistantDemoScriptModule.withOwners({ answers: LentAnswers })],
+    }).compile();
+    const answer = await module
+      .get<DemoLlmScript>(DEMO_LLM_SCRIPT)()
+      .generate({
+        tier: 'quality',
+        purpose: 'lent-reading',
+        promptVersion: 'v1',
+        system: instruction`demo`,
+        prompt: 'x' as PseudonymizedText,
+        answer: z.object({ lent: z.boolean() }),
+      });
+
+    expect(answer.value).toEqual({ lent: true });
   });
 });

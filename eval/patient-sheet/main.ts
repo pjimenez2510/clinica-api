@@ -17,6 +17,7 @@ import { readPatientSheet } from '../../src/modules/assistant/application/read-p
 import { AssistantSpendingCeilingReachedError } from '../../src/modules/assistant/domain/assistant.errors.ts';
 import type { ProposedSheet } from '../../src/modules/assistant/domain/patient-instructions-reading.ts';
 import { DemoLlmProvider } from '../../src/modules/assistant/infrastructure/demo/demo-llm.provider.ts';
+import { VITALS_DEMO_ANSWERS } from '../../src/modules/assistant/infrastructure/demo/vitals-demo-answers.ts';
 import { DEMO_PRICES } from '../../src/modules/ai-gateway/infrastructure/llm-pricing.ts';
 import { PROVIDER_CHAIN } from '../../src/modules/ai-gateway/infrastructure/model-routing.ts';
 import { caseText } from '../case-text.ts';
@@ -90,7 +91,7 @@ async function main(): Promise<void> {
   let provider: string;
   if (values.falso) {
     const ledger = new FileAiRunStore(mkdtempSync(join(tmpdir(), 'hoja-paciente-falso-'))); // prettier-ignore
-    llm = clientFor(new DemoLlmProvider(), { store: ledger, ceilingUsd: 1, timeoutMs: 60_000, clock: () => new Date(), prices: DEMO_PRICES }); // prettier-ignore
+    llm = clientFor(new DemoLlmProvider(VITALS_DEMO_ANSWERS), { store: ledger, ceilingUsd: 1, timeoutMs: 60_000, clock: () => new Date(), prices: DEMO_PRICES }); // prettier-ignore
     provider = 'demostración';
   } else {
     const budget = Number(values['gasto-maximo']);

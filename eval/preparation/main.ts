@@ -15,6 +15,7 @@ import {
 import { dictationTranscriberFor } from '../../src/modules/assistant/infrastructure/clinica-ai.dictation-transcriber.ts';
 import { PROVIDER_CHAIN } from '../../src/modules/ai-gateway/infrastructure/model-routing.ts';
 import { DemoLlmProvider } from '../../src/modules/assistant/infrastructure/demo/demo-llm.provider.ts';
+import { VITALS_DEMO_ANSWERS } from '../../src/modules/assistant/infrastructure/demo/vitals-demo-answers.ts';
 import { DEMO_PRICES } from '../../src/modules/ai-gateway/infrastructure/llm-pricing.ts';
 import { caseText } from '../case-text.ts';
 import {
@@ -189,7 +190,7 @@ async function main(): Promise<void> {
   let provider: string;
   if (values.falso) {
     const ledger = new FileAiRunStore(mkdtempSync(join(tmpdir(), 'preparacion-falso-'))); // prettier-ignore
-    llm = clientFor(new DemoLlmProvider(), { store: ledger, ceilingUsd: 1, timeoutMs: 60_000, clock: () => new Date(), prices: DEMO_PRICES }); // prettier-ignore
+    llm = clientFor(new DemoLlmProvider(VITALS_DEMO_ANSWERS), { store: ledger, ceilingUsd: 1, timeoutMs: 60_000, clock: () => new Date(), prices: DEMO_PRICES }); // prettier-ignore
     provider = 'demostración';
   } else {
     const measured = realProviders(process.env).measured.find((each) => each.name === values.proveedor); // prettier-ignore
