@@ -174,6 +174,17 @@ module.exports = {
       to: { path: SHARED_CLINICAL },
     },
     {
+      name: 'shared-clinical-sin-modulos',
+      severity: 'error',
+      comment:
+        'A11 (chore/assistant-devoluciones, 06-12-2026): shared/clinical es el contrato entre el dueño de una ' +
+        'lectura clínica y quien la pide (la historia de clinical-record y la hoja de patient-instructions, que ' +
+        'el asistente lee). No importa de ningún módulo: si lo hiciera, el dueño dependería de su lector por la ' +
+        'puerta de atrás. Que los módulos no se importen entre sí lo cubre sin-imports-entre-modulos.',
+      from: { path: '^src/shared/clinical/' },
+      to: { path: '^src/modules/' },
+    },
+    {
       name: 'contrato-del-modelo-sin-modulos',
       severity: 'error',
       comment:

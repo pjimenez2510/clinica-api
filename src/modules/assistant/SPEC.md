@@ -18,6 +18,13 @@ que aquí se toma.
 > `ai_exchange`, el techo y el seudonimizador viven allí, y el contrato en
 > `src/shared/language-model/`. Los requisitos `AS-###` de esa puerta siguen
 > declarados aquí, sin renumerar; `ai-gateway/SPEC.md` dice cuáles implementa.
+>
+> **Y desde el corte 2 (06-12-2026)**, la hoja del paciente (AS-405 a AS-410,
+> AS-446, AS-449) es el módulo `patient-instructions` y la historia sin modelo
+> (AS-200 a AS-207) es de `clinical-record`; sus AS siguen declarados aquí, sin
+> renumerar. La propuesta de la hoja (AS-411 a AS-415) y el contexto de la
+> ficha (AS-535 a AS-545) siguen en este módulo, y leen por
+> `PATIENT_SHEET_SOURCE` y `CLINICAL_HISTORY_READER`.
 
 > **Cómo se lee.** `CUANDO` = disparador · `MIENTRAS` = estado que dura ·
 > `SI … ENTONCES` = comportamiento no deseado · `DONDE` = opcional · sin palabra
