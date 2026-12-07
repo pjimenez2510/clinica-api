@@ -66,14 +66,6 @@ const OWNERS: Readonly<Record<string, readonly string[]>> = {
   assistant: [
     'AiSuggestion',
     'AiSuggestionReview',
-    'ListeningSession',
-    'TranscriptErasure',
-    'TranscriptErasureEncounter',
-    'ListeningAudioChunk',
-    'ListeningFinalPass',
-    'TranscriptWord',
-    'ListeningAudioEvent',
-    'ProfessionalVoiceprint',
     'NoteDraft',
     'NoteQuestionCheck',
   ],
@@ -157,6 +149,17 @@ const OWNERS: Readonly<Record<string, readonly string[]>> = {
     'SriRucRegistryImport',
     'SriRucRegistryEntry',
     'IdentityLookupCache',
+  ],
+  // Audit A11, third cut (07-12-2026): out of `assistant`.
+  listening: [
+    'ListeningSession',
+    'TranscriptErasure',
+    'TranscriptErasureEncounter',
+    'ListeningAudioChunk',
+    'ListeningFinalPass',
+    'TranscriptWord',
+    'ListeningAudioEvent',
+    'ProfessionalVoiceprint',
   ],
   notices: ['NoticeRead'],
   orders: [
@@ -263,21 +266,21 @@ const EXCEPTIONS: readonly ForeignWrite[] = [
     finding: M6,
   },
   {
-    file: 'src/modules/assistant/infrastructure/prisma-transcript-erasure.store.ts',
+    file: 'src/modules/listening/infrastructure/prisma-transcript-erasure.store.ts',
     model: 'AiExchange',
     writes: 1,
     since: '2026-12-06', // fecha-fija: the day the ai-gateway cut made this write foreign
     finding: A11_ERASURE,
   },
   {
-    file: 'src/modules/assistant/infrastructure/prisma-transcript-erasure.store.ts',
+    file: 'src/modules/listening/infrastructure/prisma-transcript-erasure.store.ts',
     model: 'AccessAudit',
     writes: 1,
     since: FROZEN,
     finding: M6,
   },
   {
-    file: 'src/modules/assistant/infrastructure/prisma-voiceprint.store.ts',
+    file: 'src/modules/listening/infrastructure/prisma-voiceprint.store.ts',
     model: 'AccessAudit',
     writes: 1,
     since: FROZEN,

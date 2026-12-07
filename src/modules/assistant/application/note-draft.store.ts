@@ -1,7 +1,7 @@
 import type { TransactionScope } from '../../../shared/contracts/transaction-scope';
 import type { NoteDraftStatus } from '../domain/note-draft';
-import type { UnheardStretch } from '../domain/note-draft';
-import type { SettledSource } from '../domain/whole-pass';
+import type { UnheardStretch } from '../../../shared/listening/transcript';
+import type { SettledSource } from '../../../shared/listening/transcript';
 
 /** AS-086. A draft asked for, as `note_draft` keeps it: no text (AS-095). */
 export interface StoredNoteDraft {

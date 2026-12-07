@@ -8,8 +8,13 @@ import { DomainError } from '../../../shared/domain/errors/domain-error';
 import { asStoredSection } from '../domain/note-draft';
 import { reviewOf, sectionsToReview } from '../domain/signing-review';
 
-import { FinalPassService } from './final-pass.service';
-import { ListeningService, PREPARATION_LISTENING } from './listening.service';
+import {
+  LISTENING_CAPTURE,
+  PREPARATION_LISTENING_CAPTURE,
+  TRANSCRIPT_SETTLING,
+  type ListeningCapture,
+  type TranscriptSettling,
+} from '../../../shared/listening/listening.port';
 import { NoteDraftService } from './note-draft.service';
 import { NOTE_DRAFT_STORE, type NoteDraftStore } from './note-draft.store';
 import {
@@ -41,7 +46,7 @@ export class SigningReviewService implements AssistantAtSigning {
   private readonly logger = new Logger(SigningReviewService.name);
 
   constructor(
-    private readonly listening: ListeningService,
+    @Inject(LISTENING_CAPTURE) private readonly listening: ListeningCapture,
     private readonly drafts: NoteDraftService,
     @Inject(NOTE_DRAFT_STORE) private readonly draftStore: NoteDraftStore,
     @Inject(SUGGESTION_STORE) private readonly suggestions: SuggestionStore,
@@ -49,12 +54,12 @@ export class SigningReviewService implements AssistantAtSigning {
     @Inject(SIGNING_REVIEW_CLOCK) private readonly clock: () => Date,
     /** B3 (revisión M1). The preparation's listening, stopped by the signature too. */
     @Optional()
-    @Inject(PREPARATION_LISTENING)
-    private readonly preparation?: ListeningService,
+    @Inject(PREPARATION_LISTENING_CAPTURE)
+    private readonly preparation?: ListeningCapture,
     // AS-597. Absent with `ASSISTANT_FINAL_PASS` off: nothing to wait for.
     @Optional()
-    @Inject(FinalPassService)
-    private readonly finalPass?: FinalPassService | null,
+    @Inject(TRANSCRIPT_SETTLING)
+    private readonly finalPass?: TranscriptSettling | null,
   ) {}
 
   /**

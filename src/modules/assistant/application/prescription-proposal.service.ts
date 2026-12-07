@@ -39,10 +39,7 @@ import type {
 import {
   AssistantAllergyCheckFailedError,
   AssistantAllergyContraindicationError,
-  AssistantEncounterClosedError,
-  AssistantEncounterNotFoundError,
   AssistantNoteEmptyError,
-  AssistantNotEncounterOwnerError,
   AssistantPrescriptionLineNotReadyError,
   AssistantProposalNotKeptError,
   AssistantReadingInProgressError,
@@ -52,6 +49,11 @@ import {
   SuggestionNotFoundError,
   SuggestionPrescriptionMismatchError,
 } from '../domain/assistant.errors';
+import {
+  AssistantEncounterClosedError,
+  AssistantEncounterNotFoundError,
+  AssistantNotEncounterOwnerError,
+} from '../../../shared/domain/errors/encounter-access.errors';
 import {
   allergyVerdictOf,
   backedLines,

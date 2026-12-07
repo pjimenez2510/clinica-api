@@ -3,7 +3,10 @@ import {
   readDictatedVitals,
   type DictatedVitalField,
 } from './dictated-vitals';
-import type { Speaker as VoiceLabel, SpeakerSource } from './listening';
+import type {
+  Speaker as VoiceLabel,
+  SpeakerSource,
+} from '../../../shared/listening/transcript';
 import { lineOf, type TranscriptLine } from './note-draft';
 import {
   readingLinesOf,

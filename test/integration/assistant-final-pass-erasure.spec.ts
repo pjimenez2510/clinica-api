@@ -3,8 +3,8 @@ import { randomUUID } from 'node:crypto';
 import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
-import { PrismaListeningStore } from '../../src/modules/assistant/infrastructure/prisma-listening.store';
-import { PrismaTranscriptErasureStore } from '../../src/modules/assistant/infrastructure/prisma-transcript-erasure.store';
+import { PrismaListeningStore } from '../../src/modules/listening/infrastructure/prisma-listening.store';
+import { PrismaTranscriptErasureStore } from '../../src/modules/listening/infrastructure/prisma-transcript-erasure.store';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 
 import { useDatabase } from './setup/database';

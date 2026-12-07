@@ -17,13 +17,15 @@ import {
 } from '../../../shared/clinical/recording-authorization.port';
 import { DomainError } from '../../../shared/domain/errors/domain-error';
 import {
-  AssistantEncounterClosedError,
-  AssistantEncounterNotFoundError,
-  AssistantNotEncounterOwnerError,
-  AssistantRecordingNotAuthorizedError,
   AssistantTranscriptEmptyError,
   AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
+import { AssistantRecordingNotAuthorizedError } from '../../../shared/domain/errors/recording-authorization.errors';
+import {
+  AssistantEncounterClosedError,
+  AssistantEncounterNotFoundError,
+  AssistantNotEncounterOwnerError,
+} from '../../../shared/domain/errors/encounter-access.errors';
 import { transcriptVersion } from '../domain/citation';
 import {
   heardSentencesOf,
@@ -31,7 +33,8 @@ import {
   type ConsultationVitalsProposal,
   type HeardLine,
 } from '../domain/consultation-vitals';
-import { unheardVersion, type UnheardStretch } from '../domain/note-draft';
+import { unheardVersion } from '../domain/note-draft';
+import { type UnheardStretch } from '../../../shared/listening/transcript';
 
 import { whileAuthorized } from './authorized-llm';
 import { ASSISTANT_DEMO } from './diagnosis-proposal.service';

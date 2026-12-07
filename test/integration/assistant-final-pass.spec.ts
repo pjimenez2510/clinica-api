@@ -6,19 +6,17 @@ import { HeadObjectCommand } from '@aws-sdk/client-s3';
 import type { PrismaClient } from '@prisma/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import type { FinalPassStore } from '../../src/modules/assistant/application/final-pass.port';
-import { FinalPassService } from '../../src/modules/assistant/application/final-pass.service';
-import { ListeningAudioService } from '../../src/modules/assistant/application/listening-audio.service';
-import {
-  FINAL_PASS_CHUNK_MS,
-  type TimedWord,
-} from '../../src/modules/assistant/domain/final-pass';
-import { AudioChunker } from '../../src/modules/assistant/domain/listening-audio';
-import { ConversationService } from '../../src/modules/assistant/application/conversation.service';
-import { ClinicaAiFinalPass } from '../../src/modules/assistant/infrastructure/clinica-ai.final-pass';
-import { PrismaFinalPassStore } from '../../src/modules/assistant/infrastructure/prisma-final-pass.store';
-import { PrismaListeningAudioStore } from '../../src/modules/assistant/infrastructure/prisma-listening-audio.store';
-import { S3ListeningAudioVault } from '../../src/modules/assistant/infrastructure/s3-listening-audio.vault';
+import type { FinalPassStore } from '../../src/modules/listening/application/final-pass.port';
+import { FinalPassService } from '../../src/modules/listening/application/final-pass.service';
+import { ListeningAudioService } from '../../src/modules/listening/application/listening-audio.service';
+import { FINAL_PASS_CHUNK_MS } from '../../src/modules/listening/domain/final-pass';
+import { type TimedWord } from '../../src/shared/listening/transcript';
+import { AudioChunker } from '../../src/modules/listening/domain/listening-audio';
+import { ConversationService } from '../../src/modules/listening/application/conversation.service';
+import { ClinicaAiFinalPass } from '../../src/modules/listening/infrastructure/clinica-ai.final-pass';
+import { PrismaFinalPassStore } from '../../src/modules/listening/infrastructure/prisma-final-pass.store';
+import { PrismaListeningAudioStore } from '../../src/modules/listening/infrastructure/prisma-listening-audio.store';
+import { S3ListeningAudioVault } from '../../src/modules/listening/infrastructure/s3-listening-audio.vault';
 import { PrismaRecordingAuthorization } from '../../src/modules/privacy/infrastructure/prisma-recording-authorization';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 

@@ -1,4 +1,7 @@
-import type { Speaker, SpeakerSource } from './listening';
+import type {
+  Speaker,
+  SpeakerSource,
+} from '../../../shared/listening/transcript';
 import { type ChartFact, chartNotSaid } from './chart-context';
 import { neutralisedData } from '../../../shared/language-model/data-blocks';
 import { datesNotSaid } from '../../../shared/language-model/date-restore';
@@ -9,8 +12,6 @@ import type {
   SuggestionView,
 } from './suggestion';
 import type { UnheardStretch } from '../../../shared/listening/transcript';
-// The contract of the listening (A11, third cut): re-exported where it was.
-export type { UnheardStretch } from '../../../shared/listening/transcript';
 
 /**
  * AS-087 to AS-090, AS-095. The draft of the consultation note, without any

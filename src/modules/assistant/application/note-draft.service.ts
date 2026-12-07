@@ -38,18 +38,20 @@ import {
   AssistantDraftFailedError,
   AssistantDraftInterruptedError,
   AssistantDraftRetryLimitError,
-  AssistantEncounterClosedError,
-  AssistantEncounterNotFoundError,
   AssistantNoteNotOpenError,
-  AssistantNotEncounterOwnerError,
   AssistantProposalNotKeptError,
   AssistantTranscriptEmptyError,
   SuggestionInvalidError,
   SuggestionNotFoundError,
-  AssistantRecordingNotAuthorizedError,
   AssistantTranscriptNotSettledError,
   AssistantDraftTranscriptChangedError,
 } from '../domain/assistant.errors';
+import { AssistantRecordingNotAuthorizedError } from '../../../shared/domain/errors/recording-authorization.errors';
+import {
+  AssistantEncounterClosedError,
+  AssistantEncounterNotFoundError,
+  AssistantNotEncounterOwnerError,
+} from '../../../shared/domain/errors/encounter-access.errors';
 import {
   BACKGROUND_PRINCIPAL,
   type BackgroundPrincipals,
@@ -66,10 +68,10 @@ import {
   type NoteDraftStatus,
   shownSections,
   unheardWithin,
-  type UnheardStretch,
 } from '../domain/note-draft';
+import { type UnheardStretch } from '../../../shared/listening/transcript';
 import type { SuggestionStatus, SuggestionView } from '../domain/suggestion';
-import type { SettledSource } from '../domain/whole-pass';
+import type { SettledSource } from '../../../shared/listening/transcript';
 
 import { whileAuthorized } from './authorized-llm';
 import { ChartContextService } from './chart-context.service';
@@ -80,7 +82,10 @@ import {
   PREPARATION_LISTENING_CONVERSATION,
   type ListeningConversation,
 } from '../../../shared/listening/conversation.port';
-import { LISTENING_STORE, type ListeningStore } from './listening.store';
+import {
+  LISTENING_SESSIONS,
+  type ListeningSessions,
+} from '../../../shared/listening/listening.port';
 import {
   LLM_CLIENT,
   type LlmClient,
@@ -225,8 +230,8 @@ export class NoteDraftService implements OnModuleInit {
     private readonly preparation: ListeningConversation,
     @Inject(NOTE_DRAFT_WRITER) private readonly noteWriter: NoteDraftWriter,
     // Who opened the listening (the conversation reads only its words).
-    @Inject(LISTENING_STORE)
-    private readonly sessions: Pick<ListeningStore, 'find'>,
+    @Inject(LISTENING_SESSIONS)
+    private readonly sessions: ListeningSessions,
     // AS-619. Only the instance holding it fails the drafts in flight.
     @Inject(ASSISTANT_INSTANCE_LOCK)
     private readonly lock: AssistantInstanceLock,

@@ -4,12 +4,12 @@ import { HeadObjectCommand } from '@aws-sdk/client-s3';
 import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
-import type { ListeningAudioVault } from '../../src/modules/assistant/application/listening-audio.port';
-import { ListeningAudioService } from '../../src/modules/assistant/application/listening-audio.service';
-import type { ListeningScope } from '../../src/modules/assistant/domain/listening';
-import { AudioChunker } from '../../src/modules/assistant/domain/listening-audio';
-import { PrismaListeningAudioStore } from '../../src/modules/assistant/infrastructure/prisma-listening-audio.store';
-import { S3ListeningAudioVault } from '../../src/modules/assistant/infrastructure/s3-listening-audio.vault';
+import type { ListeningAudioVault } from '../../src/modules/listening/application/listening-audio.port';
+import { ListeningAudioService } from '../../src/modules/listening/application/listening-audio.service';
+import type { ListeningScope } from '../../src/shared/listening/transcript';
+import { AudioChunker } from '../../src/modules/listening/domain/listening-audio';
+import { PrismaListeningAudioStore } from '../../src/modules/listening/infrastructure/prisma-listening-audio.store';
+import { S3ListeningAudioVault } from '../../src/modules/listening/infrastructure/s3-listening-audio.vault';
 import { PrismaRecordingAuthorization } from '../../src/modules/privacy/infrastructure/prisma-recording-authorization';
 import type { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 

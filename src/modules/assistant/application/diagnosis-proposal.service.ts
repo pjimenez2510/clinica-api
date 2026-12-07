@@ -21,10 +21,7 @@ import {
   type CodingEncounter,
 } from '../../../shared/clinical/coding-context.port';
 import {
-  AssistantEncounterClosedError,
-  AssistantEncounterNotFoundError,
   AssistantNoteEmptyError,
-  AssistantNotEncounterOwnerError,
   AssistantProposalNotKeptError,
   AssistantReadingInProgressError,
   PseudonymizerFailedError,
@@ -32,6 +29,11 @@ import {
   SuggestionInvalidError,
   SuggestionNotFoundError,
 } from '../domain/assistant.errors';
+import {
+  AssistantEncounterClosedError,
+  AssistantEncounterNotFoundError,
+  AssistantNotEncounterOwnerError,
+} from '../../../shared/domain/errors/encounter-access.errors';
 import {
   carriesSummary,
   chartFacts,

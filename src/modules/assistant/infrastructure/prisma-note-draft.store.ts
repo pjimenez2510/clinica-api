@@ -7,8 +7,9 @@ import type {
   NoteDraftStore,
   StoredNoteDraft,
 } from '../application/note-draft.store';
-import type { NoteDraftStatus, UnheardStretch } from '../domain/note-draft';
-import type { SettledSource } from '../domain/whole-pass';
+import type { NoteDraftStatus } from '../domain/note-draft';
+import type { UnheardStretch } from '../../../shared/listening/transcript';
+import type { SettledSource } from '../../../shared/listening/transcript';
 
 const IN_FLIGHT: NoteDraftStatus[] = ['QUEUED', 'RUNNING'];
 

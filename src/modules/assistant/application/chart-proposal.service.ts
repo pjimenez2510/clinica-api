@@ -33,15 +33,17 @@ import {
   type SurvivingChartAllergyReader,
 } from '../../../shared/clinical/patient-allergy.port';
 import {
-  AssistantEncounterClosedError,
-  AssistantEncounterNotFoundError,
-  AssistantNotEncounterOwnerError,
-  AssistantRecordingNotAuthorizedError,
   SuggestionChartMismatchError,
   SuggestionInvalidError,
   SuggestionNotFoundError,
   AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
+import { AssistantRecordingNotAuthorizedError } from '../../../shared/domain/errors/recording-authorization.errors';
+import {
+  AssistantEncounterClosedError,
+  AssistantEncounterNotFoundError,
+  AssistantNotEncounterOwnerError,
+} from '../../../shared/domain/errors/encounter-access.errors';
 import {
   currentChartReadings,
   heldAlready,
@@ -56,10 +58,11 @@ import {
   type ChartProposalView,
   type ChartScope,
 } from '../domain/chart-background';
-import type { Speaker } from '../domain/listening';
+import type { Speaker } from '../../../shared/listening/transcript';
 import { foldText } from '../domain/problem-coding';
 import type { Lexicon } from '../domain/lexicon';
-import type { TranscriptLine, UnheardStretch } from '../domain/note-draft';
+import type { TranscriptLine } from '../domain/note-draft';
+import type { UnheardStretch } from '../../../shared/listening/transcript';
 import type { SuggestionKind, SuggestionView } from '../domain/suggestion';
 
 import { whileAuthorized } from './authorized-llm';

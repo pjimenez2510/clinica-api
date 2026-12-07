@@ -20,7 +20,7 @@ import { ISSUANCE_TRANSACTION_BUDGET } from '../../src/modules/billing/domain/is
 import {
   TRANSCRIPT_ERASURE_LIMIT_MS,
   TRANSCRIPT_ERASURE_MAX_WAIT_MS,
-} from '../../src/modules/assistant/infrastructure/prisma-transcript-erasure.store';
+} from '../../src/modules/listening/infrastructure/prisma-transcript-erasure.store';
 import {
   DEFAULT_TIMEOUT_MS,
   NO_TIMEOUT,

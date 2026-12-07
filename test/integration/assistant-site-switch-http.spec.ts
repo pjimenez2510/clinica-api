@@ -15,17 +15,17 @@ import { configureApp } from '../../src/bootstrap';
 import {
   LISTENING_FINAL_PASS,
   type ListeningFinalPass,
-} from '../../src/modules/assistant/application/final-pass.port';
+} from '../../src/modules/listening/application/final-pass.port';
 import {
   LISTENING_AUDIO,
   type ListeningAudio,
-} from '../../src/modules/assistant/application/listening-audio.port';
-import type { FinalPassMissing } from '../../src/modules/assistant/domain/final-pass';
+} from '../../src/modules/listening/application/listening-audio.port';
+import type { FinalPassMissing } from '../../src/modules/listening/domain/final-pass';
 import { ASSISTANT_ENABLED } from '../../src/shared/config/assistant-enabled';
 import {
   LISTENING_GATEWAY_OPTIONS,
   LISTENING_PATH,
-} from '../../src/modules/assistant/infrastructure/listening.gateway';
+} from '../../src/modules/listening/infrastructure/listening.gateway';
 import { PASSWORD_HASHING } from '../../src/modules/auth/domain/password-hashing';
 import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/role-permission.registry';
 import { enableBigIntSerialisation } from '../../src/shared/bigint-json';

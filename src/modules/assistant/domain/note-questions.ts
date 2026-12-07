@@ -1,10 +1,6 @@
 import { neutralisedData } from '../../../shared/language-model/data-blocks';
-import {
-  conversationOf,
-  lineOf,
-  type TranscriptLine,
-  type UnheardStretch,
-} from './note-draft';
+import { conversationOf, lineOf, type TranscriptLine } from './note-draft';
+import { type UnheardStretch } from '../../../shared/listening/transcript';
 import { spokenIn } from './order-reading';
 import type { SuggestionStatus } from './suggestion';
 

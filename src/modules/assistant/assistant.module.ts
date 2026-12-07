@@ -4,7 +4,12 @@ import {
   ASSISTANT_INSTANCE_LOCK,
   type AssistantInstanceLock,
 } from '../../shared/contracts/assistant-instance-lock.port';
-import { PgAssistantInstanceLock } from '../../shared/infrastructure/assistant-instance/pg-assistant-instance.lock';
+import {
+  TRANSCRIPT_PURGE,
+  TRANSCRIPT_SETTLING,
+  type TranscriptPurge,
+  type TranscriptSettling,
+} from '../../shared/listening/listening.port';
 
 import {
   type DynamicModule,
@@ -17,7 +22,6 @@ import {
   type OnModuleDestroy,
   type OnModuleInit,
   Optional,
-  RequestMethod,
   type Type,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -29,17 +33,8 @@ import {
 import { ACCESS_AUDIT_RECORDER } from '../../shared/audit/access-audit.port';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import { ASSISTANT_AT_SIGNING } from '../../shared/clinical/assistant-at-signing.port';
-import {
-  ASSISTANT_SITE_SWITCH,
-  type AssistantSiteSwitch,
-} from '../../shared/clinical/assistant-site-switch.port';
-import {
-  RECORDING_AUTHORIZATION,
-  type RecordingAuthorization,
-} from '../../shared/clinical/recording-authorization.port';
 import { assistantEnabledProvider } from '../../shared/config/assistant-enabled';
 import type { Env } from '../../shared/config/env.schema';
-import { LiveEventBus } from '../../shared/events/live-event-bus';
 import { DomainError } from '../../shared/domain/errors/domain-error';
 import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/prisma-access-audit.recorder';
 
@@ -61,7 +56,6 @@ import { AssistantOrdersController } from './assistant-orders.controller';
 import { AssistantPrescriptionController } from './assistant-prescription.controller';
 import { OrderProposalService } from './application/order-proposal.service';
 import { PrescriptionProposalService } from './application/prescription-proposal.service';
-import { AssistantListeningController } from './assistant-listening.controller';
 import { AssistantChartController } from './assistant-chart.controller';
 import { AssistantNoteDraftController } from './assistant-note-draft.controller';
 import { AssistantNoteQuestionsController } from './assistant-note-questions.controller';
@@ -81,49 +75,9 @@ import {
 import { SUGGESTION_REVIEW_STORE } from './application/suggestion-review.store';
 import { PrismaSuggestionReviewStore } from './infrastructure/prisma-suggestion-review.store';
 import { AssistantSwitchMiddleware } from '../../shared/http/assistant-switch.middleware';
-import { AssistantTranscriptsController } from './assistant-transcripts.controller';
-import { TRANSCRIPT_ERASURE_STORE } from './application/transcript-erasure.port';
-import {
-  TRANSCRIPT_ERASURE_CLOCK,
-  TranscriptErasureService,
-} from './application/transcript-erasure.service';
-import { PrismaTranscriptErasureStore } from './infrastructure/prisma-transcript-erasure.store';
-import { ListeningAudioService } from './application/listening-audio.service';
-import {
-  LISTENING_AUDIO,
-  LISTENING_AUDIO_STORE,
-  PREPARATION_LISTENING_AUDIO,
-  type ListeningAudio,
-  type ListeningAudioStore,
-} from './application/listening-audio.port';
-import { PrismaListeningAudioStore } from './infrastructure/prisma-listening-audio.store';
-import { S3ListeningAudioVault } from './infrastructure/s3-listening-audio.vault';
-import { ConversationService } from './application/conversation.service';
-import {
-  LISTENING_CONVERSATION,
-  PREPARATION_LISTENING_CONVERSATION,
-} from '../../shared/listening/conversation.port';
-import { FinalPassService } from './application/final-pass.service';
 import { SettledProposals } from './application/settled-proposals';
 import { BACKGROUND_PRINCIPAL } from '../../shared/authorisation/background-principal.port';
 import { PrismaBackgroundPrincipals } from '../../shared/infrastructure/authorisation/prisma-background-principal';
-import {
-  FINAL_PASS_AUDIO,
-  FINAL_PASS_CLOCK,
-  FINAL_PASS_RECOGNIZER,
-  FINAL_PASS_STORE,
-  LISTENING_FINAL_PASS,
-  PREPARATION_LISTENING_FINAL_PASS,
-  type FinalPassAudio,
-  type FinalPassRecognizer,
-  type FinalPassStore,
-  type ListeningFinalPass,
-  type WholePassStore,
-} from './application/final-pass.port';
-import { WholePass } from './application/whole-pass.service';
-import { ClinicaAiFinalPass } from './infrastructure/clinica-ai.final-pass';
-import { ClinicaAiWholePass } from './infrastructure/clinica-ai.whole-pass';
-import { PrismaFinalPassStore } from './infrastructure/prisma-final-pass.store';
 import { CLINICAL_HISTORY_CLOCK } from '../../shared/clinical/clinical-history.port';
 import { PrismaEncounterVitalsReader } from './infrastructure/prisma-encounter-vitals.reader';
 import { ASSISTANT_QUALITY_READER } from './application/assistant-quality.reader';
@@ -131,7 +85,7 @@ import { AssistantQualityService } from './application/assistant-quality.service
 import { AssistantQualityController } from './assistant-quality.controller';
 import { PrismaAssistantQualityReader } from './infrastructure/prisma-assistant-quality.reader';
 import { AssistantVitalsDictationController } from './assistant-vitals-dictation.controller';
-import { MAX_DICTATION_BYTES, MAX_VOICEPRINT_BYTES } from './http/limits';
+import { MAX_DICTATION_BYTES } from './http/limits';
 import {
   DICTATION_TRANSCRIBER,
   type DictationTranscriber,
@@ -141,46 +95,10 @@ import {
   DICTATION_ASSISTANT_ON,
   DictationAssistant,
 } from './application/dictation-assistant';
-import {
-  LISTENING_VOICEPRINTS,
-  VOICEPRINT_ENROLLER,
-  VOICEPRINT_STORE,
-  type ListeningVoiceprints,
-  type VoiceprintEnroller,
-} from './application/voiceprint.port';
-import {
-  VOICEPRINT_CLOCK,
-  VoiceprintService,
-} from './application/voiceprint.service';
-import { AssistantTranscriptSpeakerController } from './assistant-transcript-speaker.controller';
-import { AssistantVoiceprintController } from './assistant-voiceprint.controller';
-import {
-  ClinicaAiVoiceprintEnroller,
-  MissingVoiceprintEnroller,
-} from './infrastructure/clinica-ai.voiceprint-enroller';
-import { PrismaVoiceprintStore } from './infrastructure/prisma-voiceprint.store';
 import { PATIENT_INSTRUCTIONS_CLOCK } from '../../shared/clinical/patient-sheet.port';
 import { PatientInstructionsProposalService } from './application/patient-instructions-proposal.service';
 import { PatientInstructionsProposalController } from './patient-instructions-proposal.controller';
 import { dictationTranscriberFor } from './infrastructure/clinica-ai.dictation-transcriber';
-import { ListeningAccess } from './application/listening-access';
-import {
-  LISTENING_CLOCK,
-  ListeningService,
-  PREPARATION_LISTENING,
-  type ListeningClock,
-} from './application/listening.service';
-import {
-  LISTENING_STORE,
-  PREPARATION_LISTENING_STORE,
-  type ListeningStore,
-} from './application/listening.store';
-import type { ListeningScope } from './domain/listening';
-import {
-  LISTENING_GATEWAY_OPTIONS,
-  ListeningGateway,
-} from './infrastructure/listening.gateway';
-import { PrismaService } from '../../shared/infrastructure/prisma/prisma.service';
 import { AssistantConsultationVitalsController } from './assistant-consultation-vitals.controller';
 import { AssistantPreparationController } from './assistant-preparation.controller';
 import { AssistantStatusController } from './assistant-status.controller';
@@ -193,7 +111,6 @@ import {
   CONSULTATION_VITALS_ON,
   ConsultationVitalsReadingService,
 } from './application/consultation-vitals-reading.service';
-import { PrismaListeningStore } from './infrastructure/prisma-listening.store';
 import {
   SUGGESTION_CLOCK,
   SuggestionService,
@@ -214,12 +131,6 @@ import { asEverySite } from '../../shared/authorisation/database-site-scope';
  */
 /** AS-015. Once a day: the retention is counted in days. */
 const PURGE_EVERY_MS = 86_400_000;
-/** AS-578. The temporary audio is swept every hour. */
-const AUDIO_SWEEP_EVERY_MS = 3_600_000;
-/** AS-585. How often what still owes its closing pass is asked again. */
-const FINAL_PASS_RETRY_EVERY_MS = 300_000;
-/** AS-651. How often the listenings lost and never resumed are looked for. */
-const ABANDONED_SWEEP_EVERY_MS = 60_000;
 
 const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
   consultationVitalsSwitches({
@@ -238,7 +149,6 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
 @Module({
   controllers: [
     AssistantDiagnosisController,
-    AssistantListeningController,
     AssistantNoteDraftController,
     AssistantChartController,
     AssistantNoteQuestionsController,
@@ -248,117 +158,13 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     AssistantVitalsDictationController,
     AssistantPreparationController,
     AssistantConsultationVitalsController,
-    AssistantVoiceprintController,
-    AssistantTranscriptSpeakerController,
     // AS-345 (E19). Outside the switch too: it reads what was registered.
     AssistantQualityController,
     PatientInstructionsProposalController,
-    // AS-520 to AS-524 (E33). Outside the switch: what was kept is erased
-    // even when the assistant is no longer used (AS-522).
-    AssistantTranscriptsController,
     // AS-548 (D-320 §1). Whether the assistant answers now.
     AssistantStatusController,
   ],
   providers: [
-    {
-      provide: TRANSCRIPT_ERASURE_STORE,
-      useClass: PrismaTranscriptErasureStore,
-    },
-    { provide: TRANSCRIPT_ERASURE_CLOCK, useValue: () => new Date() },
-    TranscriptErasureService,
-    // AS-575 to AS-580 (ADR-014 E1). The temporary audio of the listening:
-    // `null` with `ASSISTANT_AUDIO_RETENTION` off, and then nothing is
-    // written anywhere and no client of the store is made (AS-053).
-    { provide: LISTENING_AUDIO_STORE, useClass: PrismaListeningAudioStore },
-    {
-      provide: ListeningAudioService,
-      inject: [ConfigService, LISTENING_AUDIO_STORE, RECORDING_AUTHORIZATION],
-      useFactory: buildListeningAudio,
-    },
-    {
-      provide: LISTENING_AUDIO,
-      inject: [ListeningAudioService],
-      useFactory: (audio: ListeningAudioService | null) =>
-        audio?.of('CONSULTATION') ?? null,
-    },
-    {
-      provide: PREPARATION_LISTENING_AUDIO,
-      inject: [ListeningAudioService],
-      useFactory: (audio: ListeningAudioService | null) =>
-        audio?.of('PREPARATION') ?? null,
-    },
-    // AS-581 to AS-588 (ADR-014 E4a). The final pass over that audio: `null`
-    // with `ASSISTANT_FINAL_PASS` off, and then nothing is asked nor kept.
-    { provide: FINAL_PASS_STORE, useClass: PrismaFinalPassStore },
-    { provide: FINAL_PASS_CLOCK, useValue: () => new Date() },
-    { provide: FINAL_PASS_AUDIO, useExisting: ListeningAudioService },
-    {
-      provide: FINAL_PASS_RECOGNIZER,
-      inject: [ConfigService],
-      useFactory: buildFinalPassRecognizer,
-    },
-    {
-      provide: FinalPassService,
-      inject: [
-        ConfigService,
-        FINAL_PASS_RECOGNIZER,
-        FINAL_PASS_STORE,
-        FINAL_PASS_AUDIO,
-        FINAL_PASS_CLOCK,
-        RECORDING_AUTHORIZATION,
-        LISTENING_VOICEPRINTS,
-        ASSISTANT_SITE_SWITCH,
-        LiveEventBus,
-      ],
-      useFactory: (
-        config: Config,
-        recognizer: FinalPassRecognizer | null,
-        store: FinalPassStore & WholePassStore,
-        audio: FinalPassAudio | null,
-        clock: () => Date,
-        authorization: RecordingAuthorization,
-        voiceprints: ListeningVoiceprints,
-        sites: AssistantSiteSwitch,
-        events: LiveEventBus,
-      ) => {
-        if (!config.get('ASSISTANT_FINAL_PASS', { infer: true }) || !recognizer || !audio) return null; // prettier-ignore
-        // AS-634. `ASSISTANT_WHOLE_PASS` needs the final pass (AS-633).
-        const whole = buildWholePass(config, store, audio, clock, voiceprints);
-        return new FinalPassService(recognizer, store, audio, clock, authorization, { sites, events, whole }); // prettier-ignore
-      },
-    },
-    {
-      provide: LISTENING_FINAL_PASS,
-      inject: [FinalPassService],
-      useFactory: (finalPass: FinalPassService | null) =>
-        finalPass?.of('CONSULTATION') ?? null,
-    },
-    // AS-592 to AS-596, AS-645 (ADR-014 E4b, E5). One listening as turns:
-    // for the screen (`final`) and for every reader.
-    {
-      provide: LISTENING_CONVERSATION,
-      inject: [ConfigService, FINAL_PASS_STORE, LISTENING_STORE],
-      useFactory: (
-        config: Config,
-        store: FinalPassStore,
-        sessions: ListeningStore,
-      ) => conversationOf('CONSULTATION', config, store, sessions),
-    },
-    {
-      provide: PREPARATION_LISTENING_CONVERSATION,
-      inject: [ConfigService, FINAL_PASS_STORE, PREPARATION_LISTENING_STORE],
-      useFactory: (
-        config: Config,
-        store: FinalPassStore,
-        sessions: ListeningStore,
-      ) => conversationOf('PREPARATION', config, store, sessions),
-    },
-    {
-      provide: PREPARATION_LISTENING_FINAL_PASS,
-      inject: [FinalPassService],
-      useFactory: (finalPass: FinalPassService | null) =>
-        finalPass?.of('PREPARATION') ?? null,
-    },
     // AS-020 to AS-024. The provenance of each proposal.
     { provide: SUGGESTION_STORE, useClass: PrismaSuggestionStore },
     { provide: SUGGESTION_CLOCK, useValue: () => new Date() },
@@ -386,49 +192,6 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     // the orders of the attention, read; the order is written by `orders`.
     OrderProposalService,
     CurrentUserService,
-    // AS-045 to AS-058. The listening (C1).
-    {
-      provide: LISTENING_STORE,
-      inject: [PrismaService],
-      useFactory: (prisma: PrismaService) =>
-        new PrismaListeningStore(prisma, 'CONSULTATION'),
-    },
-    { provide: LISTENING_CLOCK, useValue: () => new Date() },
-    {
-      provide: LISTENING_GATEWAY_OPTIONS,
-      inject: [ConfigService],
-      useFactory: (config: ConfigService<Env, true>) => ({
-        origins: config.get('CORS_ORIGINS', { infer: true }),
-      }),
-    },
-    ListeningService,
-    // AS-240 to AS-244 (B3). The preparation: the same listening, over its own
-    // store and without the draft's observer (AS-242).
-    {
-      provide: PREPARATION_LISTENING_STORE,
-      inject: [PrismaService],
-      useFactory: (prisma: PrismaService) =>
-        new PrismaListeningStore(prisma, 'PREPARATION'),
-    },
-    {
-      provide: PREPARATION_LISTENING,
-      inject: [
-        PREPARATION_LISTENING_STORE,
-        LISTENING_CLOCK,
-        PREPARATION_LISTENING_AUDIO,
-        PREPARATION_LISTENING_FINAL_PASS,
-      ],
-      // AS-575: the preparation's audio and its pass, under its own scope.
-      useFactory: (
-        store: ListeningStore,
-        clock: ListeningClock,
-        audio: ListeningAudio | null,
-        finalPass: ListeningFinalPass | null,
-      ) =>
-        new ListeningService(store, clock, audio, finalPass), // prettier-ignore
-    },
-    ListeningAccess,
-    ListeningGateway,
     // AS-245 to AS-252 (B3). The preparation read into a proposal.
     {
       provide: PREPARATION_ASSISTANT,
@@ -496,30 +259,10 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
     },
     DictationAssistant,
     VitalsDictationService,
-    // AS-310 to AS-314 (E17). «Mi voz»: the voiceprint clinica-ai makes, and
-    // the switch the listening reads when it opens.
-    {
-      provide: VOICEPRINT_ENROLLER,
-      inject: [ConfigService],
-      useFactory: buildVoiceprintEnroller,
-    },
-    { provide: VOICEPRINT_STORE, useClass: PrismaVoiceprintStore },
-    { provide: VOICEPRINT_CLOCK, useValue: () => new Date() },
     // AS-411, AS-574. The proposal reads the sheet `patient-instructions`
     // lends (`PATIENT_SHEET_SOURCE`), on this module's clock.
     { provide: PATIENT_INSTRUCTIONS_CLOCK, useValue: () => new Date() },
     PatientInstructionsProposalService,
-    VoiceprintService,
-    { provide: LISTENING_VOICEPRINTS, useExisting: VoiceprintService },
-    // AS-619. Its own connection, held while the process lives.
-    {
-      provide: ASSISTANT_INSTANCE_LOCK,
-      inject: [ConfigService],
-      useFactory: (config: Config) =>
-        new PgAssistantInstanceLock(
-          config.get('DATABASE_URL', { infer: true }),
-        ),
-    },
   ],
   // Only the port `encounter` asks at a signature: `@Global` makes every
   // export injectable anywhere, and the model client is not for anyone else.
@@ -530,9 +273,6 @@ export class AssistantModule
 {
   private readonly logger = new Logger(AssistantModule.name);
   private timer: NodeJS.Timeout | undefined;
-  private audioTimer: NodeJS.Timeout | undefined;
-  private finalPassTimer: NodeJS.Timeout | undefined;
-  private abandonedTimer: NodeJS.Timeout | undefined;
 
   /**
    * Audit A1/A2 (ADR-011). What the assistant reads of other modules' rows is
@@ -577,6 +317,7 @@ export class AssistantModule
     encounterContext: Type | DynamicModule;
     aiGateway: Type | DynamicModule;
     patientSheets: Type | DynamicModule;
+    listening: Type | DynamicModule;
   }): DynamicModule {
     return {
       module: AssistantModule,
@@ -590,37 +331,26 @@ export class AssistantModule
         owners.encounterContext,
         owners.aiGateway,
         owners.patientSheets,
+        owners.listening,
       ],
     };
   }
 
   constructor(
     @Inject(AI_EXCHANGE_PURGE) private readonly exchanges: AiExchangePurge,
-    @Inject(LISTENING_STORE) private readonly listening: ListeningStore,
+    @Inject(TRANSCRIPT_PURGE) private readonly transcripts: TranscriptPurge,
     private readonly signing: SigningReviewService,
-    // AS-619. The purge, the sweep and the retry run where the assistant runs.
+    // AS-619. The purge runs where the assistant runs (the lock `listening` lends).
     @Inject(ASSISTANT_INSTANCE_LOCK)
     private readonly lock: AssistantInstanceLock,
+    // AS-678. The final pass, told what proposes once a run settles.
     @Optional()
-    @Inject(ListeningAudioService)
-    private readonly audio?: ListeningAudioService | null,
-    @Optional()
-    @Inject(LISTENING_AUDIO_STORE)
-    private readonly audioIndex?: ListeningAudioStore,
-    @Optional()
-    @Inject(FinalPassService)
-    private readonly finalPass?: FinalPassService | null,
+    @Inject(TRANSCRIPT_SETTLING)
+    private readonly settling?: TranscriptSettling | null,
     // AS-647. What proposes once a run's transcript settles.
     @Optional()
     @Inject(SettledProposals)
     private readonly proposals?: SettledProposals | null,
-    // AS-651. The two listenings whose lost captures the server stops.
-    @Optional()
-    @Inject(ListeningService)
-    private readonly consultationListening?: ListeningService | null,
-    @Optional()
-    @Inject(PREPARATION_LISTENING)
-    private readonly preparationListening?: ListeningService | null,
   ) {}
 
   /** AS-026. The switch answers before the session and the permission do. */
@@ -629,7 +359,6 @@ export class AssistantModule
       .apply(AssistantSwitchMiddleware)
       .forRoutes(
         AssistantDiagnosisController,
-        AssistantListeningController,
         AssistantNoteDraftController,
         AssistantChartController,
         AssistantNoteQuestionsController,
@@ -639,8 +368,6 @@ export class AssistantModule
         AssistantVitalsDictationController,
         AssistantPreparationController,
         AssistantConsultationVitalsController,
-        AssistantVoiceprintController,
-        AssistantTranscriptSpeakerController,
         PatientInstructionsProposalController,
       );
     // AS-186. The recording as raw bytes, whatever its type, capped at the
@@ -650,15 +377,6 @@ export class AssistantModule
     consumer
       .apply(express.raw({ type: () => true, limit: MAX_DICTATION_BYTES }))
       .forRoutes(AssistantVitalsDictationController);
-    // AS-310. The reading, the same way; only on the PUT that carries it —
-    // the switch next to it is JSON.
-    consumer
-      .apply(express.raw({ type: () => true, limit: MAX_VOICEPRINT_BYTES }))
-      .forRoutes({
-        path: 'me/voiceprint',
-        method: RequestMethod.PUT,
-        version: '1',
-      });
   }
 
   /**
@@ -671,11 +389,12 @@ export class AssistantModule
     // AS-647. Wherever the listenings run: the final pass tells it, once.
     const proposals = this.proposals;
     // AS-678. Awaited by the final pass, which marks the run once it is asked.
-    if (proposals) this.finalPass?.onSettled((listening) => proposals.propose(listening)); // prettier-ignore
+    if (proposals) this.settling?.onSettled((listening) => proposals.propose(listening)); // prettier-ignore
     // AS-619. Started by the instance holding the assistant's lock — at boot,
     // or when it takes over from one that stopped — and every tick asks
     // again, so a holder that lost its connection does not purge alongside
-    // the one that took the lock.
+    // the one that took the lock. Queued before the listening's sweeps
+    // (`ListeningModule.onApplicationBootstrap`), as when they were one.
     // D-361 §8 (AU-100). The sweeps are the clinic's work, with no person:
     // every timer started here inherits the scope of every site.
     this.lock.onceHeld(() => {
@@ -693,109 +412,10 @@ export class AssistantModule
       PURGE_EVERY_MS,
     );
     this.timer.unref();
-    if (!this.audio) void this.warnAudioLeft();
-    if (this.audio) {
-      void this.prepareAudio();
-      this.audioTimer = setInterval(whileHeld(() => this.sweepAudio()), AUDIO_SWEEP_EVERY_MS); // prettier-ignore
-      this.audioTimer.unref();
-    }
-    void this.stopAbandoned();
-    this.abandonedTimer = setInterval(whileHeld(() => this.stopAbandoned()), ABANDONED_SWEEP_EVERY_MS); // prettier-ignore
-    this.abandonedTimer.unref();
-    if (this.finalPass) {
-      void this.retryFinalPass();
-      this.finalPassTimer = setInterval(whileHeld(() => this.retryFinalPass()), FINAL_PASS_RETRY_EVERY_MS); // prettier-ignore
-      this.finalPassTimer.unref();
-    }
   }
 
-  async onModuleDestroy(): Promise<void> {
+  onModuleDestroy(): void {
     clearInterval(this.timer);
-    clearInterval(this.audioTimer);
-    clearInterval(this.finalPassTimer);
-    clearInterval(this.abandonedTimer);
-    await this.finalPass?.shutdown();
-  }
-
-  /**
-   * AS-651. Each scope on its own: one failing does not keep the other, nor
-   * the API; the next minute asks again.
-   */
-  private async stopAbandoned(): Promise<void> {
-    for (const listening of [
-      this.consultationListening,
-      this.preparationListening,
-    ]) {
-      // prettier-ignore
-      try {
-        await listening?.stopAbandoned();
-      } catch (error) {
-        this.logger.warn(
-          { dependency: 'listening_session', error_code: errorName(error) },
-          'the listenings left without their device could not be stopped',
-        );
-      }
-    }
-  }
-
-  /** AS-585. A failure does not stop the API: the next retry asks again. */
-  private async retryFinalPass(): Promise<void> {
-    try {
-      await this.finalPass?.retryOwed();
-    } catch (error) {
-      this.logger.warn(
-        { dependency: 'listening_final_pass', error_code: errorName(error) },
-        'what owes its closing pass could not be asked again',
-      );
-    }
-  }
-
-  /** AS-580, AS-578. The bucket and its rule, then the first sweep. */
-  private async prepareAudio(): Promise<void> {
-    try {
-      await this.audio?.prepare();
-    } catch (error) {
-      this.logger.warn(
-        { dependency: 'listening_audio_bucket', error_code: errorName(error) },
-        'the bucket of the temporary audio could not be prepared',
-      );
-    }
-    await this.sweepAudio();
-  }
-
-  /**
-   * AS-053 (clinical review I3). The switch off, nothing sweeps the bucket:
-   * audio kept while it was on is only gone by the bucket's own rule, and
-   * without its trail. Said at start, so it is switched on again until the
-   * index is empty.
-   */
-  private async warnAudioLeft(): Promise<void> {
-    try {
-      const left = (await this.audioIndex?.count()) ?? 0;
-      if (left === 0) return;
-      this.logger.warn(
-        {
-          dependency: 'listening_audio',
-          count: left,
-          error_code: 'listening-audio-left',
-        },
-        'temporary audio is left with ASSISTANT_AUDIO_RETENTION off: switch it on until it is erased',
-      );
-    } catch {
-      // Not knowing is not a reason not to start.
-    }
-  }
-
-  /** AS-578. A failure does not stop the API: the next hour retries. */
-  private async sweepAudio(): Promise<void> {
-    try {
-      await this.audio?.sweep();
-    } catch (error) {
-      this.logger.warn(
-        { dependency: 'listening_audio', error_code: errorName(error) },
-        'the temporary audio could not be swept',
-      );
-    }
   }
 
   /**
@@ -835,7 +455,7 @@ export class AssistantModule
 
   private async purgeTranscripts(): Promise<void> {
     try {
-      await this.listening.purge(new Date());
+      await this.transcripts.purge(new Date());
     } catch (error) {
       this.logger.warn(
         {
@@ -849,93 +469,6 @@ export class AssistantModule
 }
 
 type Config = ConfigService<Env, true>;
-
-/** A code for the log, never a message that could carry text (AS-058). */
-function errorName(error: unknown): string {
-  return error instanceof Error ? error.name : 'unknown';
-}
-
-/**
- * AS-053, AS-575, AS-580. The temporary audio only with its switch on; the
- * key and the store's credentials were checked at start (`validateEnv`).
- */
-export function buildListeningAudio(
-  config: Config,
-  store: ListeningAudioStore,
-  authorization: RecordingAuthorization,
-): ListeningAudioService | null {
-  if (config.get('ASSISTANT_AUDIO_RETENTION', { infer: true }) !== true) {
-    return null;
-  }
-  const vault = new S3ListeningAudioVault({
-    endpoint: config.get('S3_ENDPOINT', { infer: true }) ?? '',
-    region: config.get('S3_REGION', { infer: true }),
-    accessKeyId: config.get('S3_ACCESS_KEY', { infer: true }) ?? '',
-    secretAccessKey: config.get('S3_SECRET_KEY', { infer: true }) ?? '',
-    bucket: config.get('ASSISTANT_AUDIO_BUCKET', { infer: true }),
-    key: Buffer.from(String(config.get('ASSISTANT_AUDIO_KEY', { infer: true }) ?? ''), 'base64'), // prettier-ignore
-  });
-  return new ListeningAudioService(
-    vault,
-    store,
-    () => new Date(),
-    authorization,
-  );
-}
-
-/**
- * AS-586. A request carries at most 150 s of audio and waits in `clinica-ai`'s
- * queue behind the live listenings (CAI-008): two minutes before it is
- * taken for unanswered and asked again.
- */
-const FINAL_PASS_TIMEOUT_MS = 120_000;
-
-/** AS-581. Only with its switch on; the secret was checked at start. */
-/** AS-593, AS-644. Without the final pass, no turns and nothing listened to. */
-function conversationOf(
-  scope: ListeningScope,
-  config: Config,
-  store: FinalPassStore,
-  sessions: ListeningStore,
-): ConversationService {
-  const pass = config.get('ASSISTANT_FINAL_PASS', { infer: true });
-  return new ConversationService(scope, pass ? store : null, sessions);
-}
-
-export function buildFinalPassRecognizer(
-  config: Config,
-): FinalPassRecognizer | null {
-  const secret = config.get('ASSISTANT_AI_SERVICE_SECRET', { infer: true });
-  if (!config.get('ASSISTANT_FINAL_PASS', { infer: true }) || !secret) {
-    return null;
-  }
-  return new ClinicaAiFinalPass(
-    config.get('ASSISTANT_AI_SERVICE_URL', { infer: true }),
-    secret,
-    FINAL_PASS_TIMEOUT_MS,
-  );
-}
-
-/**
- * AS-634 (CAI-053). `clinica-ai`'s whole pass over a run at «Detener»;
- * asking nothing with `ASSISTANT_WHOLE_PASS` off or without the shared
- * secret, but failing what a previous start left waiting (AS-637).
- */
-export function buildWholePass(
-  config: Config,
-  store: WholePassStore,
-  audio: FinalPassAudio,
-  clock: () => Date,
-  voiceprints: ListeningVoiceprints | null,
-): WholePass {
-  const secret = config.get('ASSISTANT_AI_SERVICE_SECRET', { infer: true });
-  // AS-637. Off, it still fails what was left waiting, and erases its audio.
-  const recognizer =
-    config.get('ASSISTANT_WHOLE_PASS', { infer: true }) && secret
-      ? new ClinicaAiWholePass(config.get('ASSISTANT_AI_SERVICE_URL', { infer: true }), secret) // prettier-ignore
-      : null;
-  return new WholePass(recognizer, store, audio, clock, voiceprints);
-}
 
 /** AS-186. Long enough for two minutes of speech on this machine's recogniser. */
 const DICTATION_TIMEOUT_MS = 60_000;
@@ -954,21 +487,3 @@ export function buildDictationTranscriber(
     timeoutMs: DICTATION_TIMEOUT_MS,
   });
 }
-
-/**
- * AS-310, AS-311. `clinica-ai` makes the voiceprint with the shared secret;
- * without the secret nothing is sent and «Mi voz» says why.
- */
-export function buildVoiceprintEnroller(config: Config): VoiceprintEnroller {
-  const secret = config.get('ASSISTANT_AI_SERVICE_SECRET', { infer: true });
-  if (!secret) return new MissingVoiceprintEnroller();
-  return new ClinicaAiVoiceprintEnroller({
-    baseUrl: config.get('ASSISTANT_AI_SERVICE_URL', { infer: true }),
-    secret,
-    timeoutMs: VOICEPRINT_TIMEOUT_MS,
-    statusTimeoutMs: config.get('ASSISTANT_AI_SERVICE_TIMEOUT_MS', { infer: true }), // prettier-ignore
-  });
-}
-
-/** CAI-016. Two minutes of reading through whisper and the voice model. */
-const VOICEPRINT_TIMEOUT_MS = 120_000;

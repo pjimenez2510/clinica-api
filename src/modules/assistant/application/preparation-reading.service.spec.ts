@@ -8,14 +8,16 @@ import type {
 } from '../../../shared/clinical/coding-context.port';
 import type { RecordingAuthorization } from '../../../shared/clinical/recording-authorization.port';
 import {
-  AssistantEncounterClosedError,
-  AssistantEncounterNotFoundError,
-  AssistantRecordingNotAuthorizedError,
   AssistantTranscriptEmptyError,
   LlmCallFailed,
   PseudonymizerFailedError,
   AssistantTranscriptNotSettledError,
 } from '../domain/assistant.errors';
+import { AssistantRecordingNotAuthorizedError } from '../../../shared/domain/errors/recording-authorization.errors';
+import {
+  AssistantEncounterClosedError,
+  AssistantEncounterNotFoundError,
+} from '../../../shared/domain/errors/encounter-access.errors';
 import type { TranscriptLine } from '../domain/note-draft';
 
 import type {

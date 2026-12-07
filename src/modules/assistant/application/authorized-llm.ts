@@ -1,5 +1,5 @@
 import type { RecordingAuthorization } from '../../../shared/clinical/recording-authorization.port';
-import { AssistantRecordingNotAuthorizedError } from '../domain/assistant.errors';
+import { AssistantRecordingNotAuthorizedError } from '../../../shared/domain/errors/recording-authorization.errors';
 
 import type { LlmClient } from '../../../shared/language-model/llm-client.port';
 

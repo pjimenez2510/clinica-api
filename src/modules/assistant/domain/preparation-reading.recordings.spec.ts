@@ -6,7 +6,7 @@ import {
   turnsOf,
   type TurnWord,
 } from '../../../shared/listening/conversation';
-import type { WordVoice } from './final-pass';
+import type { WordVoice } from '../../../shared/listening/transcript';
 import {
   readingLinesOf,
   readPreparationByRules,

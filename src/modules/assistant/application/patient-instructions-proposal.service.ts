@@ -12,11 +12,13 @@ import {
   type CodingContextReader,
 } from '../../../shared/clinical/coding-context.port';
 import {
-  AssistantEncounterNotFoundError,
   AssistantNoteEmptyError,
-  AssistantNotEncounterOwnerError,
   AssistantProposalNotKeptError,
 } from '../domain/assistant.errors';
+import {
+  AssistantEncounterNotFoundError,
+  AssistantNotEncounterOwnerError,
+} from '../../../shared/domain/errors/encounter-access.errors';
 import {
   backedSheet,
   proposedWords,

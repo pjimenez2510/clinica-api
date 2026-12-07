@@ -26,17 +26,11 @@ import {
 import { RequirePermission } from '../../shared/http/auth.decorators';
 import { Timeout } from '../../shared/http/interceptors/timeout.interceptor';
 
-import { TranscriptErasureService } from './application/transcript-erasure.service';
-import { ConversationService } from './application/conversation.service';
-import { PREPARATION_LISTENING_CONVERSATION } from '../../shared/listening/conversation.port';
 import {
-  ListeningAccess,
+  PREPARATION_LISTENING_SCREEN,
   type ListeningRequester,
-} from './application/listening-access';
-import {
-  ListeningService,
-  PREPARATION_LISTENING,
-} from './application/listening.service';
+  type PreparationListeningScreen,
+} from '../../shared/listening/listening.port';
 import { PreparationReadingService } from './application/preparation-reading.service';
 import {
   ChartProposalService,
@@ -74,19 +68,15 @@ const PREPARATION_CHART_ROUTE_MS = 95_000;
 @ApiTags('assistant')
 @Controller({ path: 'encounters/:encounterId/assistant', version: '1' })
 export class AssistantPreparationController {
-  // coordina: the preparation's listening screen (AS-241 to AS-252) answers in one read the session, its transcript, its erasure and its chart proposals; ListeningAccess decides who may hear it, the rest are reads side by side, not one use case calling another.
   constructor(
-    private readonly access: ListeningAccess,
-    @Inject(PREPARATION_LISTENING)
-    private readonly listening: ListeningService,
+    // AS-240, AS-243. The preparation's listening is `listening`'s: it
+    // answers these two routes, which keep their operationId here (A11).
+    @Inject(PREPARATION_LISTENING_SCREEN)
+    private readonly screen: PreparationListeningScreen,
     private readonly reading: PreparationReadingService,
     private readonly currentUser: CurrentUserService,
     @Inject(ASSISTANT_SITE_SWITCH)
     private readonly siteSwitch: AssistantSiteSwitch,
-    private readonly erasures: TranscriptErasureService,
-    // AS-593. The definitive transcript, with the final pass on.
-    @Inject(PREPARATION_LISTENING_CONVERSATION)
-    private readonly conversation: ConversationService,
     private readonly chart: ChartProposalService,
   ) {}
 
@@ -103,14 +93,7 @@ export class AssistantPreparationController {
     @Param('encounterId', ParseUUIDPipe) encounterId: string,
     @Req() req: Request,
   ): Promise<ListeningTicketDto> {
-    const issued = await this.access.issuePreparation(
-      encounterId,
-      await this.requester(req),
-    );
-    return {
-      ticket: issued.ticket,
-      expiresAt: issued.expiresAt.toISOString(),
-    };
+    return this.screen.ticket(encounterId, await this.requester(req));
   }
 
   /** AS-243. The listening of the preparation and what it heard. */
@@ -123,32 +106,7 @@ export class AssistantPreparationController {
     @Param('encounterId', ParseUUIDPipe) encounterId: string,
     @Req() req: Request,
   ): Promise<ListeningDto> {
-    const { recordingAuthorized } = await this.access.readPreparation(
-      encounterId,
-      await this.requester(req),
-    );
-    const [session, erasedAt] = await Promise.all([
-      this.listening.sessionOf(encounterId),
-      // AS-525. «La transcripción se borró el …».
-      this.erasures.erasedAt(encounterId),
-    ]);
-    const final = await this.conversation.final(encounterId, {
-      open: session !== null && session.state !== 'STOPPED',
-    });
-    return {
-      session: session && {
-        state: session.state,
-        offsetMs: session.offsetMs,
-        reason: session.reason,
-        device: session.device,
-        capturing: session.capturing,
-        startedAt: session.startedAt.toISOString(),
-        updatedAt: session.updatedAt.toISOString(),
-      },
-      recordingAuthorized,
-      erasedAt: erasedAt?.toISOString() ?? null,
-      ...(final ? { final } : {}),
-    };
+    return this.screen.read(encounterId, await this.requester(req));
   }
 
   /**

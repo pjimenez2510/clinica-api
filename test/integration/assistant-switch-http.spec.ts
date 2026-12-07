@@ -9,7 +9,7 @@ import { WebSocket } from 'ws';
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/bootstrap';
 import { ASSISTANT_ENABLED } from '../../src/shared/config/assistant-enabled';
-import { LISTENING_PATH } from '../../src/modules/assistant/infrastructure/listening.gateway';
+import { LISTENING_PATH } from '../../src/modules/listening/infrastructure/listening.gateway';
 import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 

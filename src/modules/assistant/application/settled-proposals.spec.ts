@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ChartProposalService } from './chart-proposal.service';
-import type { FinalPassStore } from './final-pass.port';
 import type { NoteDraftService } from './note-draft.service';
 import type { PreparationReadingService } from './preparation-reading.service';
 import { SettledProposals } from './settled-proposals';
@@ -34,7 +33,7 @@ function setup(
   const proposals = new SettledProposals(
     drafts as unknown as NoteDraftService,
     chart as unknown as ChartProposalService,
-    store as unknown as FinalPassStore,
+    store,
     vitals as unknown as PreparationReadingService,
     sites,
     principals,

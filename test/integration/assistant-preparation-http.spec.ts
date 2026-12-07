@@ -24,7 +24,7 @@ import {
   PSEUDONYMIZER,
   type Pseudonymizer,
 } from '../../src/shared/language-model/pseudonymizer.port';
-import { ConversationService } from '../../src/modules/assistant/application/conversation.service';
+import { ConversationService } from '../../src/modules/listening/application/conversation.service';
 import {
   LISTENING_CONVERSATION,
   PREPARATION_LISTENING_CONVERSATION,
@@ -35,28 +35,28 @@ import {
   PREPARATION_LISTENING_FINAL_PASS,
   type FinalPassStore,
   type ListeningFinalPass,
-} from '../../src/modules/assistant/application/final-pass.port';
+} from '../../src/modules/listening/application/final-pass.port';
 import {
   LISTENING_AUDIO,
   PREPARATION_LISTENING_AUDIO,
   type ListeningAudio,
-} from '../../src/modules/assistant/application/listening-audio.port';
-import type { FinalPassMissing } from '../../src/modules/assistant/domain/final-pass';
+} from '../../src/modules/listening/application/listening-audio.port';
+import type { FinalPassMissing } from '../../src/modules/listening/domain/final-pass';
 import { ASSISTANT_ENABLED } from '../../src/shared/config/assistant-enabled';
 import { buildLlmClient } from '../../src/modules/ai-gateway/ai-gateway.module';
 import { DemoLlmProvider } from '../../src/modules/assistant/infrastructure/demo/demo-llm.provider';
 import { PseudonymizerFailedError } from '../../src/modules/assistant/domain/assistant.errors';
-import { BYTES_PER_MS } from '../../src/modules/assistant/domain/listening';
+import { BYTES_PER_MS } from '../../src/modules/listening/domain/listening';
 import {
   LISTENING_GATEWAY_OPTIONS,
   LISTENING_PATH,
-} from '../../src/modules/assistant/infrastructure/listening.gateway';
+} from '../../src/modules/listening/infrastructure/listening.gateway';
 import { DemoPseudonymizer } from '../../src/shared/language-model/demo.pseudonymizer';
 import { PASSWORD_HASHING } from '../../src/modules/auth/domain/password-hashing';
 import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/role-permission.registry';
 import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
 import type { Env } from '../../src/shared/config/env.schema';
-import { PrismaTranscriptErasureStore } from '../../src/modules/assistant/infrastructure/prisma-transcript-erasure.store';
+import { PrismaTranscriptErasureStore } from '../../src/modules/listening/infrastructure/prisma-transcript-erasure.store';
 import { PrismaService } from '../../src/shared/infrastructure/prisma/prisma.service';
 import { sayLines, type SaidLine } from '../support/transcript-words';
 

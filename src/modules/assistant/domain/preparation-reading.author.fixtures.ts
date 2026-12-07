@@ -1,5 +1,5 @@
 import type { TurnWord } from '../../../shared/listening/conversation';
-import type { WordVoice } from './final-pass';
+import type { WordVoice } from '../../../shared/listening/transcript';
 
 /**
  * E54 (D-353 §1). The words of the author's preparation of 03-11-2026 in

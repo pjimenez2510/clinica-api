@@ -6,11 +6,13 @@ import type {
   CodingEncounterStatus,
 } from '../../../shared/clinical/coding-context.port';
 import {
-  AssistantEncounterClosedError,
-  AssistantEncounterNotFoundError,
   DictationNotHeardError,
   DictationUnavailableError,
 } from '../domain/assistant.errors';
+import {
+  AssistantEncounterClosedError,
+  AssistantEncounterNotFoundError,
+} from '../../../shared/domain/errors/encounter-access.errors';
 
 import type { DictationAssistant } from './dictation-assistant';
 import {

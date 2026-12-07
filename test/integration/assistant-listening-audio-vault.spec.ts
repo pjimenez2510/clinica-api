@@ -10,7 +10,7 @@ import {
 } from '@aws-sdk/client-s3';
 import { describe, expect, it } from 'vitest';
 
-import { S3ListeningAudioVault } from '../../src/modules/assistant/infrastructure/s3-listening-audio.vault';
+import { S3ListeningAudioVault } from '../../src/modules/listening/infrastructure/s3-listening-audio.vault';
 
 import { useMinio } from './setup/minio';
 

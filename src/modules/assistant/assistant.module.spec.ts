@@ -2,10 +2,8 @@ import { Logger } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AiExchangePurge } from '../../shared/language-model/exchange-purge.port';
-import type { ListeningStore } from './application/listening.store';
-import type { ListeningService } from './application/listening.service';
+import type { TranscriptPurge } from '../../shared/listening/listening.port';
 import type { SigningReviewService } from './application/signing-review.service';
-import type { ConfigService } from '@nestjs/config';
 
 import { ASSISTANT_AT_SIGNING } from '../../shared/clinical/assistant-at-signing.port';
 import {
@@ -16,24 +14,14 @@ import {
   PATIENT_INSTRUCTIONS_CLOCK,
   PATIENT_SHEET_SOURCE,
 } from '../../shared/clinical/patient-sheet.port';
-import type { Env } from '../../shared/config/env.schema';
 
-import {
-  AssistantModule,
-  buildFinalPassRecognizer,
-  buildListeningAudio,
-} from './assistant.module';
+import { AssistantModule } from './assistant.module';
 import { AssistantDemoScriptModule } from './assistant-demo-script.module';
 import { DemoLlmProvider } from './infrastructure/demo/demo-llm.provider';
 import {
   DEMO_LLM_SCRIPT,
   type DemoLlmScript,
 } from '../../shared/language-model/demo-script.port';
-import type { ListeningAudioService } from './application/listening-audio.service';
-import type { FinalPassService } from './application/final-pass.service';
-import { ClinicaAiFinalPass } from './infrastructure/clinica-ai.final-pass';
-import type { ListeningAudioStore } from './application/listening-audio.port';
-import type { RecordingAuthorization } from '../../shared/clinical/recording-authorization.port';
 
 const DAY_MS = 86_400_000;
 
@@ -47,15 +35,7 @@ function storeWith(purge: AiExchangePurge['purgeExchanges']) {
 
 function transcripts(purge: () => Promise<number> = () => Promise.resolve(0)) {
   const purgeTranscripts = vi.fn(purge);
-  const store: ListeningStore = {
-    find: vi.fn(),
-    save: vi.fn(),
-    advance: vi.fn(),
-    purge: purgeTranscripts,
-    abandoned: vi.fn(),
-    stopAbandoned: vi.fn(),
-    forget: vi.fn(),
-  };
+  const store: TranscriptPurge = { purge: purgeTranscripts };
   return { store, purgeTranscripts };
 }
 
@@ -99,7 +79,7 @@ describe('AssistantModule', () => {
 
     module.onModuleInit();
     await vi.advanceTimersByTimeAsync(2 * DAY_MS);
-    await module.onModuleDestroy();
+    module.onModuleDestroy();
     await vi.advanceTimersByTimeAsync(2 * DAY_MS);
 
     expect(purgeExchanges).toHaveBeenCalledTimes(3);
@@ -124,7 +104,7 @@ describe('AssistantModule', () => {
     for (const work of lock.later) await work();
     await vi.advanceTimersByTimeAsync(0);
     expect(purgeExchanges).toHaveBeenCalledTimes(1);
-    await module.onModuleDestroy();
+    module.onModuleDestroy();
   });
 
   it('AS-015 AS-018 a failed purge does not stop the API and logs no text', async () => {
@@ -141,7 +121,7 @@ describe('AssistantModule', () => {
 
     expect(() => module.onModuleInit()).not.toThrow();
     await vi.waitFor(() => expect(warn).toHaveBeenCalled());
-    await module.onModuleDestroy();
+    module.onModuleDestroy();
 
     expect(JSON.stringify(warn.mock.calls)).not.toContain('Persona_1');
   });
@@ -162,7 +142,7 @@ describe('the purge of transcripts (AS-057)', () => {
 
     module.onModuleInit();
     await vi.advanceTimersByTimeAsync(DAY_MS);
-    await module.onModuleDestroy();
+    module.onModuleDestroy();
 
     expect(purgeTranscripts).toHaveBeenCalledTimes(2);
   });
@@ -182,77 +162,9 @@ describe('the purge of transcripts (AS-057)', () => {
 
     expect(() => module.onModuleInit()).not.toThrow();
     await vi.waitFor(() => expect(warn).toHaveBeenCalled());
-    await module.onModuleDestroy();
+    module.onModuleDestroy();
 
     expect(JSON.stringify(warn.mock.calls)).not.toContain('garganta');
-  });
-});
-
-describe('the sweep of the abandoned listenings (AS-651)', () => {
-  const sweeper = () => ({ stopAbandoned: vi.fn(() => Promise.resolve(0)) });
-
-  const build = (
-    lock: ReturnType<typeof heldLock>,
-    consultation: unknown,
-    preparation: unknown,
-  ) =>
-    // prettier-ignore
-    new AssistantModule(
-      storeWith(() => Promise.resolve(0)).store,
-      transcripts().store,
-      signing().service,
-      lock,
-      null,
-      undefined,
-      null,
-      null,
-      consultation as ListeningService,
-      preparation as ListeningService,
-    );
-
-  it('AS-651 both scopes are swept at start and every minute, until it is destroyed', async () => {
-    vi.useFakeTimers();
-    const consultation = sweeper();
-    const preparation = sweeper();
-    const module = build(heldLock(), consultation, preparation);
-
-    module.onModuleInit();
-    await vi.advanceTimersByTimeAsync(2 * 60_000);
-    await module.onModuleDestroy();
-    await vi.advanceTimersByTimeAsync(5 * 60_000);
-
-    expect(consultation.stopAbandoned).toHaveBeenCalledTimes(3);
-    expect(preparation.stopAbandoned).toHaveBeenCalledTimes(3);
-  });
-
-  it('AS-651 AS-619 without the assistant lock nothing is swept, and it starts when the lock is taken', async () => {
-    vi.useFakeTimers();
-    const consultation = sweeper();
-    const lock = heldLock(false);
-    const module = build(lock, consultation, sweeper());
-
-    module.onModuleInit();
-    await vi.advanceTimersByTimeAsync(5 * 60_000);
-    expect(consultation.stopAbandoned).not.toHaveBeenCalled();
-
-    for (const work of lock.later) await work();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(consultation.stopAbandoned).toHaveBeenCalledTimes(1);
-    await module.onModuleDestroy();
-  });
-
-  it('AS-651 a failed sweep does not stop the API, and the other scope is still swept', async () => {
-    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined); // prettier-ignore
-    const consultation = { stopAbandoned: vi.fn(() => Promise.reject(new Error('down'))) }; // prettier-ignore
-    const preparation = sweeper();
-    const module = build(heldLock(), consultation, preparation);
-
-    expect(() => module.onModuleInit()).not.toThrow();
-    await vi.waitFor(() =>
-      expect(preparation.stopAbandoned).toHaveBeenCalled(),
-    );
-    await vi.waitFor(() => expect(warn).toHaveBeenCalled());
-    await module.onModuleDestroy();
   });
 });
 
@@ -284,6 +196,15 @@ describe('what went back to its owners (audit A11, second cut)', () => {
   });
 });
 
+describe('what went to the listening (audit A11, third cut)', () => {
+  const controllers = (Reflect.getMetadata('controllers', AssistantModule) as { name: string }[]).map((c) => c.name); // prettier-ignore
+
+  it("AS-045 AS-310 AS-520 the listening, the voiceprint and the erasure are listening's; the preparation's screen stays", () => {
+    expect(controllers).toContain('AssistantPreparationController'); // control: the walk sees them
+    for (const name of ['AssistantListeningController', 'AssistantVoiceprintController', 'AssistantTranscriptSpeakerController', 'AssistantTranscriptsController']) expect(controllers).not.toContain(name); // prettier-ignore
+  });
+});
+
 describe('the review of signed notes (AS-144)', () => {
   it('AS-144 reviews what signatures left unreviewed at boot and once a day, even when a purge fails', async () => {
     vi.useFakeTimers();
@@ -299,7 +220,7 @@ describe('the review of signed notes (AS-144)', () => {
 
     module.onModuleInit();
     await vi.advanceTimersByTimeAsync(DAY_MS);
-    await module.onModuleDestroy();
+    module.onModuleDestroy();
 
     expect(sweepSigned).toHaveBeenCalledTimes(2);
   });
@@ -319,175 +240,9 @@ describe('the review of signed notes (AS-144)', () => {
 
     expect(() => module.onModuleInit()).not.toThrow();
     await vi.waitFor(() => expect(warn).toHaveBeenCalled());
-    await module.onModuleDestroy();
+    module.onModuleDestroy();
 
     expect(JSON.stringify(warn.mock.calls)).not.toContain('Odinofagia');
-  });
-});
-
-describe('the temporary audio of the listening (AS-053, AS-578, AS-580)', () => {
-  const HOUR_MS = 3_600_000;
-  const store = {} as ListeningAudioStore;
-  const authorization = {} as RecordingAuthorization;
-  const config = (values: Partial<Env>) =>
-    ({
-      get: (key: keyof Env) =>
-        ({
-          ASSISTANT_AUDIO_BUCKET: 'clinica-escucha-temporal',
-          S3_ENDPOINT: 'http://localhost:9000',
-          S3_ACCESS_KEY: 'k',
-          S3_SECRET_KEY: 's',
-          S3_REGION: 'us-east-1',
-          ASSISTANT_AUDIO_KEY: Buffer.alloc(32, 1).toString('base64'),
-          ...values,
-        })[key],
-    }) as unknown as ConfigService<Env, true>;
-
-  it('AS-053: with the switch off there is no audio service, so nothing is written', () => {
-    expect(
-      buildListeningAudio(config({ ASSISTANT_AUDIO_RETENTION: false }), store, authorization), // prettier-ignore
-    ).toBeNull();
-  });
-
-  it('AS-580: with the switch on there is one (positive control)', () => {
-    expect(
-      buildListeningAudio(config({ ASSISTANT_AUDIO_RETENTION: true }), store, authorization), // prettier-ignore
-    ).not.toBeNull();
-  });
-
-  function audio() {
-    const prepare = vi.fn(() => Promise.resolve());
-    const sweep = vi.fn(() => Promise.resolve());
-    const drain = vi.fn(() => Promise.resolve());
-    return {
-      service: { prepare, sweep, drain } as unknown as ListeningAudioService,
-      prepare,
-      sweep,
-    };
-  }
-
-  it('AS-578 AS-580: prepares the bucket, and sweeps at boot and every hour until destroyed', async () => {
-    vi.useFakeTimers();
-    const { store: runs } = storeWith(() => Promise.resolve(0));
-    const { service, prepare, sweep } = audio();
-    const module = new AssistantModule(runs, transcripts().store, signing().service, heldLock(), service); // prettier-ignore
-
-    module.onModuleInit();
-    await vi.advanceTimersByTimeAsync(3 * HOUR_MS);
-    await module.onModuleDestroy();
-    await vi.advanceTimersByTimeAsync(3 * HOUR_MS);
-
-    expect(prepare).toHaveBeenCalledTimes(1);
-    expect(sweep).toHaveBeenCalledTimes(4);
-  });
-
-  it('AS-578: a failed sweep does not stop the API, and the next hour tries again', async () => {
-    vi.useFakeTimers();
-    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-    const { store: runs } = storeWith(() => Promise.resolve(0));
-    const { service, sweep } = audio();
-    sweep.mockImplementation(() => Promise.reject(new Error('down')));
-    const module = new AssistantModule(runs, transcripts().store, signing().service, heldLock(), service); // prettier-ignore
-
-    expect(() => module.onModuleInit()).not.toThrow();
-    await vi.advanceTimersByTimeAsync(HOUR_MS);
-    await module.onModuleDestroy();
-
-    expect(sweep).toHaveBeenCalledTimes(2);
-  });
-
-  it('AS-053: with the switch off and audio left in the index, it says so at start', async () => {
-    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined); // prettier-ignore
-    const { store: runs } = storeWith(() => Promise.resolve(0));
-    const left = { count: vi.fn(() => Promise.resolve(2)) } as unknown as ListeningAudioStore; // prettier-ignore
-    const module = new AssistantModule(runs, transcripts().store, signing().service, heldLock(), null, left); // prettier-ignore
-
-    module.onModuleInit();
-    await vi.waitFor(() =>
-      expect(JSON.stringify(warn.mock.calls)).toContain('listening-audio-left'),
-    );
-    await module.onModuleDestroy();
-  });
-
-  it('AS-053: with the switch off and nothing left, it says nothing (control)', async () => {
-    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined); // prettier-ignore
-    const { store: runs } = storeWith(() => Promise.resolve(0));
-    const count = vi.fn(() => Promise.resolve(0));
-    const empty = { count } as unknown as ListeningAudioStore;
-    const module = new AssistantModule(runs, transcripts().store, signing().service, heldLock(), null, empty); // prettier-ignore
-
-    module.onModuleInit();
-    await vi.waitFor(() => expect(count).toHaveBeenCalled());
-    await module.onModuleDestroy();
-
-    expect(JSON.stringify(warn.mock.calls)).not.toContain(
-      'listening-audio-left',
-    );
-  });
-});
-
-describe('the final pass driven by the API (AS-581, AS-585)', () => {
-  const MINUTE_MS = 60_000;
-  const config = (values: Partial<Env>) =>
-    ({
-      get: (key: keyof Env) =>
-        ({
-          ASSISTANT_AI_SERVICE_URL: 'http://127.0.0.1:8100',
-          ASSISTANT_AI_SERVICE_SECRET: 's'.repeat(64),
-          ...values,
-        })[key],
-    }) as unknown as ConfigService<Env, true>;
-
-  it('AS-581: with the switch off nothing asks clinica-ai', () => {
-    expect(
-      buildFinalPassRecognizer(config({ ASSISTANT_FINAL_PASS: false })),
-    ).toBeNull();
-  });
-
-  it('AS-581: with the switch on, clinica-ai is asked (positive control)', () => {
-    expect(
-      buildFinalPassRecognizer(config({ ASSISTANT_FINAL_PASS: true })),
-    ).toBeInstanceOf(ClinicaAiFinalPass);
-  });
-
-  function finalPass() {
-    const retryOwed = vi.fn(() => Promise.resolve());
-    const shutdown = vi.fn(() => Promise.resolve());
-    return {
-      service: { retryOwed, shutdown } as unknown as FinalPassService,
-      retryOwed,
-      shutdown,
-    };
-  }
-
-  it('AS-585: asks again what owes its closing pass at boot and every 5 min until destroyed, and cuts what is in course', async () => {
-    vi.useFakeTimers();
-    const { store: runs } = storeWith(() => Promise.resolve(0));
-    const { service, retryOwed, shutdown } = finalPass();
-    const module = new AssistantModule(runs, transcripts().store, signing().service, heldLock(), null, undefined, service); // prettier-ignore
-
-    module.onModuleInit();
-    await vi.advanceTimersByTimeAsync(10 * MINUTE_MS);
-    await module.onModuleDestroy();
-    await vi.advanceTimersByTimeAsync(10 * MINUTE_MS);
-
-    expect(retryOwed).toHaveBeenCalledTimes(3);
-    expect(shutdown).toHaveBeenCalledTimes(1);
-  });
-
-  it('AS-585: a failed retry does not stop the API, and the next one asks again', async () => {
-    vi.useFakeTimers();
-    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-    const { store: runs } = storeWith(() => Promise.resolve(0));
-    const { service, retryOwed } = finalPass();
-    retryOwed.mockImplementation(() => Promise.reject(new Error('down')));
-    const module = new AssistantModule(runs, transcripts().store, signing().service, heldLock(), null, undefined, service); // prettier-ignore
-
-    expect(() => module.onModuleInit()).not.toThrow();
-    await vi.advanceTimersByTimeAsync(5 * MINUTE_MS);
-    await module.onModuleDestroy();
-
-    expect(retryOwed).toHaveBeenCalledTimes(2);
   });
 });
 

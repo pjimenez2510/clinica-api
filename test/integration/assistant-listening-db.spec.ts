@@ -1,9 +1,9 @@
 import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
-import { PrismaListeningStore } from '../../src/modules/assistant/infrastructure/prisma-listening.store';
-import { ABANDONED_AFTER_MS } from '../../src/modules/assistant/domain/listening';
-import { PrismaVoiceprintStore } from '../../src/modules/assistant/infrastructure/prisma-voiceprint.store';
+import { PrismaListeningStore } from '../../src/modules/listening/infrastructure/prisma-listening.store';
+import { ABANDONED_AFTER_MS } from '../../src/modules/listening/domain/listening';
+import { PrismaVoiceprintStore } from '../../src/modules/listening/infrastructure/prisma-voiceprint.store';
 import { actingUser } from '../../src/shared/infrastructure/prisma/acting-user';
 
 import { useDatabase, useOwnerDatabase } from './setup/database';

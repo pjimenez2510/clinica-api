@@ -4,10 +4,10 @@ import { DomainError } from '../../../shared/domain/errors/domain-error';
 
 import { ChartProposalService } from './chart-proposal.service';
 import {
-  FINAL_PASS_STORE,
-  type FinalPassStore,
+  LISTENING_STARTERS,
   type ListeningRef,
-} from './final-pass.port';
+  type ListeningStarters,
+} from '../../../shared/listening/listening.port';
 import { NoteDraftService } from './note-draft.service';
 import { PreparationReadingService } from './preparation-reading.service';
 import {
@@ -34,7 +34,7 @@ export class SettledProposals {
   constructor(
     private readonly drafts: NoteDraftService,
     private readonly chart: ChartProposalService,
-    @Inject(FINAL_PASS_STORE) private readonly store: FinalPassStore,
+    @Inject(LISTENING_STARTERS) private readonly store: ListeningStarters,
     private readonly vitals: PreparationReadingService,
     @Inject(ASSISTANT_SITE_SWITCH)
     private readonly sites: AssistantSiteSwitch,

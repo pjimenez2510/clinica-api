@@ -13,8 +13,8 @@ import {
   preparationOf,
   readDraft,
   type TranscriptLine,
-  type UnheardStretch,
 } from '../domain/note-draft';
+import { type UnheardStretch } from '../../../shared/listening/transcript';
 import { carriesAnIdentifier } from '../domain/problem-coding';
 
 import {
