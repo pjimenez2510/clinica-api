@@ -23,7 +23,7 @@ que aquí se toma.
 > AS-446, AS-449) es el módulo `patient-instructions` y la historia sin modelo
 > (AS-200 a AS-207) es de `clinical-record`; sus AS siguen declarados aquí, sin
 > renumerar. La propuesta de la hoja (AS-411 a AS-415) y el contexto de la
-> ficha (AS-535 a AS-545) siguen en este módulo, y leen por
+> ficha que lee la historia (AS-538 a AS-545, §76) siguen en este módulo, y leen por
 > `PATIENT_SHEET_SOURCE` y `CLINICAL_HISTORY_READER`.
 
 > **Cómo se lee.** `CUANDO` = disparador · `MIENTRAS` = estado que dura ·
@@ -7616,9 +7616,9 @@ El autor decidió no guardarlas: minimización de datos.
 | `SUGGESTION_INVALID`                    | `ValidationError`      | 422       | Fuentes que no son un lugar conocido, o aceptar sin nada guardado (AS-020)                                                                    |
 | `ASSISTANT_SPENDING_CEILING_REACHED`    | `QuotaExceededError`   | 429       | El techo del mes no admite el intento, o no hay techo (AS-017)                                                                                |
 | `ASSISTANT_NOTE_EMPTY`                  | `ValidationError`      | 422       | La nota de la atención no tiene texto del que leer problemas (AS-028)                                                                         |
-| `ASSISTANT_NOT_ENCOUNTER_OWNER`         | `ForbiddenError`       | 403       | Quien pide no es el profesional de la atención (AS-039)                                                                                       |
+| `ASSISTANT_NOT_ENCOUNTER_OWNER`         | `ForbiddenError`       | 403       | Quien pide no es el profesional de la atención (AS-039). Vive en `shared/domain/errors` (también la hoja) |
 | `SUGGESTION_DIAGNOSIS_MISMATCH`         | `ValidationError`      | 422       | El diagnóstico con que se acepta no es de esa atención o no está (AS-037)                                                                     |
-| `ASSISTANT_ENCOUNTER_NOT_FOUND`         | `NotFoundError`        | 404       | La atención no existe o es de una sede fuera del alcance (AS-039, EN-121)                                                                     |
+| `ASSISTANT_ENCOUNTER_NOT_FOUND`         | `NotFoundError`        | 404       | La atención no existe o es de una sede fuera del alcance (AS-039, EN-121). Vive en `shared/domain/errors` (también la hoja) |
 | `ASSISTANT_ENCOUNTER_CLOSED`            | `ConflictError`        | 409       | La atención ya no admite contenido clínico nuevo (AS-039)                                                                                     |
 | `ASSISTANT_PROPOSAL_NOT_KEPT`           | `ExternalServiceError` | 503       | El modelo respondió pero su intento no quedó en `ai_run` (AS-036, AS-040)                                                                     |
 | `ASSISTANT_READING_IN_PROGRESS`         | `ConflictError`        | 409       | Ya hay una lectura de esa atención en curso (AS-040)                                                                                          |
@@ -7640,7 +7640,7 @@ El autor decidió no guardarlas: minimización de datos.
 | `ASSISTANT_DRAFT_CANCELLED` | `ConflictError` | 409 | El borrador se canceló: se firmó la nota o el médico dejó de esperarlo (AS-143, AS-147) |
 | `NOTE_SIGN_WHILE_LISTENING` | `ConflictError` | 409 | Se pidió firmar mientras el asistente escucha la atención (AS-140). Vive en `encounter` |
 | `NOTE_SIGN_WHILE_DRAFTING` | `ConflictError` | 409 | Se pidió firmar mientras se redacta el borrador de la nota (AS-141). Vive en `encounter` |
-| `CLINICAL_HISTORY_CHART_NOT_OPEN` | `ConflictError` | 409 | La ficha de la historia no existe o la absorbió una unificación (AS-200) |
+| `CLINICAL_HISTORY_CHART_NOT_OPEN` | `ConflictError` | 409 | La ficha de la historia no existe o la absorbió una unificación (AS-200). Vive en `clinical-record` |
 | `ASSISTANT_PREPARATION_OVER` | `ConflictError` | 409 | La consulta de la atención ya se escucha: la preparación terminó (AS-240, AS-244) |
 | `SUGGESTION_CHART_MISMATCH` | `ValidationError` | 422 | Lo registrado con que se acepta una propuesta de la ficha no es de su paciente, de su clase, de quien acepta o es anterior a ella (AS-265) |
 | `ASSISTANT_VOICEPRINT_CONSENT_REQUIRED` | `ValidationError` | 422 | Se mandó la voz sin el consentimiento de su dueño (AS-310) |
@@ -7649,8 +7649,8 @@ El autor decidió no guardarlas: minimización de datos.
 | `ASSISTANT_VOICEPRINT_MISSING` | `ConflictError` | 409 | Encender «Distinguir mi voz» sin voz registrada (AS-313) |
 | `ASSISTANT_TRANSCRIPT_LINE_NOT_FOUND` | `NotFoundError` | 404 | La línea cuya etiqueta se corrige no existe en esa escucha (AS-317) |
 | `ASSISTANT_TRANSCRIPT_SIGNED` | `ConflictError` | 409 | La atención tiene la nota 002 firmada: quién dijo cada línea ya no se corrige (AS-424) |
-| `PATIENT_INSTRUCTIONS_NOT_AVAILABLE` | `ConflictError` | 409 | La nota 002 de la atención no está firmada: la hoja sale del Plan firmado (AS-405) |
-| `PATIENT_INSTRUCTIONS_STALE` | `ConflictError` | 409 | La hoja cambió en otra pestaña o la cambió otra persona (AS-408) |
+| `PATIENT_INSTRUCTIONS_NOT_AVAILABLE` | `ConflictError` | 409 | La nota 002 de la atención no está firmada: la hoja sale del Plan firmado (AS-405). Vive en `shared/domain/errors` |
+| `PATIENT_INSTRUCTIONS_STALE` | `ConflictError` | 409 | La hoja cambió en otra pestaña o la cambió otra persona (AS-408). Vive en `shared/domain/errors` |
 | `PATIENT_INSTRUCTIONS_NOT_DELIVERED` | `NotFoundError` | 404 | Se pidió el PDF de una hoja que no se ha entregado (AS-410). Vive en `documents` |
 | `PATIENT_INSTRUCTIONS_OUTDATED` | `ConflictError` | 409 | Las recetas cambiaron después de entregar la hoja (AS-418). Vive en `documents` |
 | `ASSISTANT_DRAFT_TRANSCRIPT_CHANGED` | `ConflictError` | 409 | La transcripción cambió desde que se pidió el borrador: se pide el de la nueva (AS-680) |

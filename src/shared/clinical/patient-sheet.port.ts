@@ -4,9 +4,11 @@ import type { IssuedLine } from './patient-sheet';
  * E22 (AS-411, AS-414, AS-574). What the assistant's proposal of the patient's
  * sheet reads of the attention, and nothing it could write: the sheet is
  * `patient-instructions`' (AS-405 to AS-410), whose store implements this
- * reader and lends it by `PATIENT_SHEET_SOURCE` (audit A11, second cut). Moved
- * from `modules/assistant/application/patient-instructions.port.ts` without
- * changing a member.
+ * reader and lends only these reads by `PATIENT_SHEET_SOURCE` (audit A11,
+ * second cut). Split out of `PatientInstructionsStore`
+ * (`modules/assistant/application/patient-instructions.port.ts` until then):
+ * the four reads and their types moved unchanged; `stored`, `save` and what
+ * they carry stayed with the module.
  */
 
 /** The caller's site scope for one permission, as `Principal.sitesFor` says it. */

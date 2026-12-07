@@ -199,6 +199,9 @@ const AI_GATEWAY = AiGatewayModule.withOwners({
       clinicalRecord: CLINICAL_RECORD,
     }),
     PrivacyModule,
+    // E22: the patient's sheet works with the assistant off (AS-407), so it is
+    // listed here and not only reached through `AssistantModule.withOwners`.
+    PatientInstructionsModule,
     NoticesModule,
   ],
   providers: [

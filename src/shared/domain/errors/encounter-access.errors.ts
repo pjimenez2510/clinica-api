@@ -10,7 +10,7 @@ import { ForbiddenError, NotFoundError } from './domain-error';
 /**
  * AS-039, EN-121. The attention does not exist or is of a site the requester
  * cannot reach: one answer for both. Its own code because `encounter`'s
- * belongs to that module, which this one does not import.
+ * belongs to that module, which no other module imports.
  */
 export class AssistantEncounterNotFoundError extends NotFoundError {
   readonly code = 'ASSISTANT_ENCOUNTER_NOT_FOUND';

@@ -58,7 +58,7 @@ import { PrismaAllergyAbsenceReader } from './infrastructure/standing-allergy-ab
  *  - `CHART_BACKGROUND_READER` — the chart's background as the assistant
  *    compares it with the conversation (AS-260 to AS-265);
  *  - `CLINICAL_HISTORY_READER` — the patient's results, medicines and
- *    earlier attentions, for the assistant's chart context (AS-539 to
+ *    earlier attentions, for the assistant's chart context (AS-538 to
  *    AS-545). The same reader serves «Historia» here (AS-200 to AS-207),
  *    moved out of `assistant` (A11, second cut): no model is called and
  *    nothing leaves the database.

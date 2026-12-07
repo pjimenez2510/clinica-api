@@ -409,7 +409,7 @@ describe('enmienda de ADR-008 del 23-11, regla 4 — el controlador traduce, no 
     const [probe] = controllerInjections([
       parse(
         'src/modules/x/x.controller.ts',
-        "import { A } from './application/a.service';\nimport { B } from './application/b.service';\nimport { LiveEventBus } from '../events/live-event-bus';\n@Controller('x')\nexport class X { constructor(private readonly a: A, private readonly b: B, private readonly bus: LiveEventBus) {} }",
+        "import { A } from './application/a.service';\nimport { B } from './application/b.service';\nimport { LiveEventBus } from '../../shared/events/live-event-bus';\n@Controller('x')\nexport class X { constructor(private readonly a: A, private readonly b: B, private readonly bus: LiveEventBus) {} }",
       ),
     ]);
     expect(probe).toEqual({

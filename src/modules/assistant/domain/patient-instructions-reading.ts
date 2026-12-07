@@ -39,10 +39,7 @@ export interface BackedSheet {
 }
 
 // AS-414, AS-449. Said once for the sheet and its proposal (A11, second cut).
-export {
-  colloquialIn,
-  namesAMedicine,
-} from '../../../shared/clinical/patient-sheet';
+export { colloquialIn } from '../../../shared/clinical/patient-sheet';
 
 const SECTIONS = ['condition', 'avoid', 'warningSigns', 'returnWhen'] as const;
 

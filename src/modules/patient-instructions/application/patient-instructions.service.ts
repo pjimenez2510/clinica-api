@@ -12,7 +12,10 @@ import {
   AssistantEncounterNotFoundError,
   AssistantNotEncounterOwnerError,
 } from '../../../shared/domain/errors/encounter-access.errors';
-import { initialText } from '../../../shared/clinical/patient-sheet';
+import {
+  colloquialIn,
+  initialText,
+} from '../../../shared/clinical/patient-sheet';
 import {
   PATIENT_INSTRUCTIONS_CLOCK,
   type PatientInstructionsClock,
@@ -27,7 +30,6 @@ import {
   readabilityOf,
   type Readability,
 } from '../domain/patient-instructions-readability';
-import { colloquialIn } from '../../../shared/clinical/patient-sheet';
 import {
   PatientInstructionsNotAvailableError,
   PatientInstructionsStaleError,

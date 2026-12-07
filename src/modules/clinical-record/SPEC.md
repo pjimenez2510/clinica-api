@@ -43,8 +43,8 @@ EN-206 y EN-333 (los antecedentes que congela la firma de la nota) y EN-326
 `GET /patients/:patientId/clinical-history` —resultados, medicamentos y línea
 de tiempo, sin modelo (B1)— salió de `assistant` (auditoría A11, BB-03). Sus
 requisitos siguen en `src/modules/assistant/SPEC.md`: **AS-200 a AS-207**, y
-el lector que comparte con el contexto de la ficha del asistente (AS-535 a
-AS-544), que este módulo exporta como `CLINICAL_HISTORY_READER`
+el lector que comparte con el contexto de la ficha del asistente (AS-538 a
+AS-545, §76), que este módulo exporta como `CLINICAL_HISTORY_READER`
 (`src/shared/clinical/clinical-history.port.ts`; las reglas puras de la
 historia y su resumen, en `src/shared/clinical/`). El controlador conserva su
 nombre, `AssistantHistoryController`, y su etiqueta: el `operationId` sale de

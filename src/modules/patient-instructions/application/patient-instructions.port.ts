@@ -19,7 +19,7 @@ export type {
   SheetSource,
 } from '../../../shared/clinical/patient-sheet.port';
 
-/**
+/*
  * E22 (AS-405 to AS-410). What the patient's sheet reads and keeps. The sheet
  * is not the assistant's: it is read, edited and delivered with the assistant
  * off, so nothing here asks for the site switch.

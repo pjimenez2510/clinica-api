@@ -551,7 +551,7 @@ export class AssistantModule
    *   standing «sin alergias conocidas», through the SAME readers the receta
    *   checks with (PR-062, PR-117, PR-118), what the conversation says of
    *   the chart, as records (AS-260 to AS-265), and the patient's history for
-   *   the chart context (AS-539 to AS-545): `SURVIVING_CHART_ALLERGY_READER`,
+   *   the chart context (AS-538 to AS-545): `SURVIVING_CHART_ALLERGY_READER`,
    *   `ALLERGY_ABSENCE_READER`, `CHART_BACKGROUND_READER` and
    *   `CLINICAL_HISTORY_READER`;
    * - `encounterContext`: the attention, its diagnoses and its note
