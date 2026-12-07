@@ -195,6 +195,17 @@ module.exports = {
       to: { path: '^src/modules/' },
     },
     {
+      name: 'contrato-de-escucha-sin-modulos',
+      severity: 'error',
+      comment:
+        'A11 (chore/assistant-listening, 07-12-2026): shared/listening es el contrato entre listening y quien lee ' +
+        'la escucha (el borrador, las propuestas, la firma, la preparación). No importa de ningún módulo: si lo ' +
+        'hiciera, la escucha dependería de sus lectores por la puerta de atrás. Que los módulos no se importen ' +
+        'entre sí lo cubre sin-imports-entre-modulos.',
+      from: { path: '^src/shared/listening/' },
+      to: { path: '^src/modules/' },
+    },
+    {
       name: 'seudonimizador-falso-solo-en-el-gateway',
       severity: 'error',
       comment:
