@@ -85,11 +85,12 @@ import { PrismaAllergyAbsenceReader } from './infrastructure/standing-allergy-ab
       useExisting: PatientBackgroundService,
     },
     /**
-     * EN-084. The SHARED reader, wired — identically — by `prescription` and
-     * `assistant`: «las alergias activas de una ficha» is one statement, so
-     * the one that forgets `chartScope` and hides the penicillin allergy of
-     * an absorbed chart cannot exist. Moved here from `encounter` and then
-     * from `shared/` (audit A2); the others receive it from this module.
+     * EN-084. THE reader of the active allergies, for `encounter`,
+     * `prescription` and `assistant`: «las alergias activas de una ficha» is
+     * one statement, so the one that forgets `chartScope` and hides the
+     * penicillin allergy of an absorbed chart cannot exist. Moved here from
+     * `encounter` and then from `shared/` (audit A2); the others receive it
+     * from this module.
      */
     { provide: ACTIVE_ALLERGY_READER, useClass: PrismaActiveAllergyReader },
     /**

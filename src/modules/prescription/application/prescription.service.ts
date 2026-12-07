@@ -142,7 +142,8 @@ export class PrescriptionService {
     private readonly prescriptions: PrescriptionRepository,
     /**
      * PR-027, PR-062. THE ONE STATEMENT IN THE SYSTEM that answers «¿a qué es
-     * alérgica esta persona?», shared with `encounter` through `shared/`.
+     * alérgica esta persona?», provided by `clinical-record` to `encounter`
+     * and to this module alike.
      *
      * ⚠️ NOT A METHOD OF THIS MODULE'S PORT, and the reason is the predicate:
      * «las alergias activas de una ficha» means the chart AND the charts it
