@@ -1,7 +1,7 @@
 import type { Speaker, SpeakerSource } from './listening';
 import { type ChartFact, chartNotSaid } from './chart-context';
-import { neutralisedData } from './data-blocks';
-import { datesNotSaid } from './date-restore';
+import { neutralisedData } from '../../../shared/language-model/data-blocks';
+import { datesNotSaid } from '../../../shared/language-model/date-restore';
 import { unsaidKinds } from './figures-said';
 import type {
   SuggestionSource,

@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { GEMINI_MODELS } from '../../src/modules/assistant/infrastructure/model-routing';
+import { GEMINI_MODELS } from '../../src/modules/ai-gateway/infrastructure/model-routing';
 import { sayLines } from '../support/transcript-words';
 import { useDatabase } from './setup/database';
 import { closeApp } from './setup/http-server';

@@ -12,7 +12,7 @@ import type {
   OrderableExam,
   OrderingContextReader,
 } from '../../../shared/clinical/ordering-context.port';
-import { unshiftDates } from '../domain/date-restore';
+import { unshiftDates } from '../../../shared/language-model/date-restore';
 import {
   AssistantEncounterClosedError,
   AssistantNoteEmptyError,
@@ -34,14 +34,14 @@ import type {
   LlmClient,
   LlmRequest,
   PseudonymizedText,
-} from './llm-client.port';
+} from '../../../shared/language-model/llm-client.port';
 import { OrderProposalService } from './order-proposal.service';
 import {
   EXAMS_INSTRUCTIONS,
   EXAMS_PROMPT_VERSION,
   EXAMS_PURPOSE,
 } from './order-reading.prompts';
-import type { Pseudonymizer } from './pseudonymizer.port';
+import type { Pseudonymizer } from '../../../shared/language-model/pseudonymizer.port';
 import type { NewSuggestion } from './suggestion.store';
 import type { SuggestionService } from './suggestion.service';
 import { withStrictTrail } from './export-trail.fixtures';

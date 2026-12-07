@@ -10,16 +10,18 @@ import { syncAuthorisation } from '../../prisma/seed-authorisation.mts';
 import { AppModule } from '../../src/app.module';
 import { configureApp } from '../../src/bootstrap';
 import {
-  ASSISTANT_SERVICE_PROBE,
   ASSISTANT_STATUS_CLOCK,
   STATUS_PROBE_TTL_MS,
-  type ServiceProbe,
 } from '../../src/modules/assistant/application/assistant-status.service';
 import { ASSISTANT_DEMO } from '../../src/modules/assistant/application/diagnosis-proposal.service';
 import {
+  ASSISTANT_SERVICE_PROBE,
+  type ServiceProbe,
+} from '../../src/shared/language-model/service-probe.port';
+import {
   LLM_HEADROOM,
   type LlmHeadroom,
-} from '../../src/modules/assistant/application/llm-client.port';
+} from '../../src/shared/language-model/llm-client.port';
 import { ASSISTANT_ENABLED } from '../../src/shared/config/assistant-enabled';
 import { PASSWORD_HASHING } from '../../src/modules/auth/domain/password-hashing';
 import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/role-permission.registry';

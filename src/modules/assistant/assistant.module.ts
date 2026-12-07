@@ -5,7 +5,6 @@ import {
   type AssistantInstanceLock,
 } from './application/assistant-instance-lock.port';
 import { PgAssistantInstanceLock } from './infrastructure/pg-assistant-instance.lock';
-import { randomUUID } from 'node:crypto';
 
 import {
   type DynamicModule,
@@ -23,6 +22,10 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
+import {
+  AI_EXCHANGE_PURGE,
+  type AiExchangePurge,
+} from '../../shared/language-model/exchange-purge.port';
 import { ACCESS_AUDIT_RECORDER } from '../../shared/audit/access-audit.port';
 import { CurrentUserService } from '../../shared/authorisation/current-user.service';
 import { ASSISTANT_AT_SIGNING } from '../../shared/clinical/assistant-at-signing.port';
@@ -40,7 +43,6 @@ import { LiveEventBus } from '../../shared/events/live-event-bus';
 import { DomainError } from '../../shared/domain/errors/domain-error';
 import { PrismaAccessAuditRecorder } from '../../shared/infrastructure/audit/prisma-access-audit.recorder';
 
-import { AI_RUN_STORE, type AiRunStore } from './application/ai-run.store';
 import { ChartContextService } from './application/chart-context.service';
 import { ChartProposalService } from './application/chart-proposal.service';
 import { ENCOUNTER_VITALS_READER } from './application/encounter-vitals.reader';
@@ -50,20 +52,9 @@ import {
   DiagnosisProposalService,
 } from './application/diagnosis-proposal.service';
 import {
-  ASSISTANT_SERVICE_PROBE,
   ASSISTANT_STATUS_CLOCK,
   AssistantStatusService,
 } from './application/assistant-status.service';
-import {
-  LLM_CLIENT,
-  LLM_HEADROOM,
-  type LlmClient,
-} from './application/llm-client.port';
-import {
-  PSEUDONYMIZER,
-  type Pseudonymizer,
-} from './application/pseudonymizer.port';
-import { RoutingLlmClient } from './application/routing-llm.client';
 import { AssistantDiagnosisController } from './assistant-diagnosis.controller';
 import { AssistantCertificateController } from './assistant-certificate.controller';
 import { AssistantOrdersController } from './assistant-orders.controller';
@@ -197,7 +188,6 @@ import {
   type ListeningStore,
 } from './application/listening.store';
 import type { ListeningScope } from './domain/listening';
-import { ClinicaAiStatusProbe } from './infrastructure/clinica-ai.status-probe';
 import {
   LISTENING_GATEWAY_OPTIONS,
   ListeningGateway,
@@ -212,7 +202,6 @@ import {
 } from './application/preparation-reading.service';
 import {
   CONSULTATION_VITALS_ASSISTANT,
-  CONSULTATION_VITALS_LLM,
   CONSULTATION_VITALS_ON,
   ConsultationVitalsReadingService,
 } from './application/consultation-vitals-reading.service';
@@ -222,24 +211,14 @@ import {
   SuggestionService,
 } from './application/suggestion.service';
 import { SUGGESTION_STORE } from './application/suggestion.store';
-import {
-  DEMO_PRICES,
-  DemoLlmProvider,
-} from './infrastructure/demo/demo-llm.provider';
-import { DemoPseudonymizer } from './infrastructure/demo/demo.pseudonymizer';
-import { LLM_PRICES } from './infrastructure/llm-pricing';
-import { PrismaAiRunStore } from './infrastructure/prisma-ai-run.store';
 import { PrismaSuggestionStore } from './infrastructure/prisma-suggestion.store';
-import { pseudonymizerFor } from './infrastructure/clinica-ai.pseudonymizer';
-import { buildProviderChain } from './infrastructure/provider-chain';
 import { consultationVitalsSwitches } from './consultation-vitals-switches';
-import { CONSULTATION_VITALS_PROVIDERS } from './infrastructure/model-routing';
 import { asEverySite } from '../../shared/authorisation/database-site-scope';
 
 /**
- * The assistant (PLAN-ASISTENTE-IA.md). Composition root of the one door to a
- * language model: configuration decides which providers exist (AS-006), the
- * routing walks them (D-239 §5), and `ai_run` keeps every attempt.
+ * The assistant (PLAN-ASISTENTE-IA.md): its readings, the listening, the
+ * draft and the proposals. The one door to a language model is `ai-gateway`
+ * (audit A11), received through `withOwners({ aiGateway })`.
  *
  * Its controllers are the CIE-10 of Diagnósticos (D1), the receta of
  * Receta (D2) and the exams of Exámenes (D3), behind
@@ -396,43 +375,10 @@ const consultationVitalsSwitchesOf = (config: ConfigService<Env, true>) =>
       useFactory: (finalPass: FinalPassService | null) =>
         finalPass?.of('PREPARATION') ?? null,
     },
-    { provide: AI_RUN_STORE, useClass: PrismaAiRunStore },
     // AS-020 to AS-024. The provenance of each proposal.
     { provide: SUGGESTION_STORE, useClass: PrismaSuggestionStore },
     { provide: SUGGESTION_CLOCK, useValue: () => new Date() },
     SuggestionService,
-    {
-      provide: LLM_CLIENT,
-      inject: [ConfigService, AI_RUN_STORE],
-      useFactory: (config: Config, store: AiRunStore) =>
-        buildLlmClient(config, store),
-    },
-    // AS-439. The consultation read for Signos: only the measured provider.
-    {
-      provide: CONSULTATION_VITALS_LLM,
-      inject: [ConfigService, AI_RUN_STORE],
-      useFactory: (config: Config, store: AiRunStore) =>
-        buildLlmClient(config, store, CONSULTATION_VITALS_PROVIDERS),
-    },
-    // AS-025, AS-029, AS-031. clinica-ai with its shared secret; without it,
-    // MissingPseudonymizer: fails closed. The demonstration mode has its fake.
-    {
-      provide: PSEUDONYMIZER,
-      inject: [ConfigService],
-      useFactory: buildPseudonymizer,
-    },
-    // AS-548. The band of the attention: clinica-ai's status, the month's room.
-    {
-      provide: ASSISTANT_SERVICE_PROBE,
-      inject: [ConfigService],
-      useFactory: (config: Config) =>
-        new ClinicaAiStatusProbe({
-          baseUrl: config.get('ASSISTANT_AI_SERVICE_URL', { infer: true }),
-          secret: config.get('ASSISTANT_AI_SERVICE_SECRET', { infer: true }),
-          timeoutMs: config.get('ASSISTANT_AI_SERVICE_TIMEOUT_MS', { infer: true }), // prettier-ignore
-        }),
-    },
-    { provide: LLM_HEADROOM, useExisting: LLM_CLIENT },
     { provide: ASSISTANT_STATUS_CLOCK, useValue: () => new Date() },
     AssistantStatusService,
     { provide: ACCESS_AUDIT_RECORDER, useClass: PrismaAccessAuditRecorder },
@@ -627,7 +573,11 @@ export class AssistantModule
    *   (AS-027, AS-028, AS-035), the note's draft (AS-086 to AS-097) and the
    *   referral of the arrival —origin and reason, never the sheet— (AS-536):
    *   `CODING_CONTEXT_READER`, `NOTE_DRAFT_CONTEXT_READER` and
-   *   `ARRIVAL_REFERRAL_READER`.
+   *   `ARRIVAL_REFERRAL_READER`;
+   * - `aiGateway`: the one door to a model (audit A11): `LLM_CLIENT`,
+   *   `CONSULTATION_VITALS_LLM`, `LLM_HEADROOM`, `PSEUDONYMIZER`, the probe of
+   *   `clinica-ai` and the purge of `ai_exchange` (AS-006, AS-015, AS-025,
+   *   AS-439, AS-548).
    */
   static withOwners(owners: {
     privacy: Type | DynamicModule;
@@ -637,6 +587,7 @@ export class AssistantModule
     prescriptions: Type | DynamicModule;
     clinicalRecord: Type | DynamicModule;
     encounterContext: Type | DynamicModule;
+    aiGateway: Type | DynamicModule;
   }): DynamicModule {
     return {
       module: AssistantModule,
@@ -648,12 +599,13 @@ export class AssistantModule
         owners.prescriptions,
         owners.clinicalRecord,
         owners.encounterContext,
+        owners.aiGateway,
       ],
     };
   }
 
   constructor(
-    @Inject(AI_RUN_STORE) private readonly store: AiRunStore,
+    @Inject(AI_EXCHANGE_PURGE) private readonly exchanges: AiExchangePurge,
     @Inject(LISTENING_STORE) private readonly listening: ListeningStore,
     private readonly signing: SigningReviewService,
     // AS-619. The purge, the sweep and the retry run where the assistant runs.
@@ -864,7 +816,7 @@ export class AssistantModule
     await this.purgeTranscripts();
     await this.reviewSigned();
     try {
-      await this.store.purgeExchanges(new Date());
+      await this.exchanges.purgeExchanges(new Date());
     } catch (error) {
       this.logger.warn(
         {
@@ -1030,51 +982,3 @@ export function buildVoiceprintEnroller(config: Config): VoiceprintEnroller {
 
 /** CAI-016. Two minutes of reading through whisper and the voice model. */
 const VOICEPRINT_TIMEOUT_MS = 120_000;
-
-/**
- * AS-006, AS-029. The one door to a model. In the demonstration mode the only
- * provider is the script, priced at zero; `validateEnv` has already refused
- * that mode with any road to a real provider.
- */
-export function buildLlmClient(
-  config: Config,
-  store: AiRunStore,
-  only?: typeof CONSULTATION_VITALS_PROVIDERS,
-): LlmClient {
-  const demo = config.get('ASSISTANT_FAKE_PROVIDER', { infer: true });
-  const ceiling = config.get('ASSISTANT_MONTHLY_SPEND_CEILING_USD', { infer: true }); // prettier-ignore
-  return new RoutingLlmClient({
-    providers: demo
-      ? [new DemoLlmProvider()]
-      : buildProviderChain({
-          allowRemote: config.get('ASSISTANT_ALLOW_REMOTE', { infer: true }),
-          keys: {
-            gemini: config.get('ASSISTANT_GEMINI_API_KEY', { infer: true }),
-            anthropic: config.get('ASSISTANT_ANTHROPIC_API_KEY', { infer: true }), // prettier-ignore
-            openai: config.get('ASSISTANT_OPENAI_API_KEY', { infer: true }),
-          },
-        }, fetch, only), // prettier-ignore
-    store,
-    prices: demo ? DEMO_PRICES : LLM_PRICES,
-    // The script costs nothing; a ceiling of zero still admits it.
-    ceilingUsd: demo ? (ceiling ?? 0) : ceiling,
-    timeoutMs: config.get('ASSISTANT_PROVIDER_TIMEOUT_MS', { infer: true }),
-    exchangeLog: config.get('ASSISTANT_EXCHANGE_LOG', { infer: true }),
-    clock: () => new Date(),
-    newRequestId: randomUUID,
-  });
-}
-
-/**
- * AS-025, AS-029, AS-031. The demonstration's fake, or clinica-ai —
- * `MissingPseudonymizer` while it has no shared secret.
- */
-export function buildPseudonymizer(config: Config): Pseudonymizer {
-  return config.get('ASSISTANT_FAKE_PROVIDER', { infer: true })
-    ? new DemoPseudonymizer()
-    : pseudonymizerFor({
-        url: config.get('ASSISTANT_AI_SERVICE_URL', { infer: true }),
-        secret: config.get('ASSISTANT_AI_SERVICE_SECRET', { infer: true }),
-        timeoutMs: config.get('ASSISTANT_AI_SERVICE_TIMEOUT_MS', { infer: true }), // prettier-ignore
-      });
-}

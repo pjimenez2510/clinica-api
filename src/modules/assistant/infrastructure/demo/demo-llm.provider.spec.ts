@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import type { PseudonymizedText } from '../../application/llm-client.port';
-import { instruction } from '../../application/llm-client.port';
+import type { PseudonymizedText } from '../../../../shared/language-model/llm-client.port';
+import { instruction } from '../../../../shared/language-model/llm-client.port';
 import {
   CODES_PURPOSE,
   codesAnswer,
@@ -24,7 +24,7 @@ import {
 } from '../../application/patient-instructions.prompts';
 
 import { DemoLlmProvider } from './demo-llm.provider';
-import { DemoPseudonymizer } from './demo.pseudonymizer';
+import { DemoPseudonymizer } from '../../../../shared/language-model/demo.pseudonymizer';
 
 const ask = <
   S extends

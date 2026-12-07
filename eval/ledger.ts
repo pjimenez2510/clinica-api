@@ -7,7 +7,7 @@ import type {
   AiExchangeRecord,
   AiRunRecord,
   AiRunStore,
-} from '../src/modules/assistant/application/ai-run.store.ts';
+} from '../src/modules/ai-gateway/application/ai-run.store.ts';
 
 /**
  * EV-4. Where the ledger lives: ONE per machine, outside every repository, so

@@ -13,24 +13,25 @@ import { configureApp } from '../../src/bootstrap';
 import {
   AI_RUN_STORE,
   type AiRunStore,
-} from '../../src/modules/assistant/application/ai-run.store';
+} from '../../src/modules/ai-gateway/application/ai-run.store';
 import { ASSISTANT_DEMO } from '../../src/modules/assistant/application/diagnosis-proposal.service';
 import {
+  CONSULTATION_VITALS_LLM,
   LLM_CLIENT,
   type LlmClient,
-} from '../../src/modules/assistant/application/llm-client.port';
+} from '../../src/shared/language-model/llm-client.port';
 import {
   CONSULTATION_VITALS_ASSISTANT,
-  CONSULTATION_VITALS_LLM,
   CONSULTATION_VITALS_ON,
 } from '../../src/modules/assistant/application/consultation-vitals-reading.service';
 import {
   PSEUDONYMIZER,
   type Pseudonymizer,
-} from '../../src/modules/assistant/application/pseudonymizer.port';
+} from '../../src/shared/language-model/pseudonymizer.port';
 import { ASSISTANT_ENABLED } from '../../src/shared/config/assistant-enabled';
-import { buildLlmClient } from '../../src/modules/assistant/assistant.module';
-import { DemoPseudonymizer } from '../../src/modules/assistant/infrastructure/demo/demo.pseudonymizer';
+import { buildLlmClient } from '../../src/modules/ai-gateway/ai-gateway.module';
+import { DemoLlmProvider } from '../../src/modules/assistant/infrastructure/demo/demo-llm.provider';
+import { DemoPseudonymizer } from '../../src/shared/language-model/demo.pseudonymizer';
 import { PASSWORD_HASHING } from '../../src/modules/auth/domain/password-hashing';
 import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/role-permission.registry';
 import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
@@ -118,7 +119,11 @@ describe('la lectura de la consulta para Signos (AS-427 a AS-433)', () => {
         .overrideProvider(LLM_CLIENT)
         .useFactory({
           factory: (store: AiRunStore) => {
-            llm.demo = buildLlmClient(demoConfig, store);
+            llm.demo = buildLlmClient(
+              demoConfig,
+              store,
+              () => new DemoLlmProvider(),
+            );
             return llm;
           },
           inject: [AI_RUN_STORE],

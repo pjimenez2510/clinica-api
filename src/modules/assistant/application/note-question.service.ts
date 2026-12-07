@@ -57,7 +57,10 @@ import {
   LISTENING_CONVERSATION,
   type ListeningConversation,
 } from './conversation.service';
-import { LLM_CLIENT, type LlmClient } from './llm-client.port';
+import {
+  LLM_CLIENT,
+  type LlmClient,
+} from '../../../shared/language-model/llm-client.port';
 import { NOTE_DRAFT_CLOCK } from './note-draft.service';
 import { withUnheard } from './placeholder-rule.prompts';
 import {
@@ -66,7 +69,10 @@ import {
 } from './note-question-check.store';
 import { askNoteQuestions } from './note-questions';
 import { draftableSections } from './note-writer';
-import { PSEUDONYMIZER, type Pseudonymizer } from './pseudonymizer.port';
+import {
+  PSEUDONYMIZER,
+  type Pseudonymizer,
+} from '../../../shared/language-model/pseudonymizer.port';
 import {
   type SuggestionRequester,
   SuggestionService,

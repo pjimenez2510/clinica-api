@@ -10,7 +10,7 @@
  * own catalogue ids; here they are the receta's vocabulary (PR-101, PR-102)
  * and the medicine is a concept of the CNMB with its presentations (PR-115).
  */
-import { withoutWrittenDates } from './date-restore';
+import { withoutWrittenDates } from '../../../shared/language-model/date-restore';
 import {
   exactAllergyMatches,
   therapeuticClassMatches,

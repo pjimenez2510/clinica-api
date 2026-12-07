@@ -23,12 +23,12 @@ import { configureApp } from '../../src/bootstrap';
 import {
   AI_RUN_STORE,
   type AiRunStore,
-} from '../../src/modules/assistant/application/ai-run.store';
+} from '../../src/modules/ai-gateway/application/ai-run.store';
 import { ASSISTANT_DEMO } from '../../src/modules/assistant/application/diagnosis-proposal.service';
 import {
   LLM_CLIENT,
   type LlmClient,
-} from '../../src/modules/assistant/application/llm-client.port';
+} from '../../src/shared/language-model/llm-client.port';
 import { NoteDraftService } from '../../src/modules/assistant/application/note-draft.service';
 import { SuggestionService } from '../../src/modules/assistant/application/suggestion.service';
 import {
@@ -39,10 +39,11 @@ import {
   MissingPseudonymizer,
   PSEUDONYMIZER,
   type Pseudonymizer,
-} from '../../src/modules/assistant/application/pseudonymizer.port';
+} from '../../src/shared/language-model/pseudonymizer.port';
 import { ASSISTANT_ENABLED } from '../../src/shared/config/assistant-enabled';
-import { buildLlmClient } from '../../src/modules/assistant/assistant.module';
-import { DemoPseudonymizer } from '../../src/modules/assistant/infrastructure/demo/demo.pseudonymizer';
+import { buildLlmClient } from '../../src/modules/ai-gateway/ai-gateway.module';
+import { DemoLlmProvider } from '../../src/modules/assistant/infrastructure/demo/demo-llm.provider';
+import { DemoPseudonymizer } from '../../src/shared/language-model/demo.pseudonymizer';
 import { PASSWORD_HASHING } from '../../src/modules/auth/domain/password-hashing';
 import { RolePermissionRegistry } from '../../src/modules/auth/infrastructure/role-permission.registry';
 import { enableBigIntSerialisation } from '../../src/shared/bigint-json';
@@ -172,7 +173,7 @@ describe('el borrador de la nota por HTTP (AS-086 a AS-097)', () => {
         .useValue(pseudonymizer)
         .overrideProvider(LLM_CLIENT)
         .useFactory({
-          factory: (store: AiRunStore) => spying(buildLlmClient(demoConfig, store)), // prettier-ignore
+          factory: (store: AiRunStore) => spying(buildLlmClient(demoConfig, store, () => new DemoLlmProvider())), // prettier-ignore
           inject: [AI_RUN_STORE],
         })
         .compile();

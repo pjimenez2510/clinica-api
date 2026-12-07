@@ -11,11 +11,15 @@ import {
 import { AssistantEncounterNotFoundError } from '../domain/assistant.errors';
 
 import { ASSISTANT_DEMO } from './diagnosis-proposal.service';
-import { LLM_HEADROOM, type LlmHeadroom } from './llm-client.port';
-
-/** AS-048. What `/v1/status` of `clinica-ai` says of speech, or that it did not answer. */
-export type SpeechState =
-  'ok' | 'no-recognizer' | 'no-voice-detection' | 'unreachable';
+import {
+  LLM_HEADROOM,
+  type LlmHeadroom,
+} from '../../../shared/language-model/llm-client.port';
+import {
+  ASSISTANT_SERVICE_PROBE,
+  type ServiceProbe,
+  type SpeechState,
+} from '../../../shared/language-model/service-probe.port';
 
 /** AS-548. Whether the text proposals can be asked for now. */
 export type ServiceState = 'ok' | 'unreachable' | 'ceiling' | 'not-configured';
@@ -26,12 +30,6 @@ export interface AssistantStatus {
   speech: SpeechState;
   demo: boolean;
 }
-
-/** AS-548. One reading of `clinica-ai`'s `/v1/status`; never throws for a service that is down. */
-export interface ServiceProbe {
-  probe(): Promise<{ reachable: boolean; speech: SpeechState }>;
-}
-export const ASSISTANT_SERVICE_PROBE = Symbol('ASSISTANT_SERVICE_PROBE');
 
 export const ASSISTANT_STATUS_CLOCK = Symbol('ASSISTANT_STATUS_CLOCK');
 

@@ -7,7 +7,7 @@ import {
   extendedInstruction,
   instruction,
   type SystemInstruction,
-} from './llm-client.port';
+} from '../../../shared/language-model/llm-client.port';
 import {
   PROBLEMS_INSTRUCTIONS,
   PROBLEMS_PROMPT_VERSION,

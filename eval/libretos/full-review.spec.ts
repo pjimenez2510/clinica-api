@@ -18,7 +18,7 @@ import {
 } from './full-review.ts';
 import { cohenKappa, proposalTimes } from './report.ts';
 import { z } from 'zod';
-import { FakeLlmProvider } from '../../src/modules/assistant/infrastructure/fake-llm.provider.ts';
+import { FakeLlmProvider } from '../../src/modules/ai-gateway/infrastructure/fake-llm.provider.ts';
 import { FileAiRunStore } from '../ledger.ts';
 import { clientFor } from '../providers.ts';
 import { runEvaluation, TaggingStore } from '../runner.ts';

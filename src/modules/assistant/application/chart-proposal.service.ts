@@ -75,8 +75,14 @@ import type {
   ChartOverview,
   ChartProposalOnScreen,
 } from './chart-proposal.types';
-import { LLM_CLIENT, type LlmClient } from './llm-client.port';
-import { PSEUDONYMIZER, type Pseudonymizer } from './pseudonymizer.port';
+import {
+  LLM_CLIENT,
+  type LlmClient,
+} from '../../../shared/language-model/llm-client.port';
+import {
+  PSEUDONYMIZER,
+  type Pseudonymizer,
+} from '../../../shared/language-model/pseudonymizer.port';
 import {
   type SuggestionRequester,
   SuggestionService,

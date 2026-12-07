@@ -10,10 +10,10 @@ import { Logger } from '@nestjs/common';
 import {
   priceAt,
   worstCaseOf,
-} from '../src/modules/assistant/domain/pricing.ts';
-import { spendingMonthStart } from '../src/modules/assistant/domain/spending.ts';
-import { DEFAULT_MAX_TOKENS } from '../src/modules/assistant/application/llm-client.port.ts';
-import { LLM_PRICES } from '../src/modules/assistant/infrastructure/llm-pricing.ts';
+} from '../src/modules/ai-gateway/domain/pricing.ts';
+import { spendingMonthStart } from '../src/modules/ai-gateway/domain/spending.ts';
+import { DEFAULT_MAX_TOKENS } from '../src/shared/language-model/llm-client.port.ts';
+import { LLM_PRICES } from '../src/modules/ai-gateway/infrastructure/llm-pricing.ts';
 
 import {
   CASES_DIR,
@@ -63,7 +63,7 @@ import {
   writeFullReview,
 } from './libretos/full-review.ts';
 import type { Libreto } from './libretos/cases.ts';
-import type { LlmClient } from '../src/modules/assistant/application/llm-client.port.ts';
+import type { LlmClient } from '../src/shared/language-model/llm-client.port.ts';
 import { prescriptionFromNoteTask } from './tasks/prescription-from-note.ts';
 import {
   chartTask,
@@ -226,7 +226,7 @@ function positiveAmount(name: string, value: string): number {
 function pricingVersion(): { file: string; sha256: string } {
   const file = join(
     process.cwd(),
-    'src/modules/assistant/infrastructure/llm-pricing.json',
+    'src/modules/ai-gateway/infrastructure/llm-pricing.json',
   );
   return {
     file: 'llm-pricing.json',

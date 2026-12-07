@@ -45,11 +45,11 @@ import type {
   LlmClient,
   LlmRequest,
   PseudonymizedText,
-} from './llm-client.port';
+} from '../../../shared/language-model/llm-client.port';
 import type { ChartProposalService } from './chart-proposal.service';
 import { NoteDraftService, type DraftRequester } from './note-draft.service';
 import type { NoteDraftStore, StoredNoteDraft } from './note-draft.store';
-import type { Pseudonymizer } from './pseudonymizer.port';
+import type { Pseudonymizer } from '../../../shared/language-model/pseudonymizer.port';
 import type { NewSuggestion } from './suggestion.store';
 import type { TransactionScope } from '../../../shared/contracts/transaction-scope';
 import type { SuggestionService } from './suggestion.service';

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { instruction } from '../../src/modules/assistant/application/llm-client.port.ts';
+import { instruction } from '../../src/shared/language-model/llm-client.port.ts';
 import { caseText } from '../case-text.ts';
 import type { NoteCase } from '../cases.ts';
 import type { Ask, EvalTask } from '../task.ts';

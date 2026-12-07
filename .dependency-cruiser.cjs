@@ -174,6 +174,33 @@ module.exports = {
       to: { path: SHARED_CLINICAL },
     },
     {
+      name: 'contrato-del-modelo-sin-modulos',
+      severity: 'error',
+      comment:
+        'A11 (chore/assistant-gateway, 06-12-2026): shared/language-model es el contrato entre ai-gateway y quien ' +
+        'lee con un modelo. No importa de ningún módulo: si lo hiciera, el gateway dependería del asistente por ' +
+        'la puerta de atrás. Que ai-gateway no importe de assistant lo cubre sin-imports-entre-modulos.',
+      from: { path: '^src/shared/language-model/' },
+      to: { path: '^src/modules/' },
+    },
+    {
+      name: 'seudonimizador-falso-solo-en-el-gateway',
+      severity: 'error',
+      comment:
+        'AS-001 (chore/assistant-gateway, 06-12-2026): DemoPseudonymizer solo cambia nombres conocidos. En main ' +
+        'vivía en la infraestructura del asistente y las reglas de capas impedían construirlo desde un servicio; ' +
+        'en shared/language-model nada lo impide. Solo AiGatewayModule lo construye, con el modo de demostración ' +
+        'encendido; las pruebas pueden usarlo.',
+      from: {
+        pathNot: [
+          '^src/modules/ai-gateway/ai-gateway[.]module[.]ts$',
+          '[.]spec[.]ts$',
+          '^test/',
+        ],
+      },
+      to: { path: '^src/shared/language-model/demo[.]pseudonymizer[.]ts$' },
+    },
+    {
       name: 'http-solo-aplicacion',
       // `warn` while the migration lasts (amendment, «Cómo se migra», 1 and 4):
       // a controller moved into http/ still imports what it imported at the root.

@@ -42,7 +42,7 @@ import type {
   LlmClient,
   LlmRequest,
   PseudonymizedText,
-} from './llm-client.port';
+} from '../../../shared/language-model/llm-client.port';
 import type {
   NoteQuestionCheck,
   NoteQuestionCheckStore,
@@ -52,7 +52,7 @@ import {
   NoteQuestionService,
 } from './note-question.service';
 import { QUESTIONS_PROMPT_VERSION } from './note-questions.prompts';
-import type { Pseudonymizer } from './pseudonymizer.port';
+import type { Pseudonymizer } from '../../../shared/language-model/pseudonymizer.port';
 import type { SuggestionService } from './suggestion.service';
 import type { NewSuggestion } from './suggestion.store';
 import { withStrictTrail } from './export-trail.fixtures';

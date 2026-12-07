@@ -5,7 +5,7 @@ import {
   chartBlock,
   chartMarkers,
 } from '../domain/chart-context';
-import { unshiftDates } from '../domain/date-restore';
+import { unshiftDates } from '../../../shared/language-model/date-restore';
 import { correctLine, type Lexicon } from '../domain/lexicon';
 import {
   conversationOf,
@@ -22,7 +22,7 @@ import {
   type LlmRequest,
   type PseudonymizedText,
   withContext,
-} from './llm-client.port';
+} from '../../../shared/language-model/llm-client.port';
 import { instructionsFor } from './history-summary.prompts';
 import {
   DRAFT_MAX_TOKENS,
@@ -31,7 +31,10 @@ import {
   draftAnswerFor,
   templateBlock,
 } from './note-draft.prompts';
-import { type Pseudonymizer, restorePlaceholders } from './pseudonymizer.port';
+import {
+  type Pseudonymizer,
+  restorePlaceholders,
+} from '../../../shared/language-model/pseudonymizer.port';
 import { withUnheard } from './placeholder-rule.prompts';
 
 export interface WriterDependencies {

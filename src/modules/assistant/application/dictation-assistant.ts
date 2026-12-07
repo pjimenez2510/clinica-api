@@ -18,9 +18,15 @@ import { DomainError } from '../../../shared/domain/errors/domain-error';
 import type { PreparationProposal } from '../domain/preparation-reading';
 
 import { whileAuthorized } from './authorized-llm';
-import { LLM_CLIENT, type LlmClient } from './llm-client.port';
+import {
+  LLM_CLIENT,
+  type LlmClient,
+} from '../../../shared/language-model/llm-client.port';
 import { PREPARATION_READING_LIMIT_MS } from './preparation-reading.service';
-import { PSEUDONYMIZER, type Pseudonymizer } from './pseudonymizer.port';
+import {
+  PSEUDONYMIZER,
+  type Pseudonymizer,
+} from '../../../shared/language-model/pseudonymizer.port';
 import { readPreparation } from './read-preparation';
 import { recordExport } from './export-trail';
 

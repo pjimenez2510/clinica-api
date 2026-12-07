@@ -1,4 +1,4 @@
-import type { PseudonymizedText } from '../src/modules/assistant/application/llm-client.port.ts';
+import type { PseudonymizedText } from '../src/shared/language-model/llm-client.port.ts';
 
 /**
  * EV-2. THE ONE DOOR of the harness into `PseudonymizedText`.

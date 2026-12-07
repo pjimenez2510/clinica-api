@@ -1,4 +1,4 @@
-import { withoutAnyDates } from './date-restore';
+import { withoutAnyDates } from '../../../shared/language-model/date-restore';
 
 /**
  * AS-561. What a phrase of the draft writes that its line has to say: every

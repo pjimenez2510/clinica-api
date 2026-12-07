@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 
-import { withContext } from '../../src/modules/assistant/application/llm-client.port.ts';
+import { withContext } from '../../src/shared/language-model/llm-client.port.ts';
 import {
   catalogueContext,
   consultationText,

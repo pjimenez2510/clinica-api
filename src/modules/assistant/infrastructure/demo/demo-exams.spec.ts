@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import type { PseudonymizedText } from '../../application/llm-client.port';
-import { instruction, withContext } from '../../application/llm-client.port';
+import type { PseudonymizedText } from '../../../../shared/language-model/llm-client.port';
+import {
+  instruction,
+  withContext,
+} from '../../../../shared/language-model/llm-client.port';
 import {
   catalogueContext,
   EXAMS_PURPOSE,

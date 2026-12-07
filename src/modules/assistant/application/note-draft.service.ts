@@ -81,14 +81,20 @@ import {
   type ListeningConversation,
 } from './conversation.service';
 import { LISTENING_STORE, type ListeningStore } from './listening.store';
-import { LLM_CLIENT, type LlmClient } from './llm-client.port';
+import {
+  LLM_CLIENT,
+  type LlmClient,
+} from '../../../shared/language-model/llm-client.port';
 import {
   NOTE_DRAFT_STORE,
   type NoteDraftStore,
   type StoredNoteDraft,
 } from './note-draft.store';
 import { draftableSections, writeNoteDraft } from './note-writer';
-import { PSEUDONYMIZER, type Pseudonymizer } from './pseudonymizer.port';
+import {
+  PSEUDONYMIZER,
+  type Pseudonymizer,
+} from '../../../shared/language-model/pseudonymizer.port';
 import { ChartProposalService } from './chart-proposal.service';
 import {
   type SuggestionRequester,

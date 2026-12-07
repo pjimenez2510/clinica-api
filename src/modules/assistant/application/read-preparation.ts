@@ -1,5 +1,5 @@
 import { PseudonymizerFailedError } from '../domain/assistant.errors';
-import { unshiftDates } from '../domain/date-restore';
+import { unshiftDates } from '../../../shared/language-model/date-restore';
 import {
   conversationOf,
   type TranscriptLine,
@@ -17,7 +17,7 @@ import type {
   LlmClient,
   LlmRequest,
   PseudonymizedText,
-} from './llm-client.port';
+} from '../../../shared/language-model/llm-client.port';
 import {
   DICTATION_INSTRUCTIONS,
   DICTATION_PROMPT_VERSION,
@@ -27,7 +27,10 @@ import {
   PREPARATION_PURPOSE,
   preparationAnswer,
 } from './preparation-reading.prompts';
-import { type Pseudonymizer, restorePlaceholders } from './pseudonymizer.port';
+import {
+  type Pseudonymizer,
+  restorePlaceholders,
+} from '../../../shared/language-model/pseudonymizer.port';
 import { withUnheard } from './placeholder-rule.prompts';
 
 export interface PreparationReadingDependencies {

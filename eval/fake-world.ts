@@ -4,15 +4,15 @@ import type {
   LlmProvider,
   LlmRequest,
   ProviderAnswer,
-} from '../src/modules/assistant/application/llm-client.port.ts';
+} from '../src/shared/language-model/llm-client.port.ts';
 import type {
   ModelTier,
   ProviderName,
-} from '../src/modules/assistant/domain/llm-outcome.ts';
+} from '../src/shared/language-model/llm-outcome.ts';
 import {
   type FakeReply,
   FakeLlmProvider,
-} from '../src/modules/assistant/infrastructure/fake-llm.provider.ts';
+} from '../src/modules/ai-gateway/infrastructure/fake-llm.provider.ts';
 
 import type {
   ExamNoteCase,

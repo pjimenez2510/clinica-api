@@ -43,8 +43,8 @@ import type {
   LlmClient,
   LlmRequest,
   PseudonymizedText,
-} from './llm-client.port';
-import type { Pseudonymizer } from './pseudonymizer.port';
+} from '../../../shared/language-model/llm-client.port';
+import type { Pseudonymizer } from '../../../shared/language-model/pseudonymizer.port';
 import type { NewSuggestion } from './suggestion.store';
 import type { SuggestionService } from './suggestion.service';
 

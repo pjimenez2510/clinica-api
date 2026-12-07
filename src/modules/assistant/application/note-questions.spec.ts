@@ -10,7 +10,7 @@ import type {
   LlmClient,
   LlmRequest,
   PseudonymizedText,
-} from './llm-client.port';
+} from '../../../shared/language-model/llm-client.port';
 import { QUESTIONS_HISTORY_INSTRUCTIONS } from './history-summary.prompts';
 import { askNoteQuestions } from './note-questions';
 import {
@@ -18,7 +18,10 @@ import {
   QUESTIONS_PROMPT_VERSION,
   QUESTIONS_PURPOSE,
 } from './note-questions.prompts';
-import type { PseudonymizeInput, Pseudonymizer } from './pseudonymizer.port';
+import type {
+  PseudonymizeInput,
+  Pseudonymizer,
+} from '../../../shared/language-model/pseudonymizer.port';
 
 /**
  * AS-119, AS-120, AS-124. The questions «Para completar la nota» with the

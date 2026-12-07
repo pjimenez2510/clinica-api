@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { PrismaClient } from '@prisma/client';
 import { describe, expect, it } from 'vitest';
 
-import { GEMINI_MODELS } from '../../src/modules/assistant/infrastructure/model-routing';
+import { GEMINI_MODELS } from '../../src/modules/ai-gateway/infrastructure/model-routing';
 
 import { useDatabase, useOwnerDatabase } from './setup/database';
 import {

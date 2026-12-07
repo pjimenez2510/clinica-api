@@ -12,14 +12,14 @@ import { mergeDictation } from '../domain/dictation-merge';
 
 import { DictationAssistant } from './dictation-assistant';
 import type { DictationAssistant as Reader } from './dictation-assistant';
-import type { LlmClient } from './llm-client.port';
+import type { LlmClient } from '../../../shared/language-model/llm-client.port';
 import {
   DICTATION_INSTRUCTIONS,
   DICTATION_PROMPT_VERSION,
   PREPARATION_INSTRUCTIONS,
   PREPARATION_PROMPT_VERSION,
 } from './preparation-reading.prompts';
-import type { Pseudonymizer } from './pseudonymizer.port';
+import type { Pseudonymizer } from '../../../shared/language-model/pseudonymizer.port';
 import { VitalsDictationService } from './vitals-dictation.service';
 import { withStrictTrail } from './export-trail.fixtures';
 

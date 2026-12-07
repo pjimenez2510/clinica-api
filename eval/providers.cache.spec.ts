@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-import type { LlmClient } from '../src/modules/assistant/application/llm-client.port.ts';
-import { instruction } from '../src/modules/assistant/application/llm-client.port.ts';
+import type { LlmClient } from '../src/shared/language-model/llm-client.port.ts';
+import { instruction } from '../src/shared/language-model/llm-client.port.ts';
 
 import { caseText } from './case-text.ts';
 import { replaying } from './providers.ts';

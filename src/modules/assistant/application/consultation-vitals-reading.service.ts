@@ -35,13 +35,19 @@ import { unheardVersion, type UnheardStretch } from '../domain/note-draft';
 
 import { whileAuthorized } from './authorized-llm';
 import { ASSISTANT_DEMO } from './diagnosis-proposal.service';
-import type { LlmClient } from './llm-client.port';
+import {
+  CONSULTATION_VITALS_LLM,
+  type LlmClient,
+} from '../../../shared/language-model/llm-client.port';
 import {
   LISTENING_CONVERSATION,
   type ListeningConversation,
 } from './conversation.service';
 import { PREPARATION_READING_LIMIT_MS } from './preparation-reading.service';
-import { PSEUDONYMIZER, type Pseudonymizer } from './pseudonymizer.port';
+import {
+  PSEUDONYMIZER,
+  type Pseudonymizer,
+} from '../../../shared/language-model/pseudonymizer.port';
 import { readConsultationVitals } from './read-consultation-vitals';
 import { recordExport } from './export-trail';
 
@@ -61,12 +67,6 @@ export const CONSULTATION_VITALS_ON = Symbol('CONSULTATION_VITALS_ON');
 export const CONSULTATION_VITALS_ASSISTANT = Symbol(
   'CONSULTATION_VITALS_ASSISTANT',
 );
-
-/**
- * AS-439. The client of this reading: only the provider measured on the
- * reserved set (D-286 §7), never the whole chain.
- */
-export const CONSULTATION_VITALS_LLM = Symbol('CONSULTATION_VITALS_LLM');
 
 /** AS-435. The same consultation read again with nothing new said, from memory. */
 const KEPT_READING_MS = 10 * 60_000;

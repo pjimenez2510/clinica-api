@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { FakeLlmProvider } from '../src/modules/assistant/infrastructure/fake-llm.provider.ts';
+import { FakeLlmProvider } from '../src/modules/ai-gateway/infrastructure/fake-llm.provider.ts';
 
 import { loadInventedCases } from './cases.ts';
 import { loadCatalogues } from './catalogue.ts';

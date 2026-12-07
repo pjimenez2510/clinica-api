@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
-import type { LlmClient } from '../../src/modules/assistant/application/llm-client.port.ts';
-import type { Pseudonymizer } from '../../src/modules/assistant/application/pseudonymizer.port.ts';
+import type { LlmClient } from '../../src/shared/language-model/llm-client.port.ts';
+import type { Pseudonymizer } from '../../src/shared/language-model/pseudonymizer.port.ts';
 import { readPreparation } from '../../src/modules/assistant/application/read-preparation.ts';
 import { AssistantSpendingCeilingReachedError } from '../../src/modules/assistant/domain/assistant.errors.ts';
 import type { TranscriptLine } from '../../src/modules/assistant/domain/note-draft.ts';
@@ -14,11 +14,9 @@ import {
   type PreparationProposal,
 } from '../../src/modules/assistant/domain/preparation-reading.ts';
 import { dictationTranscriberFor } from '../../src/modules/assistant/infrastructure/clinica-ai.dictation-transcriber.ts';
-import { PROVIDER_CHAIN } from '../../src/modules/assistant/infrastructure/model-routing.ts';
-import {
-  DEMO_PRICES,
-  DemoLlmProvider,
-} from '../../src/modules/assistant/infrastructure/demo/demo-llm.provider.ts';
+import { PROVIDER_CHAIN } from '../../src/modules/ai-gateway/infrastructure/model-routing.ts';
+import { DemoLlmProvider } from '../../src/modules/assistant/infrastructure/demo/demo-llm.provider.ts';
+import { DEMO_PRICES } from '../../src/modules/ai-gateway/infrastructure/llm-pricing.ts';
 import { caseText } from '../case-text.ts';
 import {
   EVAL_PROVIDER_CAP_USD,

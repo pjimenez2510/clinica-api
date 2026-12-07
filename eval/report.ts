@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { ProviderName } from '../src/modules/assistant/domain/llm-outcome.ts';
+import type { ProviderName } from '../src/shared/language-model/llm-outcome.ts';
 
 import type { PrescriptionCase } from './cases.ts';
 import type { Attempt, AnyTask, CallResult, RunOutcome } from './runner.ts';

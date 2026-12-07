@@ -5,7 +5,7 @@ import {
   wallClockOf,
 } from '../../../shared/domain/clinic-time';
 
-import { fullDatesIn } from './date-restore';
+import { fullDatesIn } from '../../../shared/language-model/date-restore';
 import { foldText } from './problem-coding';
 
 /**

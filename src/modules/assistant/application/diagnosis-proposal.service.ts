@@ -71,7 +71,10 @@ import type { SuggestionStatus, SuggestionView } from '../domain/suggestion';
 import { ChartContextService } from './chart-context.service';
 import { earlierDiagnoses } from './earlier-diagnoses';
 import { instructionsFor } from './history-summary.prompts';
-import { LLM_CLIENT, type LlmClient } from './llm-client.port';
+import {
+  LLM_CLIENT,
+  type LlmClient,
+} from '../../../shared/language-model/llm-client.port';
 import { withChart } from './note-writer';
 import {
   CODES_INSTRUCTIONS,
@@ -89,7 +92,7 @@ import {
   PSEUDONYMIZER,
   type Pseudonymizer,
   restoreOriginal,
-} from './pseudonymizer.port';
+} from '../../../shared/language-model/pseudonymizer.port';
 import {
   type SuggestionRequester,
   SuggestionService,

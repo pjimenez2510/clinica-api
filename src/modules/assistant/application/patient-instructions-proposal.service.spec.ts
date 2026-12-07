@@ -11,7 +11,7 @@ import { PatientInstructionsNotAvailableError } from '../domain/patient-instruct
 import { appointmentLine } from '../domain/sheet-control';
 import { clinicalDateOf } from '../../../shared/domain/clinic-time';
 
-import type { LlmClient } from './llm-client.port';
+import type { LlmClient } from '../../../shared/language-model/llm-client.port';
 import { PatientInstructionsProposalService } from './patient-instructions-proposal.service';
 import type {
   PatientInstructionsStore,
@@ -21,7 +21,7 @@ import type {
   StoredSheet,
 } from './patient-instructions.port';
 import { PatientInstructionsService } from './patient-instructions.service';
-import type { Pseudonymizer } from './pseudonymizer.port';
+import type { Pseudonymizer } from '../../../shared/language-model/pseudonymizer.port';
 import { withStrictTrail } from './export-trail.fixtures';
 
 const DOCTOR = 'user-doctor';

@@ -1,4 +1,8 @@
-import { datesNotSaid, fullDatesIn, withoutFullDates } from './date-restore';
+import {
+  datesNotSaid,
+  fullDatesIn,
+  withoutFullDates,
+} from '../../../shared/language-model/date-restore';
 import { sayingOf, type SheetText } from './patient-instructions';
 import { foldText } from './problem-coding';
 import { CALENDAR, namesTheReturn, saysADay } from './sheet-control';

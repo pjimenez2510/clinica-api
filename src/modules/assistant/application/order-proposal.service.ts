@@ -71,7 +71,11 @@ import {
   LISTENING_CONVERSATION,
   type ListeningConversation,
 } from './conversation.service';
-import { LLM_CLIENT, withContext, type LlmClient } from './llm-client.port';
+import {
+  LLM_CLIENT,
+  withContext,
+  type LlmClient,
+} from '../../../shared/language-model/llm-client.port';
 import {
   catalogueContext,
   consultationText,
@@ -87,7 +91,7 @@ import {
   PSEUDONYMIZER,
   type Pseudonymizer,
   restoreOriginal,
-} from './pseudonymizer.port';
+} from '../../../shared/language-model/pseudonymizer.port';
 import {
   type SuggestionRequester,
   SuggestionService,

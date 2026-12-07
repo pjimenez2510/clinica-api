@@ -6,7 +6,7 @@ import {
   PREPARATION_FIELDS,
 } from '../domain/preparation-reading';
 
-import { instruction } from './llm-client.port';
+import { instruction } from '../../../shared/language-model/llm-client.port';
 import { withPlaceholderRule } from './placeholder-rule.prompts';
 
 /**

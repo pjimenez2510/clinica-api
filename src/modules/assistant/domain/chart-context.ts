@@ -9,7 +9,10 @@
  * Pure: the readers are the application's; this only words what they read.
  */
 
-import { brokenDataMarks, neutralisedData } from './data-blocks';
+import {
+  brokenDataMarks,
+  neutralisedData,
+} from '../../../shared/language-model/data-blocks';
 import type {
   HistorySummary,
   SummaryMedication,

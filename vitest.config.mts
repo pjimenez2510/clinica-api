@@ -72,6 +72,13 @@ export default defineConfig({
         // exigido a módulos NUEVOS. El agregado baja por auth y catalogs, cuyos
         // errores se ejercitan por integración; suben con la regla de arriba.
         'src/shared/domain/**': { lines: 95, branches: 90, functions: 95 },
+        // El contrato del modelo salió del dominio del asistente (A11,
+        // 06-12-2026) y no se queda sin piso: medida 99/80/100, menos 2.
+        'src/shared/language-model/**': {
+          lines: 97,
+          branches: 78,
+          functions: 98,
+        },
         'src/modules/*/domain/**': { lines: 83, branches: 90, functions: 80 },
         'src/modules/*/application/**': {
           lines: 50,
